@@ -492,4 +492,50 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertEqual(g.ui.phase, .idle)
         XCTAssertEqual(rereads, 1)
     }
+
+    func testACloseAnswered409DateNotActiveReadsTheDateAgainOnce() async {
+        let store = FakeArrivalStore()
+        await store.queueCommits([.success(.dateNotActive)])
+        var rereads = 0
+        let g = gate(store, reread: { rereads += 1 })
+        g.bind(date(checkedIn: false))
+        g.open(.dateScreen)
+        g.yes()
+        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
+        g.close()
+        await eventually("the late Close re-read the date") { rereads == 1 }
+        let commits = await store.commitCalls
+        XCTAssertEqual(commits, 1)
+        XCTAssertEqual(rereads, 1)
+    }
+
+    func testAnUndoAnswered409DateNotActiveReadsTheDateAgainOnce() async {
+        let store = FakeArrivalStore()
+        await store.queueUndos([.success(.dateNotActive)])
+        var rereads = 0
+        let g = gate(store, reread: { rereads += 1 })
+        g.bind(date(checkedIn: false))
+        g.open(.dateScreen)
+        g.yes()
+        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
+        g.undo()
+        await eventually("the late Undo re-read the date") { rereads == 1 }
+        let undos = await store.undoCalls
+        XCTAssertEqual(undos, 1)
+        XCTAssertEqual(rereads, 1)
+    }
+
+    func testACloseTheServerSettledNormallyReadsNothing() async {
+        let store = FakeArrivalStore()
+        var rereads = 0
+        let g = gate(store, reread: { rereads += 1 })
+        g.bind(date(checkedIn: false))
+        g.open(.dateScreen)
+        g.yes()
+        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
+        g.close()
+        await eventually("the commit landed") { await store.commitCalls == 1 }
+        await letCancelledWorkUnwind()
+        XCTAssertEqual(rereads, 0)
+    }
 }

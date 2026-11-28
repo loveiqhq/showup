@@ -81,7 +81,7 @@ internal fun EndedOutcomeDto.toOutcome(api: ShowUpApi) = EndedOutcome(
 )
 
 /** The refusal code of a 404 or 409, from the body's `code` (the `error` field carries the same). */
-private fun refusalCode(response: Response<*>): String {
+internal fun refusalCode(response: Response<*>): String {
     if (response.code() == 404) return REFUSED_NOT_FOUND
     val body = response.errorBody()?.string()
     val code = runCatching {

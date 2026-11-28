@@ -234,16 +234,20 @@ final class ArrivalGateModel {
         ui.phase = .confirm(entry: entry, error: error, busy: false, note: note)
     }
 
-    /// `call` until it answers, waiting `retryDelayMs` between tries. Holds no model, so it outlives it. Each try
+    /// `call` until it answers, waiting `retryDelayMs` between tries. Holds no model strongly, so it outlives it. Each try
     /// runs under its own background task (begin before, end after, never across the wait).
     private func retried(named name: String,
-                         _ call: @escaping @Sendable () async -> Result<Void, CallFailure>) -> Task<Void, Never> {
+                         _ call: @escaping @Sendable () async -> Result<ArrivalSettled, CallFailure>) -> Task<Void, Never> {
         let sleep = self.sleep
         let background = self.background
-        return Task {
+        // `self` only weakly, and only to read the date again once the server says it is over (SHOWUP-200 M-1).
+        return Task { [weak self] in
             var attempt = 0
             while !Task.isCancelled {
-                if case .success = await background.run(named: name, call) { return }
+                if case .success(let settled) = await background.run(named: name, call) {
+                    if settled == .dateNotActive { self?.reread() }
+                    return
+                }
                 await sleep(retryDelayMs(attempt))
                 attempt += 1
             }

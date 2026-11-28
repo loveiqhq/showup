@@ -611,16 +611,16 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         return .stored
     }
 
-    func undo(dateId: String) async -> Result<Void, CallFailure> {
+    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         await pause(latencyMs / 3)
         if myCheckIn == .stored { myCheckIn = .none }
-        return .success(())
+        return .success(.done)
     }
 
-    func commit(dateId: String) async -> Result<Void, CallFailure> {
+    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         await pause(latencyMs / 3)
         if myCheckIn == .stored { myCheckIn = .committed }
-        return .success(())
+        return .success(.done)
     }
 
     /// Standing at the meeting place: the demo has no phone location to read.

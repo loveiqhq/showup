@@ -21,6 +21,7 @@ import com.showup.api.CallFailure
 import com.showup.api.Outcome
 import com.showup.arrival.ArrivalEntry
 import com.showup.arrival.ArrivalStore
+import com.showup.arrival.Settled
 import com.showup.arrival.CheckInResult
 import com.showup.arrival.LocationFix
 import com.showup.arrival.LocationFixReader
@@ -637,14 +638,16 @@ class DevDateDemo(
         }
     }
 
-    override suspend fun undo(dateId: String): Outcome<Unit> {
+    override suspend fun undo(dateId: String): Outcome<Settled> {
         delay(latencyMs / 3)
-        return Outcome.Ok(locked { if (myCheckIn == MyCheckIn.Stored) myCheckIn = MyCheckIn.None })
+        locked { if (myCheckIn == MyCheckIn.Stored) myCheckIn = MyCheckIn.None }
+        return Outcome.Ok(Settled.Done)
     }
 
-    override suspend fun commit(dateId: String): Outcome<Unit> {
+    override suspend fun commit(dateId: String): Outcome<Settled> {
         delay(latencyMs / 3)
-        return Outcome.Ok(locked { if (myCheckIn == MyCheckIn.Stored) myCheckIn = MyCheckIn.Committed })
+        locked { if (myCheckIn == MyCheckIn.Stored) myCheckIn = MyCheckIn.Committed }
+        return Outcome.Ok(Settled.Done)
     }
 
     /** Standing at the meeting place: the demo has no phone location to read. */

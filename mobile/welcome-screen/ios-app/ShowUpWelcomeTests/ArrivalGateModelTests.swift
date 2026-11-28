@@ -56,28 +56,28 @@ actor FakeArrivalStore: ArrivalStoring {
 
     private(set) var stored: [Stored] = []
     private var checkIns: [CheckInResult] = []
-    private var undos: [Result<Void, CallFailure>] = []
-    private var commits: [Result<Void, CallFailure>] = []
+    private var undos: [Result<ArrivalSettled, CallFailure>] = []
+    private var commits: [Result<ArrivalSettled, CallFailure>] = []
     private(set) var undoCalls = 0
     private(set) var commitCalls = 0
 
     func queueCheckIns(_ values: [CheckInResult]) { checkIns += values }
-    func queueUndos(_ values: [Result<Void, CallFailure>]) { undos += values }
-    func queueCommits(_ values: [Result<Void, CallFailure>]) { commits += values }
+    func queueUndos(_ values: [Result<ArrivalSettled, CallFailure>]) { undos += values }
+    func queueCommits(_ values: [Result<ArrivalSettled, CallFailure>]) { commits += values }
 
     func checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String) async -> CheckInResult {
         stored.append(Stored(dateId: dateId, fix: fix, entry: entry, clientId: clientId))
         return checkIns.isEmpty ? .stored : checkIns.removeFirst()
     }
 
-    func undo(dateId: String) async -> Result<Void, CallFailure> {
+    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         undoCalls += 1
-        return undos.isEmpty ? .success(()) : undos.removeFirst()
+        return undos.isEmpty ? .success(.done) : undos.removeFirst()
     }
 
-    func commit(dateId: String) async -> Result<Void, CallFailure> {
+    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         commitCalls += 1
-        return commits.isEmpty ? .success(()) : commits.removeFirst()
+        return commits.isEmpty ? .success(.done) : commits.removeFirst()
     }
 }
 

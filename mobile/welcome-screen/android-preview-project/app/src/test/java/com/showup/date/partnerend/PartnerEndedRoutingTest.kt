@@ -52,12 +52,14 @@ import com.showup.date.end.LandedOnce
 import com.showup.date.EndDateResult
 import com.showup.date.end.EndOption
 import com.showup.date.CancelResult
+import com.showup.api.Outcome
 import com.showup.arrival.ArrivalEntry
 import com.showup.arrival.ArrivalGateViewModel
 import com.showup.arrival.CheckInResult
 import com.showup.arrival.FakeArrivalStore
 import com.showup.arrival.GatePhase
 import com.showup.arrival.LocationFix
+import com.showup.arrival.Settled
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.showup.profile.ProfileScreen
@@ -525,5 +527,49 @@ class PartnerEndedRoutingTest {
         runCurrent()
         assertEquals(GatePhase.Idle, gate.ui.value.phase)
         assertEquals(1, rereads)
+    }
+
+    private fun doneSheet(gate: ArrivalGateViewModel) {
+        gate.bind(date(checkedIn = false))
+        gate.open(ArrivalEntry.DateScreen)
+        gate.yes()
+    }
+
+    @Test
+    fun `a Close answered 409 date_not_active reads the date again, once`() = runTest(dispatcher) {
+        val store = FakeArrivalStore().also { it.commits += Outcome.Ok(Settled.DateNotActive) }
+        var rereads = 0
+        val gate = gate(store) { rereads++ }
+        doneSheet(gate)
+        runCurrent()
+        gate.close()
+        runCurrent()
+        assertEquals(1, store.commitCalls)
+        assertEquals(1, rereads)
+    }
+
+    @Test
+    fun `an Undo answered 409 date_not_active reads the date again, once`() = runTest(dispatcher) {
+        val store = FakeArrivalStore().also { it.undos += Outcome.Ok(Settled.DateNotActive) }
+        var rereads = 0
+        val gate = gate(store) { rereads++ }
+        doneSheet(gate)
+        runCurrent()
+        gate.undo()
+        runCurrent()
+        assertEquals(1, store.undoCalls)
+        assertEquals(1, rereads)
+    }
+
+    @Test
+    fun `a Close or Undo the server settled normally reads nothing`() = runTest(dispatcher) {
+        val store = FakeArrivalStore()
+        var rereads = 0
+        val gate = gate(store) { rereads++ }
+        doneSheet(gate)
+        runCurrent()
+        gate.close()
+        runCurrent()
+        assertEquals(0, rereads)
     }
 }

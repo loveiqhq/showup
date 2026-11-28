@@ -63,7 +63,7 @@ extension EndedOutcome {
 
 /// The refusal code of a 404 or 409: the body's `code`, or its `error`, which carries the same. The body text is
 /// read at the call site, so no OpenAPIRuntime type is named here.
-private func refusalCode(_ statusCode: Int, text: String) -> String {
+func refusalCode(_ statusCode: Int, text: String) -> String {
     if statusCode == 404 { return refusedNotFound }
     guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
           let code = (object["code"] as? String) ?? (object["error"] as? String), !code.isEmpty

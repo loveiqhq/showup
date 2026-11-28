@@ -11,6 +11,7 @@ import com.showup.api.CallFailure
 import com.showup.api.Outcome
 import com.showup.api.ShowUpApi
 import com.showup.api.generated.model.CreateArrivalCheckInDto
+import com.showup.date.refusalCode
 import kotlinx.coroutines.CancellationException
 import retrofit2.Response
 import java.io.IOException
@@ -28,6 +29,13 @@ sealed interface CheckInResult {
     data class Failed(val why: CallFailure) : CheckInResult
 }
 
+/**
+ * What a settled undo or commit says about the date. 409 `date_not_active` is the only refusal that matters to the
+ * screen: the date is over (Date 08's partner end, Date 09's +2 h switch), so the gate re-reads it (SHOWUP-200 M-1).
+ * Every other 4xx is [Done]: retrying it forever helps nobody.
+ */
+enum class Settled { Done, DateNotActive }
+
 /** The arrival calls, behind an interface so the gate is tested with no network. */
 interface ArrivalStore {
     /** Stores the fix; the same [clientId] on a resend is stored once. A new one replaces an uncommitted check-in. */
@@ -35,12 +43,12 @@ interface ArrivalStore {
 
     /**
      * Deletes an uncommitted check-in. Every 4xx (409: already committed, among them) is [Outcome.Ok]: there is
-     * nothing left to retry. Only no answer or a 5xx is [Outcome.Failed].
+     * nothing left to retry; 409 `date_not_active` is [Settled.DateNotActive]. Only no answer or a 5xx is [Outcome.Failed].
      */
-    suspend fun undo(dateId: String): Outcome<Unit>
+    suspend fun undo(dateId: String): Outcome<Settled>
 
     /** Tells the match. Every 4xx (404: nothing to commit) is [Outcome.Ok] for the same reason. */
-    suspend fun commit(dateId: String): Outcome<Unit>
+    suspend fun commit(dateId: String): Outcome<Settled>
 }
 
 class ApiArrivalStore(private val api: ShowUpApi) : ArrivalStore {
@@ -69,18 +77,22 @@ class ApiArrivalStore(private val api: ShowUpApi) : ArrivalStore {
         CheckInResult.Failed(CallFailure.Server)
     }
 
-    override suspend fun undo(dateId: String): Outcome<Unit> = settled { api.dates.undoArrivalCheckIn(dateId) }
+    override suspend fun undo(dateId: String): Outcome<Settled> = settled { api.dates.undoArrivalCheckIn(dateId) }
 
-    override suspend fun commit(dateId: String): Outcome<Unit> = settled { api.dates.commitArrivalCheckIn(dateId) }
+    override suspend fun commit(dateId: String): Outcome<Settled> = settled { api.dates.commitArrivalCheckIn(dateId) }
 
     /**
      * Success or ANY 4xx is done: a refused request answers the same again (409 already committed, 404 nothing
      * to commit, 400/401/403/429 no retry will fix), so retrying it forever helps nobody. No answer is Network,
-     * a 5xx Server: those are retried.
+     * a 5xx Server: those are retried. A 409 whose code is `date_not_active` says so ([Settled.DateNotActive]).
      */
-    private inline fun settled(call: () -> Response<*>): Outcome<Unit> = try {
+    private inline fun settled(call: () -> Response<*>): Outcome<Settled> = try {
         val response = call()
-        if (response.isSuccessful || response.code() in 400..499) Outcome.Ok(Unit) else Outcome.Failed(CallFailure.Server)
+        when {
+            response.code() == 409 && refusalCode(response) == DATE_NOT_ACTIVE -> Outcome.Ok(Settled.DateNotActive)
+            response.isSuccessful || response.code() in 400..499 -> Outcome.Ok(Settled.Done)
+            else -> Outcome.Failed(CallFailure.Server)
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (e: IOException) {
@@ -89,3 +101,5 @@ class ApiArrivalStore(private val api: ShowUpApi) : ArrivalStore {
         Outcome.Failed(CallFailure.Server)
     }
 }
+
+private const val DATE_NOT_ACTIVE = "date_not_active"

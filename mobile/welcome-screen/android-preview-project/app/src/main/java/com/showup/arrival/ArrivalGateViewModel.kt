@@ -186,7 +186,7 @@ class ArrivalGateViewModel(
     private fun commitNow(date: ActiveDate) {
         _ui.update { it.copy(phase = GatePhase.Idle, committed = true, undone = false) }
         commitJob?.cancel()
-        commitJob = workScope.launch { retried { store.commit(date.id) } }
+        commitJob = workScope.launch { if (retried { store.commit(date.id) } == Settled.DateNotActive) reread() }
     }
 
     /** `Undo check-in` on D: the record is deleted, never committed. */
@@ -196,7 +196,7 @@ class ArrivalGateViewModel(
         commitJob?.cancel()
         _ui.update { it.copy(phase = GatePhase.Idle, committed = false, undone = true) }
         undoJob?.cancel()
-        undoJob = workScope.launch { retried { store.undo(date.id) } }
+        undoJob = workScope.launch { if (retried { store.undo(date.id) } == Settled.DateNotActive) reread() }
     }
 
     /**
@@ -239,10 +239,14 @@ class ArrivalGateViewModel(
             it.copy(phase = now.copy(error = error, busy = false, attempt = now.attempt + 1))
         }
 
-    /** [call] until it answers, waiting [retryDelayMs] between tries. */
-    private suspend fun retried(call: suspend () -> Outcome<Unit>) {
+    /** [call] until it answers, waiting [retryDelayMs] between tries; what the answer said about the date. */
+    private suspend fun retried(call: suspend () -> Outcome<Settled>): Settled {
         var attempt = 0
-        while (call() !is Outcome.Ok) delay(retryDelayMs(attempt++))
+        while (true) {
+            val outcome = call()
+            if (outcome is Outcome.Ok) return outcome.value
+            delay(retryDelayMs(attempt++))
+        }
     }
 
     private fun cancelAll() {
