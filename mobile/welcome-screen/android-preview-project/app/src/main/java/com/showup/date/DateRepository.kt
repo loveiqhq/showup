@@ -82,8 +82,8 @@ interface DateStore {
     suspend fun partnerEnds(reason: EndReason): Result<Boolean> = Result.failure(UnsupportedOperationException("partnerEnds"))
 
     /**
-     * Debug only (Date 09, SHOWUP-200): the +2 h switch closes the viewer's date. Only the demo carries it: the real
-     * server's switch is its own sweep, and a dev route would be a second way to write the same row.
+     * Debug only (Date 09, SHOWUP-200): the +2 h switch closes the viewer's test date now, through the server's own
+     * close (`POST /dev/date/time-out`). The default refuses, for the fakes that carry no dev calls.
      */
     suspend fun timesOut(): Result<Boolean> = Result.failure(UnsupportedOperationException("timesOut"))
 }
@@ -152,6 +152,10 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         // By wire value, not constant name, as every dev call here.
         val wire = WireEndReason.entries.first { it.value == reason.wire }
         api.dev.endDevDateAsPartner(DevDatePartnerEndsDto(reason = wire)).isSuccessful
+    }
+
+    override suspend fun timesOut(): Result<Boolean> = callCatching {
+        api.dev.timeOutDevDate().isSuccessful
     }
 
     private fun ActiveDateDto.toActiveDate() = ActiveDate(

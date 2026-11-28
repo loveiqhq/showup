@@ -86,6 +86,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     ChangeSuggestionsService,
     DateEndService,
     DateCancelService,
+    DateTimeoutService,
   ],
 })
 export class DatesModule {}

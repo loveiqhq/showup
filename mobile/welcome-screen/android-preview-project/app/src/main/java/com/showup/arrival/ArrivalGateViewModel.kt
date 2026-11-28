@@ -92,7 +92,7 @@ class ArrivalGateViewModel(
     /** Where commit and undo run, so their retries outlive this model; null is [viewModelScope] (tests, previews). */
     work: CoroutineScope? = null,
     /** The host's date re-read: a `Yes` the server refused (409) leaves the screen to say why (the date ended, SHOWUP-200). */
-    private val reread: () -> Unit = {},
+    private val reread: () -> Unit,
 ) : ViewModel() {
 
     private val workScope: CoroutineScope = work ?: viewModelScope

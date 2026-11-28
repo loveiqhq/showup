@@ -68,7 +68,17 @@ export class DateTimeoutService {
     return closed;
   }
 
-  private async closeOne(dateId: string, now: Date): Promise<boolean> {
+  /**
+   * Closes one date through the real path: lock, confirmed re-check, conditional update, match cancel,
+   * status-change row and the after-commit `date_ended`. The sweep calls it for each due date.
+   * `force` skips only the due-time check (the dev button's, which closes a test date at once and
+   * whatever `DATE_TIMEOUT_ENABLED` says); everything else still holds. True when it closed one.
+   */
+  async closeOne(
+    dateId: string,
+    now: Date,
+    opts: { force?: boolean } = {},
+  ): Promise<boolean> {
     const done = await this.db.transaction(async (em) => {
       const locked = await em.findOne(DateEntity, {
         where: { id: dateId },
@@ -77,7 +87,7 @@ export class DateTimeoutService {
       if (
         !locked ||
         locked.status !== DateStatus.Confirmed ||
-        !timeoutDue(locked.scheduledAt, now)
+        (!opts.force && !timeoutDue(locked.scheduledAt, now))
       ) {
         return null;
       }

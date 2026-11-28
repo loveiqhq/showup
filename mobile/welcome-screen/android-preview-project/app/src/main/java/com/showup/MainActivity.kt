@@ -1469,7 +1469,8 @@ class MainActivity : ComponentActivity() {
              * here (and their saved state with them) because they live in models, not in the screens the pop removes: left
              * open they would be drawn again on the next Date screen, or restored after a process death. So are the arrival
              * gate's done sheet and the chat's draft, and for the same reason: popping the stack hides the sheet but leaves
-             * the model on it, and a Close from there would tell a match who no longer has a date. Nothing is sent. Date 05's
+             * the model on it, and a Close from there would tell a match who no longer has a date. This sends nothing itself;
+             * a commit retry from an earlier Close may still be running, and the server refuses it now. Date 05's
              * pickers and the chat are destinations, which the pop removes with their saved state.
              */
             fun showPartnerEnded(outcome: EndedOutcome, from: ProfileScreen?) {

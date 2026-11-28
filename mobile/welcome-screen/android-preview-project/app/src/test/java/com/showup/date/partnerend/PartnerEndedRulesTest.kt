@@ -14,6 +14,7 @@ import com.showup.profile.ProfileScreen
 import com.showup.welcome.BrandIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -70,6 +71,16 @@ class PartnerEndedRulesTest {
             val p = partnerEndedPayload(s)
             assertEquals(p.rowIcons.size, p.rows.size)
         }
+    }
+
+    @Test
+    fun `meetClockOf gives null for none or garbage and the formatted clock for an ISO instant`() {
+        val zone = java.time.ZoneId.of("Europe/Berlin")
+        assertNull(meetClockOf(null, zone, true))
+        assertNull(meetClockOf("not a time", zone, true))
+        assertNull(meetClockOf("", zone, false))
+        assertEquals("19:00", meetClockOf("2026-11-28T18:00:00Z", zone, true))
+        assertEquals("7:00 PM", meetClockOf("2026-11-28T18:00:00Z", zone, false))
     }
 
     @Test

@@ -462,6 +462,62 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     });
   });
 
+  describe('the dev time-out button', () => {
+    beforeEach(async () => {
+      // The dev date is with the test match, so the beforeEach's date with Leonie goes first.
+      await wipe();
+      await request(server)
+        .post('/dev/date')
+        .set('Authorization', as('you'))
+        .send({ minutesFromNow: 60 })
+        .expect(204);
+    });
+
+    it('closes the test date at once, switch unset and not due, through the real close', async () => {
+      await request(server)
+        .post('/dev/date/time-out')
+        .set('Authorization', as('you'))
+        .expect(204);
+      const { ended } = (await me('you')).body;
+      expect(ended).toMatchObject({
+        reason: 'timed_out',
+        endedByYou: false,
+        partnerScreen: 'date_timed_out',
+      });
+      expect(named('date_ended')).toHaveLength(1);
+      expect(named('date_ended')[0].properties).toMatchObject({
+        end_reason: 'timed_out',
+        entry: 'auto_switch',
+      });
+      // A second press has no active date to close.
+      await request(server)
+        .post('/dev/date/time-out')
+        .set('Authorization', as('you'))
+        .expect(404);
+    });
+
+    it('is refused in production, as the other dev routes are, and closes nothing', async () => {
+      const real = config.get.bind(config);
+      const spy = jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: string, ...rest: unknown[]) =>
+          key === 'app.env'
+            ? 'production'
+            : (real as (k: string, ...r: unknown[]) => unknown)(key, ...rest),
+        );
+      try {
+        await request(server)
+          .post('/dev/date/time-out')
+          .set('Authorization', as('you'))
+          .expect(404);
+      } finally {
+        spy.mockRestore();
+      }
+      expect(named('date_ended')).toHaveLength(0);
+      expect((await me('you')).body.date).toBeTruthy();
+    });
+  });
+
   it('a check-in made before the switch but committed after gets 409, keeps its row, and tells no one', async () => {
     await arrive('you').expect(201);
     await expect(sweep(due())).resolves.toBe(1);

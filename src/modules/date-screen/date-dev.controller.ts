@@ -176,6 +176,16 @@ export class DateDevController {
     await this.dev.partnerEnds(user.id, dto.reason);
   }
 
+  /** The +2 h switch closes the caller's test date now (Date 09), regardless of the switch and the due time. */
+  @Post('time-out')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'timeOutDevDate' })
+  @ApiNoContentResponse()
+  async timeOut(@CurrentUser() user: User): Promise<void> {
+    this.refuseInProduction();
+    await this.dev.timeOut(user.id);
+  }
+
   /**
    * The test match taps "I'm here" and commits it (Date 03), through the real service, so the event
    * and the push to the caller fire exactly as in production.

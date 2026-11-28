@@ -87,6 +87,7 @@ class ArrivalGateViewModelTest {
         analytics = analytics,
         clock = { now },
         newId = { "id-${++ids}" },
+        reread = {},
     )
 
     private fun TestScope.ready(checkedIn: Boolean = false): ArrivalGateViewModel {
@@ -527,6 +528,7 @@ class ArrivalGateViewModelTest {
                 clock = { now },
                 newId = { "id-${++ids}" },
                 work = work,
+                reread = {},
             ) as T
         }
         val vm = ViewModelProvider(owner, factory)[ArrivalGateViewModel::class.java]

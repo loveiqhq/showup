@@ -193,6 +193,50 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
     expect(logged).not.toContain('db down');
   });
 
+  it('closeDue still closes nothing that is not due, even when a candidate slips through the query', async () => {
+    const t = build({
+      flag: 'true',
+      rows: { d1: row({ scheduledAt: new Date(NOW.getTime() - 60_000) }) },
+    });
+    await expect(t.service.closeDue(NOW)).resolves.toBe(0);
+    expect(t.em.update).not.toHaveBeenCalled();
+  });
+
+  it('closeOne forced skips only the due check: an undue date closes through the same lock, update, match and event', async () => {
+    const t = build({
+      flag: undefined,
+      rows: { d1: row({ scheduledAt: new Date(NOW.getTime() + 3_600_000) }) },
+      committed: [A],
+    });
+    await expect(t.service.closeOne('d1', NOW, { force: true })).resolves.toBe(
+      true,
+    );
+    expect(t.locks).toEqual([{ mode: 'pessimistic_write' }]);
+    expect(t.em.update).toHaveBeenCalledTimes(2);
+    expect(t.em.save).toHaveBeenCalledTimes(1);
+    expect(t.analytics.trackServerEvent).toHaveBeenCalledTimes(1);
+    expect(t.query).not.toHaveBeenCalled();
+  });
+
+  it('closeOne forced still skips a date that is no longer confirmed or lost the conditional update', async () => {
+    const over = build({ rows: { d1: row({ status: DateStatus.Ended }) } });
+    await expect(
+      over.service.closeOne('d1', NOW, { force: true }),
+    ).resolves.toBe(false);
+    const lost = build({ affected: 0 });
+    await expect(
+      lost.service.closeOne('d1', NOW, { force: true }),
+    ).resolves.toBe(false);
+    expect(lost.analytics.trackServerEvent).not.toHaveBeenCalled();
+  });
+
+  it('closeOne unforced leaves an undue date alone', async () => {
+    const t = build({
+      rows: { d1: row({ scheduledAt: new Date(NOW.getTime() + 3_600_000) }) },
+    });
+    await expect(t.service.closeOne('d1', NOW)).resolves.toBe(false);
+  });
+
   it('sends no push of any kind: the service takes no dispatcher', () => {
     expect(DateTimeoutService.length).toBe(3);
   });
