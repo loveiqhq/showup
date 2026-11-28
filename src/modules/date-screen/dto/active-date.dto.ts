@@ -229,7 +229,7 @@ export class EndedOutcomeDto {
     enum: PARTNER_SCREENS,
     enumName: 'PartnerScreen',
     description:
-      "Set only for the match of a Date 06 end: Date 08's screen, picked from `end_reason` alone",
+      "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from `end_reason` alone",
   })
   partnerScreen?: PartnerScreenName;
 

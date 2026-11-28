@@ -1583,7 +1583,7 @@
                 "$ref": "#/components/schemas/PartnerScreen"
               }
             ],
-            "description": "Set only for the match of a Date 06 end: Date 08's screen, picked from `end_reason` alone"
+            "description": "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from `end_reason` alone"
           },
           "photoUrl": {
             "description": "The other person's first photo that may be shown, for G or H drawn without the date held -- at the next launch",
@@ -2319,7 +2319,7 @@
         "type": "object"
       },
       "PartnerScreen": {
-        "description": "Set only for the match of a Date 06 end: Date 08's screen, picked from `end_reason` alone",
+        "description": "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from `end_reason` alone",
         "enum": [
           "date_closed_positive",
           "you_no_showed",

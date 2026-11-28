@@ -91,7 +91,7 @@ sealed interface AppRoute {
         val name: String,
         val screen: String,
         val photoUrl: String?,
-        /** Date 09's `{time}` as an ISO instant (SHOWUP-200); null for Date 08's payloads and from an older server. */
+        /** Date 09's `{time}` as an ISO instant (SHOWUP-200); the server sends it on every outcome, but only Date 09 draws it; null from an older server. */
         val meetAt: String? = null,
     ) : AppRoute
 

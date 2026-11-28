@@ -346,7 +346,7 @@ sealed interface DevDateAction {
     /** Leonie ends the date with [reason] (SHOWUP-197, whose match sees Date 08, SHOWUP-199): the date is over for this phone. */
     data class PartnerEnds(val reason: com.showup.date.EndReason) : DevDateAction
 
-    /** The +2 h switch closes the date (SHOWUP-200, Date 09): both people land on it. Local server only. */
+    /** The +2 h switch closes the date (SHOWUP-200, Date 09): both people land on it. Any non-production server (the route is refused in production). */
     data object TimesOut : DevDateAction
 
     /** Ends the test date: the screen leaves for the normal resume. */

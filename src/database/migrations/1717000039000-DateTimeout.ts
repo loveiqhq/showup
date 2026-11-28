@@ -21,11 +21,13 @@ export class DateTimeout1717000039000 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    // A timed-out date goes back to confirmed with no reason or entry; the types are rebuilt without
-    // the new values (Postgres cannot drop one from an enum).
+    // A timed-out date becomes `ended` with no reason or entry, the nearest state that still releases
+    // both people (as Date 06's down does): never `confirmed`, which would lock them out of Search again
+    // for a meet time long past. `endedOutcomeOf` reads an ended row with no reason as no outcome. The
+    // types are rebuilt without the new values (Postgres cannot drop one from an enum).
     await queryRunner.query(`
       UPDATE "dates"
-         SET "status" = 'confirmed', "end_reason" = NULL, "end_entry" = NULL
+         SET "status" = 'ended', "end_reason" = NULL, "end_entry" = NULL
        WHERE "status" = 'timed_out';
       UPDATE "dates" SET "end_reason" = NULL WHERE "end_reason" = 'timed_out';
       UPDATE "dates" SET "end_entry" = NULL WHERE "end_entry" = 'auto_switch';

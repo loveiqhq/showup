@@ -144,6 +144,24 @@ switch, and a last message.
 
 Apostrophes as the ticket writes them (straight `'`). `{name}` is the match's first name.
 
+## Switching it on (SHOWUP-200 final review, M-3)
+
+`DATE_TIMEOUT_ENABLED=true` is not a one-date switch. What the first sweep does:
+
+- It closes every confirmed date on that database whose meet time is more than 2 h past: the whole backlog at once, oldest first,
+  100 a minute. On staging that includes other testers' forgotten dates. If that is wrong, put a first-run age cut-off in first.
+- Each pair gets Date 09, and both people are released server-side at once: `dateLocksUser` is false for any date that is not
+  confirmed, and the match is cancelled. The rule "blocked until the review is sent" then rests only on the client's no-exit
+  screen and its Proceed slot.
+- The legacy review endpoint (`confirmHappened`, SHOWUP-54) refuses a timed-out date.
+- The dev route `POST /dev/date/time-out` only closes the fake test match, so it cannot stand in for a two-phone recording.
+
+What must exist first (flow 10) before this is on in production:
+
+1. `startReview` opens `rating` for `DateTimedOut` (today's slot comment names only `claimedNoShow`).
+2. The server lock holds an ended or timed-out date until that person's review.
+3. The review endpoint accepts `timed_out`.
+
 ## 5. Review focus
 
 1. A Date 06 end that loses the race to the switch shows `date-timed-out`, never `EndErrorBox`.
