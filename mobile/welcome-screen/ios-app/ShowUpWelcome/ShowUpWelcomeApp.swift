@@ -850,7 +850,8 @@ private struct TutorialFlow: View {
         dateProfileModel = DateProfileModel(store: DateRepository(api: APIAccess.client),
                                             analytics: AppAnalytics.shared, players: sharedMediaPlayer)
         arrivalGate = ArrivalGateModel(store: ArrivalRepository(api: APIAccess.client),
-                                       reader: CLLocationFixReader(), analytics: AppAnalytics.shared)
+                                       reader: CLLocationFixReader(), analytics: AppAnalytics.shared,
+                                       reread: { dateModel.foreground() })
         // The old model lets go of scene storage first, as the others do, then the new one starts clean.
         dateEnd.attach(stored: "") { _ in }
         dateEnd = DateEndModel(store: dateEndStore, analytics: AppAnalytics.shared)
@@ -2225,7 +2226,7 @@ private struct TutorialFlow: View {
         changeModel = nil
         dateModel = DateModel(store: demo, analytics: AppAnalytics.shared, changes: demo)
         dateProfileModel = DateProfileModel(store: demo, analytics: AppAnalytics.shared, players: sharedMediaPlayer)
-        arrivalGate = ArrivalGateModel(store: demo, reader: demo, analytics: AppAnalytics.shared)
+        arrivalGate = ArrivalGateModel(store: demo, reader: demo, analytics: AppAnalytics.shared, reread: { dateModel.foreground() })
         dateEnd.attach(stored: "") { _ in }
         dateEnd = DateEndModel(store: demo, analytics: AppAnalytics.shared)
         dateEndStored = ""

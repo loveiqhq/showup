@@ -51,4 +51,9 @@ final class MeetClockTests: XCTestCase {
         XCTAssertTrue(deviceUses24h(locale: Locale(identifier: "de_DE")))
         XCTAssertFalse(deviceUses24h(locale: Locale(identifier: "en_US")))
     }
+
+    /// zh_Hant writes its 12 h clock with a `B` day period ("Bh時"), which has no `a` in it: the hour field `h` says 12 h.
+    func testDeviceUses24hReadsTheHourFieldSoADayPeriodWrittenWithBIsStill12h() {
+        XCTAssertFalse(deviceUses24h(locale: Locale(identifier: "zh_Hant")))
+    }
 }

@@ -15,9 +15,10 @@ func meetClock(_ meetAt: Date, timeZone: TimeZone, is24h: Bool) -> String {
     return formatter.string(from: meetAt)
 }
 
-/// Whether the device shows a 24 h clock: the `j` template of the locale resolves to a pattern with an `a` (the AM / PM
-/// marker) for a 12 h clock and without one for a 24 h clock. Text in single quotes is a literal ("HH 'Uhr'") and is
-/// not read.
+/// Whether the device shows a 24 h clock: the `j` template of the locale resolves to a pattern whose hour field is
+/// `h` or `K` (a 12 h clock) or `H` or `k` (a 24 h one). The hour field decides, not the AM / PM marker: a locale
+/// may write the day period as `a` or as `B` / `b` ("Bh時" in zh_Hant). Text in single quotes is a literal
+/// ("HH 'Uhr'", whose `h` is not the hour) and is not read.
 func deviceUses24h(locale: Locale = .current) -> Bool {
     let pattern = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? ""
     var unquoted = ""
@@ -25,7 +26,7 @@ func deviceUses24h(locale: Locale = .current) -> Bool {
     for character in pattern {
         if character == "'" { inQuote.toggle() } else if !inQuote { unquoted.append(character) }
     }
-    return !unquoted.contains("a")
+    return !(unquoted.contains("h") || unquoted.contains("K"))
 }
 
 /// An ISO 8601 instant, with or without fractional seconds; nil when it does not parse.

@@ -24,6 +24,22 @@ final class DateEndRepositoryTests: XCTestCase {
         }
     }
 
+    /// Remembers the operation ids it was sent, and answers 204.
+    private actor Operations {
+        private(set) var ids: [String] = []
+        func add(_ id: String) { ids.append(id) }
+    }
+
+    private struct OperationTransport: ClientTransport {
+        let operations: Operations
+
+        func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL,
+                  operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            await operations.add(operationID)
+            return (HTTPResponse(status: .init(code: 204)), nil)
+        }
+    }
+
     /// No response at all: the phone is offline.
     private struct DeadTransport: ClientTransport {
         func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL,
@@ -126,6 +142,28 @@ final class DateEndRepositoryTests: XCTestCase {
             XCTAssertEqual(ended.reason, reason, wire)
             XCTAssertEqual(ended.partnerScreen, PartnerScreen.fromWire(screens[wire]), wire)
         }
+    }
+
+    func testATimedOutDateOnTheWireReadsAsDate09ForBothPeopleWithItsMeetTime() async {
+        // The shape the server sends (SHOWUP-200): `meetAt` is `toISOString()`, with fractional seconds.
+        let body = "{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,"
+            + "\"reason\":\"timed_out\",\"partnerScreen\":\"date_timed_out\",\"meetAt\":\"2026-11-03T18:00:00.000Z\"}}"
+        let read = await DateRepository(api: api(status: 200, body: body)).active(zone: "Europe/Berlin")
+        guard case .success(.ended(let ended)) = read else { return XCTFail("expected an ended outcome, got \(read)") }
+        XCTAssertEqual(ended.reason, .timedOut)
+        XCTAssertEqual(ended.partnerScreen, .dateTimedOut)
+        XCTAssertFalse(ended.endedByYou)
+        XCTAssertEqual(ended.meetAt, Date(timeIntervalSince1970: 1_793_728_800))
+    }
+
+    func testTheRealDevStoresTimesOutCallsTheTimeOutDevDateOperation() async {
+        let operations = Operations()
+        let repository = DateRepository(api: ShowUpAPI(tokens: InMemoryTokenStore(accessToken: "t"),
+                                                       transport: OperationTransport(operations: operations)))
+        let switched = await repository.timesOut()
+        XCTAssertTrue(switched)
+        let ids = await operations.ids
+        XCTAssertEqual(ids, ["timeOutDevDate"])
     }
 
     func testAReasonFromAnOlderServerOrNoneReadsAsChat() {
