@@ -51,11 +51,14 @@ func cancelledOnYou(_ outcome: EndedOutcome) -> Bool { outcome.reason == .cancel
 /// picked), or the landing after an end. Android's `EndedRoute`; the screen rides in the case, so no caller unwraps it.
 enum EndedRoute: Equatable { case dateEnded, partnerCancelled, partnerEnded(PartnerScreen), land }
 
-/// ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read):
-/// the chat's own end is G, a cancel by the other person is H, a Date 06 end by the other person is Date 08 (the server
+/// ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read).
+/// The +2 h switch is Date 09, for both people. Then: the chat's own end is G, a cancel by the other person is H, a Date 06 end by the other person is Date 08 (the server
 /// sends `EndedOutcome.partnerScreen` only to the match; an older server sends none, so that end lands), everything
 /// else -- the canceller's own cancel and Date 06's own end -- lands (flow 10 plugs in there).
 func endedRoute(_ outcome: EndedOutcome) -> EndedRoute {
+    // The +2 h switch comes FIRST (Date 09, SHOWUP-200): nobody ended it, so both people land on Date 08's screen, whatever
+    // `endedByYou` or `partnerScreen` say. The unknown-reason fallback below is Date 02's G.
+    if outcome.reason == .timedOut { return .partnerEnded(.dateTimedOut) }
     if outcome.reason == .chat { return .dateEnded }
     if cancelledOnYou(outcome) { return .partnerCancelled }
     if let screen = outcome.partnerScreen, !outcome.endedByYou { return .partnerEnded(screen) }

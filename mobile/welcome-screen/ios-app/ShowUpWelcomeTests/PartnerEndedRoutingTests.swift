@@ -333,4 +333,163 @@ final class PartnerEndedRoutingTests: XCTestCase {
         // None of the three is the person's exit: no abandon, no dismissal.
         XCTAssertEqual(analytics.names(), [])
     }
+
+    // MARK: SHOWUP-200: Date 09 is this screen's fourth payload
+
+    func testATimedOutDateIsPartnerEndedForBothPeopleWhateverPartnerScreenSaysAndNeverTheChatsG() {
+        for byYou in [true, false] {
+            for screen in [nil, PartnerScreen.dateTimedOut, .youNoShowed] as [PartnerScreen?] {
+                XCTAssertEqual(endedRoute(ended(.timedOut, byYou: byYou, screen: screen)), .partnerEnded(.dateTimedOut),
+                               "byYou=\(byYou) screen=\(String(describing: screen))")
+            }
+        }
+    }
+
+    func testEveryOtherReasonKeepsItsRoute() {
+        // Left: ended by the other person; right: ended by you. Date 06's reasons need a partnerScreen to reach Date 08.
+        let table: [(OutcomeReason, EndedRoute, EndedRoute)] = [
+            (.chat, .dateEnded, .dateEnded),
+            (.cancelled, .partnerCancelled, .land),
+            (.met, .land, .land),
+            (.partnerNoShow, .land, .land),
+            (.uncomfortable, .land, .land),
+        ]
+        for (reason, other, mine) in table {
+            XCTAssertEqual(endedRoute(ended(reason, byYou: false)), other, reason.rawValue)
+            XCTAssertEqual(endedRoute(ended(reason, byYou: true)), mine, reason.rawValue)
+        }
+    }
+
+    func testDate09ReportsDateTimedOut() {
+        XCTAssertEqual(partnerEndedScreenID(.dateTimedOut), .dateTimedOut)
+        XCTAssertEqual(ProfileScreen.dateTimedOut.screenId, "date_timed_out")
+        XCTAssertEqual(ProfileScreen.dateTimedOut.screenName, "Date - Timed out")
+    }
+
+    func testTheOnAppearGateShowsATimedOutEndOnceForEitherPerson() {
+        var once = LandedOnce()
+        XCTAssertEqual(partnerEndedToShow(ended(.timedOut, byYou: false), once: &once), .dateTimedOut)
+        XCTAssertNil(partnerEndedToShow(ended(.timedOut, byYou: false), once: &once))
+        XCTAssertEqual(partnerEndedToShow(ended(.timedOut, byYou: true, id: "d2"), once: &once), .dateTimedOut)
+    }
+
+    func testATimedOutOutcomeWithNoPartnerScreenStillGetsARouteCarryingTheMeetTime() throws {
+        let held = try XCTUnwrap(URL(string: "https://x/held.jpg"))
+        var outcome = ended(.timedOut, byYou: false)
+        outcome.meetAt = Date(timeIntervalSince1970: 1_795_024_800) // 2026-11-18T18:00:00Z
+        XCTAssertEqual(partnerEndedRoute(outcome, screen: .dateTimedOut, photoURL: held),
+                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .dateTimedOut, photoURL: held,
+                                     meetAt: "2026-11-18T18:00:00Z"))
+    }
+
+    func testTheMeetTimeFallsBackToTheHeldDatesAndIsAbsentWhenNeitherHasOne() {
+        let held = date(checkedIn: true)
+        let outcome = ended(.timedOut, byYou: false)
+        func meetAt(_ route: AppRoute) -> String? {
+            if case .partnerEnded(_, _, _, _, let at) = route { return at }
+            return "not a Date 08 route"
+        }
+        XCTAssertEqual(meetAt(partnerEndedRoute(outcome, screen: .dateTimedOut, photoURL: nil, heldDate: held)),
+                       meet.formatted(.iso8601))
+        var own = outcome
+        own.meetAt = Date(timeIntervalSince1970: 1_795_024_800 + 3600)
+        XCTAssertEqual(meetAt(partnerEndedRoute(own, screen: .dateTimedOut, photoURL: nil, heldDate: held)),
+                       Date(timeIntervalSince1970: 1_795_024_800 + 3600).formatted(.iso8601), "the outcome's own wins")
+        XCTAssertNil(meetAt(partnerEndedRoute(outcome, screen: .dateTimedOut, photoURL: nil, heldDate: nil)))
+    }
+
+    func testTheRouteKeepsItsMeetTimeAndADate08RouteHasNone() {
+        let timedOut = AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .dateTimedOut, photoURL: nil,
+                                             meetAt: "2026-11-18T18:00:00Z")
+        XCTAssertNotEqual(timedOut, AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .dateTimedOut, photoURL: nil))
+        XCTAssertEqual(Set([timedOut, timedOut]).count, 1)
+        // Date 08's own route needs no meet time.
+        XCTAssertEqual(AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .youNoShowed, photoURL: nil),
+                       AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .youNoShowed, photoURL: nil, meetAt: nil))
+        XCTAssertFalse(canGoBack(from: timedOut), "Date 09 has no exit either")
+    }
+
+    func testDate09ReportsItsViewFromTheChatAndFromAColdStart() {
+        let analytics = RecordingAnalytics()
+        ChatHostEvents(analytics: analytics).partnerEndedShown(.dateTimedOut, referrer: .dateChat)
+        ChatHostEvents(analytics: analytics).partnerEndedShown(.dateTimedOut, referrer: nil)
+        let shown = analytics.of("screen_viewed").map(\.properties)
+        XCTAssertEqual(shown.map { $0["screen_id"] as? String }, ["date_timed_out", "date_timed_out"])
+        XCTAssertEqual(shown.map { $0["referrer_screen_id"] as? String }, ["date_chat", ""])
+        XCTAssertEqual(analytics.names(), ["screen_viewed", "screen_viewed"])
+    }
+
+    func testALateDate06EndAnsweredDateNotActiveReReadsAndRoutesToDate09WithNoErrorBox() async {
+        let timedOut = ended(.timedOut, byYou: false)
+        var routed: [EndedRoute] = []
+        let store = FakeEndStore()
+        await store.queue(.refused(code: "date_not_active"))
+        let end = DateEndModel(store: store, analytics: RecordingAnalytics(), reread: { routed.append(endedRoute(timedOut)) })
+        end.bind(date(checkedIn: true), now: meet.addingTimeInterval(60))
+        end.openWrap(.endDateBar)
+        end.pick(.met)
+        end.end()
+        await eventually("the refusal re-read the date") { !routed.isEmpty }
+        XCTAssertFalse(end.ui.failed, "no EndErrorBox")
+        XCTAssertNil(end.ui.route)
+        XCTAssertEqual(routed, [.partnerEnded(.dateTimedOut)])
+    }
+
+    func testALateDate07CancelAnsweredDateNotActiveReReadsAndRoutesToDate09WithNoError() async {
+        let timedOut = ended(.timedOut, byYou: false)
+        var routed: [EndedRoute] = []
+        let store = FakeCancelStore()
+        await store.queue(.refused(code: "date_not_active"))
+        let cancel = CancelModel(store: store, analytics: RecordingAnalytics(), reread: { routed.append(endedRoute(timedOut)) })
+        cancel.bind(date(checkedIn: false), now: meet.addingTimeInterval(-3 * 3600))
+        cancel.open()
+        cancel.cancel()
+        await eventually("the refusal re-read the date") { !routed.isEmpty }
+        XCTAssertFalse(cancel.ui.failed, "no error box")
+        XCTAssertFalse(cancel.ui.open)
+        XCTAssertEqual(routed, [.partnerEnded(.dateTimedOut)])
+    }
+
+    // MARK: the switch closes every sheet, and sends nothing
+
+    private func gate(_ store: FakeArrivalStore, reread: @escaping () -> Void = {}) -> ArrivalGateModel {
+        let at = meet
+        return ArrivalGateModel(store: store, reader: FakeFixReader(), analytics: RecordingAnalytics(), clock: { at },
+                                newId: { "id-1" }, background: FakeBackgroundRunner(), reread: reread)
+    }
+
+    func testWithTheCheckInDoneSheetOpenTheSwitchClosesItAndNeitherCommitNorUndoReachesTheStore() async {
+        let store = FakeArrivalStore()
+        let g = gate(store)
+        g.bind(date(checkedIn: false))
+        g.open(.dateScreen)
+        g.yes()
+        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
+        g.discardForPartnerEnd()
+        XCTAssertEqual(g.ui.phase, .idle)
+        XCTAssertFalse(g.ui.undone)
+        XCTAssertFalse(g.ui.committed, "not committed either")
+        // Nothing can close it afterwards: Close and Undo are inert on an idle gate, and leaving the app commits nothing.
+        g.close()
+        g.undo()
+        g.leftApp()
+        await letCancelledWorkUnwind()
+        let commits = await store.commitCalls
+        let undos = await store.undoCalls
+        XCTAssertEqual(commits, 0)
+        XCTAssertEqual(undos, 0)
+    }
+
+    func testAYesRefusedWith409ClosesTheGateAndReadsTheDateAgainWithNoError() async {
+        let store = FakeArrivalStore()
+        await store.queueCheckIns([.alreadyCheckedIn])
+        var rereads = 0
+        let g = gate(store, reread: { rereads += 1 })
+        g.bind(date(checkedIn: false))
+        g.open(.dateScreen)
+        g.yes()
+        await eventually("the refusal re-read the date") { rereads == 1 }
+        XCTAssertEqual(g.ui.phase, .idle)
+        XCTAssertEqual(rereads, 1)
+    }
 }

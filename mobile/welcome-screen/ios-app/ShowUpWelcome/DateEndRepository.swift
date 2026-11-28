@@ -55,7 +55,9 @@ extension EndedOutcome {
         self.init(dateId: dto.dateId, name: dto.name, endedByYou: dto.endedByYou,
                   photoUrl: dto.photoUrl.flatMap { api.absoluteURL($0) },
                   reason: OutcomeReason.fromWire(dto.reason.value1.rawValue),
-                  partnerScreen: PartnerScreen.fromWire(dto.partnerScreen?.value1.rawValue))
+                  partnerScreen: PartnerScreen.fromWire(dto.partnerScreen?.value1.rawValue),
+                  // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
+                  meetAt: dto.meetAt.flatMap(parseMeetAt))
     }
 }
 
