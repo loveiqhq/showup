@@ -198,6 +198,13 @@ kt_a = group_of(kt_copy_src, "// A ·", "// B ·")
 sw_a = group_of(sw_copy_src, "// A ·", "// B ·")
 kt_b = group_of(kt_copy_src, "// B ·", "// C ·")
 sw_b = group_of(sw_copy_src, "// B ·", "// C ·")
+kt_c = group_of(kt_copy_src, "// C ·", "// D ·")
+sw_c = group_of(sw_copy_src, "// C ·", "// D ·")
+check("C ends at the // D · marker on both apps, so Date 09's copy is not swept into it",
+      all("We hope it was a good one" in x and "automatically" not in x and "Your date has" not in x
+          for x in (kt_c, sw_c)))
+check("C cut at // D · is shorter than C cut at end-of-file (mutation)",
+      len(kt_c) < len(group_of(kt_copy_src, "// C ·", None)) and len(sw_c) < len(group_of(sw_copy_src, "// C ·", None)))
 check("B's sections were found in every source", all(len(x) > 200 for x in (t_b, kt_b, sw_b)))
 check("A's sections were found in every source", all(len(x) > 200 for x in (t_a, kt_a, sw_a)))
 check("B on the ticket holds no gendered pronoun and no 'unsafe'", not banned_in(t_b, "B"))
