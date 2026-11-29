@@ -53,6 +53,7 @@ const val MATCH_MATE_TITLE_TAG = "match-mate:title"
 const val MATCH_MATE_PANEL_TAG = "match-mate:panel"
 const val MATCH_MATE_QUESTION_TAG = "match-mate:question"
 const val MATCH_MATE_BUTTON_TAG = "match-mate:button"
+const val MATCH_MATE_ARROW_TAG = "match-mate:arrow"
 
 private val QuestionStyle = TextStyle(
     fontFamily = Lora, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Medium,
@@ -100,7 +101,9 @@ fun MatchMateCard(question: String, onNext: () -> Unit, modifier: Modifier = Mod
                     labelSize = 15.sp,
                     horizontalPadding = 22.dp,
                     fillWidth = false,
-                    trailing = { Icon(BrandIcon.ArrowRight, 14.dp, tint = Color.White, strokeWidth = 2.4f) },
+                    cssGradient = true,
+                    // A Box around the icon only so the probe can measure it: the Canvas has no semantics of its own.
+                    trailing = { Box(Modifier.testTag(MATCH_MATE_ARROW_TAG)) { Icon(BrandIcon.ArrowRight, 14.dp, tint = Color.White, strokeWidth = 2.4f) } },
                 )
             }
         }
