@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { QueryRunner } from 'typeorm';
 
-import { IceBreakers1717000040000 } from './1717000040000-IceBreakers';
+import { IceBreakers1717000040000 } from './migrations/1717000040000-IceBreakers';
 
 interface Row {
   id: string;
@@ -13,7 +13,7 @@ interface Row {
 
 const handoff: { ice_breakers: Row[] } = JSON.parse(
   readFileSync(
-    join(__dirname, '../../../design_handoff_showup/date/ice-breakers.json'),
+    join(__dirname, '../../design_handoff_showup/date/ice-breakers.json'),
     'utf8',
   ),
 );
