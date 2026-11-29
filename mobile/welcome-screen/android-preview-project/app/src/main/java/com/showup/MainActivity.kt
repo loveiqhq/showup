@@ -1049,12 +1049,13 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(matchMate, dateState.left, dateState.ended) {
                 if (dateState.left || dateState.ended != null) matchMate?.dateGone()
             }
-            // Another date is held now: the old one's deck is stale (a new model's load sweeps it as well).
-            var lastHeldDate by remember { mutableStateOf<String?>(null) }
-            LaunchedEffect(dateState.date?.id) {
-                val held = dateState.date?.id
-                if (lastHeldDate != null && held != lastHeldDate) deckLedger.clear()
-                if (held != null) lastHeldDate = held
+            // Another date is held now (or none): the model of the one before is told it is over. Each model clears
+            // the shared slot only while it still holds ITS date's deck, so this is safe in any order against the
+            // new model's load -- nothing here depends on which effect runs first.
+            val previousMatchMate = remember { arrayOfNulls<MatchMateViewModel>(1) }
+            LaunchedEffect(matchMate) {
+                previousMatchMate[0]?.takeIf { it !== matchMate }?.dateGone()
+                previousMatchMate[0] = matchMate
             }
 
             // ── end the date and report a problem (SHOWUP-197) ───────────────────
@@ -2799,7 +2800,8 @@ class MainActivity : ComponentActivity() {
                         // THE QUESTIONS: asked for whenever the Date screen comes up, so a failed list retries on the next visit.
                         LaunchedEffect(onTop, matchMate) {
                             val id = dateState.date?.id
-                            if (onTop && id != null && !dateState.left) matchMate?.load(id)
+                            // An ended date stays held until its outcome is seen: no deck for it (the model refuses it too).
+                            if (onTop && id != null && !dateState.left && dateState.ended == null) matchMate?.load(id)
                         }
                         // THE DATE WENT AWAY (ended or cancelled elsewhere): the normal resume, the
                         // Check-In read again first. Date 08's outcome screens replace this later.
@@ -3662,6 +3664,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restartSignedOut() {
+        // The kept ice-breaker deck is per person: it does not outlive the session (SHOWUP-201, R3).
+        SharedPrefsDeckLedger(applicationContext).clear()
         val fresh = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             .putExtra(EXTRA_SESSION_ENDED, true)

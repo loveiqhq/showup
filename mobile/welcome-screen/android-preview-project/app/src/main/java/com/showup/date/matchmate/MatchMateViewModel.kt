@@ -39,11 +39,18 @@ class MatchMateViewModel(
     private var list: List<IceBreaker> = emptyList()
     private var deck: Deck? = null
     private var dateId: String? = null
+
+    /**
+     * Dates this model was told are over. A load for one is refused, so the model is right even when a caller's
+     * guard is wrong: a date that ended stays held until its outcome is seen, and nothing may re-make its deck.
+     */
+    private val gone = mutableSetOf<String>()
     private var loading: Job? = null
     private var foreground = true
 
     /** The Date screen is up for [dateId]: ask for the list unless a question already shows. */
     fun load(dateId: String) {
+        if (dateId in gone) return
         // A deck of another date is stale whatever happens next; one slot, swept on every read.
         ledger.load()?.takeIf { it.dateId != dateId }?.let { ledger.clear() }
         if (this.dateId == dateId && _state.value.question != null) return
@@ -88,10 +95,18 @@ class MatchMateViewModel(
         if (inFront) clock.resume() else clock.pause()
     }
 
-    /** The date ended or was cancelled: the kept deck goes, and the card with it. */
+    /**
+     * The date ended, was cancelled, or another one is held now: the kept deck goes, and the card with it.
+     *
+     * The ledger is one slot shared by every model, so this clears it only when it still holds THIS date's deck.
+     * That makes the call safe in any order against the next date's model loading: it can never wipe a deck the
+     * new date has just saved. A model that never loaded knows no date and clears whatever is there.
+     */
     fun dateGone() {
         loading?.cancel()
-        ledger.clear()
+        val id = dateId
+        if (id != null) gone += id
+        if (id == null || ledger.load()?.dateId == id) ledger.clear()
         list = emptyList()
         deck = null
         dateId = null

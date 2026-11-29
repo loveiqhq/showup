@@ -167,6 +167,34 @@ class MatchMateViewModelTest {
     }
 
     @Test
+    fun `an ended date is not loaded again, the model writes nothing and shows nothing`() = runTest(dispatcher) {
+        val m = vm()
+        m.load("d1"); advanceUntilIdle()
+        m.dateGone()
+        assertNull(ledger.load())
+        val before = calls
+        m.load("d1"); advanceUntilIdle()
+        assertNull(m.shown()); assertNull(ledger.load()); assertEquals(before, calls)
+    }
+
+    @Test
+    fun `another date still loads after dateGone`() = runTest(dispatcher) {
+        val m = vm()
+        m.load("d1"); advanceUntilIdle(); m.dateGone()
+        m.load("d2"); advanceUntilIdle()
+        assertNotNull(m.shown()); assertEquals("d2", ledger.load()?.dateId)
+    }
+
+    @Test
+    fun `an old model told dateGone after the next date saved its deck leaves that deck alone`() = runTest(dispatcher) {
+        val old = vm(); old.load("d1"); advanceUntilIdle()
+        val fresh = vm(seed = 2); fresh.load("d2"); advanceUntilIdle()
+        old.dateGone()
+        assertEquals("d2", ledger.load()?.dateId)
+        assertNotNull(fresh.shown())
+    }
+
+    @Test
     fun `next with no card does nothing`() = runTest(dispatcher) {
         result = Outcome.Failed(CallFailure.Network)
         val m = vm()

@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -78,8 +77,9 @@ fun MatchMateCard(question: String, onNext: () -> Unit, modifier: Modifier = Mod
                     .padding(top = 12.dp)
                     .fillMaxWidth()
                     .testTag(MATCH_MATE_PANEL_TAG)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(BlushWash)
+                    // No clip: the reference's panel has no overflow hidden, and Next card's glow (0 8 20) reaches
+                    // past the 18 of padding onto the white card. The shape is on the background alone.
+                    .background(BlushWash, RoundedCornerShape(16.dp))
                     .padding(18.dp),
             ) {
                 Text(

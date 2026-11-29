@@ -72,6 +72,23 @@ class MatchMateCardTest {
         assertEquals((18 + 16 + 48 + 18) * density + q.height, panel.height, 1f)
     }
 
+    /**
+     * A SOURCE-LEVEL pin: the Robolectric window cannot capture pixels here (captureToImage times out), and a
+     * clip leaves no semantics to read. The reference's panel has no overflow hidden, so Next card's glow
+     * (0 8 20, reaching ~28 below the button) must paint past the panel's 18 of padding; any `clip` on the
+     * card would cut it.
+     */
+    @Test
+    fun `the panel does not clip Next card's glow, which paints past it onto the white card`() {
+        val file = listOf(
+            java.io.File("src/main/java/com/showup/date/matchmate/MatchMateCard.kt"),
+            java.io.File("app/src/main/java/com/showup/date/matchmate/MatchMateCard.kt"),
+        ).first { it.exists() }
+        val code = file.readLines().filterNot { it.trim().startsWith("//") || it.trim().startsWith("*") || it.trim().startsWith("/*") }.joinToString(" ")
+        assertTrue("no clip anywhere in the card", !Regex("""\.clip\(|clipToBounds|\.graphicsLayer""").containsMatchIn(code))
+        assertTrue("the shape is on the background alone", code.contains(".background(BlushWash, RoundedCornerShape(16.dp))"))
+    }
+
     @Test
     fun `the card is tagged part by part for the pixel probe`() = runComposeUiTest {
         setContent { MatchMateCard(short, onNext = {}) }
