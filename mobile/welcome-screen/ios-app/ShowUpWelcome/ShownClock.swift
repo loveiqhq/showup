@@ -7,6 +7,12 @@
 //  reading would be reported as a negative duration. Android's `ShownClock.kt`.
 
 import Foundation
+import SwiftUI
+
+/// Whether the scene counts as "in front" for the shown clock: everything but `.background`. Android's ON_START /
+/// ON_STOP are not fired by a transient overlay, and iOS drives `.inactive` for Control Center, the app switcher, a call
+/// banner and our own permission dialogs, none of which is the person leaving; only `.background` is.
+func isForeground(_ phase: ScenePhase) -> Bool { phase != .background }
 
 @MainActor
 final class ShownClock {

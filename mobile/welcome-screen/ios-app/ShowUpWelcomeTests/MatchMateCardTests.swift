@@ -134,7 +134,8 @@ final class MatchMateCardTests: XCTestCase {
     func testPrimaryButtonHugsWithFillWidthFalseAndTheDefaultStillFillsTheWidth() throws {
         // The 22 side padding and the 15 label are Match Mate's; the default is every other screen's 28 / 16 full width.
         let hug = frames(of: PrimaryButton(label: "Next card", labelSize: 15, horizontalPadding: 22,
-                                           action: {}, trailing: { Color.clear.frame(width: 14, height: 14) },
+                                           action: {}, leading: { EmptyView() },
+                                           trailing: { Color.clear.frame(width: 14, height: 14) },
                                            fillWidth: false)
             .fitAnchor("hug"), width: 390)
         let fill = frames(of: PrimaryButton("Next card", action: {}).fitAnchor("fill"), width: 390)

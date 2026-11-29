@@ -1368,7 +1368,7 @@ private struct TutorialFlow: View {
             matchMateModel?.dateGone()
             matchMateDateId = held
             matchMateModel = held == nil ? nil : makeMatchMate()
-            matchMateModel?.onForeground(scenePhase == .active)
+            matchMateModel?.onForeground(isForeground(scenePhase))
         }
         return matchMateModel
     }
@@ -2833,7 +2833,7 @@ private struct TutorialFlow: View {
         .onChange(of: scenePhase) { _, phase in onScenePhase(phase, gate: arrivalGate) }
         // MATCH MATE: the clock follows the app in front; the date ended or went away takes its deck with it; another
         // date held makes another model.
-        .onChange(of: scenePhase, initial: true) { _, phase in matchMateModel?.onForeground(phase == .active) }
+        .onChange(of: scenePhase, initial: true) { _, phase in matchMateModel?.onForeground(isForeground(phase)) }
         .onChange(of: dateModel.state.date?.id, initial: true) { _, _ in syncMatchMate() }
         .onChange(of: dateModel.state.left || dateModel.state.ended != nil, initial: true) { _, over in
             if over { matchMateModel?.dateGone() }

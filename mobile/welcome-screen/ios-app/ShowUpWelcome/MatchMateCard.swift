@@ -39,8 +39,11 @@ struct MatchMateCard: View {
                 PrettyText(question, font: chatFont(PS.loraMediumItalic, 22, .medium), lineHeight: 22 * 1.3, color: .liqFg)
                     .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
                     .fitAnchor(FitAnchorID.matchMateQuestion)
+                // The struct's MEMBERWISE init, every closure labelled: the convenience inits' trailing-closure forms are
+                // ambiguous with each other (DateEndedScreen's single trailing closure is a `leading`).
                 PrimaryButton(label: MatchMateCopy.next, variant: .sunset, height: ComponentSizes.controlHeightMedium,
                               labelSize: 15, horizontalPadding: 22, action: onNext,
+                              leading: { EmptyView() },
                               trailing: { BrandIconView(icon: .arrowRight, size: 14, stroke: 2.4, tint: .white) },
                               fillWidth: false, cssGradient: true)
                     .fitAnchor(FitAnchorID.matchMateButton)

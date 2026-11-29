@@ -258,13 +258,11 @@ extension PrimaryButton where Trailing == EmptyView {
 
 extension PrimaryButton where Leading == EmptyView {
     init(label: String, variant: PrimaryButtonVariant = .sunset, enabled: Bool = true,
-         height: CGFloat = 56, labelSize: CGFloat = 16, horizontalPadding: CGFloat = 28,
-         action: @escaping () -> Void, @ViewBuilder trailing: @escaping () -> Trailing,
-         fillWidth: Bool = true, cssGradient: Bool = false) {
+         height: CGFloat = 56, labelSize: CGFloat = 16, action: @escaping () -> Void,
+         @ViewBuilder trailing: @escaping () -> Trailing) {
         self.init(label: label, variant: variant, enabled: enabled, height: height,
-                  labelSize: labelSize, horizontalPadding: horizontalPadding, action: action,
-                  leading: { EmptyView() }, trailing: trailing,
-                  fillWidth: fillWidth, cssGradient: cssGradient)
+                  labelSize: labelSize, action: action,
+                  leading: { EmptyView() }, trailing: trailing)
     }
 }
 

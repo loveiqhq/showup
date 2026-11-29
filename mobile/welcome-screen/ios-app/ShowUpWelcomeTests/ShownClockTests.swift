@@ -54,6 +54,20 @@ final class ShownClockTests: XCTestCase {
         XCTAssertEqual(c.elapsedWholeSeconds(), 2)
     }
 
+    func testOnlyBackgroundPausesTheClockInactiveDoesNot() {
+        XCTAssertTrue(isForeground(.active))
+        XCTAssertTrue(isForeground(.inactive))
+        XCTAssertFalse(isForeground(.background))
+        // Through a clock: an .inactive blip (Control Center) keeps counting; .background does not.
+        let c = clock()
+        c.start(); advance(2_000)
+        if !isForeground(.inactive) { c.pause() }
+        advance(3_000)
+        if !isForeground(.background) { XCTFail("background must pause") } else { c.pause() }
+        advance(60_000)
+        XCTAssertEqual(c.elapsedWholeSeconds(), 5)
+    }
+
     func testAClockThatStepsBackReadsZeroNeverNegative() {
         let c = clock()
         c.start(); advance(-10_000)
