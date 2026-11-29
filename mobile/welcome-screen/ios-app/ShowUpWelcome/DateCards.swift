@@ -868,13 +868,16 @@ private func oneLineEyebrow(_ text: String, size: CGFloat = 11) -> some View {
 
 /// The eyebrow, wrapping; a word wider than its column shrinks rather than being cut -- it read
 /// `MUTUAL INTE...` at AX5 (the 4 Nov 2026 device audit).
-private func eyebrow(_ text: String, size: CGFloat = 11) -> some View {
+///
+/// `color` and `weight` default to the Date cards' own (subtle, 700); Match Mate's is orange 500 at 800 (SHOWUP-201),
+/// the one other tone this label has. Tracking is the reference's numeric 0.08, which is px.
+func eyebrow(_ text: String, size: CGFloat = 11, color: Color = .liqSubtle, weight: Font.Weight = .bold) -> some View {
     let upper = text.uppercased()
-    return FitWords(text: upper, font: { s in F.manrope(size * s, .bold) }) { s in
+    return FitWords(text: upper, font: { s in F.manrope(size * s, weight) }) { s in
         Text(upper)
-            .font(F.manrope(size * s, .bold))
+            .font(F.manrope(size * s, weight))
             .tracking(0.08)
-            .foregroundColor(.liqSubtle)
+            .foregroundColor(color)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

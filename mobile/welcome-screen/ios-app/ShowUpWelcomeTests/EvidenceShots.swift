@@ -375,6 +375,27 @@ final class EvidenceShots: XCTestCase {
         }
     }
 
+    /// SHOWUP-201's evidence: Date 10, Match Mate's card on the Date screen scrolled to it, at the three frames the ticket
+    /// names -- 3 images -- and once more at 375 x 667 with the longest question of the seed (ib_024), the one that grows the
+    /// panel, to show nothing clipped (1 more), then the Definition of Done's two extremes: the longest at 320 x 686 and the
+    /// default card at 440 x 956 (2 more) -- 6 in all, as Android's.
+    func testMatchMateEvidence() throws {
+        let dir = try folder("201-match-mate")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        for device in frames {
+            try shoot(MatchMateSamples.dateFrame(question: MatchMateSamples.short.text), "match-mate", on: device, into: dir)
+        }
+        for device in frames where (device.width, device.height) == (375, 667) {
+            try shoot(MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text), "ib_024", on: device, into: dir)
+        }
+        let narrowest = try XCTUnwrap(fitDevices.first { ($0.width, $0.height) == (320, 686) })
+        let widest = try XCTUnwrap(fitDevices.first { ($0.width, $0.height) == (440, 956) })
+        try shoot(MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text), "ib_024", on: narrowest, into: dir)
+        try shoot(MatchMateSamples.dateFrame(question: MatchMateSamples.short.text), "match-mate", on: widest, into: dir)
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 6, "the card at the three sizes, ib_024 at 375 x 667 and 320 x 686, the card at 440 x 956")
+    }
+
     /// SHOWUP-200's evidence: Date 09, "Your date has ended", at the three frames the ticket names -- 3 images -- and again
     /// at 375 x 667 scrolled to the end, where the CTA is the last item (1 more). Its sub carries the meet time. Android's
     /// `SHOWUP-200` block, shot for shot.

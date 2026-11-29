@@ -260,4 +260,97 @@ final class DateFitTests: XCTestCase {
         }
         XCTAssertTrue(failures.isEmpty, failures.joined(separator: " · "))
     }
+
+    // MARK: - Match Mate (SHOWUP-201). Android's DateFitTest.kt Match Mate frames, and DateScreenTest's slot case.
+
+    /// The Date screen with the slot given `question`, through the host's own `matchMateSlot`.
+    private func mateScreen(_ question: String?) -> DateScreen {
+        DateScreen(ui: DateUi(date: DateSamples.date, now: DateSamples.bNow, loading: false), zone: DateSamples.zone,
+                   matchMate: { matchMateSlot(question: question, onNext: {}) })
+    }
+
+    /// The card must be THERE, everything in it inside its panel, the card inside the 16 gutters and under How the date
+    /// works, on every phone at the default and the largest type. Android asserts a positive tag first: the cards rule
+    /// only looks at anchors that exist, so a card that never rendered would otherwise pass.
+    func testMatchMateIsThereAndEverythingInItIsInsideItsPanelOnEveryPhone() {
+        var failures: [String] = []
+        for question in [MatchMateSamples.longest.text, MatchMateSamples.short.text] {
+            for type in [DynamicTypeSize.large, .accessibility5] {
+                for device in phones {
+                    let f = layout(mateScreen(question), on: device, type: type).frames
+                    let tag = "match mate \(question.count) chars \(device.described) @\(type)"
+                    guard let card = f[FitAnchorID.matchMate], let panel = f[FitAnchorID.matchMatePanel],
+                          let q = f[FitAnchorID.matchMateQuestion], let button = f[FitAnchorID.matchMateButton],
+                          let works = f["date:works"], let cancel = f["date:cancel"] else {
+                        failures.append("\(tag): the card or a part of it is MISSING"); continue
+                    }
+                    for (name, r) in [("the question", q), ("Next card", button)]
+                    where r.minX < panel.minX - 0.75 || r.maxX > panel.maxX + 0.75
+                        || r.minY < panel.minY - 0.75 || r.maxY > panel.maxY + 0.75 {
+                        failures.append("\(tag): \(name) is OUTSIDE THE PANEL (\(r) in \(panel))")
+                    }
+                    if button.maxY > card.maxY + 0.75 { failures.append("\(tag): Next card is outside the card") }
+                    if card.minX < 15.5 || card.maxX > device.width - 15.5 { failures.append("\(tag): the card is outside the 16 gutters") }
+                    // Between How the date works and Cancel, 8 under the first.
+                    if abs(card.minY - (works.maxY + 8)) > 0.75 { failures.append("\(tag): the card is not 8 under How the date works") }
+                    if cancel.minY < card.maxY { failures.append("\(tag): Cancel is above the card's end") }
+                    if button.height < 43.5 { failures.append("\(tag): Next card is \(button.height) high, under 44") }
+                }
+            }
+        }
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) problems: " + failures.prefix(40).joined(separator: " | "))
+    }
+
+    /// THE EMPTY-SLOT TRAP, measured. A slot with no question must leave Cancel exactly where the default empty slot does:
+    /// whether the host gives `nothing` (`matchMateSlot(nil)`), or a view that is present and draws nothing (an `if` that
+    /// yields an empty `Group` inside an `AnyView`, which in a spaced VStack takes the spacing on both sides).
+    func testNoQuestionLeavesCancelExactlyWhereTheDefaultEmptySlotPutsIt() {
+        var failures: [String] = []
+        let ui = DateUi(date: DateSamples.date, now: DateSamples.bNow, loading: false)
+        let present = false
+        for type in [DynamicTypeSize.large, .accessibility3] {
+            for device in phones {
+                let tag = "\(device.described) @\(type)"
+                let byDefault = layout(DateScreen(ui: ui, zone: DateSamples.zone), on: device, type: type).frames
+                let none = layout(mateScreen(nil), on: device, type: type).frames
+                let drawsNothing = layout(DateScreen(ui: ui, zone: DateSamples.zone,
+                                                     matchMate: { AnyView(Group { if present { Text("never") } }) }),
+                                          on: device, type: type).frames
+                guard let base = byDefault["date:cancel"], let a = none["date:cancel"], let b = drawsNothing["date:cancel"] else {
+                    failures.append("\(tag): Cancel is missing"); continue
+                }
+                if abs(a.minY - base.minY) > 0.5 { failures.append("\(tag): Cancel sits at \(a.minY) with no list, \(base.minY) by default") }
+                if abs(b.minY - base.minY) > 0.5 { failures.append("\(tag): Cancel sits at \(b.minY) with a slot that draws nothing, \(base.minY) by default") }
+                for f in [none, drawsNothing] where f[FitAnchorID.matchMate] != nil || f[FitAnchorID.matchMateQuestion] != nil {
+                    failures.append("\(tag): a card is DRAWN WITH NO LIST")
+                }
+            }
+        }
+        XCTAssertTrue(failures.isEmpty, "\(failures.count) problems: " + failures.prefix(40).joined(separator: " | "))
+    }
+
+    /// With a question the card pushes Cancel down by its own height and its 8: nothing else moves.
+    func testTheCardPushesCancelDownByItsHeightAndItsEight() throws {
+        let device = try XCTUnwrap(phones.first { $0.width == 390 })
+        let without = layout(mateScreen(nil), on: device, type: .large).frames
+        let with = layout(mateScreen(MatchMateSamples.short.text), on: device, type: .large).frames
+        let card = try XCTUnwrap(with[FitAnchorID.matchMate])
+        let moved = try XCTUnwrap(with["date:cancel"]).minY - (try XCTUnwrap(without["date:cancel"])).minY
+        XCTAssertEqual(moved, card.height + 8, accuracy: 0.75, "the card and its 8 above it; the column's own 8 below was already there")
+    }
+
+    /// At 320 wide the longest question wraps past the short one's lines and the panel grows with it: no clip, no fixed height.
+    func testAt320WideTheLongestQuestionPanelIsTallerThanAOneLineQuestionPanel() throws {
+        let narrow = phones.filter { $0.width == 320 }
+        XCTAssertFalse(narrow.isEmpty, "a 320-wide device is in the list")
+        for type in [DynamicTypeSize.large, .accessibility2] {
+            for device in narrow {
+                let long = layout(mateScreen(MatchMateSamples.longest.text), on: device, type: type).frames
+                let short = layout(mateScreen(MatchMateSamples.short.text), on: device, type: type).frames
+                let l = try XCTUnwrap(long[FitAnchorID.matchMatePanel]).height
+                let s = try XCTUnwrap(short[FitAnchorID.matchMatePanel]).height
+                XCTAssertGreaterThan(l, s + 0.75, "\(device.described) @\(type): the longest question's panel (\(l)) is not taller than the short one's (\(s))")
+            }
+        }
+    }
 }
