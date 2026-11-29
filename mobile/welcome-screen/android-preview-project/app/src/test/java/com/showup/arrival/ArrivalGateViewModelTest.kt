@@ -40,8 +40,8 @@ class FakeArrivalStore : ArrivalStore {
 
     val stored = mutableListOf<Stored>()
     val checkIns: MutableList<CheckInResult> = mutableListOf()
-    val undos: MutableList<Outcome<Unit>> = mutableListOf()
-    val commits: MutableList<Outcome<Unit>> = mutableListOf()
+    val undos: MutableList<Outcome<Settled>> = mutableListOf()
+    val commits: MutableList<Outcome<Settled>> = mutableListOf()
     var undoCalls = 0
     var commitCalls = 0
 
@@ -50,14 +50,14 @@ class FakeArrivalStore : ArrivalStore {
         return if (checkIns.isEmpty()) CheckInResult.Stored else checkIns.removeAt(0)
     }
 
-    override suspend fun undo(dateId: String): Outcome<Unit> {
+    override suspend fun undo(dateId: String): Outcome<Settled> {
         undoCalls++
-        return if (undos.isEmpty()) Outcome.Ok(Unit) else undos.removeAt(0)
+        return if (undos.isEmpty()) Outcome.Ok(Settled.Done) else undos.removeAt(0)
     }
 
-    override suspend fun commit(dateId: String): Outcome<Unit> {
+    override suspend fun commit(dateId: String): Outcome<Settled> {
         commitCalls++
-        return if (commits.isEmpty()) Outcome.Ok(Unit) else commits.removeAt(0)
+        return if (commits.isEmpty()) Outcome.Ok(Settled.Done) else commits.removeAt(0)
     }
 }
 
@@ -87,6 +87,7 @@ class ArrivalGateViewModelTest {
         analytics = analytics,
         clock = { now },
         newId = { "id-${++ids}" },
+        reread = {},
     )
 
     private fun TestScope.ready(checkedIn: Boolean = false): ArrivalGateViewModel {
@@ -527,6 +528,7 @@ class ArrivalGateViewModelTest {
                 clock = { now },
                 newId = { "id-${++ids}" },
                 work = work,
+                reread = {},
             ) as T
         }
         val vm = ViewModelProvider(owner, factory)[ArrivalGateViewModel::class.java]

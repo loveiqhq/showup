@@ -75,12 +75,12 @@ class ArrivalRepositoryTest {
     @Test
     fun `undo deletes, and 409 (already committed) is nothing left to retry`() = runTest {
         empty()
-        assertEquals(Outcome.Ok(Unit), store.undo("d1"))
+        assertEquals(Outcome.Ok(Settled.Done), store.undo("d1"))
         val request = server.takeRequest()
         assertEquals("DELETE", request.method)
         assertEquals("/dates/d1/arrival", request.path)
         json("""{"statusCode":409}""", 409)
-        assertEquals(Outcome.Ok(Unit), store.undo("d1"))
+        assertEquals(Outcome.Ok(Settled.Done), store.undo("d1"))
         json("""{"statusCode":500}""", 500)
         assertEquals(Outcome.Failed(CallFailure.Server), store.undo("d1"))
         server.shutdown()
@@ -91,9 +91,9 @@ class ArrivalRepositoryTest {
     fun `every 4xx on undo and commit is settled with one request, never retried`() = runTest {
         for (code in listOf(400, 401, 403, 429)) {
             json("""{"statusCode":$code}""", code)
-            assertEquals("undo $code", Outcome.Ok(Unit), store.undo("d1"))
+            assertEquals("undo $code", Outcome.Ok(Settled.Done), store.undo("d1"))
             json("""{"statusCode":$code}""", code)
-            assertEquals("commit $code", Outcome.Ok(Unit), store.commit("d1"))
+            assertEquals("commit $code", Outcome.Ok(Settled.Done), store.commit("d1"))
         }
         assertEquals(8, server.requestCount)
     }
@@ -107,15 +107,28 @@ class ArrivalRepositoryTest {
     @Test
     fun `commit posts, and 404 (nothing to commit) is nothing left to retry`() = runTest {
         empty()
-        assertEquals(Outcome.Ok(Unit), store.commit("d1"))
+        assertEquals(Outcome.Ok(Settled.Done), store.commit("d1"))
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/dates/d1/arrival/commit", request.path)
         json("""{"statusCode":404}""", 404)
-        assertEquals(Outcome.Ok(Unit), store.commit("d1"))
+        assertEquals(Outcome.Ok(Settled.Done), store.commit("d1"))
         json("""{"statusCode":503}""", 503)
         assertEquals(Outcome.Failed(CallFailure.Server), store.commit("d1"))
         server.shutdown()
         assertEquals(Outcome.Failed(CallFailure.Network), store.commit("d1"))
+    }
+
+    @Test
+    fun `409 date_not_active on undo and commit says the date is over, any other 409 is just done`() = runTest {
+        json("""{"statusCode":409,"code":"date_not_active","error":"date_not_active"}""", 409)
+        assertEquals(Outcome.Ok(Settled.DateNotActive), store.undo("d1"))
+        json("""{"statusCode":409,"code":"date_not_active","error":"date_not_active"}""", 409)
+        assertEquals(Outcome.Ok(Settled.DateNotActive), store.commit("d1"))
+        json("""{"statusCode":409,"code":"already_committed"}""", 409)
+        assertEquals(Outcome.Ok(Settled.Done), store.undo("d1"))
+        json("""{"statusCode":409}""", 409)
+        assertEquals(Outcome.Ok(Settled.Done), store.commit("d1"))
+        assertEquals(4, server.requestCount)
     }
 }

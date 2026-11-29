@@ -445,7 +445,7 @@ struct DevMenu: View {
 enum DevDateAction: CaseIterable, Hashable, Sendable {
     case createIn180, createIn60, message, matchCantMakeIt, matchEndsInChat, partnerChecksIn,
          matchSuggestsTime, matchSuggestsPlace, matchAgrees, expireSuggestions,
-         partnerCancels, partnerEndsMet, partnerEndsNoShow, partnerEndsUncomfortable, end
+         partnerCancels, partnerEndsMet, partnerEndsNoShow, partnerEndsUncomfortable, timesOut, end
 
     var label: String {
         switch self {
@@ -463,6 +463,7 @@ enum DevDateAction: CaseIterable, Hashable, Sendable {
         case .partnerEndsMet: return "Leonie ends the date: We met (SHOWUP-199)"
         case .partnerEndsNoShow: return "Leonie ends the date: didn't show (SHOWUP-199)"
         case .partnerEndsUncomfortable: return "Leonie ends the date: uncomfortable (SHOWUP-199)"
+        case .timesOut: return "The date times out now (SHOWUP-200)"
         case .end: return "End test date"
         }
     }

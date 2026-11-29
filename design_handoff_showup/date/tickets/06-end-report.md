@@ -69,11 +69,11 @@ Three endings, each moving **this user to flow 10** and **the match to a Date 08
 
 `{name}` is the match's first name. `{time}` is the binding meet time.
 
-**A · End Date bar:** `Your date with {name}` · `Tap End Date - when your date is finished.` · button `End Date`
+**A · End Date bar:** `Your date with {name}` · `Tap End date when your date is finished.` · button `End date`
 
 **B · How did it go?:** `How did it go with {name}?` · `We met — date is finished` / `Only once you’ve actually met in person.` · `My date isn't showing up` / `They're not here yet — here's what to do and how the wait works.` · `Cancel`
 
-**C · We met:** `Thanks for showing up` · `You are wonderful for showing up to {name}.` `We hope you had a great time together.` · What happens next: `Please review your date now.` · `Search for new dates resumes after the review.` · note `This is only for dates that happened. Need to call it off before meeting? Use Cancel date in the chat menu. Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate.` · `End Date → Review` · `Cancel`
+**C · We met:** `Thanks for showing up` · `You are wonderful for showing up to {name}.` `We hope you had a great time together.` · What happens next: `Please review your date now.` · `Search for new dates resumes after the review.` · note `This is only for dates that happened. Need to call it off before meeting? Use Cancel this date at the bottom of the Date screen. Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate.` · `End date and review` · `Cancel`
 
 **D · Gate note (Date 03's prop):** `Check in first, so we can confirm you were there.`
 
@@ -93,7 +93,7 @@ Product terms capitalise exactly: **Show Up · Show-up Rate**. UI says **Check-i
 
 **Entry points**
 
-- **End Date** on the End Date bar (after check-in) and the **`End date`** link under the Check-in bar (before) open B. **Un-hide Date 03's link** with this ticket.
+- **`End date`** on the End Date bar (after check-in) and the **`End date`** link under the Check-in bar (before) open B. **Un-hide Date 03's link** with this ticket.
 - **Report a problem** card on the Date screen opens H. Available the whole time the date is active.
 - `Cancel`, the scrim or a swipe-down on B or H closes the sheet; **nothing is stored**.
 
@@ -104,7 +104,7 @@ Product terms capitalise exactly: **Show Up · Show-up Rate**. UI says **Check-i
 
 **C · We met**
 
-- `End Date → Review` ends the date (`end_reason: met`) → this user to flow 10; the match to Date 08 `date-closed-positive`.
+- `End date and review` ends the date (`end_reason: met`) → this user to flow 10; the match to Date 08 `date-closed-positive`.
 - `Cancel` returns to B.
 
 **D · Check in first** (Date 03's gate, `note` prop)
@@ -161,7 +161,7 @@ Product terms capitalise exactly: **Show Up · Show-up Rate**. UI says **Check-i
 - [ ] `Message {name}` is hidden while the chat is locked
 - [ ] `NoShowGuide`, `NoShowConfirm`, `UncomfortableStep` and `EndErrorBox` exist **once each** and are rendered by both sheets
 - [ ] G contains **no** statement about the match's fault; the copy matches above exactly
-- [ ] `End Date → Review`, `End date and review` and `Head out now` end the date only after the server confirms; a failure shows J and the CTA retries
+- [ ] `End date and review`, `End date and review` and `Head out now` end the date only after the server confirms; a failure shows J and the CTA retries
 - [ ] After any end, this user is in flow 10; the match sees the Date 08 screen for the `end_reason` (met → `date-closed-positive` · partner_no_show → `you-no-showed` · uncomfortable → `date-ended-discomfort`)
 - [ ] `Stay for now` stores a flag, closes the sheet and leaves the date active
 - [ ] H shows **two** options; *I'm in danger* and *Something else* are not reachable
@@ -222,4 +222,4 @@ The Date screen, the footer slot and the Report entry card (Date 01). The chat a
 ## Open before the sprint
 
 1. **Show-up Rate display format** — still open project-wide (`JIRA-HANDOFF.md` → *Open decisions every ticket must carry*). C, G and I name the rate in copy only, with no value, so they are unaffected.
-2. **Copy consistency, not yet decided:** C still says `End Date → Review` while G says `End date and review`; C's note says `Cancel date in the chat menu`, but Cancel this date is a link at the end of the Date screen; the bar says `End Date` while Date 02 / 03 say `End date`. Kept as the kit has them until decided.
+2. ~~**Copy consistency**~~ — *Decided 17 Nov 2026:* sentence case for every button — `End date` (bar), `End date and review` (C and G); the bar line is `Tap End date when your date is finished.`; C's note points to `Cancel this date` at the bottom of the Date screen. "End Date bar" stays as the component name only.

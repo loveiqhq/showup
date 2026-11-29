@@ -84,11 +84,15 @@ struct EndedOutcome: Hashable, Sendable {
     var photoUrl: URL? = nil
     var reason: OutcomeReason = .chat
     var partnerScreen: PartnerScreen? = nil
+    /// The latest agreed meet time, for Date 09's `{time}`; nil from a server that does not send it.
+    var meetAt: Date? = nil
 }
 
 /// How an ended date ended, the server's `reason`. The raw value is the wire value.
 enum OutcomeReason: String, CaseIterable, Hashable, Sendable {
     case chat, cancelled, met, partnerNoShow = "partner_no_show", uncomfortable
+    /// The +2 h switch closed the date; nobody ended it (Date 09).
+    case timedOut = "timed_out"
 
     /// A payload with no reason is an older server's, from when the chat was the only way a date ended.
     static func fromWire(_ wire: String?) -> OutcomeReason { wire.flatMap(OutcomeReason.init(rawValue:)) ?? .chat }
@@ -99,6 +103,7 @@ enum PartnerScreen: String, CaseIterable, Hashable, Sendable {
     case dateClosedPositive = "date_closed_positive"
     case youNoShowed = "you_no_showed"
     case dateEndedDiscomfort = "date_ended_discomfort"
+    case dateTimedOut = "date_timed_out"
 
     static func fromWire(_ wire: String?) -> PartnerScreen? { wire.flatMap(PartnerScreen.init(rawValue:)) }
 }

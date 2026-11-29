@@ -1,5 +1,5 @@
 // PartnerEndedFitTests.swift
-// ShowUp · Date 08's three payloads on every phone at every Dynamic Type size (SHOWUP-199). Android's
+// ShowUp · Date 08's four payloads on every phone at every Dynamic Type size (SHOWUP-199, SHOWUP-200). Android's
 // `PartnerEndedFitTest.kt`, payload for payload.
 //
 // Each payload on every phone of `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes, xSmall to AX5,
@@ -14,7 +14,7 @@
 // Whether the CTA NEEDS a scroll on 375 x 667 is measured and attached to the run (`XCTAttachment`), not asserted: it is
 // a fact about the copy's length.
 //
-// THE RUNNER CUTS A TEST OFF AT TEN MINUTES (the 8 Nov 2026 CI runs), so the sweep is 18 tests: the three payloads times
+// THE RUNNER CUTS A TEST OFF AT TEN MINUTES (the 8 Nov 2026 CI runs), so the sweep is 24 tests: the four payloads times
 // six pairs of two Dynamic Type sizes, every layout inside an `autoreleasepool`.
 
 import XCTest
@@ -82,8 +82,11 @@ final class PartnerEndedFitTests: XCTestCase {
         [.xxxLarge, .accessibility1], [.accessibility2, .accessibility3], [.accessibility4, .accessibility5],
     ]
 
+    /// The longer of the two clocks the sub can carry (Android's `MEET`).
+    private let meet = "7:00 PM"
+
     private func screen(_ payload: PartnerScreen) -> some View {
-        PartnerEndedScreen(screen: payload, name: "Leonie", photoURL: nil)
+        PartnerEndedScreen(screen: payload, name: "Leonie", photoURL: nil, meetTime: meet)
     }
 
     // MARK: the rules
@@ -153,10 +156,10 @@ final class PartnerEndedFitTests: XCTestCase {
                 found += failures(layout(screen(payload), on: device, type: type), payload, on: device, type: type)
             }
         }
-        XCTAssertTrue(found.isEmpty, "Date 08 \(payload.rawValue): \(found.count) problems: " + summary(found))
+        XCTAssertTrue(found.isEmpty, "Date 08 / 09 \(payload.rawValue): \(found.count) problems: " + summary(found))
     }
 
-    // MARK: the sweeps -- 18 tests, the three payloads times six pairs of sizes
+    // MARK: the sweeps -- 24 tests, the four payloads times six pairs of sizes
 
     func testAIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.youNoShowed, Self.pairs[0]) }
     func testAIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.youNoShowed, Self.pairs[1]) }
@@ -179,10 +182,17 @@ final class PartnerEndedFitTests: XCTestCase {
     func testCIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.dateClosedPositive, Self.pairs[4]) }
     func testCIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.dateClosedPositive, Self.pairs[5]) }
 
+    func testDIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.dateTimedOut, Self.pairs[0]) }
+    func testDIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.dateTimedOut, Self.pairs[1]) }
+    func testDIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.dateTimedOut, Self.pairs[2]) }
+    func testDIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.dateTimedOut, Self.pairs[3]) }
+    func testDIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.dateTimedOut, Self.pairs[4]) }
+    func testDIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.dateTimedOut, Self.pairs[5]) }
+
     /// Measured, not asserted (ruling R-b): the column's height against the 375 x 667 safe area at the default size.
     func testReportWhetherTheCtaNeedsAScrollOn375x667() throws {
         let phone = try XCTUnwrap(fitDevices.first { $0.width == 375 && $0.height == 667 })
-        let lines = [PartnerScreen.youNoShowed, .dateEndedDiscomfort, .dateClosedPositive].map { payload -> String in
+        let lines = [PartnerScreen.youNoShowed, .dateEndedDiscomfort, .dateClosedPositive, .dateTimedOut].map { payload -> String in
             let f = layout(screen(payload), on: phone, type: .large).frames
             guard let cta = f[FitAnchorID.partnerEndedCta], let viewport = f[FitAnchorID.partnerEndedViewport] else {
                 return "\(payload.rawValue): not drawn"

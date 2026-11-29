@@ -15,11 +15,13 @@ struct PartnerEndedRoute: View {
     let screen: PartnerScreen
     let name: String
     let photoURL: URL?
+    /// Date 09's `{time}`, already in the device's clock; nil drops it from the sub.
+    var meetTime: String? = nil
     let onShown: () -> Void
     let onProceed: () -> Void
 
     var body: some View {
-        PartnerEndedScreen(screen: screen, name: name, photoURL: photoURL, onProceed: onProceed)
+        PartnerEndedScreen(screen: screen, name: name, photoURL: photoURL, meetTime: meetTime, onProceed: onProceed)
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
             .interactiveDismissDisabled(true)

@@ -16,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -27,7 +28,7 @@ import {
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ChangeKind } from '../dates/entities/date-change-suggestion.entity';
-import { EndReason } from '../dates/util/date-end';
+import { CLIENT_END_REASONS, EndReason } from '../dates/util/date-end';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
   ChatReason,
@@ -86,8 +87,8 @@ export class DevDateChangeDto {
 
 /** How the test match ends the caller's date (Date 06). */
 export class DevDatePartnerEndsDto {
-  @ApiProperty({ enum: EndReason, enumName: 'DateEndReason' })
-  @IsEnum(EndReason)
+  @ApiProperty({ enum: CLIENT_END_REASONS, enumName: 'DateEndReason' })
+  @IsIn(CLIENT_END_REASONS)
   reason: EndReason;
 }
 
@@ -174,6 +175,16 @@ export class DateDevController {
   ): Promise<void> {
     this.refuseInProduction();
     await this.dev.partnerEnds(user.id, dto.reason);
+  }
+
+  /** The +2 h switch closes the caller's test date now (Date 09), regardless of the switch and the due time. */
+  @Post('time-out')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'timeOutDevDate' })
+  @ApiNoContentResponse()
+  async timeOut(@CurrentUser() user: User): Promise<void> {
+    this.refuseInProduction();
+    await this.dev.timeOut(user.id);
   }
 
   /**

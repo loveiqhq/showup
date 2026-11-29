@@ -53,12 +53,12 @@ final class ArrivalRepositoryTests: XCTestCase {
         return object
     }
 
-    private func isOk(_ result: Result<Void, CallFailure>) -> Bool {
+    private func isOk(_ result: Result<ArrivalSettled, CallFailure>) -> Bool {
         if case .success = result { return true }
         return false
     }
 
-    private func failure(_ result: Result<Void, CallFailure>) -> CallFailure? {
+    private func failure(_ result: Result<ArrivalSettled, CallFailure>) -> CallFailure? {
         if case .failure(let why) = result { return why }
         return nil
     }
@@ -115,6 +115,18 @@ final class ArrivalRepositoryTests: XCTestCase {
         XCTAssertEqual(failure(broken), .server)
         let offline = await repo(nil).undo(dateId: "d1")
         XCTAssertEqual(failure(offline), .network)
+    }
+
+    func testA409DateNotActiveOnUndoAndCommitSaysTheDateIsOverAnyOther409IsJustDone() async {
+        let gone = #"{"statusCode":409,"code":"date_not_active","error":"date_not_active"}"#
+        let undone = await repo(409, rawBody: gone).undo(dateId: "d1")
+        XCTAssertEqual(try? undone.get(), .dateNotActive)
+        let committed = await repo(409, rawBody: gone).commit(dateId: "d1")
+        XCTAssertEqual(try? committed.get(), .dateNotActive)
+        let other = await repo(409, rawBody: #"{"statusCode":409,"code":"already_committed"}"#).undo(dateId: "d1")
+        XCTAssertEqual(try? other.get(), .done)
+        let bare = await repo(409).commit(dateId: "d1")
+        XCTAssertEqual(try? bare.get(), .done)
     }
 
     func testEvery4xxOnUndoAndCommitIsSettledWithOneRequestNeverRetried() async {

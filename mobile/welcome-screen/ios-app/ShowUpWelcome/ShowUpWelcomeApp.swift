@@ -850,7 +850,8 @@ private struct TutorialFlow: View {
         dateProfileModel = DateProfileModel(store: DateRepository(api: APIAccess.client),
                                             analytics: AppAnalytics.shared, players: sharedMediaPlayer)
         arrivalGate = ArrivalGateModel(store: ArrivalRepository(api: APIAccess.client),
-                                       reader: CLLocationFixReader(), analytics: AppAnalytics.shared)
+                                       reader: CLLocationFixReader(), analytics: AppAnalytics.shared,
+                                       reread: { dateModel.foreground() })
         // The old model lets go of scene storage first, as the others do, then the new one starts clean.
         dateEnd.attach(stored: "") { _ in }
         dateEnd = DateEndModel(store: dateEndStore, analytics: AppAnalytics.shared)
@@ -1385,24 +1386,28 @@ private struct TutorialFlow: View {
         findNextDate()
     }
 
-    /// Date 08 over whatever is up (R6). The Date 06 sheet and Date 07's guard live in models, not in the routes the
+    /// Date 08 -- and Date 09 (SHOWUP-200) -- over whatever is up (R6). The Date 06 sheet and Date 07's guard live in models, not in the routes the
     /// replaced path removes: left open they would be drawn again under the next Date screen, and their scene-stored
-    /// drafts would restore after a process death -- so each is discarded and its storage cleared. Date 05's picker is a
-    /// route, but its draft outlives it in scene storage, so it goes too. The chat model holds an unsent draft for the
-    /// session; it is dropped with the date. The path becomes Date 08 alone, so back can reopen none of them.
+    /// drafts would restore after a process death -- so each is discarded and its storage cleared. So is the arrival gate's done
+    /// sheet (it has no scene storage): the stack replaced, the model would stay on D, and a Close from there would tell a
+    /// match who no longer has a date. Nothing is sent. Date 05's picker is a route, but its draft outlives it in scene
+    /// storage, so it goes too. The chat model holds an unsent draft for the session; it is dropped with the date. The
+    /// path becomes Date 08 alone, so back can reopen none of them.
     private func showPartnerEnded(_ outcome: EndedOutcome, screen: PartnerScreen, from: ProfileScreen?) {
         partnerEndedFrom = from
         dateEnd.discardForPartnerEnd()
         dateEndStored = ""
         dateCancel.discardForPartnerEnd()
         cancelStored = ""
+        arrivalGate.discardForPartnerEnd()
         changeModel?.discardForPartnerEnd()
         changeStored = ""
         chatModel?.close()
         chatModel = nil
         chatDateId = nil
         dateProfileModel.close()
-        let route = partnerEndedRoute(outcome, screen: screen, photoURL: dateModel.state.date?.match.photoUrl)
+        let route = partnerEndedRoute(outcome, screen: screen, photoURL: dateModel.state.date?.match.photoUrl,
+                                      heldDate: dateModel.state.date)
         chatPath = pathAfterPartnerEnd(chatPath, showing: route)
     }
 
@@ -1661,11 +1666,14 @@ private struct TutorialFlow: View {
     /// DATE 08 (SHOWUP-199): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to review` is
     /// the only way on, and until it is tapped the end stays unseen, so every launch returns here. One view per showing,
     /// with the referrer the routing recorded.
-    private func partnerEndedView(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?) -> some View {
+    private func partnerEndedView(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?,
+                                  meetAt: String?) -> some View {
         PartnerEndedRoute(
             screen: screen,
             name: name,
             photoURL: photoURL,
+            // Date 09's `{time}` in the device's zone and 12 / 24 h setting; nil (none, or one that does not parse) drops it.
+            meetTime: meetClockOf(meetAt, timeZone: .current, is24h: deviceUses24h()),
             onShown: { chatEvents.partnerEndedShown(screen, referrer: partnerEndedFrom) },
             onProceed: { startReview(EndedOutcome(dateId: dateId, name: name, endedByYou: false, partnerScreen: screen)) })
     }
@@ -2218,7 +2226,7 @@ private struct TutorialFlow: View {
         changeModel = nil
         dateModel = DateModel(store: demo, analytics: AppAnalytics.shared, changes: demo)
         dateProfileModel = DateProfileModel(store: demo, analytics: AppAnalytics.shared, players: sharedMediaPlayer)
-        arrivalGate = ArrivalGateModel(store: demo, reader: demo, analytics: AppAnalytics.shared)
+        arrivalGate = ArrivalGateModel(store: demo, reader: demo, analytics: AppAnalytics.shared, reread: { dateModel.foreground() })
         dateEnd.attach(stored: "") { _ in }
         dateEnd = DateEndModel(store: demo, analytics: AppAnalytics.shared)
         dateEndStored = ""
@@ -2249,7 +2257,7 @@ private struct TutorialFlow: View {
             let store = dateStore
             if demoLanding(frame) == .chat { openChat() }
             if end.afterMs > 0 { try? await Task.sleep(nanoseconds: UInt64(end.afterMs) * 1_000_000) }
-            _ = await store.partnerEnds(reason: end.reason)
+            if let reason = end.reason { _ = await store.partnerEnds(reason: reason) } else { _ = await store.timesOut() }
             if demoLanding(frame) != .chat { dateModel.foreground() }
             return
         }
@@ -2346,6 +2354,7 @@ private struct TutorialFlow: View {
                         case .partnerEndsMet: _ = await store.partnerEnds(reason: .met)
                         case .partnerEndsNoShow: _ = await store.partnerEnds(reason: .partnerNoShow)
                         case .partnerEndsUncomfortable: _ = await store.partnerEnds(reason: .uncomfortable)
+                        case .timesOut: _ = await store.timesOut()
                         case .end: _ = await store.endTestDate()
                         }
                         // The Date screen's own read shows the result: a new date or message lands in place,
@@ -2438,8 +2447,8 @@ private struct TutorialFlow: View {
                     case .chatTutorial: chatTutorialView
                     case .chat(let entry): chatView(entry)
                     case .dateEnded(let outcome, let photoURL): dateEndedView(outcome, photoURL: photoURL)
-                    case .partnerEnded(let dateId, let name, let screen, let photoURL):
-                        partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL)
+                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt):
+                        partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL, meetAt: meetAt)
                     case .changePicker: changePickerView
                     }
                 }
@@ -2750,6 +2759,8 @@ private struct TutorialFlow: View {
         // anywhere: with the done sheet up that is Close, so the match is told -- `.background` only, never
         // `.inactive` (Control Center, a call banner).
         .onChange(of: dateModel.state.date, initial: true) { _, read in
+            // A refused `Yes` reads the date again (SHOWUP-200): set here, ahead of the first bind, whichever model is current.
+            arrivalGate.reread = { dateModel.foreground() }
             if let read { arrivalGate.bind(read) }
         }
         .onChange(of: scenePhase) { _, phase in onScenePhase(phase, gate: arrivalGate) }

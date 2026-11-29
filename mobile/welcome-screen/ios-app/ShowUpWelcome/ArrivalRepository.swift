@@ -15,15 +15,23 @@ enum CheckInResult: Equatable, Sendable {
     case failed(CallFailure)
 }
 
+/// What a settled undo or commit says about the date. 409 `date_not_active` is the only refusal that matters to the
+/// screen: the date is over (Date 08's partner end, Date 09's +2 h switch), so the gate reads it again (SHOWUP-200 M-1).
+/// Every other 4xx is `done`: retrying it forever helps nobody.
+enum ArrivalSettled: Equatable, Sendable {
+    case done
+    case dateNotActive
+}
+
 /// The arrival calls, behind a protocol so the gate is tested with no network.
 protocol ArrivalStoring: Sendable {
     /// Stores the fix; the same `clientId` on a resend is stored once. A new one replaces an uncommitted check-in.
     func checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String) async -> CheckInResult
     /// Deletes an uncommitted check-in. Every 4xx (409: already committed, among them) is success: there is
-    /// nothing left to retry. Only no answer or a 5xx is a failure.
-    func undo(dateId: String) async -> Result<Void, CallFailure>
+    /// nothing left to retry; 409 `date_not_active` is `.dateNotActive`. Only no answer or a 5xx is a failure.
+    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure>
     /// Tells the match. Every 4xx (404: nothing to commit) is success for the same reason.
-    func commit(dateId: String) async -> Result<Void, CallFailure>
+    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure>
 }
 
 struct ArrivalRepository: ArrivalStoring {
@@ -54,13 +62,15 @@ struct ArrivalRepository: ArrivalStoring {
         }
     }
 
-    func undo(dateId: String) async -> Result<Void, CallFailure> {
+    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         do {
             switch try await api.client.undoArrivalCheckIn(path: .init(id: dateId)) {
             case .noContent, .badRequest, .unauthorized:
-                return .success(())
-            case let .undocumented(statusCode, _):
-                return Self.settled(statusCode)
+                return .success(.done)
+            case let .undocumented(statusCode, payload):
+                var text = ""
+                if statusCode == 409, let body = payload.body { text = (try? await String(collecting: body, upTo: 8 * 1024)) ?? "" }
+                return Self.settled(statusCode, text: text)
             default:
                 return .failure(.server)
             }
@@ -69,13 +79,15 @@ struct ArrivalRepository: ArrivalStoring {
         }
     }
 
-    func commit(dateId: String) async -> Result<Void, CallFailure> {
+    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         do {
             switch try await api.client.commitArrivalCheckIn(path: .init(id: dateId)) {
             case .noContent, .badRequest, .unauthorized:
-                return .success(())
-            case let .undocumented(statusCode, _):
-                return Self.settled(statusCode)
+                return .success(.done)
+            case let .undocumented(statusCode, payload):
+                var text = ""
+                if statusCode == 409, let body = payload.body { text = (try? await String(collecting: body, upTo: 8 * 1024)) ?? "" }
+                return Self.settled(statusCode, text: text)
             default:
                 return .failure(.server)
             }
@@ -86,15 +98,18 @@ struct ArrivalRepository: ArrivalStoring {
 
     /// A call that threw. A 4xx the client could not decode (a malformed body) is still a 4xx: settled, never
     /// retried. No response is `network`; anything else, a 5xx included, is the server's.
-    private static func thrown(_ error: any Error) -> Result<Void, CallFailure> {
-        if let status = ShowUpAPI.responseStatus(error) { return settled(status) }
+    private static func thrown(_ error: any Error) -> Result<ArrivalSettled, CallFailure> {
+        if let status = ShowUpAPI.responseStatus(error) { return settled(status, text: "") }
         return .failure(failure(error))
     }
 
     /// Success or ANY 4xx is done: a refused request answers the same again (409 already committed, 404 nothing to
-    /// commit, 400/401/403/429 no retry will fix), so retrying it forever helps nobody. A 5xx is retried.
-    private static func settled(_ statusCode: Int) -> Result<Void, CallFailure> {
-        (400...499).contains(statusCode) ? .success(()) : .failure(.server)
+    /// commit, 400/401/403/429 no retry will fix), so retrying it forever helps nobody. A 5xx is retried. A 409 whose
+    /// body says `date_not_active` is said so.
+    static func settled(_ statusCode: Int, text: String) -> Result<ArrivalSettled, CallFailure> {
+        guard (400...499).contains(statusCode) else { return .failure(.server) }
+        if statusCode == 409, refusalCode(statusCode, text: text) == "date_not_active" { return .success(.dateNotActive) }
+        return .success(.done)
     }
 
     /// No response is `network`; a response that could not be read is the server's.

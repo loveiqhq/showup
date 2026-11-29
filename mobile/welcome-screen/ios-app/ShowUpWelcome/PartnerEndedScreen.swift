@@ -1,5 +1,5 @@
 // PartnerEndedScreen.swift
-// ShowUp · Date 08, what the person who did NOT end the date sees: one full screen, three payloads (SHOWUP-199).
+// ShowUp · Date 08, what the person who did NOT end the date sees: one full screen, four payloads (SHOWUP-199, SHOWUP-200).
 // Android's `PartnerEndedScreen.kt`.
 //
 // Why this is not `DateEndedScreen` (spec R4): the two differ in nearly every number (avatar 76 vs 72, badge 30 vs 28,
@@ -50,6 +50,8 @@ struct PartnerEndedScreen: View {
     let screen: PartnerScreen
     let name: String
     let photoURL: URL?
+    /// Date 09's `{time}`, already in the device's clock; nil drops it from the sub (an older server sent none).
+    var meetTime: String? = nil
     var onProceed: () -> Void = {}
 
     @Environment(\.partnerEndedScrollsToEnd) private var scrollsToEnd
@@ -108,7 +110,7 @@ struct PartnerEndedScreen: View {
                 cssLineBox: true, heading: true)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, p.avatarGap)
-            PrettyText(runs: boldPairs(partnerEndedSub(screen, name: name)),
+            PrettyText(runs: boldPairs(partnerEndedSub(screen, name: name, meetTime: meetTime)),
                        font: chatFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.55, color: .liqMuted,
                        emphasisFont: chatFont(PS.manropeBold, 14, .bold), emphasisColor: .liqFg, centered: true)
                 .padding(.top, 12)
@@ -124,7 +126,7 @@ struct PartnerEndedScreen: View {
         LinearGradient(colors: tone == .lilac ? Color.suGradLilac : Color.suGradBlush, startPoint: .top, endPoint: .bottom)
     }
 
-    /// A's photo through `MatchPhoto` (initials when there is none), as H draws it (R8). C has no photo: the white 72 %
+    /// The match's photo (A, B, D) through `MatchPhoto` (initials when there is none), as H draws it (R8). C has no photo: the white 72 %
     /// disc, 1 px violet at .16, `0 2 10` of the shadow ink at .08, with the violet `heart-filled` 34.
     @ViewBuilder
     private func avatar(_ p: PartnerEndedPayload) -> some View {
@@ -145,12 +147,12 @@ struct PartnerEndedScreen: View {
     }
 
     /// The badge 30 at right -3 / bottom -3: the reference's 3 px white border sits inside its 30 box, so the coloured
-    /// disc is 24 in a 3 white ring under `--liq-shadow-md`. Orange 500, or `--liq-success-fg` on C (#0A7A47; the
+    /// disc is 24 in a 3 white ring under `--liq-shadow-md`. Orange 500, violet 500 on D, or `--liq-success-fg` on C (#0A7A47; the
     /// reference's #00AB55 is a CSS fallback that never renders).
     private func badge(_ p: PartnerEndedPayload) -> some View {
         BrandIconView(icon: p.badgeIcon, size: p.badgeIconSize, stroke: p.badgeStroke, tint: .white)
             .frame(width: PartnerEndedLayout.badgeSize - 6, height: PartnerEndedLayout.badgeSize - 6)
-            .background(Circle().fill(p.badgeSuccess ? Color.liqSuccessFg : Color.liqOrange))
+            .background(Circle().fill(partnerBadgeColor(p.badgeTone)))
             .padding(3)
             .background(ShadowedShape(shape: Circle(), fill: Color.white, shadows: shadowMd))
             .offset(x: 3, y: 3)

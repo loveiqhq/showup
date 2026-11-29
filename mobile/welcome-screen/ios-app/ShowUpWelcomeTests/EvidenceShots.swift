@@ -374,4 +374,18 @@ final class EvidenceShots: XCTestCase {
             }
         }
     }
+
+    /// SHOWUP-200's evidence: Date 09, "Your date has ended", at the three frames the ticket names -- 3 images -- and again
+    /// at 375 x 667 scrolled to the end, where the CTA is the last item (1 more). Its sub carries the meet time. Android's
+    /// `SHOWUP-200` block, shot for shot.
+    func testTimedOutEvidence() throws {
+        let dir = try folder("200-timed-out")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        for device in frames {
+            try shoot(PartnerEndedSamples.frame(.dateTimedOut), "timed-out", on: device, into: dir)
+        }
+        for device in frames where (device.width, device.height) == (375, 667) {
+            try shoot(PartnerEndedSamples.frame(.dateTimedOut, scrollToEnd: true), "timed-out-scrolled-end", on: device, into: dir)
+        }
+    }
 }
