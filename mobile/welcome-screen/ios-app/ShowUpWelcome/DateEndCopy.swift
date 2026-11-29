@@ -15,7 +15,7 @@ enum DateEndCopy {
 
     // A: the End Date bar
     static func barTitle(_ name: String) -> String { "Your date with \(name)" }
-    static let barLine = "Tap End date - when your date is finished."
+    static let barLine = "Tap End date when your date is finished."
     static let barButton = "End date"
 
     // B: How did it go?
@@ -37,7 +37,7 @@ enum DateEndCopy {
     static let cNote2 = " meeting? Use "
     static let cNoteBold2 = "Cancel this date"
     static let cNote3 = " at the bottom of the Date screen. Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate."
-    static let cCta = "End date → Review"
+    static let cCta = "End date and review"
 
     // What happens next
     static let whatNext = "What happens next"
