@@ -30,8 +30,11 @@ import { assertSafeTarget } from './reset-guard';
 // `quiet` suppresses dotenv's startup banner, which would otherwise print once per spec file.
 loadEnv({ quiet: true });
 
-/** Never emptied: TypeORM's own bookkeeping, and PostGIS's reference data. */
-const PRESERVE = ['migrations', 'spatial_ref_sys'];
+/**
+ * Never emptied: TypeORM's own bookkeeping, PostGIS's reference data, and the ice-breaker list,
+ * reference content that only migrations write (SHOWUP-201).
+ */
+const PRESERVE = ['migrations', 'spatial_ref_sys', 'ice_breakers'];
 
 beforeAll(async () => {
   const host = process.env.DB_HOST ?? 'localhost';
