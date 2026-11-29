@@ -15,7 +15,7 @@ object DateEndCopy {
 
     // A: the End Date bar
     const val BAR_TITLE = "Your date with %s"
-    const val BAR_LINE = "Tap End date - when your date is finished."
+    const val BAR_LINE = "Tap End date when your date is finished."
     const val BAR_BUTTON = "End date"
 
     // B: How did it go?
@@ -37,7 +37,7 @@ object DateEndCopy {
     const val C_NOTE_2 = " meeting? Use "
     const val C_NOTE_BOLD_2 = "Cancel this date"
     const val C_NOTE_3 = " at the bottom of the Date screen. Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate."
-    const val C_CTA = "End date → Review"
+    const val C_CTA = "End date and review"
 
     // What happens next
     const val WHAT_NEXT = "What happens next"

@@ -7,7 +7,7 @@
 // What this ticket builds (spec sheet frames A–J):
 //   A DateStatusBar        — End Date bar, footer slot after check-in (no "Date complete" variant)
 //   B DateWrapSheet        — "How did it go with {name}?" · We met / My date isn't showing up
-//   C WrapConfirm (met)    — "Thanks for showing up" · End Date → Review
+//   C WrapConfirm (met)    — "Thanks for showing up" · End date and review
 //   E/F NoShowGuide        — "Not here yet?" · end button disabled before the BINDING meet time (pastMeet)
 //   G NoShowConfirm        — "Thanks for waiting" · End date and review · Back
 //   H ReportProblemSheet   — menu: My date isn't showing up · I don't feel comfortable
@@ -53,7 +53,7 @@ function DateStatusBar({ name = 'Leonie', onWrap }) {
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--liq-fg)' }}>Your date with {name}</div>
-        <div style={{ fontSize: 11.5, color: 'var(--liq-fg-muted)', lineHeight: 1.35, textWrap: 'pretty' }}>Tap End Date - when your date is finished.</div>
+        <div style={{ fontSize: 11.5, color: 'var(--liq-fg-muted)', lineHeight: 1.35, textWrap: 'pretty' }}>Tap End date when your date is finished.</div>
       </div>
       <button onClick={onWrap} style={{
         height: 40, padding: '0 16px', borderRadius: 9999, flex: 'none', cursor: 'pointer',
@@ -61,7 +61,7 @@ function DateStatusBar({ name = 'Leonie', onWrap }) {
         fontFamily: 'var(--liq-font-sans)', fontWeight: 700, fontSize: 14,
         display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap',
       }}>
-        End Date
+        End date
       </button>
     </div>
   );
@@ -286,8 +286,8 @@ function DateWrapSheet({ name = 'Leonie', onMet, onNoShow, onClose, onMessage, i
           title="Thanks for showing up"
           body={<>You are wonderful for showing up to {name}.<br/>We hope you had a great time together.</>}
           steps={WRAP_SHOWED_UP_STEPS}
-          attestNote={<>This is only for dates that happened. Need to call it off <strong style={{ color: 'var(--liq-fg)' }}>before</strong> meeting? Use <strong style={{ color: 'var(--liq-fg)' }}>Cancel date</strong> in the chat menu. Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate.</>}
-          cta="End Date → Review" onCta={onMet} onBack={() => setStep('menu')} error={endError}/>
+          attestNote={<>This is only for dates that happened. Need to call it off <strong style={{ color: 'var(--liq-fg)' }}>before</strong> meeting? Use <strong style={{ color: 'var(--liq-fg)' }}>Cancel this date</strong> at the bottom of the Date screen. Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate.</>}
+          cta="End date and review" onCta={onMet} onBack={() => setStep('menu')} error={endError}/>
       </ModalShell>
     );
   }
