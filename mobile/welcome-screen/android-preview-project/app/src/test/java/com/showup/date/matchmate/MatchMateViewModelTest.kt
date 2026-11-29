@@ -201,4 +201,35 @@ class MatchMateViewModelTest {
         m.load("d1"); advanceUntilIdle(); m.next()
         assertTrue(analytics.all().isEmpty())
     }
+
+    @Test
+    fun `a list that lands after dateGone is dropped, no question and nothing in the ledger`() = runTest(dispatcher) {
+        val m = vm()
+        m.load("d1")
+        m.dateGone() // before the list lands
+        advanceUntilIdle()
+        assertNull(m.shown())
+        assertNull(ledger.load())
+    }
+
+    @Test
+    fun `a second load while the first is in flight does not ask twice`() = runTest(dispatcher) {
+        val m = vm()
+        m.load("d1")
+        m.load("d1")
+        advanceUntilIdle()
+        assertEquals(1, calls)
+        assertNotNull(m.shown())
+    }
+
+    @Test
+    fun `a model loaded while in the background starts its clock paused`() = runTest(dispatcher) {
+        val m = vm()
+        m.onForeground(false)
+        m.load("d1"); advanceUntilIdle()
+        advance(30_000)
+        m.onForeground(true); advance(2_000)
+        m.next()
+        assertEquals(2L, (analytics.all().single().properties["seconds_shown"] as Number).toLong())
+    }
 }

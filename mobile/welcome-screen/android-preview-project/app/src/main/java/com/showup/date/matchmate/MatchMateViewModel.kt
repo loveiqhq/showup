@@ -99,8 +99,9 @@ class MatchMateViewModel(
      * The date ended, was cancelled, or another one is held now: the kept deck goes, and the card with it.
      *
      * The ledger is one slot shared by every model, so this clears it only when it still holds THIS date's deck.
-     * That makes the call safe in any order against the next date's model loading: it can never wipe a deck the
-     * new date has just saved. A model that never loaded knows no date and clears whatever is there.
+     * What keeps this from wiping the next date's deck: the host tells the old model only when the held date
+     * changes, and the new model's save comes after a network fetch. It is not order-proof: a model that knows no
+     * date (never loaded, or already told) clears whatever is there.
      */
     fun dateGone() {
         loading?.cancel()

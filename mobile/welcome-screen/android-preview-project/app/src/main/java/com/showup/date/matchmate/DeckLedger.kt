@@ -22,9 +22,10 @@ class SharedPrefsDeckLedger(context: Context) : DeckLedger {
     private val prefs = context.getSharedPreferences("showup_match_mate", Context.MODE_PRIVATE)
 
     override fun load(): Deck? {
-        val raw = prefs.getString(KEY, null) ?: return null
-        // A damaged slot is no slot: the deck is shuffled again rather than the screen failing.
+        // A damaged slot is no slot: the deck is shuffled again rather than the screen failing. That includes a
+        // value of the wrong type, which getString throws on, so the read is inside the try.
         return try {
+            val raw = prefs.getString(KEY, null) ?: return null
             val json = JSONObject(raw)
             val order = json.getJSONArray("order").let { a -> List(a.length()) { a.getString(it) } }
             Deck(json.getString("dateId"), order, json.getInt("pos"))

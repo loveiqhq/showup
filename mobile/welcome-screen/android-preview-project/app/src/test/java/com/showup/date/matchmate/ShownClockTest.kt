@@ -60,4 +60,24 @@ class ShownClockTest {
         c.resume(); c.resume(); advance(1_000)
         assertEquals(2L, c.elapsedWholeSeconds())
     }
+
+    @Test
+    fun `a clock that steps back reads zero, never negative`() {
+        val c = clock()
+        c.start(); advance(-10_000)
+        assertEquals(0L, c.elapsedWholeSeconds())
+        advance(4_000) // still before the start
+        assertEquals(0L, c.elapsedWholeSeconds())
+        c.pause()
+        assertEquals(0L, c.elapsedWholeSeconds())
+        c.resume(); advance(2_000)
+        assertEquals(2L, c.elapsedWholeSeconds())
+    }
+
+    @Test
+    fun `pause before start is a no-op and the clock reads zero`() {
+        val c = clock()
+        c.pause(); advance(5_000)
+        assertEquals(0L, c.elapsedWholeSeconds())
+    }
 }

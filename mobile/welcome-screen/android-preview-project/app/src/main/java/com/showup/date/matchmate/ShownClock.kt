@@ -23,7 +23,7 @@ class ShownClock(private val now: () -> Instant) {
 
     /** The app left the front. */
     fun pause() {
-        runningSince?.let { accumulated += Duration.between(it, now()) }
+        runningSince?.let { accumulated += interval(it) }
         runningSince = null
     }
 
@@ -39,7 +39,11 @@ class ShownClock(private val now: () -> Instant) {
     }
 
     fun elapsedWholeSeconds(): Long {
-        val live = runningSince?.let { Duration.between(it, now()) } ?: Duration.ZERO
-        return (accumulated + live).seconds
+        val live = runningSince?.let { interval(it) } ?: Duration.ZERO
+        return (accumulated + live).seconds.coerceAtLeast(0)
     }
+
+    /** Wall-clock time can step backwards; an interval never reads below zero. */
+    private fun interval(since: Instant): Duration =
+        Duration.between(since, now()).coerceAtLeast(Duration.ZERO)
 }
