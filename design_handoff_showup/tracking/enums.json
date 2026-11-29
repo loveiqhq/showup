@@ -2001,7 +2001,7 @@
       "id": "e43",
       "num": "43",
       "name": "date_end_reason",
-      "note": "HOW ONE PERSON ENDED THE DATE FROM A DATE 06 PATH (date_ended.end_reason; wrapup_outcome_selected.outcome uses met | partner_no_show). met = We met → End Date → Review · partner_no_show = My date isn't showing up → End date and review (End date sheet or Report) · uncomfortable = Report → I don't feel comfortable → Head out now · timed_out = nobody ended it; the server's +2 h switch closed it (Date 09, 17 Nov 2026). The match's Date 08 screen follows from it: met → date_closed_positive · partner_no_show → you_no_showed (checked in or not, 17 Nov 2026) · uncomfortable → date_ended_discomfort · timed_out → both see date_timed_out. Created 10 Nov 2026 with Date 06.",
+      "note": "HOW ONE PERSON ENDED THE DATE FROM A DATE 06 PATH (date_ended.end_reason; wrapup_outcome_selected.outcome uses met | partner_no_show). met = We met → End date and review · partner_no_show = My date isn't showing up → End date and review (End date sheet or Report) · uncomfortable = Report → I don't feel comfortable → Head out now · timed_out = nobody ended it; the server's +2 h switch closed it (Date 09, 17 Nov 2026). The match's Date 08 screen follows from it: met → date_closed_positive · partner_no_show → you_no_showed (checked in or not, 17 Nov 2026) · uncomfortable → date_ended_discomfort · timed_out → both see date_timed_out. Created 10 Nov 2026 with Date 06.",
       "values": [
         "met",
         "partner_no_show",
