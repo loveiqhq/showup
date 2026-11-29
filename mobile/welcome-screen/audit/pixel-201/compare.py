@@ -28,6 +28,10 @@ for case in ref:
     p(f"=== {case}: {r['question_text']}")
     p(f"{'part':<14}{'ref x,y,w,h':<30}{'android x,y,w,h':<30}{'delta x,y,w,h':<26}verdict")
     for name in ["card", "eyebrow", "title", "panel", "question", "button", "arrow", "label"]:
+        if name not in r["parts"] or name not in a["parts"]:
+            fails += 1
+            p(f"{name:<14}missing from {'reference' if name not in r['parts'] else 'android'} JSON  DEFECT")
+            continue
         rb = [r["parts"][name][k] for k in "xywh"]
         if name in ("eyebrow", "title"):   # block width in CSS, content width in Compose: compare the glyph extent
             g = r["parts"][name + "_glyphs"]; rb = [rb[0], rb[1], g["w"], rb[3]]
@@ -40,7 +44,8 @@ for case in ref:
     for k, rv in r["baselines"].items():
         av = a["baselines"].get(k)
         if av is None:
-            p(f"  {k:<10} ref {rv:7.2f}  android n/a"); continue
+            fails += 1
+            p(f"  {k:<10} ref {rv:7.2f}  android missing  DEFECT"); continue
         d = (av - oy) - rv
         bad = abs(d) > 0.5; fails += bad
         p(f"  {k:<10} ref {rv:7.2f}  android {av - oy:7.2f}  delta {d:6.2f}  {'DEFECT' if bad else 'ok'}")
