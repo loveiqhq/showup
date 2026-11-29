@@ -151,10 +151,14 @@ final class MatchMateModelTests: XCTestCase {
     func testAStoredDeckOfAnotherDateIsSweptOnLoadEvenWhenTheListFails() async {
         ledger.save(Deck(dateId: "old", order: ["a"], pos: 0))
         await store.set(.failure(.server))
-        model().load(dateId: "d2")
+        // Held, not a temporary: `load` runs its fetch in a `[weak self]` Task, so a model nobody keeps is gone
+        // before the store is asked (CI, 29 Nov: "timed out waiting for: asked").
+        let m = model()
+        m.load(dateId: "d2")
         await eventually("asked") { await store.calls == 1 }
         await letCancelledWorkUnwind()
         XCTAssertNil(ledger.load())
+        XCTAssertNil(m.question)
     }
 
     func testDateGoneClearsTheLedgerAndTheCard() async {

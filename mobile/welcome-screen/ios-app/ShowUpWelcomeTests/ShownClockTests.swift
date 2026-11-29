@@ -63,7 +63,7 @@ final class ShownClockTests: XCTestCase {
         c.start(); advance(2_000)
         if !isForeground(.inactive) { c.pause() }
         advance(3_000)
-        if !isForeground(.background) { XCTFail("background must pause") } else { c.pause() }
+        if isForeground(.background) { XCTFail("background must pause") } else { c.pause() }
         advance(60_000)
         XCTAssertEqual(c.elapsedWholeSeconds(), 5)
     }
