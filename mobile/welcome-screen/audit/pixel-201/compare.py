@@ -7,6 +7,7 @@ Writes  <out_dir>/sidebyside-<case>.png, diff-<case>.png, compare.txt; prints th
 
 Boxes are in dp (CSS px = dp here: Chrome at deviceScaleFactor 2, Robolectric xhdpi = 2.0). A box delta over
 1 dp is a defect. Colours are sampled at interior points of the two PNGs; over 2 per channel is a defect.
+First baselines over 0.5 dp are a defect. Exit code: 0 when every check holds, 1 on any breach (this is the gate).
 Needs Pillow (in the audit venv).
 """
 import json, sys
@@ -41,7 +42,8 @@ for case in ref:
         if av is None:
             p(f"  {k:<10} ref {rv:7.2f}  android n/a"); continue
         d = (av - oy) - rv
-        p(f"  {k:<10} ref {rv:7.2f}  android {av - oy:7.2f}  delta {d:6.2f}")
+        bad = abs(d) > 0.5; fails += bad
+        p(f"  {k:<10} ref {rv:7.2f}  android {av - oy:7.2f}  delta {d:6.2f}  {'DEFECT' if bad else 'ok'}")
 
     ri = Image.open(out / f"reference-{case}.png").convert("RGB")
     ai = Image.open(out / f"android-{case}.png").convert("RGB")
@@ -81,7 +83,10 @@ for case in ref:
            "w": a["parts"]["eyebrow"]["w"], "h": a["parts"]["eyebrow"]["h"]}
     c1, c2 = core(ri, eb), core(ai, eba)
     d = max(abs(i - j) for i, j in zip(c1, c2))
-    p(f"  eyebrow glyph core (most orange px) {str(c1):<18}{str(c2):<18}{d:>3}  token #FE6839 = (254, 104, 57)")
+    bad = d > 2; fails += bad
+    p(f"  eyebrow glyph core (most orange px) {str(c1):<18}{str(c2):<18}{d:>3}  {'DEFECT' if bad else 'ok'}  token #FE6839 = (254, 104, 57)")
     p()
-(out / "compare.txt").write_text("\n".join(lines), encoding="utf8")
-print("DEFECTS:", fails)
+verdict = f"{'FAIL' if fails else 'PASS'}: {fails} check(s) over tolerance (box > 1 dp, baseline > 0.5 dp, colour > 2 per channel)"
+print(verdict)
+(out / "compare.txt").write_text(chr(10).join(lines + [verdict]), encoding="utf8")
+sys.exit(1 if fails else 0)
