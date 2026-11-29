@@ -1028,7 +1028,8 @@ class MainActivity : ComponentActivity() {
                 }
             }
             // Match Mate's frames open scrolled to the card: once, so Next card's taller panel never yanks the page.
-            val matchMateScroll = rememberScrollState()
+            // ONLY for those frames: every other Date screen keeps the scroll it always had (DateScreen's own default).
+            val matchMateScroll = if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES) rememberScrollState() else null
             var matchMateScrolled by remember { mutableStateOf(false) }
             val matchMate: MatchMateViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
@@ -1056,8 +1057,8 @@ class MainActivity : ComponentActivity() {
                 matchMateLifecycle.lifecycle.addObserver(observer)
                 onDispose { matchMateLifecycle.lifecycle.removeObserver(observer) }
             }
-            LaunchedEffect(matchMateUi.question, matchMateScroll.maxValue) {
-                if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES && !matchMateScrolled &&
+            LaunchedEffect(matchMateUi.question, matchMateScroll?.maxValue) {
+                if (matchMateScroll != null && !matchMateScrolled &&
                     matchMateUi.question != null && matchMateScroll.maxValue > 0
                 ) {
                     matchMateScroll.scrollTo(matchMateScroll.maxValue)
@@ -2990,7 +2991,7 @@ class MainActivity : ComponentActivity() {
                                 DateScreen(
                                     ui = shown,
                                     zone = zone,
-                                    scroll = matchMateScroll,
+                                    scroll = matchMateScroll ?: rememberScrollState(),
                                     checkInBar = {
                                         CheckInBar(
                                             name = shownDate?.match?.name.orEmpty(),

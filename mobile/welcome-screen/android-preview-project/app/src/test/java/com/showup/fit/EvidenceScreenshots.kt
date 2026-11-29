@@ -1460,8 +1460,20 @@ class EvidenceScreenshots {
         shoot("SHOWUP-201", "ib_024", devices = tight, scrolled = endLong) {
             com.showup.date.matchmate.MatchMateSamples.dateFrame(longest, endLong)
         }
+        // The Definition of Done's two extremes: the longest question at the narrowest phone (320 x 686, where it wraps
+        // past three lines and the panel grows), and the default card at the widest (440 x 956).
+        val narrowest = DEVICES.filter { it.width == 320 && it.height == 686 }
+        val widest = DEVICES.filter { it.width == 440 && it.height == 956 }
+        val endNarrow = ScrollState(0)
+        shoot("SHOWUP-201", "ib_024", devices = narrowest, scrolled = endNarrow) {
+            com.showup.date.matchmate.MatchMateSamples.dateFrame(longest, endNarrow)
+        }
+        val endWide = ScrollState(0)
+        shoot("SHOWUP-201", "match-mate", devices = widest, scrolled = endWide) {
+            com.showup.date.matchmate.MatchMateSamples.dateFrame(short, endWide)
+        }
         val images = written.drop(before)
-        assertEquals("the card at the three sizes, and the longest question at 375 x 667", 4, images.size)
+        assertEquals("the card at the three sizes, the longest question at 375 x 667 and 320 x 686, the card at 440 x 956", 6, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }

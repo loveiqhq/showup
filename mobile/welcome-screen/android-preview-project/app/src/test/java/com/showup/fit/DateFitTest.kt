@@ -103,14 +103,58 @@ class DateFitTest {
         "failed first read" to DateUi(now = stateA, loading = false, failed = com.showup.api.CallFailure.Network),
         // Match Mate's card in its slot (SHOWUP-201), holding the longest question of the seed (ib_024).
         MATCH_MATE to DateUi(date, unlock, loading = false),
+        // The list failed (201-none): the slot emits nothing, and the screen must close up as if it were never there.
+        MATCH_MATE_NONE to DateUi(date, unlock, loading = false),
     )
 
+    /** The Cancel link's top before any scroll, per frame and device, so the empty-slot frame can be held to the default one. */
+    private val cancelTops = mutableMapOf<String, Float>()
+
+    /** The Match Mate panel's height per frame and device, so the longest question can be held taller than a short one. */
+    private val panelHeights = mutableMapOf<String, Float>()
+
+    private fun key(label: String, device: Device, scale: Float) = "$label|${device.name}|${device.width}x${device.height}|$scale"
+
     /** The Date screen's own rules, run in each render after the shared ones. */
-    private fun dateRules(scroll: ScrollState?, dateOwned: Boolean = true): (FitFrame) -> List<Violation> = { f ->
+    private fun dateRules(scroll: ScrollState?, dateOwned: Boolean = true, label: String = "", scale: Float = 1f): (FitFrame) -> List<Violation> = { f ->
         val found = mutableListOf<Violation>()
         fun fail(element: String, problem: String, detail: String) {
             found += Violation(f.device, f.screen, element, problem, detail)
         }
+        // Read before anything scrolls: where Cancel sits with this slot's content, for the empty-slot comparison.
+        f.tagged(DATE_CANCEL_TAG)?.let { cancelTops[key(label, f.device, scale)] = it.top }
+
+        // Match Mate (SHOWUP-201): the card must be THERE, and everything in it inside its panel. The cards rule below
+        // only looks at tags that exist, so a card that never rendered would otherwise pass.
+        if (label == MATCH_MATE || label == MATCH_MATE_SHORT) {
+            val card = f.tagged(DATE_MATCH_MATE_TAG)
+            val panel = f.tagged(com.showup.date.matchmate.MATCH_MATE_PANEL_TAG)
+            val question = f.tagged(com.showup.date.matchmate.MATCH_MATE_QUESTION_TAG)
+            val button = f.tagged(com.showup.date.matchmate.MATCH_MATE_BUTTON_TAG)
+            if (card == null) fail("Match Mate card", "MISSING", "no node carries $DATE_MATCH_MATE_TAG")
+            if (panel == null || question == null || button == null) {
+                fail("Match Mate card", "PART MISSING", "panel=$panel question=$question button=$button")
+            } else {
+                panelHeights[key(label, f.device, scale)] = panel.bottom - panel.top
+                fun inside(name: String, r: FitRect) {
+                    if (r.left < panel.left - SLACK || r.right > panel.right + SLACK || r.top < panel.top - SLACK || r.bottom > panel.bottom + SLACK) {
+                        fail(name, "OUTSIDE THE PANEL", "%.1f..%.1f x %.1f..%.1f in %.1f..%.1f x %.1f..%.1f".format(
+                            r.left, r.right, r.top, r.bottom, panel.left, panel.right, panel.top, panel.bottom))
+                    }
+                }
+                inside("the question", question)
+                inside("Next card", button)
+            }
+            if (card != null && button != null && button.bottom > card.bottom + SLACK) fail("Next card", "OUTSIDE THE CARD", "%.1fdp".format(button.bottom - card.bottom))
+        }
+        // The empty slot: no card at all, and Cancel still there for the reachability rule below.
+        if (label == MATCH_MATE_NONE) {
+            if (f.tagged(DATE_MATCH_MATE_TAG) != null || f.tagged(com.showup.date.matchmate.MATCH_MATE_CARD_TAG) != null) {
+                fail("Match Mate card", "DRAWN WITH NO LIST", "an empty slot must emit nothing")
+            }
+            if (f.tagged(DATE_CANCEL_TAG) == null) fail("Cancel this date", "MISSING", "the reachability rule had nothing to measure")
+        }
+
         // Where the pinned footer starts, read before anything scrolls: the bar when it sits on the
         // TabBar, the TabBar when the bar has moved into the scroll (large type on a short screen).
         val tab = f.tagged(TAB_BAR_TAG)
@@ -189,13 +233,18 @@ class DateFitTest {
     private fun date(ui: DateUi, device: Device, label: String, scale: Float): List<String> {
         val scroll = ScrollState(0)
         val tiles = if (label == "A change tiles") listOf(ChatReason.ChangeTime, ChatReason.ChangePlace) else emptyList()
-        return measureFit(device, "Date/$label @$scale", scale, 0, extra = dateRules(scroll)) {
+        return measureFit(device, "Date/$label @$scale", scale, 0, extra = dateRules(scroll, label = label, scale = scale)) {
             DateScreen(
                 ui, zone = berlin, scroll = scroll, changeTiles = tiles,
                 matchMate = {
-                    if (label == MATCH_MATE) {
+                    val question = when (label) {
+                        MATCH_MATE -> com.showup.date.matchmate.MatchMateSamples.LONGEST.text
+                        MATCH_MATE_SHORT -> com.showup.date.matchmate.MatchMateSamples.SHORT.text
+                        else -> null
+                    }
+                    if (question != null) {
                         com.showup.date.matchmate.MatchMateCard(
-                            com.showup.date.matchmate.MatchMateSamples.LONGEST.text, {},
+                            question, {},
                             androidx.compose.ui.Modifier.testTag(DATE_MATCH_MATE_TAG),
                         )
                     }
@@ -238,7 +287,32 @@ class DateFitTest {
         val fresh = mutableListOf<String>()
         for ((name, ui) in frames) for (scale in scales) phones.forEach { d -> fresh += date(ui, d, name, scale) }
         for (scale in scales) phones.forEach { d -> fresh += profile(d, scale) }
+        // 201-none: with no list the Cancel link sits exactly where it does with the default empty slot.
+        for (scale in scales) phones.forEach { d ->
+            val none = cancelTops[key(MATCH_MATE_NONE, d, scale)]
+            val open = cancelTops[key("B open", d, scale)]
+            if (none == null || open == null) fresh += "${d.name} @$scale: Cancel top not measured (none=$none, default=$open)"
+            else if (kotlin.math.abs(none - open) > SLACK) fresh += "${d.name} @$scale: Cancel sits at $none with no list, $open with the default empty slot"
+        }
         report(fresh, "date-fit-findings.txt")
+    }
+
+    /** At 320 wide the longest question wraps past the short one's lines and the panel grows with it: no clip, no fixed height. */
+    @Test
+    fun `at 320 wide the longest question panel is taller than a one-line question panel`() {
+        val ui = DateUi(date, unlock, loading = false)
+        val narrow = phones.filter { it.width == 320 }
+        assertTrue("a 320-wide device is in the list", narrow.isNotEmpty())
+        val fresh = mutableListOf<String>()
+        for (scale in listOf(1f, 2f)) narrow.forEach { d ->
+            fresh += date(ui, d, MATCH_MATE, scale)
+            fresh += date(ui, d, MATCH_MATE_SHORT, scale)
+            val long = panelHeights[key(MATCH_MATE, d, scale)]
+            val short = panelHeights[key(MATCH_MATE_SHORT, d, scale)]
+            if (long == null || short == null) fresh += "${d.name} @$scale: panel not measured (long=$long, short=$short)"
+            else if (long <= short + SLACK) fresh += "${d.name} @$scale: the longest question's panel ($long) is not taller than the short one's ($short)"
+        }
+        report(fresh, "date-fit-findings-mate.txt")
     }
 
     /** Every Android the app installs on that Robolectric draws -- 11, 12, 12L and 13, and 15 beside the
@@ -258,6 +332,8 @@ class DateFitTest {
         const val TAP_DP = 44f
         const val SLACK = 0.75f
         const val MATCH_MATE = "match mate longest"
+        const val MATCH_MATE_SHORT = "match mate short"
+        const val MATCH_MATE_NONE = "match mate none"
         val CARD_TAGS = listOf(
             DATE_HERO_TAG, DATE_TIME_CARD_TAG, DATE_COORDINATE_TAG, DATE_REPORT_TAG, DATE_INTENT_TAG,
             DATE_ACTIONS_TAG, DATE_ABOUT_TAG, DATE_COMMON_TAG, DATE_WORKS_TAG, DATE_MATCH_MATE_TAG,
