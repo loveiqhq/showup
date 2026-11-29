@@ -999,16 +999,27 @@ internal fun ReportRow(onReport: () -> Unit, modifier: Modifier = Modifier) {
 
 // ── ⑩ intent + Show-up count ────────────────────────────────────────────────
 
+/**
+ * The small caps label over a card. [color] and [weight] default to the Date cards' own (subtle, 700);
+ * Match Mate's is orange 500 at 800 (SHOWUP-201), the one other tone this label has. Letter-spacing is the
+ * reference's numeric 0.08, which is px.
+ */
 @Composable
-private fun Eyebrow(text: String, size: Float = 11f) = Text(
+internal fun Eyebrow(
+    text: String,
+    size: Float = 11f,
+    modifier: Modifier = Modifier,
+    color: Color = FgSubtle,
+    weight: FontWeight = FontWeight.Bold,
+) = Text(
     text.uppercase(),
-    modifier = Modifier.fitWordsOf(
+    modifier = modifier.fitWordsOf(
         text.uppercase(),
-        TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = size.sp, letterSpacing = 0.08.sp),
+        TextStyle(fontFamily = Manrope, fontWeight = weight, fontSize = size.sp, letterSpacing = 0.08.sp),
     ),
-    color = FgSubtle,
+    color = color,
     fontFamily = Manrope,
-    fontWeight = FontWeight.Bold,
+    fontWeight = weight,
     fontSize = size.sp,
     letterSpacing = 0.08.sp,
 )

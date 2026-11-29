@@ -109,6 +109,11 @@ fun PrimaryButton(
      * so a roomy pair still reads with the padding the design draws.
      */
     horizontalPadding: Dp = 28.dp,
+    /**
+     * True everywhere but Match Mate's `Next card` (SHOWUP-201): the kit's `Button` is a flex child that
+     * hugs its content, left-aligned, and only a full-width call site stretches it.
+     */
+    fillWidth: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     /** Mirrors [leading]. Used once: the tutorial CTA's trailing arrow. */
     trailing: (@Composable () -> Unit)? = null,
@@ -135,7 +140,7 @@ fun PrimaryButton(
     val shape = RoundedCornerShape(50)
     Row(
         modifier
-            .fillMaxWidth()
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             // A MINIMUM, not a fixed height, since 10 September.
             //
             // On every device where the label fits on one line this is exactly [height] and

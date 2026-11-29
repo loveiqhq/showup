@@ -144,7 +144,7 @@ class DevDateDemo(
     private val clock: () -> Instant = Instant::now,
     /** Milliseconds a write takes: long enough to see the sending state, short enough to walk. */
     private val latencyMs: Long = 600,
-) : DateStore, ChatStore, ChangeStore, ArrivalStore, LocationFixReader, DateEndStore, CancelStore {
+) : DateStore, ChatStore, ChangeStore, ArrivalStore, LocationFixReader, DateEndStore, CancelStore, com.showup.date.matchmate.IceBreakerStore {
 
     private val start = clock()
 
@@ -655,6 +655,10 @@ class DevDateDemo(
         delay(latencyMs)
         return LocationFix(CAFE_KRONE_LAT, CAFE_KRONE_LNG, 12.0)
     }
+
+    /** Match Mate (SHOWUP-201): the seed's 40 questions, as the server would return them. */
+    override suspend fun list(): Outcome<List<com.showup.date.matchmate.IceBreaker>> =
+        Outcome.Ok(com.showup.date.matchmate.MatchMateSamples.ALL)
 
     companion object {
         const val DEMO_DATE_ID = "demo-date"
