@@ -199,6 +199,10 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "199B" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateEndedDiscomfort)
         "199C" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateClosedPositive)
         "200", "200-chat" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateTimedOut)
+        // 201's rows open live; the picture is the fallback: the card on the Date screen, the longest question for 201-long.
+        "201", "201-three" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.ALL.first().text)
+        "201-long" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.LONGEST.text)
+        "201-none" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(null)
         else -> Text("Unknown state $state")
     }
 }

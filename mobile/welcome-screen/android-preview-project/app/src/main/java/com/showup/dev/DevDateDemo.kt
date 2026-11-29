@@ -112,9 +112,27 @@ fun demoPartnerEnd(frame: String): DemoPartnerEnd? = when (frame) {
     else -> null
 }
 
+/**
+ * SHOWUP-201's frames (Date 10): the Date screen with Match Mate's card, scrolled to it. `201` serves the seed's 40
+ * questions, `201-long` starts the deck on the longest (ib_024), `201-three` serves 3 so a few taps reach the
+ * reshuffle, and `201-none` fails the list so no card is drawn.
+ */
+val MATCH_MATE_FRAMES: Set<String> = setOf("201", "201-long", "201-three", "201-none")
+
 /** Every frame id a launch can carry: Date 05's letters, and the three tickets' prefixed ids. */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES).toSet()
+    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES).toSet()
+
+/**
+ * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
+ * the frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo.
+ */
+fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
+    if (frame != "201-long") return null
+    val ids = com.showup.date.matchmate.MatchMateSamples.ALL.map { it.id }
+    val order = listOf("ib_024") + ids.filter { it != "ib_024" }
+    return com.showup.date.matchmate.Deck(dateId, order, 0)
+}
 
 fun demoLanding(frame: String): DemoLanding = when (frame) {
     "A", "K" -> DemoLanding.TimePicker
@@ -657,8 +675,11 @@ class DevDateDemo(
     }
 
     /** Match Mate (SHOWUP-201): the seed's 40 questions, as the server would return them. */
-    override suspend fun list(): Outcome<List<com.showup.date.matchmate.IceBreaker>> =
-        Outcome.Ok(com.showup.date.matchmate.MatchMateSamples.ALL)
+    override suspend fun list(): Outcome<List<com.showup.date.matchmate.IceBreaker>> = when (frame) {
+        "201-three" -> Outcome.Ok(com.showup.date.matchmate.MatchMateSamples.ALL.take(3))
+        "201-none" -> Outcome.Failed(CallFailure.Network)
+        else -> Outcome.Ok(com.showup.date.matchmate.MatchMateSamples.ALL)
+    }
 
     companion object {
         const val DEMO_DATE_ID = "demo-date"

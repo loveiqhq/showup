@@ -52,6 +52,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.showup.tutorial.MatchMeansMeetScreen
 import com.showup.tutorial.MatchOnAvailabilityScreen
@@ -1018,7 +1019,17 @@ class MainActivity : ComponentActivity() {
             // One model per account and date, beside the gate's. The deck is kept on the phone in one slot;
             // the clock counts foreground time only, so the lifecycle below is its input.
             val iceBreakerStore: IceBreakerStore = remember(api, dateDemo) { dateDemo ?: ApiIceBreakerStore(api) }
-            val deckLedger = remember { SharedPrefsDeckLedger(applicationContext) }
+            // A demo frame keeps its deck in memory: the phone's real slot is never written by a frame, and one frame's
+            // deck never leaks into the next.
+            val deckLedger: com.showup.date.matchmate.DeckLedger = remember(dateDemo) {
+                if (dateDemo == null) SharedPrefsDeckLedger(applicationContext)
+                else com.showup.date.matchmate.InMemoryDeckLedger().also { l ->
+                    com.showup.dev.demoDeck(dateDemo.frame, com.showup.dev.DevDateDemo.DEMO_DATE_ID)?.let(l::save)
+                }
+            }
+            // Match Mate's frames open scrolled to the card: once, so Next card's taller panel never yanks the page.
+            val matchMateScroll = rememberScrollState()
+            var matchMateScrolled by remember { mutableStateOf(false) }
             val matchMate: MatchMateViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
                     key = "match-mate-$account-$id",
@@ -1044,6 +1055,14 @@ class MainActivity : ComponentActivity() {
                 }
                 matchMateLifecycle.lifecycle.addObserver(observer)
                 onDispose { matchMateLifecycle.lifecycle.removeObserver(observer) }
+            }
+            LaunchedEffect(matchMateUi.question, matchMateScroll.maxValue) {
+                if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES && !matchMateScrolled &&
+                    matchMateUi.question != null && matchMateScroll.maxValue > 0
+                ) {
+                    matchMateScroll.scrollTo(matchMateScroll.maxValue)
+                    matchMateScrolled = true
+                }
             }
             // The date ended or went away: the kept deck goes with it.
             LaunchedEffect(matchMate, dateState.left, dateState.ended) {
@@ -2971,6 +2990,7 @@ class MainActivity : ComponentActivity() {
                                 DateScreen(
                                     ui = shown,
                                     zone = zone,
+                                    scroll = matchMateScroll,
                                     checkInBar = {
                                         CheckInBar(
                                             name = shownDate?.match?.name.orEmpty(),

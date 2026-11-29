@@ -7,6 +7,18 @@
  */
 package com.showup.date.matchmate
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import com.showup.change.ChangeSamples
+import com.showup.date.DATE_MATCH_MATE_TAG
+import com.showup.date.DateSamples
+import com.showup.date.DateScreen
+import com.showup.date.DateUi
+
 object MatchMateSamples {
     val ALL: List<IceBreaker> = listOf(
         IceBreaker("ib_001", "What was the best part of your week so far?"),
@@ -56,4 +68,21 @@ object MatchMateSamples {
 
     /** A one-line question, which keeps the panel at its 86 minimum. */
     val SHORT: IceBreaker = ALL.minBy { it.text.length }
+
+    /**
+     * The Date screen with the card in its slot, scrolled to the end so the card and Cancel this date are both in
+     * view: the picture a States row and the evidence show. [scroll] is the harness's, or this frame's own.
+     */
+    @Composable
+    fun dateFrame(question: String?, scroll: ScrollState? = null) {
+        val state = scroll ?: remember { ScrollState(0) }
+        // Follows maxValue: the pinned footer is measured after the first layout and lengthens the scroll.
+        LaunchedEffect(state.maxValue) { state.scrollTo(state.maxValue) }
+        DateScreen(
+            DateUi(ChangeSamples.DATE.copy(coordinateOpen = true, chatTutorialSeen = true, endsEnabled = true), DateSamples.B_NOW, loading = false),
+            ChangeSamples.ZONE,
+            scroll = state,
+            matchMate = { question?.let { MatchMateCard(it, onNext = {}, modifier = Modifier.testTag(DATE_MATCH_MATE_TAG)) } },
+        )
+    }
 }

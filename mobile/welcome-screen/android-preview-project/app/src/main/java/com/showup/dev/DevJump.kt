@@ -309,6 +309,10 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("199A-chat", "SHOWUP-199 What the other side sees", "A · B in the chat when A ends"),
     DevState("200", "SHOWUP-200 Your date has ended", "200 · Your date has ended"),
     DevState("200-chat", "SHOWUP-200 Your date has ended", "200-chat · In the chat when the switch lands"),
+    DevState("201", "SHOWUP-201 Match Mate", "201 · Ice breakers on the Date screen"),
+    DevState("201-long", "SHOWUP-201 Match Mate", "201-long · The longest question (ib_024)"),
+    DevState("201-three", "SHOWUP-201 Match Mate", "201-three · A list of 3, through the reshuffle"),
+    DevState("201-none", "SHOWUP-201 Match Mate", "201-none · No list: no card"),
 )
 
 /** The developer menu's Date actions (SHOWUP-193), each a dev-server route. */
@@ -368,5 +372,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("198") -> state.id.takeIf { it.removePrefix("198") in CancelSamples.LETTERS }
     // 199's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the screen.
     state.id.startsWith("199") || state.id.startsWith("200") -> state.id.takeIf { it in PARTNER_END_FRAMES }
+    // 201's frames are live too: the card's Next card works on the demo date.
+    state.id.startsWith("201") -> state.id.takeIf { it in MATCH_MATE_FRAMES }
     else -> null
 }

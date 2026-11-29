@@ -27,6 +27,8 @@ import com.showup.date.DATE_COORDINATE_TAG
 import com.showup.date.DATE_FOOTER_BAR_TAG
 import com.showup.date.DATE_HERO_TAG
 import com.showup.date.DATE_INTENT_TAG
+import androidx.compose.ui.platform.testTag
+import com.showup.date.DATE_MATCH_MATE_TAG
 import com.showup.date.DATE_REPORT_TAG
 import com.showup.date.DATE_TIME_CARD_TAG
 import com.showup.date.DATE_WORKS_TAG
@@ -99,6 +101,8 @@ class DateFitTest {
         // A with the change tiles switched on (5 Nov 2026), as they will be once Date 05 ships.
         "A change tiles" to DateUi(date, stateA, loading = false),
         "failed first read" to DateUi(now = stateA, loading = false, failed = com.showup.api.CallFailure.Network),
+        // Match Mate's card in its slot (SHOWUP-201), holding the longest question of the seed (ib_024).
+        MATCH_MATE to DateUi(date, unlock, loading = false),
     )
 
     /** The Date screen's own rules, run in each render after the shared ones. */
@@ -186,7 +190,17 @@ class DateFitTest {
         val scroll = ScrollState(0)
         val tiles = if (label == "A change tiles") listOf(ChatReason.ChangeTime, ChatReason.ChangePlace) else emptyList()
         return measureFit(device, "Date/$label @$scale", scale, 0, extra = dateRules(scroll)) {
-            DateScreen(ui, zone = berlin, scroll = scroll, changeTiles = tiles)
+            DateScreen(
+                ui, zone = berlin, scroll = scroll, changeTiles = tiles,
+                matchMate = {
+                    if (label == MATCH_MATE) {
+                        com.showup.date.matchmate.MatchMateCard(
+                            com.showup.date.matchmate.MatchMateSamples.LONGEST.text, {},
+                            androidx.compose.ui.Modifier.testTag(DATE_MATCH_MATE_TAG),
+                        )
+                    }
+                },
+            )
         }
             .filterNot { it.advisory }
             .map { "$it" }
@@ -243,9 +257,10 @@ class DateFitTest {
         /** Android's touch floor: Material's 48, as `android-preview-project/CLAUDE.md` states it. */
         const val TAP_DP = 44f
         const val SLACK = 0.75f
+        const val MATCH_MATE = "match mate longest"
         val CARD_TAGS = listOf(
             DATE_HERO_TAG, DATE_TIME_CARD_TAG, DATE_COORDINATE_TAG, DATE_REPORT_TAG, DATE_INTENT_TAG,
-            DATE_ACTIONS_TAG, DATE_ABOUT_TAG, DATE_COMMON_TAG, DATE_WORKS_TAG,
+            DATE_ACTIONS_TAG, DATE_ABOUT_TAG, DATE_COMMON_TAG, DATE_WORKS_TAG, DATE_MATCH_MATE_TAG,
         )
     }
 }

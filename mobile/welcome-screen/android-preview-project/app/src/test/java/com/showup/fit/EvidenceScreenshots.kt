@@ -1442,4 +1442,26 @@ class EvidenceScreenshots {
         assertEquals("the payload at the three sizes, once scrolled to the end", 4, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
+
+    /**
+     * SHOWUP-201's evidence: Date 10, Match Mate's card on the Date screen scrolled to it, at the three frames the
+     * ticket names -- 3 images -- and once more at 375 x 667 with the longest question of the seed (ib_024), the one
+     * that grows the panel, to show nothing clipped (1 more).
+     */
+    @Test
+    fun `SHOWUP-201 Match Mate ice breakers`() {
+        val tight = DEVICES.filter { it.width == 375 && it.height == 667 }
+        val short = com.showup.date.matchmate.MatchMateSamples.SHORT.text
+        val longest = com.showup.date.matchmate.MatchMateSamples.LONGEST.text
+        val before = written.size
+        val end = ScrollState(0)
+        shoot("SHOWUP-201", "match-mate", scrolled = end) { com.showup.date.matchmate.MatchMateSamples.dateFrame(short, end) }
+        val endLong = ScrollState(0)
+        shoot("SHOWUP-201", "ib_024", devices = tight, scrolled = endLong) {
+            com.showup.date.matchmate.MatchMateSamples.dateFrame(longest, endLong)
+        }
+        val images = written.drop(before)
+        assertEquals("the card at the three sizes, and the longest question at 375 x 667", 4, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
 }
