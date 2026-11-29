@@ -48,7 +48,7 @@ class ArrivalRoutingTest {
     )
 
     private fun gate(checkedIn: Boolean = false) = ArrivalGateViewModel(
-        store = FakeArrivalStore(), reader = { null }, analytics = analytics, clock = { now }, newId = { "id" },
+        store = FakeArrivalStore(), reader = { null }, analytics = analytics, clock = { now }, newId = { "id" }, reread = {},
     ).also { it.bind(date(checkedIn)) }
 
     @Before
@@ -150,7 +150,7 @@ class ArrivalRoutingTest {
     @Test
     fun `a stop that is only a rebuild keeps the done sheet and commits nothing`() = runTest(dispatcher) {
         val store = FakeArrivalStore()
-        val g = ArrivalGateViewModel(store, { LocationFix(52.5, 13.4, 5.0) }, analytics, { now }, { "id" }).also { it.bind(date()) }
+        val g = ArrivalGateViewModel(store, { LocationFix(52.5, 13.4, 5.0) }, analytics, { now }, { "id" }, reread = {}).also { it.bind(date()) }
         g.open(ArrivalEntry.DateScreen)
         g.yes()
         runCurrent()

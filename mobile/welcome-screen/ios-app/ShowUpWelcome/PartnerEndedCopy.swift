@@ -1,5 +1,5 @@
 // PartnerEndedCopy.swift
-// ShowUp · Date 08's strings, exactly the ticket's `## Copy` (SHOWUP-199). Android's `PartnerEndedCopy.kt`.
+// ShowUp · Date 08's strings, and Date 09's (D), exactly the tickets' `## Copy` (SHOWUP-199, SHOWUP-200). Android's `PartnerEndedCopy.kt`.
 //
 // A template is a function of A's (the match's) first name. The apostrophes are the ticket's own, straight, and are not
 // normalised. The runs the reference draws as `<strong>` are split into `Run`s so the screen styles them without
@@ -56,6 +56,23 @@ enum PartnerEndedCopy {
         [partnerPlain("Once the review is done, you're free to "), partnerBold("search for your next date.")],
     ]
 
-    // CTA (all three)
+    // D · Your date has ended
+    static let dHeadlineLead = "Your date has "
+    static let dHeadlineItalic = "ended."
+
+    /// `time` is the meet time already formatted for the device's clock (see `meetClock`).
+    static func dSub(_ name: String, time: String) -> String {
+        "We closed your date with \(name) automatically, 2 hours after the meet time (\(time))."
+    }
+
+    /// An older server sends no meet time: the ticket's parenthesis goes with it.
+    static func dSubNoTime(_ name: String) -> String { "We closed your date with \(name) automatically, 2 hours after the meet time." }
+
+    static let dRows: [[Run]] = [
+        [partnerPlain("If you met, we hope you had a great time. "), partnerBold("Either way, tell us how it went in the review.")],
+        [partnerPlain("Once the review is done, you're free to "), partnerBold("search for your next date.")],
+    ]
+
+    // CTA (all four)
     static let cta = "Proceed to review"
 }

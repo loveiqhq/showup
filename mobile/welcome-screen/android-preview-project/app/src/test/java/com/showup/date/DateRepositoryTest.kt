@@ -135,6 +135,17 @@ class DateRepositoryTest {
     }
 
     @Test
+    fun `the dev time-out button posts to the server's time-out route`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.timesOut().getOrThrow())
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/dev/date/time-out", request.path)
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertEquals(false, repo.timesOut().getOrThrow())
+    }
+
+    @Test
     fun `a server error is a Server failure`() = runTest {
         json("""{"statusCode":500}""", code = 500)
         assertEquals(Outcome.Failed(CallFailure.Server), repo.active("UTC"))

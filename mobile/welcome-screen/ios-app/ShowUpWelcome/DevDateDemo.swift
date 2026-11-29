@@ -23,7 +23,7 @@ func demoLanding(_ frame: String) -> DemoLanding {
     switch frame {
     case "A", "K": return .timePicker
     case "B", "M", "N": return .placePicker
-    case "C", "F", "H", "199A-chat": return .chat
+    case "C", "F", "H", "199A-chat", "200-chat": return .chat
     default: return .dateScreen
     }
 }
@@ -32,11 +32,14 @@ func demoLanding(_ frame: String) -> DemoLanding {
 /// reached by the app's own routing -- the same call as the developer menu's. `199A-chat` waits in the chat and lets her
 /// end it three seconds later: the chat's poll finds it, as it would for a real match. Android's `DemoPartnerEnd`.
 struct DemoPartnerEnd: Equatable, Sendable {
-    let reason: EndReason
+    /// Nil: nobody ends it, the +2 h switch does (SHOWUP-200, Date 09).
+    let reason: EndReason?
     let afterMs: Int
+
+    var timesOut: Bool { reason == nil }
 }
 
-let partnerEndFrames: Set<String> = ["199A", "199B", "199C", "199A-chat"]
+let partnerEndFrames: Set<String> = ["199A", "199B", "199C", "199A-chat", "200", "200-chat"]
 
 func demoPartnerEnd(_ frame: String) -> DemoPartnerEnd? {
     switch frame {
@@ -44,6 +47,9 @@ func demoPartnerEnd(_ frame: String) -> DemoPartnerEnd? {
     case "199B": return DemoPartnerEnd(reason: .uncomfortable, afterMs: 0)
     case "199C": return DemoPartnerEnd(reason: .met, afterMs: 0)
     case "199A-chat": return DemoPartnerEnd(reason: .partnerNoShow, afterMs: 3_000)
+    // SHOWUP-200: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
+    case "200": return DemoPartnerEnd(reason: nil, afterMs: 0)
+    case "200-chat": return DemoPartnerEnd(reason: nil, afterMs: 3_000)
     default: return nil
     }
 }
@@ -85,7 +91,7 @@ func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
 func devLiveFrame(_ state: DevState) -> String? {
     // 199's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the
     // screen.
-    if state.id.hasPrefix("199") { return partnerEndFrames.contains(state.id) ? state.id : nil }
+    if state.id.hasPrefix("199") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
     if state.id.hasPrefix("196") { return ChangeSamples.letters.contains(letter) ? letter : nil }
     if state.id.hasPrefix("197") { return DateEndSamples.letters.contains(letter) ? state.id : nil }
@@ -413,6 +419,15 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         return true
     }
 
+    func timesOut() async -> Bool {
+        if over { return false }
+        // What the server's +2 h switch writes: no ender, the payload for both, the meet time for `{time}`.
+        ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false,
+                             reason: .timedOut, partnerScreen: .dateTimedOut, meetAt: meetAt)
+        endSeen = false
+        return true
+    }
+
     func markArrivalSeen(dateId: String) async { partnerArrivalSeen = true }
 
     func partnerChecksIn() async -> Bool {
@@ -596,16 +611,16 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         return .stored
     }
 
-    func undo(dateId: String) async -> Result<Void, CallFailure> {
+    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         await pause(latencyMs / 3)
         if myCheckIn == .stored { myCheckIn = .none }
-        return .success(())
+        return .success(.done)
     }
 
-    func commit(dateId: String) async -> Result<Void, CallFailure> {
+    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
         await pause(latencyMs / 3)
         if myCheckIn == .stored { myCheckIn = .committed }
-        return .success(())
+        return .success(.done)
     }
 
     /// Standing at the meeting place: the demo has no phone location to read.

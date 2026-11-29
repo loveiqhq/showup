@@ -1,6 +1,6 @@
 // PartnerEndedScreenTests.swift
-// ShowUp · Date 08's three payloads: the ticket's strings exactly and in order, one control, and the words each frame
-// must not use (SHOWUP-199). Android's `PartnerEndedScreenTest.kt`, case for case.
+// ShowUp · Date 08's four payloads: the ticket's strings exactly and in order, one control, and the words each frame
+// must not use (SHOWUP-199, SHOWUP-200). Android's `PartnerEndedScreenTest.kt`, case for case.
 //
 // A SwiftUI unit test cannot read text back out of a hosted view (FitDevices.swift says why), so the strings are
 // asserted as the screen builds them -- `partnerEndedHeadline`, `partnerEndedSub` and the payload's rows are what it
@@ -20,6 +20,8 @@ final class PartnerEndedScreenTests: XCTestCase {
         let washed: String
         let sub: String
         let rows: [String]
+        /// Date 09's `{time}`, as the device's clock wrote it; nil is an older server's.
+        var meetTime: String? = nil
     }
 
     private let a = Expect(
@@ -54,10 +56,42 @@ final class PartnerEndedScreenTests: XCTestCase {
             "Once the review is done, you're free to search for your next date.",
         ])
 
+    private let d24 = Expect(
+        screen: .dateTimedOut,
+        headline: "Your date has ended.",
+        washed: "ended.",
+        sub: "We closed your date with Leonie automatically, 2 hours after the meet time (19:00).",
+        rows: [
+            "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
+            "Once the review is done, you're free to search for your next date.",
+        ],
+        meetTime: "19:00")
+
+    private let d12 = Expect(
+        screen: .dateTimedOut,
+        headline: "Your date has ended.",
+        washed: "ended.",
+        sub: "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM).",
+        rows: [
+            "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
+            "Once the review is done, you're free to search for your next date.",
+        ],
+        meetTime: "7:00 PM")
+
+    private let dNoTime = Expect(
+        screen: .dateTimedOut,
+        headline: "Your date has ended.",
+        washed: "ended.",
+        sub: "We closed your date with Leonie automatically, 2 hours after the meet time.",
+        rows: [
+            "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
+            "Once the review is done, you're free to search for your next date.",
+        ])
+
     /// Every string the screen draws for `screen`, in its order: the headline, the sub, the rows, the CTA.
-    private func texts(_ screen: PartnerScreen) -> [String] {
+    private func texts(_ screen: PartnerScreen, meetTime: String? = nil) -> [String] {
         var all = [partnerEndedHeadline(screen, name: "Leonie").map(\.0).joined()]
-        all.append(plain(partnerEndedSub(screen, name: "Leonie")))
+        all.append(plain(partnerEndedSub(screen, name: "Leonie", meetTime: meetTime)))
         all += partnerEndedPayload(screen).rows.map(plain)
         all.append(PartnerEndedCopy.cta)
         return all
@@ -84,9 +118,9 @@ final class PartnerEndedScreenTests: XCTestCase {
     }
 
     /// The anchors and touch areas the screen publishes, laid out at 390 x 844.
-    private func shot(_ screen: PartnerScreen, onProceed: @escaping () -> Void = {}) -> Shot {
+    private func shot(_ screen: PartnerScreen, meetTime: String? = nil, onProceed: @escaping () -> Void = {}) -> Shot {
         let sink = Sink()
-        let root = PartnerEndedScreen(screen: screen, name: "Leonie", photoURL: nil, onProceed: onProceed)
+        let root = PartnerEndedScreen(screen: screen, name: "Leonie", photoURL: nil, meetTime: meetTime, onProceed: onProceed)
             .overlayPreferenceValue(FitFrameKey.self) { frames in
                 let _ = sink.record(frames)
                 Color.clear
@@ -114,12 +148,12 @@ final class PartnerEndedScreenTests: XCTestCase {
         XCTAssertEqual(parts.map(\.0).joined(), e.headline, file: file, line: line)
         // One run washed, the ticket's `*...*`.
         XCTAssertEqual(parts.filter(\.1).map(\.0), [e.washed], file: file, line: line)
-        XCTAssertEqual(plain(partnerEndedSub(e.screen, name: "Leonie")), e.sub, file: file, line: line)
+        XCTAssertEqual(plain(partnerEndedSub(e.screen, name: "Leonie", meetTime: e.meetTime)), e.sub, file: file, line: line)
         XCTAssertEqual(partnerEndedPayload(e.screen).rows.map(plain), e.rows, file: file, line: line)
         XCTAssertEqual(PartnerEndedCopy.cta, "Proceed to review", file: file, line: line)
 
         // Drawn in that order: the hero over the rows, row after row, the CTA last.
-        let f = shot(e.screen).frames
+        let f = shot(e.screen, meetTime: e.meetTime).frames
         guard let hero = f[FitAnchorID.partnerEndedHero], let rows = f[FitAnchorID.partnerEndedRows],
               let cta = f[FitAnchorID.partnerEndedCta] else {
             return XCTFail("the hero, the rows or the CTA is not drawn", file: file, line: line)
@@ -142,6 +176,29 @@ final class PartnerEndedScreenTests: XCTestCase {
     func testAReadsTheTicketExactly() { readsTheTicket(a) }
     func testBReadsTheTicketExactly() { readsTheTicket(b) }
     func testCReadsTheTicketExactly() { readsTheTicket(c) }
+    func testDReadsTheTicketExactlyWithA24HTime() { readsTheTicket(d24) }
+    func testDReadsTheTicketExactlyWithA12HTime() { readsTheTicket(d12) }
+    func testDWithNoTimeDropsTheParenthesisAndNeverShowsAPlaceholder() {
+        readsTheTicket(dNoTime)
+        let joined = texts(.dateTimedOut).joined(separator: "\n")
+        XCTAssertNil(joined.range(of: "{time}"))
+        XCTAssertNil(joined.range(of: "()"))
+    }
+
+    func testDShowsNoVerdictNoPronounAboutTheMatchAndNoDigitButTheTime() {
+        let joined = texts(.dateTimedOut, meetTime: "7:00 PM").joined(separator: "\n")
+        XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers|they|them|their)\\b", options: [.regularExpression, .caseInsensitive]))
+        XCTAssertNil(joined.range(of: "no-show", options: .caseInsensitive))
+        XCTAssertNil(joined.range(of: "uncomfortable", options: .caseInsensitive))
+        // The clock and the "2 hours" are the only digits.
+        let rest = joined.replacingOccurrences(of: "7:00 PM", with: "").replacingOccurrences(of: "2 hours", with: "")
+        XCTAssertNil(rest.range(of: "[0-9]", options: .regularExpression))
+    }
+
+    func testDDrawsTheMatchPhotoNotTheHeartDisc() {
+        XCTAssertTrue(partnerEndedPayload(.dateTimedOut).usesPhoto)
+        XCTAssertFalse(partnerEndedPayload(.dateClosedPositive).usesPhoto)
+    }
 
     func testProceedToReviewIsTheOnlyClickActionOnEachPayload() {
         for screen in PartnerScreen.allCases {
@@ -249,9 +306,11 @@ final class PartnerEndedScreenTests: XCTestCase {
     }
 
     func testRowCountFollowsThePayload() {
-        let met = shot(.dateClosedPositive).frames
-        XCTAssertNotNil(met[FitAnchorID.partnerEndedRow(1)])
-        XCTAssertNil(met[FitAnchorID.partnerEndedRow(2)])
+        for screen in [PartnerScreen.dateClosedPositive, .dateTimedOut] {
+            let two = shot(screen).frames
+            XCTAssertNotNil(two[FitAnchorID.partnerEndedRow(1)], screen.rawValue)
+            XCTAssertNil(two[FitAnchorID.partnerEndedRow(2)], screen.rawValue)
+        }
         for screen in [PartnerScreen.youNoShowed, .dateEndedDiscomfort] {
             let f = shot(screen).frames
             XCTAssertNotNil(f[FitAnchorID.partnerEndedRow(2)], screen.rawValue)

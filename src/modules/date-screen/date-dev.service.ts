@@ -18,6 +18,7 @@ import { DateChangeService } from '../dates/date-change.service';
 import { DatesService } from '../dates/dates.service';
 import { DateCancelService } from '../dates/date-cancel.service';
 import { DateEndService } from '../dates/date-end.service';
+import { DateTimeoutService } from '../dates/date-timeout.service';
 import { EndEntry, EndReason } from '../dates/util/date-end';
 import {
   ChangeEntry,
@@ -76,6 +77,7 @@ export class DateDevService {
     private readonly changeSlots: DateChangeService,
     private readonly ends: DateEndService,
     private readonly cancels: DateCancelService,
+    private readonly timeouts: DateTimeoutService,
     @Inject(PLACES_PROVIDER) private readonly places: PlacesProvider,
   ) {}
 
@@ -135,6 +137,15 @@ export class DateDevService {
       reason,
       entry: EndEntry.EndDateBar,
     });
+  }
+
+  /**
+   * The +2 h switch closes the caller's test date now (Date 09, SHOWUP-200), through the sweep's own close, whatever
+   * the due time and `DATE_TIMEOUT_ENABLED` say: nobody ends it and both people see the timed-out outcome.
+   */
+  async timeOut(userId: string): Promise<void> {
+    const { date } = await this.testDate(userId);
+    await this.timeouts.closeOne(date.id, new Date(), { force: true });
   }
 
   /**

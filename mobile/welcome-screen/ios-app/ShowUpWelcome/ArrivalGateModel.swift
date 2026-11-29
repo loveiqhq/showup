@@ -64,6 +64,9 @@ final class ArrivalGateModel {
     private let fixTimeoutMs: Int
     /// Gives a commit or undo request iOS's background time, so one that starts as the app leaves is not suspended.
     private let background: any BackgroundTaskRunning
+    /// The date must be read again: a `Yes` the server refused (409) leaves the screen to say why (the date ended,
+    /// SHOWUP-200). Set by the host, which owns the date model, as `DateEndModel.reread` is.
+    @ObservationIgnored var reread: () -> Void
 
     @ObservationIgnored private var date: ActiveDate?
     @ObservationIgnored private var yesTask: Task<Void, Never>?
@@ -82,7 +85,8 @@ final class ArrivalGateModel {
             try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000)
         },
         fixTimeoutMs: Int = locationFixTimeoutMs,
-        background: any BackgroundTaskRunning = UIKitBackgroundRunner()
+        background: any BackgroundTaskRunning = UIKitBackgroundRunner(),
+        reread: @escaping () -> Void = {}
     ) {
         self.store = store
         self.reader = reader
@@ -92,6 +96,7 @@ final class ArrivalGateModel {
         self.sleep = sleep
         self.fixTimeoutMs = fixTimeoutMs
         self.background = background
+        self.reread = reread
     }
 
     /// Every date read goes through here. Another date resets everything.
@@ -159,6 +164,9 @@ final class ArrivalGateModel {
             case .alreadyCheckedIn:
                 self.ui.phase = .idle
                 self.ui.committed = true
+                // Already checked in, or the date is no longer on (the +2 h switch): no error box either way; the read
+                // says which, and an ended date routes itself.
+                self.reread()
             case .failed: self.failed(entry: entry, note: note, error: .notSaved)
             }
         }
@@ -206,6 +214,18 @@ final class ArrivalGateModel {
     /// The scene is active again: a store that lands now is D as normal.
     func foregrounded() { away = false }
 
+    /// The date ended under the sheet (Date 08's partner end, Date 09's switch): every sheet closes and NOTHING is sent.
+    /// Not `close` (that commits and tells a match who is no longer there) and not `undo` (the stored row is evidence
+    /// for flow 10, R6). The read in flight is dropped so a store landing now cannot raise the done sheet again. A
+    /// Close tapped earlier has its commit retry still running; the server refuses it now, and it is left to finish
+    /// rather than undone.
+    func discardForPartnerEnd() {
+        yesTask?.cancel()
+        away = false
+        ui.phase = .idle
+        ui.undone = false
+    }
+
     /// The host has acted on `undone`.
     func consumeUndone() { ui.undone = false }
 
@@ -214,16 +234,20 @@ final class ArrivalGateModel {
         ui.phase = .confirm(entry: entry, error: error, busy: false, note: note)
     }
 
-    /// `call` until it answers, waiting `retryDelayMs` between tries. Holds no model, so it outlives it. Each try
+    /// `call` until it answers, waiting `retryDelayMs` between tries. Holds no model strongly, so it outlives it. Each try
     /// runs under its own background task (begin before, end after, never across the wait).
     private func retried(named name: String,
-                         _ call: @escaping @Sendable () async -> Result<Void, CallFailure>) -> Task<Void, Never> {
+                         _ call: @escaping @Sendable () async -> Result<ArrivalSettled, CallFailure>) -> Task<Void, Never> {
         let sleep = self.sleep
         let background = self.background
-        return Task {
+        // `self` only weakly, and only to read the date again once the server says it is over (SHOWUP-200 M-1).
+        return Task { [weak self] in
             var attempt = 0
             while !Task.isCancelled {
-                if case .success = await background.run(named: name, call) { return }
+                if case .success(let settled) = await background.run(named: name, call) {
+                    if settled == .dateNotActive { self?.reread() }
+                    return
+                }
                 await sleep(retryDelayMs(attempt))
                 attempt += 1
             }

@@ -193,6 +193,8 @@ let devStates: [DevState] = [
     DevState(id: "199B", ticket: "SHOWUP-199 What the other side sees", label: "B · Uncomfortable"),
     DevState(id: "199C", ticket: "SHOWUP-199 What the other side sees", label: "C · We met"),
     DevState(id: "199A-chat", ticket: "SHOWUP-199 What the other side sees", label: "A · B in the chat when A ends"),
+    DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended"),
+    DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended", label: "200-chat · In the chat when the switch lands"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -218,6 +220,7 @@ enum DevFrame: Equatable, CaseIterable {
     case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelH, cancelI
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
+    case timedOut, timedOutChat
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -310,6 +313,8 @@ enum DevFrame: Equatable, CaseIterable {
         case "199B": return .partnerEndedB
         case "199C": return .partnerEndedC
         case "199A-chat": return .partnerEndedAChat
+        case "200": return .timedOut
+        case "200-chat": return .timedOutChat
         default: return nil
         }
     }
@@ -415,6 +420,7 @@ struct CheckInGalleryFrame: View {
         case .partnerEndedA?, .partnerEndedAChat?: PartnerEndedSamples.frame(.youNoShowed)
         case .partnerEndedB?: PartnerEndedSamples.frame(.dateEndedDiscomfort)
         case .partnerEndedC?: PartnerEndedSamples.frame(.dateClosedPositive)
+        case .timedOut?, .timedOutChat?: PartnerEndedSamples.frame(.dateTimedOut)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

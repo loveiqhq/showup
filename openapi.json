@@ -1235,7 +1235,8 @@
               "no_show_reported",
               "disputed",
               "ended_in_chat",
-              "ended"
+              "ended",
+              "timed_out"
             ],
             "type": "string"
           },
@@ -1568,6 +1569,10 @@
           "endedByYou": {
             "type": "boolean"
           },
+          "meetAt": {
+            "description": "ISO 8601: the latest agreed meet time of the date that ended. Set on every outcome the read returns.",
+            "type": "string"
+          },
           "name": {
             "description": "The other person's first name",
             "type": "string"
@@ -1578,7 +1583,7 @@
                 "$ref": "#/components/schemas/PartnerScreen"
               }
             ],
-            "description": "Set only for the match of a Date 06 end: Date 08's screen, picked from `end_reason` alone"
+            "description": "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from `end_reason` alone"
           },
           "photoUrl": {
             "description": "The other person's first photo that may be shown, for G or H drawn without the date held -- at the next launch",
@@ -1606,7 +1611,8 @@
           "cancelled",
           "met",
           "partner_no_show",
-          "uncomfortable"
+          "uncomfortable",
+          "timed_out"
         ],
         "type": "string"
       },
@@ -2313,11 +2319,12 @@
         "type": "object"
       },
       "PartnerScreen": {
-        "description": "Set only for the match of a Date 06 end: Date 08's screen, picked from `end_reason` alone",
+        "description": "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from `end_reason` alone",
         "enum": [
           "date_closed_positive",
           "you_no_showed",
-          "date_ended_discomfort"
+          "date_ended_discomfort",
+          "date_timed_out"
         ],
         "type": "string"
       },
@@ -7073,6 +7080,46 @@
               }
             },
             "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
+    "/dev/date/time-out": {
+      "post": {
+        "operationId": "timeOutDevDate",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
           },
           "401": {
             "content": {

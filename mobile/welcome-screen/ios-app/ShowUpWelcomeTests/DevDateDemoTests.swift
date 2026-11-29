@@ -45,8 +45,8 @@ final class DevDateDemoTests: XCTestCase {
         var expected: [String] = ChangeSamples.letters.map { "196\($0)=\($0)" }
         expected += DateEndSamples.letters.map { "197\($0)=197\($0)" }
         expected += CancelSamples.letters.map { "198\($0)=198\($0)" }
-        // 199's keep their whole id: the chat variant of A is not a letter.
-        expected += ["199A", "199B", "199C", "199A-chat"].map { "\($0)=\($0)" }
+        // 199's and 200's keep their whole id: the chat variant of A is not a letter.
+        expected += ["199A", "199B", "199C", "199A-chat", "200", "200-chat"].map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
         XCTAssertNil(devLiveFrame(DevState(id: "199D", ticket: "SHOWUP-199", label: "D")))
         XCTAssertNil(devLiveFrame(DevState(id: "195A", ticket: "SHOWUP-195", label: "A")))
@@ -297,6 +297,42 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertEqual(demoPartnerEnd("199A-chat"), DemoPartnerEnd(reason: .partnerNoShow, afterMs: 3_000))
         XCTAssertNil(demoPartnerEnd("197A"))
         for f in partnerEndFrames { XCTAssertTrue(devLiveFrames.contains(f), f) }
+    }
+
+    func test200FramesAreLiveTheSwitchLandingAtOnceOnTheDateScreenAndThreeSecondsIntoTheChat() {
+        XCTAssertTrue(devLiveFrames.contains("200") && devLiveFrames.contains("200-chat"))
+        XCTAssertEqual(demoPartnerEnd("200")?.timesOut, true)
+        XCTAssertEqual(demoPartnerEnd("200")?.afterMs, 0)
+        XCTAssertEqual(demoPartnerEnd("200-chat")?.timesOut, true)
+        XCTAssertEqual(demoPartnerEnd("200-chat")?.afterMs, 3_000)
+        XCTAssertEqual(demoPartnerEnd("199A")?.timesOut, false)
+        XCTAssertEqual(demoLanding("200"), .dateScreen)
+        XCTAssertEqual(demoLanding("200-chat"), .chat)
+        XCTAssertEqual(demoSteps("200"), [])
+        XCTAssertEqual(demoSteps("200-chat"), [])
+        XCTAssertEqual(devLiveFrame(DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended")), "200")
+        XCTAssertEqual(devLiveFrame(DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended",
+                                             label: "200-chat · In the chat when the switch lands")), "200-chat")
+    }
+
+    func testTheDemosSwitchEndsTheDateForBothWithDate09sPayloadTheMeetTimeAndUnseen() async throws {
+        let d = demo("200")
+        let meetAt = try await read(d).meetAt
+        let switched = await d.timesOut()
+        XCTAssertTrue(switched)
+        guard case .success(.ended(let o)) = await d.active(zone: "Europe/Berlin") else { return XCTFail("expected ended") }
+        XCTAssertEqual(o.reason, .timedOut)
+        XCTAssertEqual(o.partnerScreen, .dateTimedOut)
+        XCTAssertFalse(o.endedByYou)
+        XCTAssertEqual(o.meetAt, meetAt)
+        // The app's one routing sends it to Date 09 for either person.
+        XCTAssertEqual(endedRoute(o), .partnerEnded(.dateTimedOut))
+        // A second switch does nothing: the date is over.
+        let again = await d.timesOut()
+        XCTAssertFalse(again)
+        // Late actions are refused with the shared code, so the sheets re-read.
+        let late = await d.end(dateId: o.dateId, reason: .met, entry: .endDateBar)
+        XCTAssertEqual(late, .refused(code: "date_not_active"))
     }
 
     func testTheDemosDate06EndCarriesTheScreenTheRealServerSendsTheMatch() async {

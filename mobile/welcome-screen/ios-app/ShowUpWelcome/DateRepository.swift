@@ -41,11 +41,15 @@ protocol DateStoring: Sendable {
     /// Debug only (Date 06, whose match sees Date 08): the test match ends the viewer's date with `reason`. The server has her
     /// check in first for the two problem reasons. Android's `partnerEnds`.
     func partnerEnds(reason: EndReason) async -> Bool
+    /// Debug only (Date 09, SHOWUP-200): the +2 h switch closes the viewer's test date now, through the server's own
+    /// close (`POST /dev/date/time-out`). Android's `timesOut`. The default refuses, for the fakes that carry no dev calls.
+    func timesOut() async -> Bool
 }
 
 extension DateStoring {
     func partnerCancels() async -> Bool { false }
     func partnerEnds(reason: EndReason) async -> Bool { false }
+    func timesOut() async -> Bool { false }
 }
 
 struct DateRepository: DateStoring {
@@ -143,6 +147,11 @@ struct DateRepository: DateStoring {
         guard let wire = Components.Schemas.DateEndReason(rawValue: reason.rawValue) else { return false }
         let dto = Components.Schemas.DevDatePartnerEndsDto(reason: .init(value1: wire))
         guard case .noContent? = try? await api.client.endDevDateAsPartner(body: .json(dto)) else { return false }
+        return true
+    }
+
+    func timesOut() async -> Bool {
+        guard case .noContent? = try? await api.client.timeOutDevDate() else { return false }
         return true
     }
 
