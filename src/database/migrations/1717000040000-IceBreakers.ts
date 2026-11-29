@@ -5,6 +5,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * are written here, never read from a file at run time, so the migration is reproducible. Later edits
  * are new migrations: retire a question with `active = false`; never delete a row, never reuse an id.
  * `text_de` starts null for every row; the read falls back to English.
+ * Only the INSERT is idempotent (`ON CONFLICT DO NOTHING`); `CREATE TABLE` is not. What stops a second run is
+ * TypeORM's migrations table, not this file.
  */
 const SEED: ReadonlyArray<readonly [id: string, textEn: string]> = [
   ['ib_001', 'What was the best part of your week so far?'],
