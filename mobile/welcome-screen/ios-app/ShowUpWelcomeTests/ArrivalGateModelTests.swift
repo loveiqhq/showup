@@ -524,7 +524,7 @@ final class ArrivalGateModelTests: XCTestCase {
     }
 
     func testEachCommitAndUndoRequestRunsUnderOneBeginEndPair() async {
-        await store.queueCommits([.failure(.network), .success(())])
+        await store.queueCommits([.failure(.network), .success(.done)])
         let m = await done()
         m.close()
         await eventually("both commit attempts ran") { runner.events.count == 4 }
