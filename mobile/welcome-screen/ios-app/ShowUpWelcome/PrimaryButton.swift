@@ -90,6 +90,13 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
     /// The glow under `.sunset` and `.violet`: `--liq-shadow-violet` unless a reference names another
     /// (the chat tutorial's orange `--liq-shadow-cta`, SHOWUP-194). Last, so every existing call is unchanged.
     var glowLayers: [ShadowLayer]? = nil
+    /// True everywhere but Match Mate's `Next card` (SHOWUP-201): the kit's `Button` is a flex child that hugs its
+    /// content, left-aligned, and only a full-width call site stretches it. Last and defaulted, so no call changes.
+    var fillWidth: Bool = true
+    /// Draws the sunset fill as CSS draws `linear-gradient(135deg, ...)` for THIS box (the gradient line through the
+    /// centre, its ends on the corners), not `Gradients.sunset`'s corner to corner, which differs on a wide pill
+    /// (the SHOWUP-201 pixel audit found it on Android). False for every existing caller so no other pixel moves.
+    var cssGradient: Bool = false
 
     var body: some View {
         Button(action: { if enabled { action() } }) {
@@ -113,7 +120,8 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
                     .foregroundColor(labelColor)
                 trailing()
             }
-            .frame(maxWidth: .infinity)
+            // nil hugs the content (`fillWidth` false): no `maxWidth: .infinity`.
+            .frame(maxWidth: fillWidth ? .infinity : nil)
             // A MINIMUM, not a fixed height, since 10 September.
             //
             // On every device where the label fits on one line this is exactly `height` and
@@ -192,7 +200,12 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
         case .sunset:
             // 135°, midpoint at 38% — not an even three-stop ramp. Defined once in DesignSystem
             // since the media step became its second user.
-            Gradients.sunset()
+            if cssGradient {
+                CSSLinearGradient(angle: 135, colors: Color.suGradSunsetStops.map(\.color),
+                                  stops: Color.suGradSunsetStops.map(\.location))
+            } else {
+                Gradients.sunset()
+            }
         // Flat violet, not a gradient.
         case .violet:
             Color.liqPurple

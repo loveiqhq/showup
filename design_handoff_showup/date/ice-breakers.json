@@ -1,0 +1,247 @@
+{
+  "version": "1",
+  "updated": "2026-11-17",
+  "note": "Seed for the ice_breakers table. Source of truth for wording: ice-breakers.md. Retire with active:false; never delete or reuse an id. text_de null → show text_en.",
+  "ice_breakers": [
+    {
+      "id": "ib_001",
+      "text_en": "What was the best part of your week so far?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_002",
+      "text_en": "What's the last thing that made you laugh out loud?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_003",
+      "text_en": "What's something small that instantly makes your day better?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_004",
+      "text_en": "If tomorrow were completely free, how would you spend it?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_005",
+      "text_en": "What's your favourite way to spend a Sunday?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_006",
+      "text_en": "What's a recent small win you're quietly proud of?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_007",
+      "text_en": "What would your friends say you're the best at?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_008",
+      "text_en": "What's something you're weirdly good at?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_009",
+      "text_en": "What's the most useless talent you have?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_010",
+      "text_en": "What song do you know every single word of?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_011",
+      "text_en": "What's your go-to comfort food?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_012",
+      "text_en": "What's the best concert, show or match you've ever been to?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_013",
+      "text_en": "Dogs, cats, or neither — and what's the story?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_014",
+      "text_en": "What were you obsessed with when you were ten?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_015",
+      "text_en": "What job did you want when you were little?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_016",
+      "text_en": "What's a food you hated as a kid but love now?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_017",
+      "text_en": "What's the most spontaneous thing you've ever done?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_018",
+      "text_en": "When were you last really lucky? What happened?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_019",
+      "text_en": "What's a skill you'd love to have without having to practise?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_020",
+      "text_en": "Which fictional world would you move to, if you could?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_021",
+      "text_en": "What's the best trip you've ever taken?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_022",
+      "text_en": "If flights were free, where would you go next?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_023",
+      "text_en": "Where in this city would you take a friend who's visiting?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_024",
+      "text_en": "If you could only order one thing here for the rest of the year, what would it be?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_025",
+      "text_en": "What's the best thing you've ever bought for under €20?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_026",
+      "text_en": "What's a hobby you'd love to try but haven't yet?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_027",
+      "text_en": "What's the nicest compliment you've ever received?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_028",
+      "text_en": "What's a small kindness someone did for you that you still remember?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_029",
+      "text_en": "What does a really good day look like for you?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_030",
+      "text_en": "When do you feel most like yourself?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_031",
+      "text_en": "What are you looking forward to this year?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_032",
+      "text_en": "What's something you're learning at the moment?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_033",
+      "text_en": "What's a risk you're glad you took?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_034",
+      "text_en": "What's the best advice anyone has given you?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_035",
+      "text_en": "Who always manages to make you laugh?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_036",
+      "text_en": "What are you proud of that you rarely talk about?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_037",
+      "text_en": "What's a tradition you love?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_038",
+      "text_en": "What's a place that feels like home to you?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_039",
+      "text_en": "What would make this year a good one for you?",
+      "text_de": null,
+      "active": true
+    },
+    {
+      "id": "ib_040",
+      "text_en": "What's something you'd happily talk about for hours?",
+      "text_de": null,
+      "active": true
+    }
+  ]
+}

@@ -64,6 +64,8 @@ interface RouterStack {
 
 /** Routes that require a valid token. Sourced from the @Controller prefix + method decorator. */
 const PROTECTED: Route[] = [
+  // ice-breakers.controller.ts
+  { method: 'get', path: '/ice-breakers' },
   // account.controller.ts
   { method: 'get', path: '/auth/me' },
   { method: 'post', path: '/account/delete-request' },

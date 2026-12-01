@@ -173,6 +173,13 @@ enum FitAnchorID {
     /// The gate headline's widest word as drawn, published by `FitWords`.
     static let dateGateHeadlineWord = "date-gate:headline-word"
 
+    // Match Mate's card on the Date screen (SHOWUP-201): the parts the fit tests hold inside the panel.
+    static let matchMate = "date:match-mate"
+    static let matchMateEyebrow = "match-mate:eyebrow"
+    static let matchMatePanel = "match-mate:panel"
+    static let matchMateQuestion = "match-mate:question"
+    static let matchMateButton = "match-mate:button"
+
     // Search 01's interim no-results screen (27 Oct 2026).
     static let searchEmptyCta = "search-empty-cta"
     static let searchEmptyHeadline = "search-empty-headline"

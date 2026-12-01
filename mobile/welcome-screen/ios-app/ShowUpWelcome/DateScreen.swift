@@ -165,6 +165,10 @@ struct DateScreen: View {
     var onAgree: () -> Void = {}
     /// `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`.
     var onSuggestAnother: (ChangeKind) -> Void = { _ in }
+    /// ⑮ Match Mate's slot, between How the date works and Cancel (Date 10, SHOWUP-201). LAST, because the memberwise
+    /// init is positional (`audit/check-swift-arg-order.py`). Whatever it draws carries its own 8 above it
+    /// (`matchMateSlot`), so a slot with no question reserves nothing at all.
+    var matchMate: () -> AnyView = { AnyView(EmptyView()) }
 
     /// Measured, local and disposable: what the footer rule needs.
     @State private var heights: [String: CGFloat] = [:]
@@ -197,6 +201,9 @@ struct DateScreen: View {
                     }
                     // The whole scroll, reserve included: where its end comes to rest (DateFitTests).
                     .fitAnchor("date:content")
+                    // So a scroll resting at its end follows content that grows after the first layout (a card that
+                    // arrives with its list, a panel that steps taller): the evidence and the dev frames.
+                    .measuredHeight("content")
                 }
                 .fitAnchor("date:screen")
                 // Follows the measured footer: its reserve lengthens the scroll after the first layout.
@@ -269,8 +276,14 @@ struct DateScreen: View {
             Color.clear.frame(height: 2)
             AboutCard(match: date.match, onSeeProfile: onSeeProfile).fitAnchor("date:about")
             CommonCard(date: date).fitAnchor("date:common")
-            DateWorksCard(date: date, zone: zone).fitAnchor("date:works")
-            // ⑮ Match Mate: Date 10 adds its card here, between How the date works and Cancel.
+            // ⑮ Match Mate sits right under How the date works, in a group whose own spacing is 0. THE EMPTY-SLOT TRAP:
+            // an `AnyView(EmptyView())`, or any view that is present and draws nothing, is still a child of this column,
+            // and the column's 8 would then be added on both sides of it (Cancel 16 lower with no card). Inside a
+            // 0-spaced group the slot adds nothing when empty, and the card brings its own 8 above itself.
+            VStack(alignment: .leading, spacing: 0) {
+                DateWorksCard(date: date, zone: zone).fitAnchor("date:works")
+                matchMate()
+            }
             Color.clear.frame(height: 24)
             // The last item of the scroll: 24 above, 80 below. Gone with this user's check-in, the 24 kept.
             if showCancel { CancelLink(onCancel: onCancel).fitAnchor("date:cancel") }

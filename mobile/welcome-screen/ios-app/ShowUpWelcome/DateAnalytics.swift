@@ -4,7 +4,7 @@
 // Builders only: each returns the name and the payload, and the model reports them. Names and values
 // are the registry's, never typed at a call site. Android's `DateAnalytics.kt`.
 //
-// NOT FROM HERE: `match_mate_*` (Date 10), `coordinate_viewed` (Date 02), `arrival_*` (Date 03),
+// NOT FROM HERE: `coordinate_viewed` (Date 02), `arrival_*` (Date 03),
 // `date_status_*` (Date 06), `date_cancelled` (Date 07). Their entry points are on this screen; their
 // events belong to their tickets. `coordinate_unlocked` is the server's.
 
@@ -24,6 +24,7 @@ enum QuickAction: String, CaseIterable, Sendable {
 enum DateAnalytics {
     static let dateScreenViewedName = "date_screen_viewed"
     static let quickActionTappedName = "date_quick_action_tapped"
+    static let iceBreakerNextTappedName = "ice_breaker_next_tapped"
 
     /// Once per visit, beside `screen_viewed` -- never on the in-place unlock. `state` is the Coordinate
     /// card's (`locked` / `available`); C is `available` with `has_unread`.
@@ -44,6 +45,17 @@ enum DateAnalytics {
             "date_id": date.id,
             "action": action.wire,
             "minutes_before_start": minutesBeforeStart(meetAt: date.meetAt, now: now),
+        ].merging(Stamp.of(0)) { a, _ in a })
+    }
+
+    /// Match Mate's Next card (SHOWUP-201): on the tap, once. `iceBreakerId` is the question being LEFT, `secondsShown`
+    /// the whole foreground seconds it was in front. Never the question's text and never the match's id: what is asked
+    /// is the content's, who it is asked of is not.
+    static func iceBreakerNextTapped(dateId: String, iceBreakerId: String, secondsShown: Int) -> (String, [String: any Sendable]) {
+        (iceBreakerNextTappedName, [
+            "date_id": dateId,
+            "ice_breaker_id": iceBreakerId,
+            "seconds_shown": secondsShown,
         ].merging(Stamp.of(0)) { a, _ in a })
     }
 }

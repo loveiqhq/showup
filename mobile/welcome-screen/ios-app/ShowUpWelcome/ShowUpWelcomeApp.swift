@@ -87,6 +87,8 @@ private struct SessionScope: View {
             // first request of a launch — is acted on, not missed.
             .onChange(of: SessionEndedSignal.shared.pending, initial: true) { _, pending in
                 guard pending, SessionEndedSignal.shared.consume() else { return }
+                // The kept ice-breaker deck is per person: it does not outlive the session (SHOWUP-201, R3).
+                UserDefaultsDeckLedger().clear()
                 epoch += 1
                 sessionNotice = true
             }
@@ -315,6 +317,12 @@ private struct TutorialFlow: View {
                                                            analytics: AppAnalytics.shared, players: sharedMediaPlayer)
     /// The read-only profile as it last was, drawn while it slides away.
     @State private var heldDateProfile: SearchUiState?
+    // -- Match Mate's ice breakers (SHOWUP-201) --
+    //
+    // One model per account and date, replaced when the held date changes (Android keys a ViewModel on both). The deck
+    // is kept on the phone in one slot; the clock counts foreground time only, so `scenePhase` is its input.
+    @State private var matchMateModel: MatchMateModel?
+    @State private var matchMateDateId: String?
 
     // ── the coordinate chat (SHOWUP-194) ──────────────────────────────────────
     //
@@ -852,6 +860,11 @@ private struct TutorialFlow: View {
         arrivalGate = ArrivalGateModel(store: ArrivalRepository(api: APIAccess.client),
                                        reader: CLLocationFixReader(), analytics: AppAnalytics.shared,
                                        reread: { dateModel.foreground() })
+        // The kept ice-breaker deck is per person: it does not outlive the account (SHOWUP-201, R3).
+        matchMateModel?.dateGone()
+        matchMateModel = nil
+        matchMateDateId = nil
+        UserDefaultsDeckLedger().clear()
         // The old model lets go of scene storage first, as the others do, then the new one starts clean.
         dateEnd.attach(stored: "") { _ in }
         dateEnd = DateEndModel(store: dateEndStore, analytics: AppAnalytics.shared)
@@ -1118,6 +1131,9 @@ private struct TutorialFlow: View {
         ZStack { dateOrGate }
         // One visit per arrival: launch, a match, or back from Settings or the profile.
         .onAppear { dateModel.arrived(referrer: profileScreen(of: cameFrom)) }
+        // THE QUESTIONS: asked for whenever the Date screen comes up, so a failed list retries on the next visit.
+        .onAppear { loadMatchMate() }
+        .onChange(of: dateModel.state.date?.id) { _, _ in loadMatchMate() }
         // THE MATCH'S END REACHES THIS PHONE (SHOWUP-194): the date is read again every 15 s while the screen
         // is up, and an outcome not yet seen is shown before anything else.
         .onAppear { dateModel.onScreen(true) }
@@ -1322,7 +1338,54 @@ private struct TutorialFlow: View {
             },
             onAgree: { dateModel.agreeRequest() },
             // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
-            onSuggestAnother: { kind in openChangePicker(counterCardRoute(kind)) })
+            onSuggestAnother: { kind in openChangePicker(counterCardRoute(kind)) },
+            // Nothing is emitted without a question, so the column closes up (`matchMateSlot`).
+            matchMate: { matchMateSlot(question: matchMateModel?.question, onNext: { matchMateModel?.next() }) })
+        // Match Mate's dev frames open scrolled to the card (Android's MATCH_MATE_FRAMES scroll); never in the app.
+        .environment(\.dateScrollsToEnd, scrollsToMatchMate)
+    }
+
+    /// Match Mate's list and deck for the held date. Built here so a debug frame's demo server and its in-memory deck
+    /// can stand in (a frame never writes the phone's real slot).
+    private func makeMatchMate() -> MatchMateModel {
+        #if DEBUG
+        if let devDate {
+            return MatchMateModel(store: devDate,
+                                  ledger: InMemoryDeckLedger(demoDeck(frame: devDate.frame, dateId: DevDateDemo.demoDateId)),
+                                  analytics: AppAnalytics.shared, clock: ShownClock())
+        }
+        #endif
+        return MatchMateModel(store: ApiIceBreakerStore(api: APIAccess.client), ledger: UserDefaultsDeckLedger(),
+                              analytics: AppAnalytics.shared, clock: ShownClock())
+    }
+
+    /// The model for the held date: another date than the model's own tells the old model it is over (it clears the
+    /// shared slot only while the slot still holds ITS deck, so the order against the new model's load cannot matter).
+    @discardableResult
+    private func syncMatchMate() -> MatchMateModel? {
+        let held = dateModel.state.date?.id
+        if held != matchMateDateId {
+            matchMateModel?.dateGone()
+            matchMateDateId = held
+            matchMateModel = held == nil ? nil : makeMatchMate()
+            matchMateModel?.onForeground(isForeground(scenePhase))
+        }
+        return matchMateModel
+    }
+
+    /// Asks for the list, unless the date is over: an ended date stays held until its outcome is seen, and gets no deck
+    /// (the model refuses it too).
+    private func loadMatchMate() {
+        guard let model = syncMatchMate(), let id = dateModel.state.date?.id,
+              !dateModel.state.left, dateModel.state.ended == nil else { return }
+        model.load(dateId: id)
+    }
+
+    private var scrollsToMatchMate: Bool {
+        #if DEBUG
+        if let devDate { return matchMateFrames.contains(devDate.frame) }
+        #endif
+        return false
     }
 
     /// Every tap the guard sheet can send, bound to the model.
@@ -2224,6 +2287,10 @@ private struct TutorialFlow: View {
         chatDateId = nil
         chatPath = []
         changeModel = nil
+        // The previous date's card goes; the demo's own is made when its date is read (`syncMatchMate`).
+        matchMateModel?.dateGone()
+        matchMateModel = nil
+        matchMateDateId = nil
         dateModel = DateModel(store: demo, analytics: AppAnalytics.shared, changes: demo)
         dateProfileModel = DateProfileModel(store: demo, analytics: AppAnalytics.shared, players: sharedMediaPlayer)
         arrivalGate = ArrivalGateModel(store: demo, reader: demo, analytics: AppAnalytics.shared, reread: { dateModel.foreground() })
@@ -2764,6 +2831,13 @@ private struct TutorialFlow: View {
             if let read { arrivalGate.bind(read) }
         }
         .onChange(of: scenePhase) { _, phase in onScenePhase(phase, gate: arrivalGate) }
+        // MATCH MATE: the clock follows the app in front; the date ended or went away takes its deck with it; another
+        // date held makes another model.
+        .onChange(of: scenePhase, initial: true) { _, phase in matchMateModel?.onForeground(isForeground(phase)) }
+        .onChange(of: dateModel.state.date?.id, initial: true) { _, _ in syncMatchMate() }
+        .onChange(of: dateModel.state.left || dateModel.state.ended != nil, initial: true) { _, over in
+            if over { matchMateModel?.dateGone() }
+        }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:

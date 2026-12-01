@@ -1,8 +1,14 @@
 {
-  "taxonomy_version": "1.4.32",
+  "taxonomy_version": "1.4.33",
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
-  "event_count": 308,
+  "event_count": 307,
+  "changed_in_1_4_33": [
+    "Date 10 (Match Mate), 17 Nov 2026. MVP = Ice breakers only. Registry 1.4.40 unchanged (no value set changed).",
+    "ice_breaker_next_tapped — NEW, client: date_id · ice_breaker_id (the question being left) · seconds_shown. Click events only; the most-used questions are read from seconds_shown.",
+    "RETIRED (removed): match_mate_tab_opened (no tabs — Topics and Quick games → backlog) · match_mate_item_used (replaced by ice_breaker_next_tapped). Do not reuse the names.",
+    "event_count 308 → 307."
+  ],
   "changed_in_1_4_32": [
     "Date 09 (+2 h switch), 17 Nov 2026 — registry 1.4.40. No new events.",
     "date_ended — RESPECIFIED: also fired by the +2 h switch with end_reason timed_out (§43 NEW) and entry auto_switch (§45 NEW). checked_in_count NEW (0 | 1 | 2, every end). ender_checked_in and partner_checked_in are absent for timed_out (no ender).",
@@ -4211,39 +4217,27 @@
           "implemented": false
         },
         {
-          "name": "match_mate_tab_opened",
+          "name": "ice_breaker_next_tapped",
           "code_anchor": null,
           "source": "client",
           "tier": "T2",
           "payload": [
             {
-              "name": "tab",
-              "type": "\"topics\"|\"icebreakers\"|\"games\""
-            }
-          ],
-          "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "MatchMate assistance tab opened",
-          "implemented": false
-        },
-        {
-          "name": "match_mate_item_used",
-          "code_anchor": null,
-          "source": "client",
-          "tier": "T2",
-          "payload": [
-            {
-              "name": "tab",
+              "name": "date_id",
               "type": "str"
             },
             {
-              "name": "item_id",
-              "type": "str"
+              "name": "ice_breaker_id",
+              "type": "str — the question being LEFT (ib_001 …), from ice-breakers.json"
+            },
+            {
+              "name": "seconds_shown",
+              "type": "int — whole seconds that question was shown with the app in the foreground"
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "User selects icebreaker prompt",
+          "backend_status": "Client only",
+          "trigger": "Next card tapped on the Match Mate card (Date 10). Once per tap. Long seconds_shown = the question was used; short = skipped.",
           "implemented": false
         },
         {
