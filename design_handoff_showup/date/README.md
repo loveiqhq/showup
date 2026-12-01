@@ -8,6 +8,8 @@ date/
   screen-change-reference.jsx ← Date 05: time + place pickers, suggestion card, request card, expiry
   screen-wrap-report-reference.jsx ← Date 06: End Date bar, How did it go?, Report a problem, shared no-show + uncomfortable steps
   screen-cancel-reference.jsx ← Date 07: the red link, the penalty guard sheet, what the match sees
+  screen-partner-end-reference.jsx ← Date 08: the three screens B gets when A ends the date
+  screen-match-mate-reference.jsx ← Date 10: MatchMateCard + the per-person deck
   screen-timed-out-reference.jsx ← Date 09: Your date has ended (4th payload of Date 08's screen)
   tickets/00-epic.md          ← flow shape, built-once inventory, flow-level rules
   tickets/01-date-screen.md   ← scope, copy strings, AC, tracking
@@ -16,14 +18,21 @@ date/
   tickets/05-change-time-place.md
   tickets/06-end-report.md
   tickets/07-cancel.md
+  tickets/08-partner-end.md
+  tickets/09-timed-out.md
+  tickets/10-match-mate.md
   spec-sheets/01-date-screen.png
   spec-sheets/02-coordinate-chat.png
   spec-sheets/03-arrival-checkin.png
   spec-sheets/05-change-time-place.png
   spec-sheets/06-end-report.png
   spec-sheets/07-cancel.png
+  spec-sheets/08-partner-end.png
   spec-sheets/09-timed-out.png
+  spec-sheets/10-match-mate.png
   07a-decisions.md            ← check-in, time/place changes, auto-switch, retention (2 Nov 2026)
+  ice-breakers.md             ← Date 10: the ice-breaker list, readable — edit wording here
+  ice-breakers.json           ← Date 10: the same list as the backend seed
 ```
 
 Kit source: `ui_kits/show-up/screens-date-chat.jsx`, `screens-date-change.jsx`, `screens-date.jsx` · section **07a · Match & date confirmation – including Chat**.
@@ -39,7 +48,7 @@ Kit source: `ui_kits/show-up/screens-date-chat.jsx`, `screens-date-change.jsx`, 
 | 07 | Cancel this date | A link · B guard, chat locked · C chat open · D after a change request · E cancel failed · F after check-in, no link · G canceller → flow 10 (consumed) · H match sees | ticketed — not built (16 Nov 2026) |
 | 08 | What the other side sees | you didn't show up (claim) · ended (uncomfortable) · ended (We met) · + flow 10 claim headline `rating-claimed-noshow` | written 17 Nov 2026 · `tickets/08-partner-end.md` |
 | 09 | Your date has ended (+2 h switch) | one screen `date-timed-out` for both · the +2 h job | written 17 Nov 2026 · `tickets/09-timed-out.md` |
-| 10 | Match Mate | topics from both profiles · ice breakers · quick games · safety tips · if it's awkward — library + AI picks, always visible, mixed tone | to design |
+| 10 | Match Mate | **MVP = Ice breakers only** (17 Nov 2026) — backend list, one at a time on the Date screen. Topics (AI) and Quick games → backlog · safety tips and "if it's awkward" dropped (not backlog) | written 17 Nov 2026 · `tickets/10-match-mate.md` |
 | 00 | Epic | — | written 2 Nov 2026 · `tickets/00-epic.md` |
 
 Order: 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09.
@@ -112,7 +121,8 @@ Order: 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09.
 - ~~**No-show end, match checked in** → the match sees the neutral `date-closed-positive`~~ — superseded 17 Nov 2026: every no-show end → `you-no-showed`.
 - **Parked:** *Something else* (with *I'm in danger*). **Deleted:** the End Date bar's "Date complete · Rate" variant.
 - Tracking: family N respecified — `wrapup_opened` · `date_ended` · `problem_stay_flagged` NEW; `wrapup_outcome_selected` · `problem_report_opened` · `problem_category_selected` respecified (`waited` → `partner_no_show`); `wrapup_prompted` · `wrapup_confirmed` · `grace_period_*` · `no_penalty_exit_granted` RETIRED; §43 `date_end_reason` · §44 `problem_category` · §45 `end_entry` NEW, §41 gains `wrapup` — registry 1.4.36 / taxonomy 1.4.29.
-- Kit: `End date · 1–7`, `Report a problem · 1–5` artboards. **Open:** the copy-consistency fixes (`End Date` vs `End date`, C's "chat menu" note) — not applied.
+- Kit: `End date · 1–7`, `Report a problem · 1–5` artboards.
+- *17 Nov 2026:* copy fixed to sentence case — button `End date`, `End date and review` on C and G, `Tap End date when your date is finished.`; C's note now points to `Cancel this date` at the bottom of the Date screen (was "chat menu"). Kit, reference, sheet and ticket updated.
 
 ## Decided 16 Nov 2026 — Date 07
 
@@ -120,6 +130,17 @@ Order: 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09.
 - **Permanent pair block** after a red-link cancel, both directions (`matching-plan.md` rule 7). The link shows from the match until this user's check-in.
 - Guard copy final ("her" stays, typo fixed, "by 10" from the rate config). Screen 4: "are paused" removed. No pause in MVP; account deletion blocked during a date (Settings, later).
 - Tracking: `cancel_guard_shown` · `cancel_abandoned_at_guard` · `date_cancelled` respecified; `cancel_link_tapped` · `partner_cancellation_received` · `rematch_started` RETIRED; §46 `cancel_guard_exit` NEW, §42 `cancel_sheet`, §11 `date_partner_cancelled` — registry 1.4.37 / taxonomy 1.4.30.
+
+## Decided 17 Nov 2026 — Date 10 Match Mate
+
+- **Ice breakers only.** Topics (AI) and Quick games → backlog. Safety tips and "if it's awkward" dropped, not backlogged.
+- One card in Date 01's slot, **always visible from the match on**. Eyebrow `Match Mate`, title `Ice breakers`, one question, one button `Next card` — no Skip, no Back, no intro line.
+- Content: `ice-breakers.md` (40 questions), stored in the backend, random order. English for MVP; `text_de` added later, falls back to English.
+- Instant Mode uses the same card (Instant itself may not be in MVP — not final).
+- Tracking: click events only — `Next card` tapped, carrying the id of the question being left and how long it was shown. Long time on screen = the question was used; that answers "which are used most" without another event.
+- Defaults taken for the ticket: reshuffle after the last question · each person their own order · no list → no card. `Next card` is Button md (48) — the old sm (36) was below the 44 tap minimum.
+- Tracking: `ice_breaker_next_tapped` NEW; `match_mate_tab_opened` · `match_mate_item_used` RETIRED — taxonomy 1.4.33, registry 1.4.40 unchanged.
+- Kit: `MatchMateCard` replaces the 3-tab card everywhere (Date screen, Instant live); `coord-announce-full-ice` / `-games` artboards removed.
 
 ## Decided 17 Nov 2026 — Date 09
 

@@ -76,10 +76,23 @@ func demoSteps(_ frame: String) -> [DemoStep] {
     }
 }
 
+/// SHOWUP-201's frames (Date 10): the Date screen with Match Mate's card, scrolled to it. `201` serves the seed's 40
+/// questions, `201-long` starts the deck on the longest (ib_024), `201-three` serves 3 so a few taps reach the reshuffle,
+/// and `201-none` fails the list so no card is drawn. Android's `MATCH_MATE_FRAMES`.
+let matchMateFrames: Set<String> = ["201", "201-long", "201-three", "201-none"]
+
+/// The deck a frame starts with, or nil for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in the
+/// frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo. Android's `demoDeck`.
+func demoDeck(frame: String, dateId: String) -> Deck? {
+    guard frame == "201-long" else { return nil }
+    let ids = MatchMateSamples.all.map(\.id)
+    return Deck(dateId: dateId, order: ["ib_024"] + ids.filter { $0 != "ib_024" }, pos: 0)
+}
+
 /// Every frame id a launch can carry: Date 05's letters, and the three tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
 let devLiveFrames: Set<String> =
     Set(ChangeSamples.letters + DateEndSamples.letters.map { "197" + $0 } + CancelSamples.letters.map { "198" + $0 })
-        .union(partnerEndFrames)
+        .union(partnerEndFrames).union(matchMateFrames)
 
 /// The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. Android's `demoQuery`.
 func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
@@ -92,6 +105,8 @@ func devLiveFrame(_ state: DevState) -> String? {
     // 199's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the
     // screen.
     if state.id.hasPrefix("199") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
+    // 201's frames are live too: the card's Next card works on the demo date.
+    if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
     if state.id.hasPrefix("196") { return ChangeSamples.letters.contains(letter) ? letter : nil }
     if state.id.hasPrefix("197") { return DateEndSamples.letters.contains(letter) ? state.id : nil }
@@ -99,7 +114,7 @@ func devLiveFrame(_ state: DevState) -> String? {
     return nil
 }
 
-actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, LocationFixReading, DateEndStoring, CancelStoring {
+actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, LocationFixReading, DateEndStoring, CancelStoring, IceBreakerStoring {
     static let demoDateId = "demo-date"
 
     /// What this stand-in server says a cancel costs; the apps only ever show the number a server sends.
@@ -627,6 +642,17 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
     func fix() async -> LocationFix? {
         await pause(latencyMs)
         return LocationFix(latitude: 52.5008, longitude: 13.4194, accuracyM: 12)
+    }
+
+    // -- IceBreakerStoring (SHOWUP-201) --
+
+    /// Match Mate: the seed's 40 questions, as the server would return them; `201-three` serves 3, `201-none` fails.
+    func list() async -> Result<[IceBreaker], CallFailure> {
+        switch frame {
+        case "201-three": return .success(Array(MatchMateSamples.all.prefix(3)))
+        case "201-none": return .failure(.network)
+        default: return .success(MatchMateSamples.all)
+        }
     }
 }
 #endif

@@ -50,6 +50,7 @@ import com.showup.designsystem.cssLineBox
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import com.showup.designsystem.cssGradientEnds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -109,9 +110,6 @@ import com.showup.profile.topicText
 import com.showup.welcome.BrandIcon
 import com.showup.welcome.Icon
 import java.time.ZoneId
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 // ── colours of this screen's own, each named for the reference value it carries ─────────────────
 
@@ -154,12 +152,8 @@ private val PLACEHOLDER_STOPS = listOf(
 )
 
 /**
- * A CSS `linear-gradient(<angle>deg, ...)` drawn as CSS draws it: the gradient line through the
- * centre at that angle, long enough that its ends touch the box's corners. Compose's default runs
- * corner to corner, which is right only at 135 degrees on a square.
- *
- * [boxHeight] is the CSS box's height when the drawing runs past it -- a blurred edge smearing its
- * colours on: the line is the box's, and the colours clamp beyond it.
+ * A CSS `linear-gradient(<angle>deg, ...)` drawn as CSS draws it; the line's ends come from
+ * [com.showup.designsystem.cssGradientEnds], the one definition. [boxHeight] as there.
  */
 internal fun Modifier.cssLinearGradient(
     angleDeg: Float,
@@ -168,17 +162,12 @@ internal fun Modifier.cssLinearGradient(
     boxHeight: Dp? = null,
 ): Modifier =
     drawBehind {
-        val a = Math.toRadians(angleDeg.toDouble())
-        val dx = sin(a).toFloat()
-        val dy = -cos(a).toFloat()
-        val h = boxHeight?.toPx() ?: size.height
-        val half = (abs(size.width * dx) + abs(h * dy)) / 2f
-        val c = Offset(size.width / 2f, h / 2f)
+        val (start, end) = cssGradientEnds(size, angleDeg, boxHeight?.toPx() ?: size.height)
         drawRect(
             Brush.linearGradient(
                 colorStops = stops.zip(colors).toTypedArray(),
-                start = Offset(c.x - dx * half, c.y - dy * half),
-                end = Offset(c.x + dx * half, c.y + dy * half),
+                start = start,
+                end = end,
             ),
         )
     }

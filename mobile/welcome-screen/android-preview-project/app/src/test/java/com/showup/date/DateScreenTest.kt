@@ -75,6 +75,29 @@ class DateScreenTest {
     }
 
     @Test
+    fun `the Match Mate card sits between How the date works and Cancel, and no question leaves no gap at all`() = runComposeUiTest {
+        var question by mutableStateOf<String?>(null)
+        setContent {
+            DateScreen(ui(), zone = berlin, matchMate = {
+                // The app's own shape: nothing is emitted without a question, not even an empty box.
+                question?.let { com.showup.date.matchmate.MatchMateCard(it, {}, androidx.compose.ui.Modifier.testTag(DATE_MATCH_MATE_TAG)) }
+            })
+        }
+        val emptyCancel = onNodeWithTag(DATE_CANCEL_TAG, useUnmergedTree = true).top()
+        onAllNodesWithText("MATCH MATE").assertCountEquals(0)
+        question = com.showup.date.matchmate.MatchMateSamples.SHORT.text
+        waitForIdle()
+        val works = onNodeWithTag(DATE_WORKS_TAG, useUnmergedTree = true).top()
+        val card = onNodeWithTag(DATE_MATCH_MATE_TAG, useUnmergedTree = true).top()
+        val cancel = onNodeWithTag(DATE_CANCEL_TAG, useUnmergedTree = true).top()
+        assertTrue("works $works < card $card < cancel $cancel", works < card && card < cancel)
+        assertTrue("the card pushes Cancel down", cancel > emptyCancel)
+        question = null
+        waitForIdle()
+        assertEquals("an emptied slot closes up exactly", emptyCancel, onNodeWithTag(DATE_CANCEL_TAG, useUnmergedTree = true).top(), 0.5f)
+    }
+
+    @Test
     fun `C moves the one Coordinate card above the time and place card`() = runComposeUiTest {
         setContent {
             DateScreen(

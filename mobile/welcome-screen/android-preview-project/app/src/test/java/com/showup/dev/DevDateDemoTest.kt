@@ -70,7 +70,7 @@ class DevDateDemoTest {
             ChangeSamples.LETTERS.map { "196$it" to it } +
                 DateEndSamples.LETTERS.map { "197$it" to "197$it" } +
                 CancelSamples.LETTERS.map { "198$it" to "198$it" } +
-                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat").map { it to it },
+                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it },
             live,
         )
         assertNull(devLiveFrame(DevState("195A", "SHOWUP-195", "A")))
@@ -453,6 +453,42 @@ class DevDateDemoTest {
         assertEquals(emptyList<DemoStep>(), demoSteps("200-chat"))
         assertEquals("200", devLiveFrame(DevState("200", "SHOWUP-200 Your date has ended", "200 · Your date has ended")))
         assertEquals("200-chat", devLiveFrame(DevState("200-chat", "SHOWUP-200 Your date has ended", "200-chat · In the chat when the switch lands")))
+    }
+
+    @Test
+    fun `201 frames are live on the Date screen, each with its own list, and only the long one starts on ib_024`() = runTest {
+        val frames = listOf("201", "201-long", "201-three", "201-none")
+        assertEquals(frames.toSet(), MATCH_MATE_FRAMES)
+        frames.forEach {
+            assertTrue(it in DEV_LIVE_FRAMES)
+            assertEquals(DemoLanding.DateScreen, demoLanding(it))
+            assertEquals(emptyList<DemoStep>(), demoSteps(it))
+            assertNull(demoPartnerEnd(it))
+            assertEquals(it, devLiveFrame(DevState(it, "SHOWUP-201 Match Mate", it)))
+        }
+        assertEquals(40, (demo("201").list() as Outcome.Ok).value.size)
+        assertEquals(40, (demo("201-long").list() as Outcome.Ok).value.size)
+        assertEquals(listOf("ib_001", "ib_002", "ib_003"), (demo("201-three").list() as Outcome.Ok).value.map { it.id })
+        assertTrue(demo("201-none").list() is Outcome.Failed)
+        // A frame that is not Match Mate's keeps the full list and no kept deck.
+        assertEquals(40, (demo("A").list() as Outcome.Ok).value.size)
+        assertNull(demoDeck("201", DevDateDemo.DEMO_DATE_ID))
+        assertNull(demoDeck("A", DevDateDemo.DEMO_DATE_ID))
+        val long = demoDeck("201-long", DevDateDemo.DEMO_DATE_ID)!!
+        assertEquals(DevDateDemo.DEMO_DATE_ID, long.dateId)
+        assertEquals("ib_024", long.order[long.pos])
+        assertEquals(com.showup.date.matchmate.MatchMateSamples.ALL.map { it.id }.toSet(), long.order.toSet())
+    }
+
+    @Test
+    fun `the 201 frame on the demo, three cards deep, reshuffles with the card just shown not first`() {
+        var deck = com.showup.date.matchmate.Deck("d", listOf("ib_001", "ib_002", "ib_003"), 0)
+        val ids = deck.order
+        repeat(2) { deck = com.showup.date.matchmate.next(deck, ids, kotlin.random.Random(7)) }
+        assertEquals("ib_003", deck.order[deck.pos])
+        deck = com.showup.date.matchmate.next(deck, ids, kotlin.random.Random(7))
+        assertEquals(0, deck.pos)
+        assertTrue(deck.order[0] != "ib_003")
     }
 
     @Test

@@ -172,8 +172,11 @@ android {
             // the header of EvidenceScreenshots.kt. CI runs both.
             if (project.hasProperty("evidence")) {
                 it.filter.includeTestsMatching("com.showup.fit.EvidenceScreenshots")
+                // The Match Mate pixel probe (SHOWUP-201, audit/pixel-201) draws real Views like the harness above.
+                it.filter.includeTestsMatching("com.showup.fit.MatchMatePixelProbe")
             } else {
                 it.filter.excludeTestsMatching("com.showup.fit.EvidenceScreenshots")
+                it.filter.excludeTestsMatching("com.showup.fit.MatchMatePixelProbe")
             }
         }
     }

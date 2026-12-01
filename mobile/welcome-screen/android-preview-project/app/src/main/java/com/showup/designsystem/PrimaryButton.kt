@@ -109,6 +109,18 @@ fun PrimaryButton(
      * so a roomy pair still reads with the padding the design draws.
      */
     horizontalPadding: Dp = 28.dp,
+    /**
+     * True everywhere but Match Mate's `Next card` (SHOWUP-201): the kit's `Button` is a flex child that
+     * hugs its content, left-aligned, and only a full-width call site stretches it.
+     */
+    fillWidth: Boolean = true,
+    /**
+     * Draws the sunset fill as CSS draws `linear-gradient(135deg, ...)`: the gradient line at 135 degrees through the
+     * centre, its ends on the box's corners. The default runs corner to corner, which is the same only on a square, and
+     * a 136 x 48 pill shows it (up to 12 per channel at the ends, found by the SHOWUP-201 pixel audit; see [cssLinearGradientBrush]). False for every
+     * existing caller so no other screen's pixels move; Match Mate's Next card opts in.
+     */
+    cssGradient: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     /** Mirrors [leading]. Used once: the tutorial CTA's trailing arrow. */
     trailing: (@Composable () -> Unit)? = null,
@@ -135,7 +147,7 @@ fun PrimaryButton(
     val shape = RoundedCornerShape(50)
     Row(
         modifier
-            .fillMaxWidth()
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             // A MINIMUM, not a fixed height, since 10 September.
             //
             // On every device where the label fits on one line this is exactly [height] and
@@ -158,7 +170,7 @@ fun PrimaryButton(
                     // ever showed the deviation. verify-spec.py already forbade exactly this in
                     // TutorialShell.kt. Found comparing the Check-In footer against its sheets.
                     PrimaryButtonVariant.Sunset -> Modifier
-                        .pillShadows(Brush.linearGradient(colorStops = SunsetStops.toTypedArray()), glow)
+                        .pillShadows(if (cssGradient) cssLinearGradientBrush(135f, SunsetStops.map { it.second }, SunsetStops.map { it.first }) else Brush.linearGradient(colorStops = SunsetStops.toTypedArray()), glow)
                         .clip(shape)
                     // Flat violet, not a gradient. The same glow as [Sunset], drawn the same way.
                     PrimaryButtonVariant.Violet -> Modifier

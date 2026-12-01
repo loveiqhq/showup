@@ -195,6 +195,10 @@ let devStates: [DevState] = [
     DevState(id: "199A-chat", ticket: "SHOWUP-199 What the other side sees", label: "A · B in the chat when A ends"),
     DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended"),
     DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended", label: "200-chat · In the chat when the switch lands"),
+    DevState(id: "201", ticket: "SHOWUP-201 Match Mate", label: "201 · Ice breakers on the Date screen"),
+    DevState(id: "201-long", ticket: "SHOWUP-201 Match Mate", label: "201-long · The longest question (ib_024)"),
+    DevState(id: "201-three", ticket: "SHOWUP-201 Match Mate", label: "201-three · A list of 3, through the reshuffle"),
+    DevState(id: "201-none", ticket: "SHOWUP-201 Match Mate", label: "201-none · No list: no card"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -221,6 +225,7 @@ enum DevFrame: Equatable, CaseIterable {
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelH, cancelI
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
     case timedOut, timedOutChat
+    case matchMate, matchMateLong, matchMateThree, matchMateNone
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -315,6 +320,10 @@ enum DevFrame: Equatable, CaseIterable {
         case "199A-chat": return .partnerEndedAChat
         case "200": return .timedOut
         case "200-chat": return .timedOutChat
+        case "201": return .matchMate
+        case "201-long": return .matchMateLong
+        case "201-three": return .matchMateThree
+        case "201-none": return .matchMateNone
         default: return nil
         }
     }
@@ -421,6 +430,10 @@ struct CheckInGalleryFrame: View {
         case .partnerEndedB?: PartnerEndedSamples.frame(.dateEndedDiscomfort)
         case .partnerEndedC?: PartnerEndedSamples.frame(.dateClosedPositive)
         case .timedOut?, .timedOutChat?: PartnerEndedSamples.frame(.dateTimedOut)
+        // 201's rows open live; the picture is the fallback: the card on the Date screen, the longest question for 201-long.
+        case .matchMate?, .matchMateThree?: MatchMateSamples.dateFrame(question: MatchMateSamples.all[0].text)
+        case .matchMateLong?: MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text)
+        case .matchMateNone?: MatchMateSamples.dateFrame(question: nil)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

@@ -28,6 +28,7 @@ enum class QuickAction(val wire: String) {
 object DateAnalytics {
     const val DATE_SCREEN_VIEWED = "date_screen_viewed"
     const val DATE_QUICK_ACTION_TAPPED = "date_quick_action_tapped"
+    const val ICE_BREAKER_NEXT_TAPPED = "ice_breaker_next_tapped"
 
     /**
      * Once per visit, beside `screen_viewed` -- never on the in-place unlock. `state` is the
@@ -48,6 +49,18 @@ object DateAnalytics {
         put("date_id", date.id)
         put("action", action.wire)
         put("minutes_before_start", minutesBeforeStart(date.meetAt, now))
+        putAll(Stamp.of(0))
+    }
+
+    /**
+     * Match Mate's Next card (SHOWUP-201): on the tap, once. [iceBreakerId] is the question being LEFT,
+     * [secondsShown] the whole foreground seconds it was in front. Never the question's text and never the
+     * match's id: what is asked is the content's, who it is asked of is not.
+     */
+    fun iceBreakerNextTapped(dateId: String, iceBreakerId: String, secondsShown: Long) = ICE_BREAKER_NEXT_TAPPED to buildMap<String, Any> {
+        put("date_id", dateId)
+        put("ice_breaker_id", iceBreakerId)
+        put("seconds_shown", secondsShown)
         putAll(Stamp.of(0))
     }
 }

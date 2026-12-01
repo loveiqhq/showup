@@ -46,7 +46,7 @@ final class DevDateDemoTests: XCTestCase {
         expected += DateEndSamples.letters.map { "197\($0)=197\($0)" }
         expected += CancelSamples.letters.map { "198\($0)=198\($0)" }
         // 199's and 200's keep their whole id: the chat variant of A is not a letter.
-        expected += ["199A", "199B", "199C", "199A-chat", "200", "200-chat"].map { "\($0)=\($0)" }
+        expected += ["199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
         XCTAssertNil(devLiveFrame(DevState(id: "199D", ticket: "SHOWUP-199", label: "D")))
         XCTAssertNil(devLiveFrame(DevState(id: "195A", ticket: "SHOWUP-195", label: "A")))
@@ -313,6 +313,48 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertEqual(devLiveFrame(DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended")), "200")
         XCTAssertEqual(devLiveFrame(DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended",
                                              label: "200-chat · In the chat when the switch lands")), "200-chat")
+    }
+
+    func test201FramesAreLiveOnTheDateScreenEachWithItsOwnListAndOnlyTheLongOneStartsOnIb024() async throws {
+        let frames = ["201", "201-long", "201-three", "201-none"]
+        XCTAssertEqual(Set(frames), matchMateFrames)
+        for f in frames {
+            XCTAssertTrue(devLiveFrames.contains(f), f)
+            XCTAssertEqual(demoLanding(f), .dateScreen, f)
+            XCTAssertEqual(demoSteps(f), [], f)
+            XCTAssertNil(demoPartnerEnd(f), f)
+            XCTAssertEqual(devLiveFrame(DevState(id: f, ticket: "SHOWUP-201 Match Mate", label: f)), f)
+        }
+        func ids(_ frame: String) async -> [String]? {
+            if case .success(let list) = await demo(frame).list() { return list.map(\.id) }
+            return nil
+        }
+        let fortyA = await ids("201"), fortyB = await ids("201-long")
+        XCTAssertEqual(fortyA?.count, 40)
+        XCTAssertEqual(fortyB?.count, 40)
+        let three = await ids("201-three")
+        XCTAssertEqual(three, ["ib_001", "ib_002", "ib_003"])
+        let none = await demo("201-none").list()
+        XCTAssertEqual(none, .failure(.network))
+        // A frame that is not Match Mate's keeps the full list and no kept deck.
+        let other = await ids("A")
+        XCTAssertEqual(other?.count, 40)
+        XCTAssertNil(demoDeck(frame: "201", dateId: DevDateDemo.demoDateId))
+        XCTAssertNil(demoDeck(frame: "A", dateId: DevDateDemo.demoDateId))
+        let long = try XCTUnwrap(demoDeck(frame: "201-long", dateId: DevDateDemo.demoDateId))
+        XCTAssertEqual(long.dateId, DevDateDemo.demoDateId)
+        XCTAssertEqual(long.order[long.pos], "ib_024")
+        XCTAssertEqual(Set(long.order), Set(MatchMateSamples.all.map(\.id)))
+    }
+
+    func testThe201FrameOnTheDemoThreeCardsDeepReshufflesWithTheCardJustShownNotFirst() {
+        let ids = ["ib_001", "ib_002", "ib_003"]
+        var deck = Deck(dateId: "d", order: ids, pos: 0)
+        for _ in 0..<2 { deck = IceBreakerDeck.next(deck, ids: ids, random: seeded(7)) }
+        XCTAssertEqual(deck.order[deck.pos], "ib_003")
+        deck = IceBreakerDeck.next(deck, ids: ids, random: seeded(7))
+        XCTAssertEqual(deck.pos, 0)
+        XCTAssertNotEqual(deck.order[0], "ib_003")
     }
 
     func testTheDemosSwitchEndsTheDateForBothWithDate09sPayloadTheMeetTimeAndUnseen() async throws {

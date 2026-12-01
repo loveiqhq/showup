@@ -42,7 +42,7 @@ Each story is one screen (or one logic job) with all its states, a spec sheet an
 | 07 | Cancel this date | `coord-cancel-2-confirm` · `coord-cancel-4-partner` | Penalty-guard sheet, the confirmed outcome, what the match sees | to write |
 | 08 | What the other side sees | `you-no-showed` · `date-ended-discomfort` · `date-closed-positive` | The three screens shown to B when A ends the date, picked by `end_reason` alone. Each leads into flow 10 | written 17 Nov 2026 |
 | 09 | Your date has ended (+2 h switch) | `date-timed-out` | The +2 h job and one screen for both: every date still open at +2 h → Your date has ended → normal review (17 Nov 2026) | **ticketed — not built** (17 Nov 2026) |
-| 10 | Match Mate | — | Content and UI for the Match Mate slot. **Needs design first** | to design |
+| 10 | Match Mate | `MatchMateCard` (Date 01 slot) | **Ice breakers only** (17 Nov 2026): one question from a backend list, one `Next card` button, random order per person | **ticketed 17 Nov 2026** · `tickets/10-match-mate.md` |
 
 **Build order:** 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09. 04 is folded into 03. 10 can land any time after 01; until then its slot renders nothing.
 
@@ -114,7 +114,7 @@ Family **K — Date Coordination** and **L — Chat Metadata** in `design_handof
 - `cancel_guide_acknowledged` · `end_date_sheet_opened` · `date_ended_in_chat` (server) — **NEW, 02**
 - **Retired by 02:** `coordinate_viewed` · `date_status_sent` · `date_status_undone`
 - `date_cancelled` — server; `hours_notice` and `penalty_points` are required (07)
-- `match_mate_tab_opened` · `match_mate_item_used` — **respecified by 10**
+- `ice_breaker_next_tapped` — **NEW, Date 10**, taxonomy 1.4.33; `match_mate_tab_opened` · `match_mate_item_used` — **RETIRED by 10**
 - `change_picker_opened` · `change_picker_dismissed` · `change_suggested` · `change_agreed` · `change_expired` — **NEW, Date 05**, registry 1.4.35 / taxonomy 1.4.28, §42 `change_entry`. A suggestion is never `message_sent`
 - `wrapup_opened` · `date_ended` (server) · `problem_stay_flagged` (server) — **NEW, Date 06**; `wrapup_outcome_selected` · `problem_report_opened` · `problem_category_selected` respecified; `wrapup_prompted` · `wrapup_confirmed` · `grace_period_*` · `no_penalty_exit_granted` **retired** — registry 1.4.36 / taxonomy 1.4.29, §43 `date_end_reason` · §44 `problem_category` · §45 `end_entry`, §41 gains `wrapup`
 - The +2 h switch (09): `date_ended` respecified — `end_reason: timed_out`, `entry: auto_switch`, `checked_in_count` NEW; §11 `date_timed_out` — registry 1.4.40 / taxonomy 1.4.32
@@ -157,6 +157,6 @@ None of these blocks a 07a story.
 - **Review deadline** — if one person never does the review, when does the other's Show-up Rate outcome become final? (flow 10)
 - **"I was there"** — how B disputes "You didn't show up", and how the chat is read as evidence. (flow 10 / Show-up Rate)
 - **Notification copy** — "{name} has arrived" and the other date pushes.
-- **Match Mate (10)** — needs design. Brief agreed 2 Nov 2026: topics from both profiles · ice breakers · quick games · first-date safety tips · what to do if it's awkward · library + AI picks · always visible · mixed tone. To decide with it: which profile fields the AI may read (exclude GDPR Art. 9 data — orientation, religion, motivations such as non-monogamy).
+- ~~**Match Mate (10)**~~ — *Decided 17 Nov 2026:* Ice breakers only; Topics and Quick games → backlog; safety tips and "if it's awkward" dropped. No AI in MVP, so the profile-fields question falls away. Ticket `tickets/10-match-mate.md`.
 - ~~**Account deletion or pause during an active date**~~ — *Decided 16 Nov 2026:* no pause in MVP; account deletion is blocked in Settings while a date is active. The Settings design (incl. this disabled state) comes later.
 - **Chat retention** — confirm with legal alongside the check-in record.

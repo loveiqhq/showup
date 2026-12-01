@@ -25,6 +25,7 @@ import androidx.camera.view.LifecycleCameraController
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.testTag
 import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -51,6 +52,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.showup.tutorial.MatchMeansMeetScreen
 import com.showup.tutorial.MatchOnAvailabilityScreen
@@ -148,7 +150,15 @@ import com.showup.chat.partnerEndedReferrer
 import com.showup.chat.partnerEndedRoute
 import androidx.navigation.toRoute
 import kotlinx.coroutines.awaitCancellation
+import com.showup.date.DATE_MATCH_MATE_TAG
 import com.showup.date.DateScreen
+import com.showup.date.matchmate.ApiIceBreakerStore
+import com.showup.date.matchmate.IceBreakerStore
+import com.showup.date.matchmate.MatchMateCard
+import com.showup.date.matchmate.MatchMateUi
+import com.showup.date.matchmate.MatchMateViewModel
+import com.showup.date.matchmate.ShownClock
+import com.showup.date.matchmate.SharedPrefsDeckLedger
 import com.showup.date.DateViewModel
 import com.showup.date.QuickAction
 import com.showup.date.activeDate
@@ -1002,6 +1012,70 @@ class MainActivity : ComponentActivity() {
                 }
                 arrivalLifecycle.lifecycle.addObserver(observer)
                 onDispose { arrivalLifecycle.lifecycle.removeObserver(observer) }
+            }
+
+            // ── Match Mate's ice breakers (SHOWUP-201) ─────────────────────────
+            //
+            // One model per account and date, beside the gate's. The deck is kept on the phone in one slot;
+            // the clock counts foreground time only, so the lifecycle below is its input.
+            val iceBreakerStore: IceBreakerStore = remember(api, dateDemo) { dateDemo ?: ApiIceBreakerStore(api) }
+            // A demo frame keeps its deck in memory: the phone's real slot is never written by a frame, and one frame's
+            // deck never leaks into the next.
+            val deckLedger: com.showup.date.matchmate.DeckLedger = remember(dateDemo) {
+                if (dateDemo == null) SharedPrefsDeckLedger(applicationContext)
+                else com.showup.date.matchmate.InMemoryDeckLedger().also { l ->
+                    com.showup.dev.demoDeck(dateDemo.frame, com.showup.dev.DevDateDemo.DEMO_DATE_ID)?.let(l::save)
+                }
+            }
+            // Match Mate's frames open scrolled to the card: once, so Next card's taller panel never yanks the page.
+            // ONLY for those frames: every other Date screen keeps the scroll it always had (DateScreen's own default).
+            val matchMateScroll = if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES) rememberScrollState() else null
+            var matchMateScrolled by remember { mutableStateOf(false) }
+            val matchMate: MatchMateViewModel? = dateState.date?.id?.let { id ->
+                viewModel(
+                    key = "match-mate-$account-$id",
+                    factory = viewModelFactory {
+                        initializer {
+                            MatchMateViewModel(
+                                store = iceBreakerStore,
+                                ledger = deckLedger,
+                                analytics = AppAnalytics,
+                                clock = ShownClock(java.time.Instant::now),
+                            )
+                        }
+                    },
+                )
+            }
+            val matchMateUi by remember(matchMate) { matchMate?.state ?: MutableStateFlow(MatchMateUi()) }.collectAsStateWithLifecycle()
+            // The app in front or not: the same ON_START / ON_STOP the arrival gate listens to.
+            val matchMateLifecycle = LocalLifecycleOwner.current
+            DisposableEffect(matchMateLifecycle, matchMate) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_START) matchMate?.onForeground(true)
+                    if (event == Lifecycle.Event.ON_STOP) matchMate?.onForeground(false)
+                }
+                matchMateLifecycle.lifecycle.addObserver(observer)
+                onDispose { matchMateLifecycle.lifecycle.removeObserver(observer) }
+            }
+            LaunchedEffect(matchMateUi.question, matchMateScroll?.maxValue) {
+                if (matchMateScroll != null && !matchMateScrolled &&
+                    matchMateUi.question != null && matchMateScroll.maxValue > 0
+                ) {
+                    matchMateScroll.scrollTo(matchMateScroll.maxValue)
+                    matchMateScrolled = true
+                }
+            }
+            // The date ended or went away: the kept deck goes with it.
+            LaunchedEffect(matchMate, dateState.left, dateState.ended) {
+                if (dateState.left || dateState.ended != null) matchMate?.dateGone()
+            }
+            // Another date is held now (or none): the model of the one before is told it is over. Each model clears
+            // the shared slot only while it still holds ITS date's deck, so this is safe in any order against the
+            // new model's load -- nothing here depends on which effect runs first.
+            val previousMatchMate = remember { arrayOfNulls<MatchMateViewModel>(1) }
+            LaunchedEffect(matchMate) {
+                previousMatchMate[0]?.takeIf { it !== matchMate }?.dateGone()
+                previousMatchMate[0] = matchMate
             }
 
             // ── end the date and report a problem (SHOWUP-197) ───────────────────
@@ -2743,6 +2817,12 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        // THE QUESTIONS: asked for whenever the Date screen comes up, so a failed list retries on the next visit.
+                        LaunchedEffect(onTop, matchMate) {
+                            val id = dateState.date?.id
+                            // An ended date stays held until its outcome is seen: no deck for it (the model refuses it too).
+                            if (onTop && id != null && !dateState.left && dateState.ended == null) matchMate?.load(id)
+                        }
                         // THE DATE WENT AWAY (ended or cancelled elsewhere): the normal resume, the
                         // Check-In read again first. Date 08's outcome screens replace this later.
                         LaunchedEffect(onTop, dateState.left) {
@@ -2911,6 +2991,7 @@ class MainActivity : ComponentActivity() {
                                 DateScreen(
                                     ui = shown,
                                     zone = zone,
+                                    scroll = matchMateScroll ?: rememberScrollState(),
                                     checkInBar = {
                                         CheckInBar(
                                             name = shownDate?.match?.name.orEmpty(),
@@ -2922,6 +3003,12 @@ class MainActivity : ComponentActivity() {
                                     // The whole bar, button and all, waits for the switch.
                                     endDateBar = {
                                         if (endsOn) EndDateBar(shownDate?.match?.name.orEmpty(), onEnd = { dateEnd.openWrap(EndEntry.EndDateBar) })
+                                    },
+                                    // Nothing is emitted without a question, so the column's 8 closes up.
+                                    matchMate = {
+                                        matchMateUi.question?.let {
+                                            MatchMateCard(it, { matchMate?.next() }, Modifier.testTag(DATE_MATCH_MATE_TAG))
+                                        }
                                     },
                                     onReport = dateEnd::openReport,
                                     showReport = endsOn,
@@ -3598,6 +3685,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun restartSignedOut() {
+        // The kept ice-breaker deck is per person: it does not outlive the session (SHOWUP-201, R3).
+        SharedPrefsDeckLedger(applicationContext).clear()
         val fresh = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             .putExtra(EXTRA_SESSION_ENDED, true)
