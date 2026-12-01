@@ -1476,4 +1476,28 @@ class EvidenceScreenshots {
         assertEquals("the card at the three sizes, the longest question at 375 x 667 and 320 x 686, the card at 440 x 956", 6, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
+
+    /**
+     * SHOWUP-201's edge screens, looked at rather than only measured: the longest question on the shortest and
+     * narrowest classes the fit matrix lists (iPhone SE in Display Zoom, a split-screen half, a Fold cover screen), and
+     * on the widest (both unfolded foldables and a portrait tablet). One image each.
+     */
+    @Test
+    fun `SHOWUP-201 Match Mate on the edge screens`() {
+        val names = setOf(
+            "iPhone SE, Display Zoom", "split screen, top half", "Galaxy Z Fold 5, cover screen",
+            "unfolded foldable, Fold 5 / 6 class", "unfolded foldable, Fold 7", "Android tablet, portrait",
+        )
+        val edge = EDGE_DEVICES.filter { it.name in names }
+        assertEquals("every named edge screen exists in the matrix", names.size, edge.size)
+        val longest = com.showup.date.matchmate.MatchMateSamples.LONGEST.text
+        val before = written.size
+        val end = ScrollState(0)
+        shoot("SHOWUP-201", "edge-ib_024", devices = edge, scrolled = end) {
+            com.showup.date.matchmate.MatchMateSamples.dateFrame(longest, end)
+        }
+        val images = written.drop(before)
+        assertEquals("one image per edge screen", names.size, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
 }
