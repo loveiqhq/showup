@@ -1,8 +1,25 @@
 {
-  "taxonomy_version": "1.4.33",
+  "taxonomy_version": "1.4.36",
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
-  "event_count": 307,
+  "event_count": 305,
+  "changed_in_1_4_36": [
+    "rating_submitted.matched_profile — REMOVED 23 Nov 2026 (the question is gone from the review). Registry 1.4.42 unchanged."
+  ],
+  "changed_in_1_4_35": [
+    "Review 02 (Late and no-show answers), 23 Nov 2026. Registry 1.4.42. No event added, renamed or removed.",
+    "rating_submitted — branch fields unchanged in name and type; question labels attached: self_heads_up = Did you reach out to {name} via Chat? · partner_heads_up = Did {name} reach out to you via Chat? (partner late) · partner_reached_out = Did {name} reach out to you via Chat? (waiting branch). partner_heads_up and partner_reached_out share a label and are never both present: the first when partner_attendance = late, or when both attendances are no; the second only on the waiting branch.",
+    "self_late_by · partner_late_by · waited_for — the §49 bands now have edges (≤5 · 6–10 · 11–15 · >15 minutes).",
+    "Fix: review_field_locked_shown belongs to Review 04 (the 1.4.34 note said Review 02)."
+  ],
+  "changed_in_1_4_34": [
+    "Review 01 (Rate the date), 18 Nov 2026 — family O respecified for flow 10. Registry 1.4.41.",
+    "review_variant_shown — RESPECIFIED: date_id NEW, variant now §47 review_variant (was both_met | partner_late | partner_no_show — those were answers, not variants), end_reason (§43) NEW. Once per review mount.",
+    "rating_submitted — RESPECIFIED (server, on stored): stars · showed_up · tags · has_free_text REMOVED. NEW: date_id, variant, end_reason, self_attendance / partner_attendance (§48), self_late_by / partner_late_by / waited_for (§49), self_heads_up / partner_heads_up, partner_reached_out / partner_explained / explanation_ok, met_at_place / met_at_time / matched_profile, vibe (§50), charm_ids (§51) + charm_count, has_your_side. would_meet_again KEPT (= vibe see_again) — the matching rematch rule reads it. Never in a payload: the place name, the time typed, the your-side text.",
+    "RETIRED (removed): rating_skipped (nothing in the review can be skipped; charms are optional but not a step) · rating_dismissed (the review has no close). Do not reuse the names.",
+    "rating_prompted — unchanged, built in the notifications pass. review_field_locked_shown — unchanged, Review 02.",
+    "event_count 307 → 305."
+  ],
   "changed_in_1_4_33": [
     "Date 10 (Match Mate), 17 Nov 2026. MVP = Ice breakers only. Registry 1.4.40 unchanged (no value set changed).",
     "ice_breaker_next_tapped — NEW, client: date_id · ice_breaker_id (the question being left) · seconds_shown. Click events only; the most-used questions are read from seconds_shown.",
@@ -5412,13 +5429,21 @@
           "tier": "T2",
           "payload": [
             {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
               "name": "variant",
-              "type": "\"both_met\"|\"partner_late\"|\"partner_no_show\""
+              "type": "str — enums.json §47 review_variant"
+            },
+            {
+              "name": "end_reason",
+              "type": "str — enums.json §43 date_end_reason"
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "Conditional review screen rendered",
+          "trigger": "RESPECIFIED 1.4.34 (Review 01). A review screen finished rendering — once per mount, including a reopen before sending. Fires alongside screen_viewed; carries the variant the screen_id does not.",
           "implemented": false
         },
         {
@@ -5448,61 +5473,89 @@
           "tier": "T2",
           "payload": [
             {
-              "name": "stars",
-              "type": "int"
+              "name": "date_id",
+              "type": "str"
             },
             {
-              "name": "showed_up",
-              "type": "\"yes\"|\"no\"|\"late\""
+              "name": "variant",
+              "type": "str — enums.json §47"
+            },
+            {
+              "name": "end_reason",
+              "type": "str — enums.json §43"
+            },
+            {
+              "name": "self_attendance",
+              "type": "str — enums.json §48; Did you show up to {name}?"
+            },
+            {
+              "name": "self_late_by",
+              "type": "str — enums.json §49; only when self_attendance = late"
+            },
+            {
+              "name": "self_heads_up",
+              "type": "bool — Did you reach out to {name} via Chat?; only when self_attendance = late | no"
+            },
+            {
+              "name": "partner_attendance",
+              "type": "str — enums.json §48; Did {name} show up?"
+            },
+            {
+              "name": "partner_late_by",
+              "type": "str — enums.json §49; only when partner_attendance = late"
+            },
+            {
+              "name": "partner_heads_up",
+              "type": "bool — Did {name} reach out to you via Chat?; only when partner_attendance = late, or partner_attendance = no and self_attendance = no"
+            },
+            {
+              "name": "waited_for",
+              "type": "str — enums.json §49; only when partner_attendance = no and self_attendance ≠ no"
+            },
+            {
+              "name": "partner_reached_out",
+              "type": "bool — Did {name} reach out to you via Chat?; waiting branch only (partner_attendance = no and self_attendance ≠ no)"
+            },
+            {
+              "name": "partner_explained",
+              "type": "bool — Did they explain not showing up?; only when partner_reached_out"
+            },
+            {
+              "name": "explanation_ok",
+              "type": "bool — Was the explanation reasonable?; only when partner_explained"
+            },
+            {
+              "name": "met_at_place",
+              "type": "bool — absent on the waiting branch and when self_attendance = no"
+            },
+            {
+              "name": "met_at_time",
+              "type": "bool — same"
+            },
+            {
+              "name": "vibe",
+              "type": "str — enums.json §50; also absent for claimed_discomfort"
             },
             {
               "name": "would_meet_again",
-              "type": "bool"
+              "type": "bool — vibe = see_again; absent when vibe is. Read by the matching rematch rule"
             },
             {
-              "name": "tags",
-              "type": "str[]"
+              "name": "charm_ids",
+              "type": "str[] — enums.json §51; [] when none sent or not shown"
             },
             {
-              "name": "has_free_text",
-              "type": "bool"
-            }
-          ],
-          "sensitivity_class": null,
-          "backend_status": "Not built",
-          "trigger": "Review payload stored in backend DB",
-          "implemented": false
-        },
-        {
-          "name": "rating_skipped",
-          "code_anchor": null,
-          "source": "client",
-          "tier": "T2",
-          "payload": [
-            {
-              "name": "date_id",
-              "type": "str"
-            }
-          ],
-          "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "User skips optional rating steps",
-          "implemented": false
-        },
-        {
-          "name": "rating_dismissed",
-          "code_anchor": null,
-          "source": "client",
-          "tier": "T2",
-          "payload": [
-            {
-              "name": "times_deferred",
+              "name": "charm_count",
               "type": "int"
+            },
+            {
+              "name": "has_your_side",
+              "type": "bool — claimed_* only; true when the optional text was sent non-empty"
             }
           ],
-          "sensitivity_class": 0,
+          "sensitivity_class": 1,
           "backend_status": "Not built",
-          "trigger": "Review prompt dismissed via close button",
+          "trigger": "RESPECIFIED 1.4.34 (Review 01). The server stored a sent review — once per person per date, on success only. A failed send fires nothing. Free text (the place name, the time typed, Tell us your side) is stored with the review and NEVER sent to analytics.",
           "implemented": false
         }
       ]

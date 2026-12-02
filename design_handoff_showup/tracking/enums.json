@@ -1,6 +1,20 @@
 {
-  "registry_version": "1.4.40",
+  "registry_version": "1.4.42",
   "registry_version_note": "Bump this on ANY change to a value set below. This is the string stamped into field_registry_version on every attribute event — it versions the vocabulary, not the taxonomy document.",
+  "changed_in_1_4_42": [
+    "Review 02 (Late and no-show answers), 23 Nov 2026.",
+    "§49 minutes_band — values unchanged; edges defined: 5 = up to 5 min · 10 = 6–10 · 15 = 11–15 · over_15 = more than 15. UI labels unchanged (+5 min · +10 · +15 · >15).",
+    "Fix: §47 note numbered the tickets wrongly — you_no_show is Review 04, uncomfortable is Review 05."
+  ],
+  "changed_in_1_4_41": [
+    "Review 01 (Rate the date), 18 Nov 2026 — flow 10's first ticket.",
+    "§11 review_rate_date / Review - Rate the date — NEW row. One screen, seven frames; the variant rides on review_variant_shown and rating_submitted, not on the screen_id.",
+    "§47 review_variant — NEW: normal · claimed_no_show · claimed_discomfort · you_no_show (Review 04) · uncomfortable (Review 05) · unsafe RESERVED (parked). (Ticket numbers corrected in 1.4.42.)",
+    "§48 attendance — NEW: on_time · late · no. Both review attendance questions (self and partner).",
+    "§49 minutes_band — NEW: 5 · 10 · 15 · over_15 (UI: +5 min · +10 · +15 · >15). How late, and how long the reviewer waited.",
+    "§50 review_vibe — NEW: see_again · no_spark · not_my_vibe.",
+    "§51 charm_id — NEW: the 16 charms, ids as in the kit. Shared by the review and Search 01's Charms from past dates (count only, never the giver)."
+  ],
   "changed_in_1_4_40": [
     "§43 date_end_reason — timed_out NEW: nobody ended the date, the +2 h switch closed it. Date 09, 17 Nov 2026.",
     "§45 end_entry — auto_switch NEW: the server's +2 h job.",
@@ -1343,6 +1357,14 @@
               "ticket": "Date 09",
               "status": "ticketed — not built",
               "notes": "Shown to BOTH people when nobody ended the date and the +2 h switch closed it (end_reason timed_out) (ScreenDateTimedOut). Same screen whatever the check-ins. Only exit: Proceed to review → flow 10 normal review. Added 17 Nov 2026 (registry 1.4.40)."
+            },
+            {
+              "screen_id": "review_rate_date",
+              "screen_name": "Review - Rate the date",
+              "flow": "Review your date (10)",
+              "ticket": "Review 01",
+              "status": "ticketed — not built",
+              "notes": "The review for everyone except the red-link canceller (Review 02) and the person who ended with I don't feel comfortable (Review 03). ScreenRating, seven frames: normal (A–E), claimed_no_show (F), claimed_discomfort (G). No back or close; Send review → Show-up Rate (flow 11). Added 18 Nov 2026 (registry 1.4.41)."
             }
           ]
         }
@@ -2042,6 +2064,78 @@
         "keep",
         "dismissed",
         "message"
+      ]
+    },
+    {
+      "id": "e47",
+      "num": "47",
+      "name": "review_variant",
+      "note": "WHICH REVIEW THE PERSON GOT (review_variant_shown.variant, rating_submitted.variant). Picked by the server from how the date ended and who you are in it. normal = ScreenRating A–E · claimed_no_show = B after you-no-showed · claimed_discomfort = B after date-ended-discomfort · you_no_show = the red-link canceller (Review 04) · uncomfortable = A after I don't feel comfortable (Review 05) · unsafe RESERVED (parked with I'm in danger). Created 18 Nov 2026 with Review 01.",
+      "values": [
+        "normal",
+        "claimed_no_show",
+        "claimed_discomfort",
+        "you_no_show",
+        "uncomfortable",
+        "unsafe"
+      ]
+    },
+    {
+      "id": "e48",
+      "num": "48",
+      "name": "attendance",
+      "note": "DID A PERSON SHOW UP, AS THE REVIEWER ANSWERED IT (rating_submitted.self_attendance, partner_attendance). UI: On time · Late · No. Created 18 Nov 2026 with Review 01.",
+      "values": [
+        "on_time",
+        "late",
+        "no"
+      ]
+    },
+    {
+      "id": "e49",
+      "num": "49",
+      "name": "minutes_band",
+      "note": "A DURATION BAND FROM THE REVIEW (self_late_by, partner_late_by, waited_for). UI: +5 min · +10 · +15 · >15. Edges (23 Nov 2026, Review 02): 5 = up to 5 min · 10 = 6–10 · 15 = 11–15 · over_15 = more than 15. The reviewer picks the band; nothing is measured. Created 18 Nov 2026 with Review 01.",
+      "values": [
+        "5",
+        "10",
+        "15",
+        "over_15"
+      ]
+    },
+    {
+      "id": "e50",
+      "num": "50",
+      "name": "review_vibe",
+      "note": "HOW WAS YOUR TIME (rating_submitted.vibe). see_again = I'd love to see {name} again (rematch allowed; would_meet_again true) · no_spark = A nice meeting, but no spark · not_my_vibe = Not quite my vibe. Absent when the question was not shown (claimed_discomfort, or the reviewer or the partner did not show up). Created 18 Nov 2026 with Review 01.",
+      "values": [
+        "see_again",
+        "no_spark",
+        "not_my_vibe"
+      ]
+    },
+    {
+      "id": "e51",
+      "num": "51",
+      "name": "charm_id",
+      "note": "THE CHARMS (rating_submitted.charm_ids; Search 01 profile display). Ids are the kit's, unchanged. Labels: Spark · Butterflies · Green flag · Made me laugh · Great listener · Good vibes · Felt safe · Curious mind · Easy to talk to · Made me feel seen · Felt a connection · Genuinely kind · Great energy · Easygoing · Felt romantic · Confident. The profile shows a count per charm, never who gave it. Created 18 Nov 2026 with Review 01.",
+      "values": [
+        "spark",
+        "butterflies",
+        "greenflag",
+        "laugh",
+        "listener",
+        "vibes",
+        "safe",
+        "curious",
+        "easytalk",
+        "seen",
+        "connection",
+        "kind",
+        "energy",
+        "easygoing",
+        "romantic",
+        "confident"
       ]
     }
   ],
