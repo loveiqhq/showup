@@ -93,6 +93,36 @@ sealed interface AppRoute {
         val photoUrl: String?,
         /** Date 09's `{time}` as an ISO instant (SHOWUP-200); the server sends it on every outcome, but only Date 09 draws it; null from an older server. */
         val meetAt: String? = null,
+        /**
+         * Review 01 (SHOWUP-203): true when the server's variant is `normal` and not sent, so `Proceed to review` opens the
+         * review; false keeps Date 08 / 09's old behaviour. The review's own values ride beside it as plain fields (the
+         * type-safe routes take no nested route): see [reviewRoute].
+         */
+        val review: Boolean = false,
+        val reviewPlace: String? = null,
+        val reviewEndReason: String? = null,
+        val reviewReferrer: String? = null,
+    ) : AppRoute {
+        /** The review this screen opens, or null when it opens none. */
+        fun reviewRoute(): Review? = if (!review || reviewEndReason == null) null else Review(
+            dateId = dateId, name = name, place = reviewPlace, meetAt = meetAt, endReason = reviewEndReason, referrer = reviewReferrer,
+        )
+    }
+
+    /**
+     * Review 01 (SHOWUP-203): "Rate the date", pushed over whatever opened it and popped back to the flow. Everything it
+     * draws rides in the route, so a process death on it restores the screen (the answers reopen empty). It has no way
+     * out but Send review; the host consumes back. [place] is the held date's agreed place, null when no date was held;
+     * [meetAt] an ISO instant; [endReason] is registry section 43; [referrer] a `screen_id`, null on a cold start.
+     */
+    @Serializable
+    data class Review(
+        val dateId: String,
+        val name: String,
+        val place: String? = null,
+        val meetAt: String? = null,
+        val endReason: String,
+        val referrer: String? = null,
     ) : AppRoute
 
     /**

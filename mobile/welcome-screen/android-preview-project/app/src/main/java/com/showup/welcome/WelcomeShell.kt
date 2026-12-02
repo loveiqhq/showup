@@ -815,7 +815,13 @@ enum class BrandIcon { Phone, Apple, Google, Facebook, Calendar, ChevronDown, Ch
     //
     // `smile` is the guard sheet's first reason, `user-x` the match's third row on H. From `components/shared.jsx`
     // as path data, VERBATIM -- see [KitPaths].
-    Smile, UserX }
+    Smile, UserX,
+
+    // ── added for Review 01 (SHOWUP-203) ────────────────────────────────────
+    //
+    // The charm grid and the vibe card name `sun · butterfly · flag · ear · lightbulb · eye`, which the set lacked. From
+    // `components/shared.jsx` as path data, VERBATIM -- see [KitPaths]. A circle is written as the two half-arcs it is.
+    Sun, Butterfly, Flag, Ear, Lightbulb, Eye }
 
 @Composable
 /**
@@ -1428,6 +1434,12 @@ fun Icon(
                 BrandIcon.ShieldAlert -> drawPath(KitPaths.shieldAlert, tint, style = stroke)
                 BrandIcon.Smile -> drawPath(KitPaths.smile, tint, style = stroke)
                 BrandIcon.UserX -> drawPath(KitPaths.userX, tint, style = stroke)
+                BrandIcon.Sun -> drawPath(KitPaths.sun, tint, style = stroke)
+                BrandIcon.Butterfly -> drawPath(KitPaths.butterfly, tint, style = stroke)
+                BrandIcon.Flag -> drawPath(KitPaths.flag, tint, style = stroke)
+                BrandIcon.Ear -> drawPath(KitPaths.ear, tint, style = stroke)
+                BrandIcon.Lightbulb -> drawPath(KitPaths.lightbulb, tint, style = stroke)
+                BrandIcon.Eye -> drawPath(KitPaths.eye, tint, style = stroke)
 
                 BrandIcon.Pencil -> {
                     drawPath(path(listOf(11f to 4f, 4f to 4f, 2f to 6f, 2f to 20f, 4f to 22f, 18f to 22f, 20f to 20f, 20f to 13f)), tint, style = stroke)
@@ -1572,6 +1584,30 @@ private object KitPaths {
 
     /** `user-x`: the shoulders, the head (`circle 9,7 r4`) and the cross. */
     val userX = parse("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7ZM17 8L22 13M22 8L17 13")
+
+    /** `sun`: the disc (`circle 12,12 r4`) and the eight rays. */
+    val sun = parse(
+        "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2" +
+            "M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41",
+    )
+
+    /** `butterfly`: the body and the two wings. */
+    val butterfly = parse(
+        "M12 7v11M12 9C10.5 5.5 7 4 4.5 5.5S3 10 6 11c-3 1-3.5 4.5-1 6s5.5-.5 7-3.5" +
+            "M12 9c1.5-3.5 5-5 7.5-3.5S21 10 18 11c3 1 3.5 4.5 1 6s-5.5-.5-7-3.5",
+    )
+
+    /** `flag`: the pennant and the pole (`line 4,22 -> 4,15`). */
+    val flag = parse("M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22L4 15")
+
+    /** `ear`: the outer ear and the inner curl. */
+    val ear = parse("M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 0 1-7 0v-1M6.5 12.5a3.5 3.5 0 1 1 7 0c0 1.6-1 2.4-1.5 3")
+
+    /** `lightbulb`: the base lines and the bulb. */
+    val lightbulb = parse("M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z")
+
+    /** `eye`: the lid and the pupil (`circle 12,12 r3`). */
+    val eye = parse("M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z")
 
     /** `hourglass`: four paths. */
     val hourglass = parse("M6 3h12M6 21h12M6 3c0 4 4 7 6 9 2-2 6-5 6-9M6 21c0-4 4-7 6-9 2 2 6 5 6 9")

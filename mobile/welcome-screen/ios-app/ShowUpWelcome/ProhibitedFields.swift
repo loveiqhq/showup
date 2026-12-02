@@ -60,6 +60,11 @@ enum ProhibitedFields {
         // and the uplift is the user's own words, which "appear in no tracking payload" (story 06).
         "meetgender",
         "uplift",
+        // The Review 01 free text (SHOWUP-203): where the person says they met and the time they typed. Mirrors the
+        // backend list; the review's own answers are booleans and are not caught by these names.
+        "metplacetext",
+        "mettimetext",
+        "mettime",
         // Secrets. Note `code`: the one-time sign-in and email-verification payloads name the
         // secret `code`, so the bare name is withheld. An API error code is a different thing and
         // must be named `error_code` so it is not caught by this rule.

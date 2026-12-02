@@ -61,11 +61,17 @@ fun outcomeRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.DateEnded =
  */
 fun partnerEndedRoute(outcome: EndedOutcome, photoUrl: String?, heldDate: ActiveDate? = null): AppRoute.PartnerEnded {
     val screen = outcome.partnerScreen ?: PartnerScreen.DateTimedOut.takeIf { outcome.reason == OutcomeReason.TimedOut }
+    val review = com.showup.review.reviewRouteFor(outcome, heldDate, partnerEndedScreenId(checkNotNull(screen)))
     return AppRoute.PartnerEnded(
         outcome.dateId, outcome.name, checkNotNull(screen).wire,
         // The outcome's own photo first, as H does: at the next launch no date is held.
         outcome.photoUrl ?: photoUrl,
         (outcome.meetAt ?: heldDate?.meetAt)?.toString(),
+        // Review 01: the review `Proceed to review` opens, with this screen as its referrer; none for any other variant.
+        review = review != null,
+        reviewPlace = review?.place,
+        reviewEndReason = review?.endReason,
+        reviewReferrer = review?.referrer,
     )
 }
 

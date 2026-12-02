@@ -131,6 +131,16 @@ object Motion {
      * window, not a reading time: the decline is sent when it ends.
      */
     const val LIKES_UNDO = 6000
+
+    /**
+     * `su-mismatch-in` -- opacity 0 -> 1 and translateY(-6px) -> 0, on [ShowUpEasing] (`@keyframes` in the UI kit's
+     * stylesheet): a follow-up under a Review answer, the charm grid and every other block the review reveals
+     * (SHOWUP-203, spec R3). The whole no-show branch is 240 (Review 02), which adds its own number.
+     */
+    const val MISMATCH_IN = 220
+
+    /** The same animation on *Why we ask*'s opening body (`animation: su-mismatch-in 200ms`, SHOWUP-203). */
+    const val MISMATCH_IN_WHY = 200
 }
 
 /**

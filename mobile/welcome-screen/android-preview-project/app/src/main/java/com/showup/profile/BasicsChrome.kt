@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -145,7 +146,8 @@ fun AppHeader(
 
         Text(
             title,
-            modifier = Modifier.weight(1f),
+            // The screen's title is its heading for TalkBack's heading navigation.
+            modifier = Modifier.weight(1f).semantics { heading() },
             color = Fg,
             fontFamily = Manrope,
             fontWeight = FontWeight.SemiBold,

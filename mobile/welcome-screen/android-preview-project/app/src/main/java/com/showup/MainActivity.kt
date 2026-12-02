@@ -147,6 +147,13 @@ import com.showup.chat.openChatFromArrivalCard
 import com.showup.chat.chatRoute
 import com.showup.chat.outcomeRoute
 import com.showup.chat.partnerEndedReferrer
+import com.showup.review.ApiReviewRepository
+import com.showup.review.ReviewOnce
+import com.showup.review.ReviewRoute
+import com.showup.review.ReviewViewModel
+import com.showup.review.referrerOf
+import com.showup.review.reviewRouteFor
+import com.showup.review.reviewSubjectOf
 import com.showup.chat.partnerEndedRoute
 import androidx.navigation.toRoute
 import kotlinx.coroutines.awaitCancellation
@@ -1572,7 +1579,43 @@ class MainActivity : ComponentActivity() {
              * date that went away does (R1). The match's side is Date 08, [startReview] below.
              */
             val landedOnce = remember { LandedOnce() }
+
+            /**
+             * REVIEW 01 (SHOWUP-203): Review your date, over whatever is up, with only the flow under it. The guard keeps it to
+             * one open per date; [ReviewOnce.leftForSettings] lets a person who went to Settings be sent back.
+             */
+            val reviewOnce = remember { ReviewOnce() }
+            fun openReview(route: AppRoute.Review) {
+                if (!reviewOnce.open(route.dateId)) return
+                navController.navigate(route) {
+                    popUpTo(AppRoute.Flow) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+
+            /**
+             * Flow 11 (Show-up Rate) slot: until it exists this goes to Search (Esma, 2 Dec). Wiring flow 11 later is a
+             * one-line change HERE and nowhere else.
+             */
+            fun flow11ShowUpRate() = findNextDate()
+
+            /**
+             * Send review succeeded: the end is marked seen only NOW (the ended outcome stops being returned after it, so a
+             * re-read or a relaunch before this returns to the review), then the person lands through the flow 11 slot.
+             * Once per date: the model's callback and its `sent` effect can both report.
+             */
+            fun reviewSent(dateId: String) {
+                if (!reviewOnce.landed(dateId)) return
+                dateScope.launch { chatStore.markEndSeen(dateId) }
+                flow11ShowUpRate()
+            }
+
             fun landAfterEnd(outcome: EndedOutcome) {
+                // A `normal` review that is owed opens Review 01 instead; every other end lands as it always did.
+                reviewRouteFor(outcome, dateState.date, partnerEndedReferrer(dateState.date, null))?.let {
+                    openReview(it)
+                    return
+                }
                 // Once per ended date: a re-read that sees the end before navigation must not route twice.
                 if (!landedOnce.first(outcome.dateId)) return
                 dateScope.launch { chatStore.markEndSeen(outcome.dateId) }
@@ -1600,6 +1643,13 @@ class MainActivity : ComponentActivity() {
              */
             val partnerEndedOnce = remember { LandedOnce() }
             fun routeEnded(outcome: EndedOutcome, from: ProfileScreen?) {
+                // Back from Settings with the review still owed: straight to it, not to Date 08 a second time.
+                if (reviewOnce.inProgress(outcome.dateId)) {
+                    reviewRouteFor(outcome, dateState.date, partnerEndedReferrer(dateState.date, from))?.let {
+                        openReview(it)
+                        return
+                    }
+                }
                 when (endedRoute(outcome)) {
                     EndedRoute.DateEnded, EndedRoute.PartnerCancelled -> showOutcome(outcome, from ?: ProfileScreen.DateScreen)
                     // Once per ended date: the chat's poll and the Date screen's read can both see one end.
@@ -3370,7 +3420,40 @@ class MainActivity : ComponentActivity() {
                         route.meetAt, ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(LocalContext.current),
                     ),
                     onShown = { chatEvents.partnerEndedShown(screen, partnerEndedFrom) },
-                    onProceed = { startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen)) },
+                    // Review 01: a `normal` review that is owed opens it; any other end keeps the old behaviour.
+                    onProceed = {
+                        val review = route.reviewRoute()
+                        if (review != null) openReview(review)
+                        else startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen))
+                    },
+                )
+            }
+
+            // REVIEW 01 (SHOWUP-203): Review your date. No back, no tab bar but the locked one: Send review is the way on.
+            composable<AppRoute.Review>(
+                enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
+            ) { entry ->
+                val route = entry.toRoute<AppRoute.Review>()
+                val context = LocalContext.current
+                // Activity-scoped, as the other date models: a trip to Settings keeps what was answered. Keyed on the
+                // account and the date, so another account or another date starts empty.
+                val review: ReviewViewModel = viewModel(
+                    viewModelStoreOwner = this@MainActivity,
+                    key = "review-$account-${route.dateId}",
+                    factory = viewModelFactory { initializer { ReviewViewModel(ApiReviewRepository(api), analytics = AppAnalytics) } },
+                )
+                ReviewRoute(
+                    vm = review,
+                    subject = reviewSubjectOf(
+                        route, account, ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(context),
+                    ),
+                    referrer = referrerOf(route),
+                    onSent = { reviewSent(route.dateId) },
+                    onSettings = {
+                        reviewOnce.leftForSettings(route.dateId)
+                        navController.popBackStack(AppRoute.Flow, inclusive = false)
+                        goTo(FlowScreen.CheckInSettings)
+                    },
                 )
             }
 
