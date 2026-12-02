@@ -21,6 +21,7 @@ import { SearchModule } from './modules/search/search.module';
 import { DatesModule } from './modules/dates/dates.module';
 import { DateScreenModule } from './modules/date-screen/date-screen.module';
 import { IceBreakersModule } from './modules/ice-breakers/ice-breakers.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AnalyticsModule } from './modules/analytics/analytics.module';
@@ -61,6 +62,7 @@ import { AdminModule } from './modules/admin/admin.module';
     DatesModule,
     DateScreenModule,
     IceBreakersModule,
+    ReviewsModule,
     PaymentsModule,
     NotificationsModule,
     AnalyticsModule,

@@ -57,6 +57,12 @@ const PROHIBITED_NORMALISED = new Set<string>([
   // the uplift is the user's own words, which "appear in no tracking payload" (story 06).
   'meetgender',
   'uplift',
+  // The Review 01 free text (SHOWUP-203): where the person says they met, and the time they typed. Kept
+  // apart from the review, internal only, "never in analytics, never shown to the other person". The
+  // review's own answers (`met_at_place`, `met_at_time`) are booleans and are not caught by these names.
+  'metplacetext',
+  'mettimetext',
+  'mettime',
   // Secrets. Note `code`: our one-time sign-in and email-verification payloads name the secret
   // `code` (VerifyOtpDto.code, VerifyEmailDto.code), so the bare name must be withheld. An API error
   // code is a different thing and must be named `error_code` so it is not caught by this rule.

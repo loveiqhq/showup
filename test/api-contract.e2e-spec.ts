@@ -115,6 +115,8 @@ const PROTECTED: Route[] = [
   // SHOWUP-197 -- Date 06: end the date, Stay for now, and the test match's end.
   { method: 'post', path: `/dates/${ID}/end` },
   { method: 'post', path: `/dates/${ID}/discomfort` },
+  // reviews.controller.ts (Review 01)
+  { method: 'post', path: `/dates/${ID}/review` },
   { method: 'post', path: '/dev/date/partner-ends' },
   { method: 'post', path: '/dev/date/partner-cancels' },
   { method: 'post', path: '/dev/date/time-out' },
