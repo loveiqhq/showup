@@ -31,7 +31,7 @@ SRV = os.path.join(ROOT, "src", "modules", "dates")
 
 PRONOUN = re.compile(r"\b(she|he|her|his|him|hers)\b", re.I)
 D_BANNED = ("no-show", "uncomfortable")
-REGISTRY = "1.4.40"
+REGISTRY = "1.4.42"
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -390,8 +390,8 @@ check("the id check reports a missing row (mutation)",
       not has_row(kt_prof.replace("date_timed_out", "x"), "kt")
       and not has_row(sw_prof.replace("Date - Timed out", "x"), "sw"))
 check("the stamp check reports a different registry version (mutation)",
-      not stamp_ok(kt_prof.replace('"1.4.40"', '"1.4.39"'), "kt")
-      and not stamp_ok(sw_prof.replace('"1.4.40"', '"1.4.39"'), "sw"))
+      not stamp_ok(kt_prof.replace('"1.4.42"', '"1.4.39"'), "kt")
+      and not stamp_ok(sw_prof.replace('"1.4.42"', '"1.4.39"'), "sw"))
 for spelling in ('val e = "date_ended"', 'val e = "date_cancelled"', 'val e = "date_ended_in_chat"', "val e = DATE_ENDED",
                  "func dateEnded() {}", "x.report(.dateCancelled)"):
     check("the event check reports %r in D code (mutation)" % spelling, fires_server_event(spelling))

@@ -90,6 +90,13 @@ fun complete(a: ReviewAnswers): Boolean {
     return place && time && a.vibe != null
 }
 
+/** At most [max] UTF-16 units, never ending between the two halves of a surrogate pair (the server counts what it receives). */
+internal fun String.cutAtCodePoint(max: Int): String {
+    if (length <= max) return this
+    val end = if (Character.isHighSurrogate(this[max - 1])) max - 1 else max
+    return substring(0, end)
+}
+
 /** Everything the shown block no longer asks goes, with its answers. */
 private fun ReviewAnswers.withoutHiddenBlocks(): ReviewAnswers {
     var next = this
@@ -114,7 +121,7 @@ fun ReviewAnswers.withMetPlace(value: YesNo): ReviewAnswers =
     if (!showRest) this else copy(metPlace = value).withoutHiddenBlocks()
 
 fun ReviewAnswers.withPlaceText(value: String): ReviewAnswers =
-    if (!showPlaceFollowUp) this else copy(placeText = value.take(MAX_PLACE_TEXT))
+    if (!showPlaceFollowUp) this else copy(placeText = value.cutAtCodePoint(MAX_PLACE_TEXT))
 
 fun ReviewAnswers.withMetTime(value: YesNo): ReviewAnswers =
     if (!showRest) this else copy(metTime = value).withoutHiddenBlocks()

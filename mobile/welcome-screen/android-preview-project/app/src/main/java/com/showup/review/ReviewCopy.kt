@@ -7,7 +7,8 @@
  * `she`, `he`, `her` and `his` are banned as whole words (`they` and `them` are allowed, 23 Nov 2026), so a name is
  * repeated or the sentence rewritten. A checker (Task 9) pins the strings against the ticket; the unit test pins the rule.
  *
- * Em dashes and middle dots are escapes so a file-encoding slip cannot change a string.
+ * The em dash and the middle dot are the literal characters in DASH and DOT below; ReviewCopyAndCaseTest pins their code
+ * points (U+2014, U+00B7), so a file-encoding slip fails a test instead of changing a string.
  */
 package com.showup.review
 

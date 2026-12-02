@@ -16,6 +16,11 @@
  *    reference it shows only while the review is complete.
  *  - TRACKING: [onShown] is the only event source. An answer tap, a charm, Why we ask, What happens next and a failure fire
  *    nothing.
+ *  - ONE MODEL SERVES ONE ACCOUNT AND ONE DATE. [load] compares both, so a model reached with another account's subject
+ *    starts empty and the first account's typed answers are gone from its view. The host also keys the model by both.
+ *  - THE MOUNT EVENTS FIRE ONCE PER MOUNT, AND THE FLAG LIVES HERE: a rotation keeps the model (nothing refires), a process
+ *    kill loses it (a reopen fires again, as the ticket says), and the screen calls [resetShown] when the route is genuinely
+ *    left, so coming back fires again.
  *  - [onSent] is the routing seam: the host sets it to land on Search (D1). It is called once per successful send.
  */
 package com.showup.review
@@ -37,6 +42,8 @@ enum class SendState { Idle, Sending, Failed }
 /** The closed date's own values the copy binds to: the match's first name, the latest agreed place and meet time. */
 data class ReviewSubject(
     val dateId: String,
+    /** The signed-in account: answers belong to one account and one date. */
+    val accountId: String,
     val name: String,
     val place: String,
     /** The meet time as the person reads it, already in the device's 12 h / 24 h setting. */
@@ -74,12 +81,33 @@ class ReviewViewModel(
     /** Where Send review lands (D1). Set by the host; called once, after the server stored the review. */
     var onSent: (() -> Unit)? = null
 
+    /** The host's composition is gone: drop the callback so a late reply cannot route a screen that is no longer there. Task 5 calls it on dispose. */
+    fun clearOnSent() {
+        onSent = null
+    }
+
     /**
-     * The review of [subject]'s date is up. The same date again keeps what is typed (a recomposition is not a new review);
-     * another date starts empty.
+     * The review of [subject]'s date is up. The same account and date again keeps what is typed (a recomposition is not a
+     * new review); another date or another account starts empty, and its mount events are due again.
      */
     fun load(subject: ReviewSubject) {
-        _ui.update { if (it.subject?.dateId == subject.dateId) it.copy(subject = subject) else ReviewUi(subject = subject) }
+        _ui.update {
+            val held = it.subject
+            if (held != null && held.dateId == subject.dateId && held.accountId == subject.accountId) {
+                it.copy(subject = subject)
+            } else {
+                shownFired = false
+                ReviewUi(subject = subject)
+            }
+        }
+    }
+
+    /** True once this mount's events went out; see [onShown]. */
+    private var shownFired = false
+
+    /** The review route is genuinely left (not a rotation): the next [onShown] fires again. */
+    fun resetShown() {
+        shownFired = false
     }
 
     /**
@@ -90,6 +118,8 @@ class ReviewViewModel(
      */
     fun onShown(referrer: ProfileScreen?) {
         val subject = _ui.value.subject ?: return
+        if (shownFired) return
+        shownFired = true
         analytics?.report(ReviewAnalytics.screenViewed(referrer))
         analytics?.report(ReviewAnalytics.variantShown(subject.dateId, subject.endReason))
     }
@@ -107,12 +137,24 @@ class ReviewViewModel(
 
     /** Send review. Inert while a send is in flight, when the review is not complete or when it is already sent. */
     fun send() {
-        val current = _ui.value
-        val subject = current.subject ?: return
-        if (!current.sendEnabled) return
-        val body = toSubmitBody(current.answers) ?: return
-        // Set before the launch, so a second tap on the same frame meets Sending.
-        _ui.update { it.copy(sendState = SendState.Sending) }
+        // One atomic step: the check and the move to Sending are the same update, so two taps can never both pass it.
+        var started: ReviewUi? = null
+        _ui.update { cur ->
+            if (cur.subject != null && cur.sendEnabled) {
+                started = cur
+                cur.copy(sendState = SendState.Sending)
+            } else {
+                started = null
+                cur
+            }
+        }
+        val begun = started ?: return
+        val subject = begun.subject ?: return
+        val body = toSubmitBody(begun.answers)
+        if (body == null) {
+            _ui.update { it.copy(sendState = SendState.Idle) }
+            return
+        }
         viewModelScope.launch {
             when (repository.submit(subject.dateId, body)) {
                 is Outcome.Ok -> {

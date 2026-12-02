@@ -44,7 +44,7 @@ class ReviewViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repo = FakeReviewRepository()
     private val analytics = RecordingAnalytics()
-    private val subject = ReviewSubject("d1", "Leonie", "Cafe Krone", "19:00", "met")
+    private val subject = ReviewSubject("d1", "acct-1", "Leonie", "Cafe Krone", "19:00", "met")
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -195,14 +195,34 @@ class ReviewViewModelTest {
     }
 
     @Test
-    fun `answers are not kept across a new model, and another date starts empty`() {
+    fun `a new model for the same subject starts empty, because nothing is persisted`() {
+        val a = vm()
+        a.answerAll(); a.toggleCharm("spark")
+        assertTrue(a.ui.value.complete)
+        val b = ReviewViewModel(repo, analytics).also { it.load(subject) } // the process was killed and the review reopened
+        assertEquals(ReviewAnswers(), b.ui.value.answers)
+        assertFalse(b.ui.value.complete)
+    }
+
+    @Test
+    fun `the same account and date keeps what is typed, another date or another account starts empty`() {
         val m = vm()
         m.answerAll()
-        m.load(subject.copy(name = "Leonie B")) // same date: a recomposition keeps what is typed
+        m.load(subject.copy(name = "Leonie B")) // a recomposition is not a new review
         assertTrue(m.ui.value.complete)
         m.load(subject.copy(dateId = "d2"))
         assertEquals(ReviewAnswers(), m.ui.value.answers)
-        assertEquals(ReviewAnswers(), vm().ui.value.answers)
+    }
+
+    @Test
+    fun `a second account on the same date never sees the first accounts answers`() {
+        val m = vm()
+        m.answerAll(); m.toggleCharm("spark")
+        assertTrue(m.ui.value.complete)
+        m.load(subject.copy(accountId = "acct-2")) // same dateId
+        assertEquals(ReviewAnswers(), m.ui.value.answers)
+        assertEquals("acct-2", m.ui.value.subject?.accountId)
+        assertFalse(m.ui.value.complete)
     }
 
     @Test
@@ -217,16 +237,42 @@ class ReviewViewModelTest {
     // ── analytics ─────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `both events fire on every mount, a reopen before sending included`() {
+    fun `both events fire on a mount, once, and again after the route is left or on a new model`() {
         val m = vm()
         m.onShown(ProfileScreen.DateScreen)
-        m.onShown(ProfileScreen.DateScreen) // killed and reopened, or left and came back
-        assertEquals(
-            listOf("screen_viewed", "review_variant_shown", "screen_viewed", "review_variant_shown"),
-            analytics.names(),
-        )
+        assertEquals(listOf("screen_viewed", "review_variant_shown"), analytics.names())
+        m.onShown(ProfileScreen.DateScreen) // a rotation: the same model, the screen mounts again
+        assertEquals(2, analytics.all().size)
+        m.resetShown() // the review route was genuinely left
+        m.onShown(ProfileScreen.DateScreen)
+        assertEquals(4, analytics.all().size)
+        vm().onShown(null) // killed and reopened: a new model, a reopen before sending
+        assertEquals(6, analytics.all().size)
         val e = analytics.of("review_variant_shown").first().properties
         assertEquals("d1", e["date_id"]); assertEquals("normal", e["variant"]); assertEquals("met", e["end_reason"])
+    }
+
+    @Test
+    fun `another date or account on the same model is a new mount`() {
+        val m = vm()
+        m.onShown(null)
+        m.load(subject.copy(accountId = "acct-2"))
+        m.onShown(null)
+        assertEquals(4, analytics.all().size)
+    }
+
+    @Test
+    fun `clearOnSent drops the routing callback so a late reply routes nothing`() = runTest(dispatcher) {
+        val m = vm()
+        var routed = 0
+        m.onSent = { routed++ }
+        m.answerAll()
+        repo.gate = CompletableDeferred()
+        m.send(); runCurrent()
+        m.clearOnSent()
+        repo.gate!!.complete(Unit); runCurrent()
+        assertTrue(m.ui.value.sent)
+        assertEquals(0, routed)
     }
 
     @Test
@@ -251,6 +297,7 @@ class ReviewViewModelTest {
     fun `the referrer is absent on a cold start and the id of the screen before otherwise`() {
         val m = vm()
         m.onShown(null)
+        m.resetShown()
         m.onShown(ProfileScreen.DatePartnerEndedMet)
         val viewed = analytics.of("screen_viewed")
         assertFalse(viewed[0].properties.containsKey("referrer_screen_id"))
