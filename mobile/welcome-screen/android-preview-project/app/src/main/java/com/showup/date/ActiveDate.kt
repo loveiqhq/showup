@@ -89,6 +89,10 @@ data class EndedOutcome(
     val partnerScreen: PartnerScreen? = null,
     /** The latest agreed meet time, for Date 09's `{time}`; null from a server that does not send it. */
     val meetAt: Instant? = null,
+    /** Review 01: which review the viewer owes, as the server picked it; null is none (or a value this app cannot read). */
+    val reviewVariant: com.showup.review.ReviewVariant? = null,
+    /** Review 01: the viewer's own review is already sent. */
+    val reviewSent: Boolean = false,
 )
 
 /** How an ended date ended, the server's `reason`. */

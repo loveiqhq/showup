@@ -231,6 +231,9 @@ enum class ProfileScreen(val screenId: String, val screenName: String) {
     DatePartnerEndedUncomfortable("date_partner_ended_uncomfortable", "Date - Partner ended uncomfortable"),
     DatePartnerEndedMet("date_partner_ended_met", "Date - Partner ended met"),
     DateTimedOut("date_timed_out", "Date - Timed out"),
+
+    /** Review 01, the rating screen (SHOWUP-203; §11 row `review_rate_date`, registry 1.4.41). One id for every variant. */
+    ReviewRateDate("review_rate_date", "Review - Rate the date"),
 }
 
 /**

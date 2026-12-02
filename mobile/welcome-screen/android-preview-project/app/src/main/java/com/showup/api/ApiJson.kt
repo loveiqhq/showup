@@ -1,6 +1,7 @@
 package com.showup.api
 
 import com.showup.api.generated.infrastructure.Serializer
+import com.showup.api.generated.model.ReviewVariant
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -67,12 +68,33 @@ object NumberBigDecimalSerializer : KSerializer<BigDecimal> {
     }
 }
 
+/**
+ * `reviewVariant` on the ended outcome, read leniently (Review 01, R5). The generator writes every enum as strict and marks
+ * the property `@Contextual`, so `coerceInputValues` cannot reach it and a value this build has never heard of would fail the
+ * WHOLE date read. This reads an unknown wire value as `unsafe`: the client treats every variant but `normal` the same way
+ * (no review is built for it yet, see `com.showup.review.ReviewVariant`), so which non-normal value it lands on changes
+ * nothing, and the date flow stays as it was. Writing is the generated value.
+ */
+object LenientReviewVariantSerializer : KSerializer<ReviewVariant> {
+    override val descriptor: SerialDescriptor = PrimitiveSerialDescriptor("ReviewVariant", PrimitiveKind.STRING)
+
+    override fun deserialize(decoder: Decoder): ReviewVariant {
+        val wire = decoder.decodeString()
+        return ReviewVariant.entries.firstOrNull { it.value == wire } ?: ReviewVariant.unsafe
+    }
+
+    override fun serialize(encoder: Encoder, value: ReviewVariant) = encoder.encodeString(value.value)
+}
+
 object ApiJson {
     val json: Json = Json {
         // Same adapters as the generated default -- the contextual date/UUID adapters are required
         // for OffsetDateTime fields to decode at all -- except the BigDecimal one, which writes a number.
         serializersModule = Serializer.kotlinxSerializationAdapters.overwriteWith(
-            SerializersModule { contextual(BigDecimal::class, NumberBigDecimalSerializer) },
+            SerializersModule {
+                contextual(BigDecimal::class, NumberBigDecimalSerializer)
+                contextual(ReviewVariant::class, LenientReviewVariantSerializer)
+            },
         )
         encodeDefaults = false
         ignoreUnknownKeys = true
