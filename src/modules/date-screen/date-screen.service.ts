@@ -167,12 +167,13 @@ export class DateScreenService {
     const row = rows.find((d) => endedOutcomeOf(d, viewerId, '') !== null);
     if (!row) return null;
     const partnerId = row.userAId === viewerId ? row.userBId : row.userAId;
-    const [profile, photo] = await Promise.all([
+    const [profile, photo, venue] = await Promise.all([
       this.db.getRepository(Profile).findOne({ where: { userId: partnerId } }),
       this.search.firstPhotoUrl(partnerId),
+      this.venueOf(row.venueId),
     ]);
     const outcome = endedOutcomeOf(
-      row,
+      { ...row, placeName: venue?.name ?? null },
       viewerId,
       firstName(profile?.displayName ?? null),
     );

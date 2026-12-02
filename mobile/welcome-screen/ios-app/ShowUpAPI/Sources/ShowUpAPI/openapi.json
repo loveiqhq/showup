@@ -1611,6 +1611,10 @@
             "description": "The other person's first photo that may be shown, for G or H drawn without the date held -- at the next launch",
             "type": "string"
           },
+          "placeName": {
+            "description": "The NAME of the date's latest agreed place (no address), for the review's \"Did you meet at ...?\". Absent when the date has no venue. The date's own value, never typed by a person.",
+            "type": "string"
+          },
           "reason": {
             "allOf": [
               {

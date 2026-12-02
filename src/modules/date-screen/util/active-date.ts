@@ -65,6 +65,11 @@ export interface EndedRow {
   endedById: string | null;
   /** The latest agreed meet time: every outcome carries it as `meetAt`. */
   scheduledAt: Date;
+  /**
+   * The latest agreed place's NAME (never the address), read from the same `venue_id` the active
+   * date reads; an agreed change rewrites that column, so it is the latest agreed. Null: no venue.
+   */
+  placeName?: string | null;
   /** Date 06: set when `status` is `ended`. */
   endReason?: EndReason | null;
   /** Date 07: who cancelled, and the points it cost (null on a cancel from before Date 07). */
@@ -99,6 +104,7 @@ export function endedOutcomeOf(
       reason: 'cancelled',
       meetAt: row.scheduledAt.toISOString(),
     };
+    if (row.placeName) cancelled.placeName = row.placeName;
     // The canceller owes Review 04's review; the match owes none.
     const owed = reviewVariantOf(row, viewerId);
     if (owed) cancelled.reviewVariant = owed;
@@ -127,6 +133,7 @@ export function endedOutcomeOf(
     reason: row.status === DateStatus.EndedInChat ? 'chat' : row.endReason!,
     meetAt: row.scheduledAt.toISOString(),
   };
+  if (row.placeName) out.placeName = row.placeName;
   // Date 06: only the match of an end gets Date 08. Date 09: nobody ended it, so both get it.
   if (
     (row.status === DateStatus.Ended && !endedByYou) ||

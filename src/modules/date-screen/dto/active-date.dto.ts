@@ -250,6 +250,12 @@ export class EndedOutcomeDto {
   meetAt?: string;
 
   @ApiPropertyOptional({
+    description:
+      "The NAME of the date's latest agreed place (no address), for the review's \"Did you meet at ...?\". Absent when the date has no venue. The date's own value, never typed by a person.",
+  })
+  placeName?: string;
+
+  @ApiPropertyOptional({
     enum: REVIEW_VARIANTS,
     enumName: 'ReviewVariant',
     description:

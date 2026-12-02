@@ -231,6 +231,7 @@ describe('The Date screen (e2e)', () => {
         reason: 'timed_out',
         partnerScreen: 'date_timed_out',
         meetAt: meetAt.toISOString(),
+        placeName: VENUE.name,
       });
     }
     await request(server)

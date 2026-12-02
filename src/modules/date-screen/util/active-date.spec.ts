@@ -137,6 +137,49 @@ describe('endedOutcomeOf (Date 02)', () => {
   });
 });
 
+describe('endedOutcomeOf: the agreed place and time (SHOWUP-203)', () => {
+  const row = {
+    id: 'd1',
+    status: DateStatus.Ended,
+    userAId: VIEWER,
+    userBId: PARTNER,
+    endedById: VIEWER as string | null,
+    scheduledAt: MEET,
+    endReason: EndReason.Met as EndReason | null,
+    aEndSeenAt: null as Date | null,
+    bEndSeenAt: null as Date | null,
+  };
+
+  it('carries the place name and meet time of the date row', () => {
+    const out = endedOutcomeOf(
+      { ...row, placeName: 'Cafe Luise' },
+      VIEWER,
+      'L',
+    );
+    expect(out?.placeName).toBe('Cafe Luise');
+    expect(out?.meetAt).toBe(MEET_ISO);
+  });
+
+  it('takes the latest agreed values: an agreed change has already rewritten the row', () => {
+    const later = new Date('2026-11-03T19:30:00.000Z');
+    const out = endedOutcomeOf(
+      { ...row, scheduledAt: later, placeName: 'Bar Neu' },
+      PARTNER,
+      'M',
+    );
+    expect(out?.placeName).toBe('Bar Neu');
+    expect(out?.meetAt).toBe(later.toISOString());
+  });
+
+  it('omits the place for a date without a venue, and never sends the address', () => {
+    for (const placeName of [null, undefined]) {
+      const out = endedOutcomeOf({ ...row, placeName }, VIEWER, 'L');
+      expect(out).not.toHaveProperty('placeName');
+      expect(out?.meetAt).toBe(MEET_ISO);
+    }
+  });
+});
+
 describe('endedOutcomeOf (Date 06, R3)', () => {
   const ended = {
     id: 'd1',
