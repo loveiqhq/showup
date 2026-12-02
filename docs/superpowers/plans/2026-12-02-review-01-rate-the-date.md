@@ -84,9 +84,15 @@ See the spec's section 7.
 ### Task 6: Android: dev frames, fit and evidence
 
 **Files:** `dev/DevJump.kt` States rows `203` (A) and `203-send-failed` (B) plus `203-answered` (a filled frame for recordings); `dev/DevReviewDemo.kt` (a demo repository: success, failure, controllable); `CheckInGalleryActivity` fallbacks; `fit/ReviewFitTest.kt` (all 37 sizes, all seven font scales, Android 11 to 15 like `DateFitTest`: nothing clipped or off-screen, 44 touch, Send review reachable by scrolling, the charm grid and vibe tiles inside the column, `EndErrorBox` directly above Send); `fit/EvidenceScreenshots.kt` (`SHOWUP-203`: frames A and B at 375 x 667, 390 x 844, 430 x 932, top and bottom of the scroll each = 12 images, plus 320 x 686 A and B, plus 440 x 956).
+- **Every phone, every height and width (Esma, 2 Dec, repeated):**
+  - The fit matrix is `DEVICES + EDGE_DEVICES` (about 37 sizes: 320 x 568 Display Zoom up to a 984 x 1092 Fold 7 and an 800 x 1280 tablet, split screen, Fold cover screens, 3-button bars, notch insets), at all seven font scales 0.85 to 2.0, plus the Android 11 / 12 / 12L / 13 / 15 run at scales 1 and 2, exactly like `DateFitTest`.
+  - Test BOTH frames, A and B, AND the states that change the length: the Place = No and Time = No follow-ups open, vibe row 1 with charms (the tallest), vibe row 3 (no charms), and the failure frame with `EndErrorBox`. Send review must stay reachable by scrolling and nothing may be clipped, off-screen, overlapped by the TabBar, or under the status or gesture bar, on every size.
+  - Assert the positive facts so a missing node fails: the hero, Why we ask, each segment, the vibe card, the charm grid (4 columns, 16 tiles, each at least 44 touch), What happens next, Send, the hint, the TabBar with Search, Likes and Instant disabled and Settings enabled.
+  - Edge screens, looked at not only measured: render and LOOK at frame A (vibe 1 with charms, the tallest) and frame B at 320 x 568, 360 x 380 (split screen), 344 x 882 (Fold 5 cover), 700 x 840, 984 x 1092 and 800 x 1280, and at 2.0 font on 320 x 686. Describe each in the report; fix anything wrong.
+  - Mutation-prove the harness: break the screen on purpose (force a width past the column or hide Send behind the TabBar), see the fit test fail with the device and element named, then revert.
 - A fit rule that could pass vacuously (a node missing) must fail instead. Mutation-prove one rule.
 - LOOK at every image and describe it. Run `-Pevidence` alone.
-- Commit `feat(dev): Review 01 frames, fit and evidence on Android (SHOWUP-203)`.
+- Commit `feat(dev): Review 01 frames, fit and evidence on Android (SHOWUP-203)`. Also copy every evidence PNG to `C:/Users/krnji/Downloads/SHOWUP-203-evidence/` and record on the emulator (Pixel_7) with `--es dev_review_frame`-style extras: a normal font and 2.0, frame A answered through to Send, and the failure frame; LOOK at it and fix defects.
 
 ### Task 7: Pixel audit against the rendered reference
 
