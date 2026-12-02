@@ -160,8 +160,19 @@ describe('endedOutcomeOf (Date 06, R3)', () => {
         endedByYou: true,
         reason,
         meetAt: MEET_ISO,
+        reviewVariant:
+          reason === EndReason.Uncomfortable ? 'uncomfortable' : 'normal',
       });
     }
+  });
+
+  it('gives the match the claimed review variant, from end_reason and role (SHOWUP-203)', () => {
+    const variant = (reason: EndReason) =>
+      endedOutcomeOf({ ...ended, endReason: reason }, PARTNER, 'Max')
+        ?.reviewVariant;
+    expect(variant(EndReason.Met)).toBe('normal');
+    expect(variant(EndReason.PartnerNoShow)).toBe('claimed_no_show');
+    expect(variant(EndReason.Uncomfortable)).toBe('claimed_discomfort');
   });
 
   it('gives the match the Date 08 screen from end_reason alone', () => {
@@ -217,6 +228,7 @@ describe('endedOutcomeOf (Date 09, timed out)', () => {
         reason: 'timed_out',
         partnerScreen: 'date_timed_out',
         meetAt: MEET_ISO,
+        reviewVariant: 'normal',
       });
     }
   });
@@ -252,6 +264,7 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
       endedByYou: true,
       reason: 'cancelled',
       meetAt: MEET_ISO,
+      reviewVariant: 'you_no_show',
     });
     expect(endedOutcomeOf(cancelled, PARTNER, 'Max')).toEqual({
       dateId: 'date-1',
@@ -260,6 +273,12 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
       reason: 'cancelled',
       meetAt: MEET_ISO,
     });
+  });
+
+  it('the match of a cancel owes no review: no reviewVariant key', () => {
+    expect(endedOutcomeOf(cancelled, PARTNER, 'Max')).not.toHaveProperty(
+      'reviewVariant',
+    );
   });
 
   it('sends no partnerScreen, and is reported until each side has seen it', () => {

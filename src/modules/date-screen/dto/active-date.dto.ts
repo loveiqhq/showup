@@ -2,6 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { ChatReason } from '../../dates/util/pre-date-chat';
+import {
+  REVIEW_VARIANTS,
+  type ReviewVariant,
+} from '../../reviews/util/review-variant';
 
 /** Why a date is over, as the viewer's ended outcome reports it (R3). `cancelled` is Date 07's. */
 export const ENDED_REASONS = [
@@ -244,6 +248,20 @@ export class EndedOutcomeDto {
       'ISO 8601: the latest agreed meet time of the date that ended. Set on every outcome the read returns.',
   })
   meetAt?: string;
+
+  @ApiPropertyOptional({
+    enum: REVIEW_VARIANTS,
+    enumName: 'ReviewVariant',
+    description:
+      'Which review the viewer owes for this date (registry section 47), picked by the server from how it ended and who the viewer is in it. Absent when the date carries no review for the viewer (an end in the chat; the match of a cancel). A client reads an unknown value leniently and shows nothing review-like.',
+  })
+  reviewVariant?: ReviewVariant;
+
+  @ApiPropertyOptional({
+    description:
+      "The viewer's own review of this date is sent (Review 01). Set with `reviewVariant`; the other person's review never matters.",
+  })
+  reviewSent?: boolean;
 }
 
 /**

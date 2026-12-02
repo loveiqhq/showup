@@ -1,6 +1,7 @@
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
 import { DateStatus } from '../../dates/util/date-lifecycle';
+import { reviewVariantOf } from '../../reviews/util/review-variant';
 import { chatOpensAt, ChatReason } from '../../dates/util/pre-date-chat';
 import { SearchProfileDto } from '../../search/dto/search.dto';
 import { roundedDistanceKm } from '../../search/util/search';
@@ -91,13 +92,17 @@ export function endedOutcomeOf(
     const cancelSeen =
       row.userAId === viewerId ? row.aEndSeenAt : row.bEndSeenAt;
     if (cancelSeen) return null;
-    return {
+    const cancelled: EndedOutcomeDto = {
       dateId: row.id,
       name: partnerName,
       endedByYou: row.cancelledById === viewerId,
       reason: 'cancelled',
       meetAt: row.scheduledAt.toISOString(),
     };
+    // The canceller owes Review 04's review; the match owes none.
+    const owed = reviewVariantOf(row, viewerId);
+    if (owed) cancelled.reviewVariant = owed;
+    return cancelled;
   }
   if (
     row.status !== DateStatus.EndedInChat &&
@@ -129,6 +134,10 @@ export function endedOutcomeOf(
   ) {
     out.partnerScreen = partnerScreenFor(row.endReason!);
   }
+  // Review 01: which review this person owes, from how it ended and who they are in it. An end in the
+  // chat carries none (no key). `reviewSent` is read from the review store by the caller.
+  const owed = reviewVariantOf(row, viewerId);
+  if (owed) out.reviewVariant = owed;
   return out;
 }
 

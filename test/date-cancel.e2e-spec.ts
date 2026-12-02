@@ -310,6 +310,8 @@ describe('Date 07 cancel (e2e)', () => {
       name: 'Leonie',
       endedByYou: true,
       reason: 'cancelled',
+      reviewVariant: 'you_no_show',
+      reviewSent: false,
     });
     const row = await dateRow();
     expect(row).toMatchObject({

@@ -187,6 +187,9 @@ export class DateCancelService {
       name: firstName(partner?.displayName ?? null),
       endedByYou: true,
       reason: 'cancelled',
+      // Review 04: the canceller owes the you_no_show review; the match of a cancel owes none.
+      reviewVariant: 'you_no_show',
+      reviewSent: false,
     };
   }
 }

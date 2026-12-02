@@ -105,6 +105,8 @@ describe('DateEndService.end', () => {
       name: 'Leonie',
       endedByYou: true,
       reason: 'uncomfortable',
+      reviewVariant: 'uncomfortable',
+      reviewSent: false,
     });
     expect(em.update).toHaveBeenCalledWith(
       DateEntity,

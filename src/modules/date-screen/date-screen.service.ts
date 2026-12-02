@@ -12,6 +12,7 @@ import { dateLocksUser } from '../dates/util/date-lock';
 import { Profile } from '../profiles/entities/profile.entity';
 import { SearchProfileDto } from '../search/dto/search.dto';
 import { firstName } from '../search/util/search-profile';
+import { ReviewsService } from '../reviews/reviews.service';
 import { SearchService } from '../search/search.service';
 import { isTimeZone, meetDay } from '../search/util/search';
 import { ConfigService } from '@nestjs/config';
@@ -42,6 +43,7 @@ export class DateScreenService {
     private readonly arrivals: ArrivalCheckInsService,
     private readonly changes: ChangeSuggestionsService,
     private readonly config: ConfigService,
+    private readonly reviews: ReviewsService,
   ) {}
 
   /** The `DATE_ENDS_ENABLED` switch (R1), read per request so a changed variable needs no rebuild. */
@@ -177,6 +179,10 @@ export class DateScreenService {
     // The match's photo travels with the outcome: at the next launch no date is held to take it from,
     // and H drew an initial (the SHOWUP-194 review).
     if (outcome && photo) outcome.photoUrl = photo;
+    // Review 01: the person's own "review sent" state travels with the variant they owe.
+    if (outcome?.reviewVariant) {
+      outcome.reviewSent = await this.reviews.sentFor(row.id, viewerId);
+    }
     return outcome;
   }
 

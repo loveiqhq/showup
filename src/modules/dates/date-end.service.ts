@@ -19,6 +19,7 @@ import { Match } from '../matching/entities/match.entity';
 import { MatchStatus, orderedUserPair } from '../matching/util/match';
 import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service';
 import { Profile } from '../profiles/entities/profile.entity';
+import { reviewVariantOf } from '../reviews/util/review-variant';
 import { firstName } from '../search/util/search-profile';
 import { EndDateDto } from './dto/end-date.dto';
 import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
@@ -200,6 +201,18 @@ export class DateEndService {
       name: firstName(profile?.displayName ?? null),
       endedByYou: true,
       reason: dto.reason,
+      // Review 01: the ender goes straight to their review, and none is sent yet.
+      reviewVariant:
+        reviewVariantOf(
+          {
+            ...done.locked,
+            status: DateStatus.Ended,
+            endReason: dto.reason,
+            endedById: userId,
+          },
+          userId,
+        ) ?? undefined,
+      reviewSent: false,
     };
   }
 

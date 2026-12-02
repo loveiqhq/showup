@@ -684,6 +684,28 @@
         ],
         "type": "object"
       },
+      "CharmId": {
+        "description": "The charms sent (registry section 51), any number. Allowed only after see_again or no_spark; deduplicated.",
+        "enum": [
+          "spark",
+          "butterflies",
+          "greenflag",
+          "laugh",
+          "listener",
+          "vibes",
+          "safe",
+          "curious",
+          "easytalk",
+          "seen",
+          "connection",
+          "kind",
+          "energy",
+          "easygoing",
+          "romantic",
+          "confident"
+        ],
+        "type": "string"
+      },
       "ChatMessageDto": {
         "properties": {
           "body": {
@@ -1595,6 +1617,18 @@
                 "$ref": "#/components/schemas/EndedReason"
               }
             ]
+          },
+          "reviewSent": {
+            "description": "The viewer's own review of this date is sent (Review 01). Set with `reviewVariant`; the other person's review never matters.",
+            "type": "boolean"
+          },
+          "reviewVariant": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewVariant"
+              }
+            ],
+            "description": "Which review the viewer owes for this date (registry section 47), picked by the server from how it ended and who the viewer is in it. Absent when the date carries no review for the viewer (an end in the chat; the match of a cancel). A client reads an unknown value leniently and shows nothing review-like."
           }
         },
         "required": [
@@ -2836,6 +2870,36 @@
         ],
         "type": "object"
       },
+      "ReviewAttendance": {
+        "description": "Did you show up to the match? (registry section 48)",
+        "enum": [
+          "on_time",
+          "late",
+          "no"
+        ],
+        "type": "string"
+      },
+      "ReviewVariant": {
+        "description": "Which review the viewer owes for this date (registry section 47), picked by the server from how it ended and who the viewer is in it. Absent when the date carries no review for the viewer (an end in the chat; the match of a cancel). A client reads an unknown value leniently and shows nothing review-like.",
+        "enum": [
+          "normal",
+          "claimed_no_show",
+          "claimed_discomfort",
+          "you_no_show",
+          "uncomfortable",
+          "unsafe"
+        ],
+        "type": "string"
+      },
+      "ReviewVibe": {
+        "description": "How was your time? (registry section 50) Required when both showed up.",
+        "enum": [
+          "see_again",
+          "no_spark",
+          "not_my_vibe"
+        ],
+        "type": "string"
+      },
       "Rhythm": {
         "enum": [
           "early_bird",
@@ -3521,6 +3585,76 @@
           "subjectType",
           "subjectId",
           "to"
+        ],
+        "type": "object"
+      },
+      "SubmitReviewDto": {
+        "properties": {
+          "charmIds": {
+            "description": "The charms sent (registry section 51), any number. Allowed only after see_again or no_spark; deduplicated.",
+            "items": {
+              "$ref": "#/components/schemas/CharmId"
+            },
+            "type": "array"
+          },
+          "metAtPlace": {
+            "description": "Did you meet at the agreed place? Asked only when both people showed up.",
+            "type": "boolean"
+          },
+          "metAtTime": {
+            "description": "Did you meet at the agreed time? Asked only when both people showed up.",
+            "type": "boolean"
+          },
+          "metPlaceText": {
+            "description": "Where did you meet? Required, non-blank, when metAtPlace is false; refused otherwise. Kept apart, never read back.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "metTime": {
+            "description": "When did you meet, HH:mm? Required when metAtTime is false; refused otherwise. Kept apart, never read back.",
+            "example": "19:30",
+            "type": "string"
+          },
+          "partnerAttendance": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAttendance"
+              }
+            ],
+            "description": "Did the match show up? (registry section 48)"
+          },
+          "selfAttendance": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewAttendance"
+              }
+            ],
+            "description": "Did you show up to the match? (registry section 48)"
+          },
+          "vibe": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReviewVibe"
+              }
+            ],
+            "description": "How was your time? (registry section 50) Required when both showed up."
+          }
+        },
+        "required": [
+          "selfAttendance",
+          "partnerAttendance"
+        ],
+        "type": "object"
+      },
+      "SubmitReviewResponseDto": {
+        "properties": {
+          "reviewSent": {
+            "example": true,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reviewSent"
         ],
         "type": "object"
       },
@@ -6390,6 +6524,82 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DateDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/review": {
+      "post": {
+        "operationId": "submitReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitReviewDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitReviewResponseDto"
                 }
               }
             },

@@ -225,6 +225,8 @@ describe('Date 06 end and report (e2e)', () => {
         name: 'Leonie',
         endedByYou: true,
         reason: 'met',
+        reviewVariant: 'normal',
+        reviewSent: false,
       });
       const row = await dateRow();
       expect(row).toMatchObject({
