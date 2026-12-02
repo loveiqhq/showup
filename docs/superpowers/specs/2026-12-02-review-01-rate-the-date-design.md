@@ -46,6 +46,7 @@ SHOWUP-203 (Jira, In Progress, Esma), requested 2 Dec 2026. Parent epic 10 (SHOW
 - **Free text** (`where`, `when`): stored apart, internal only, never in analytics, never returned to anyone. The analytics privacy list gets the keys.
 - **Charm counts** on the receiver: a count per charm per receiver, the giver stored for abuse handling only and never returned.
 - **`rating_submitted`:** emitted from the server once per stored review, with only the fields of the questions shown (absent, not false or null). `would_meet_again = (vibe == see_again)`. Never the place, the time typed or the match's id.
+- **Late and No are stored as given.** The follow-up fields arrive with Review 02, which extends `checkNormalReview`. A row stored before then lacks them by design, and no amend path exists: the release holds 01 to 03 together. A JSON null is never an answer: it counts as missing where required and is refused where not asked.
 - **Retired:** `rating_skipped`, `rating_dismissed` fire nowhere; `rating_prompted`, `review_field_locked_shown` are not fired here.
 
 ## 6. Client rulings

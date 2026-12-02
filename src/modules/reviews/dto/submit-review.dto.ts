@@ -4,7 +4,7 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
-  IsOptional,
+  ValidateIf,
   IsString,
   MaxLength,
 } from 'class-validator';
@@ -19,7 +19,7 @@ import {
 /**
  * Body of `POST /dates/:id/review` (Review 01, SHOWUP-203): the SHOWN answers of the `normal` review
  * and nothing else. Which are required, and which are refused as unasked, depends on the answers (the
- * reference's `complete()`), so the DTO only types them and the service applies those rules. A key not
+ * reference's `complete()`), so the DTO only types them (an optional key may be absent but never JSON null: `@IsOptional()` would let null through every validator) and the service applies those rules. A key not
  * listed here is a 400 under the app's `forbidNonWhitelisted` pipe.
  */
 export class SubmitReviewDto {
@@ -43,7 +43,7 @@ export class SubmitReviewDto {
     description:
       'Did you meet at the agreed place? Asked only when both people showed up.',
   })
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsBoolean()
   metAtPlace?: boolean;
 
@@ -51,7 +51,7 @@ export class SubmitReviewDto {
     description:
       'Did you meet at the agreed time? Asked only when both people showed up.',
   })
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsBoolean()
   metAtTime?: boolean;
 
@@ -60,7 +60,7 @@ export class SubmitReviewDto {
     description:
       'Where did you meet? Required, non-blank, when metAtPlace is false; refused otherwise. Kept apart, never read back.',
   })
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsString()
   @MaxLength(MAX_PLACE_TEXT)
   metPlaceText?: string;
@@ -70,7 +70,7 @@ export class SubmitReviewDto {
     description:
       'When did you meet, HH:mm? Required when metAtTime is false; refused otherwise. Kept apart, never read back.',
   })
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsString()
   @MaxLength(5)
   metTime?: string;
@@ -81,7 +81,7 @@ export class SubmitReviewDto {
     description:
       'How was your time? (registry section 50) Required when both showed up.',
   })
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsIn(REVIEW_VIBES)
   vibe?: string;
 
@@ -92,7 +92,7 @@ export class SubmitReviewDto {
     description:
       'The charms sent (registry section 51), any number. Allowed only after see_again or no_spark; deduplicated.',
   })
-  @IsOptional()
+  @ValidateIf((_, v) => v !== undefined)
   @IsArray()
   @ArrayMaxSize(CHARM_IDS.length * 2)
   @IsIn(CHARM_IDS, { each: true })

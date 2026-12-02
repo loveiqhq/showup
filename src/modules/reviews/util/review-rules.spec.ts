@@ -190,3 +190,111 @@ describe('checkNormalReview', () => {
     ).toEqual([]);
   });
 });
+
+describe('null is never an answer', () => {
+  const KEYS = [
+    'selfAttendance',
+    'partnerAttendance',
+    'metAtPlace',
+    'metAtTime',
+    'metPlaceText',
+    'metTime',
+    'vibe',
+    'charmIds',
+  ] as const;
+  const withNull = (base: ReviewAnswersInput, key: (typeof KEYS)[number]) => ({
+    ...base,
+    [key]: null,
+  });
+  const full: ReviewAnswersInput = {
+    ...ok,
+    metAtPlace: false,
+    metPlaceText: 'Cafe Mitte',
+    metAtTime: false,
+    metTime: '19:30',
+    charmIds: ['spark'],
+  };
+
+  it.each([
+    'selfAttendance',
+    'partnerAttendance',
+    'metAtPlace',
+    'metAtTime',
+    'vibe',
+  ] as const)('null for the required %s counts as missing', (key) => {
+    expect(bad(withNull(ok, key))).toMatch(/required/i);
+  });
+
+  it('null for a required follow-up is missing (place text, time)', () => {
+    expect(bad(withNull(full, 'metPlaceText'))).toMatch(/metPlaceText/);
+    expect(bad(withNull(full, 'metTime'))).toMatch(/metTime/);
+  });
+
+  it('null for a key that is not asked is refused, like an unasked answer', () => {
+    expect(bad(withNull(ok, 'metPlaceText'))).toMatch(/metPlaceText/);
+    expect(bad(withNull(ok, 'metTime'))).toMatch(/metTime/);
+    expect(bad(withNull({ ...ok, vibe: 'not_my_vibe' }, 'charmIds'))).toMatch(
+      /charmIds/,
+    );
+    expect(bad(withNull(ok, 'charmIds'))).toMatch(/charmIds/);
+  });
+
+  it.each(KEYS.filter((k) => !k.endsWith('Attendance')))(
+    'null for %s after a No is refused as not asked',
+    (key) => {
+      const base = { selfAttendance: 'no', partnerAttendance: 'on_time' };
+      expect(bad(withNull(base, key))).toMatch(/not asked/i);
+    },
+  );
+
+  it('no input, null or otherwise, yields an answer set with a required answer NULL', () => {
+    const values: unknown[] = [
+      undefined,
+      null,
+      true,
+      false,
+      '',
+      'x',
+      'on_time',
+      'no',
+      'see_again',
+      '19:30',
+      [],
+      ['spark'],
+    ];
+    const keys = KEYS;
+    // Every single-key and two-key combination over a spread of values, on top of a valid base.
+    const bases: ReviewAnswersInput[] = [ok, full];
+    for (const base of bases) {
+      for (const a of keys) {
+        for (const va of values) {
+          for (const b of keys) {
+            for (const vb of values) {
+              const input = { ...base, [a]: va, [b]: vb };
+              const r = checkNormalReview(input);
+              if (!r.ok) continue;
+              const x = r.answers;
+              expect(x.selfAttendance).not.toBeNull();
+              expect(x.partnerAttendance).not.toBeNull();
+              if (shownQuestions(x.selfAttendance, x.partnerAttendance)) {
+                expect(x.metAtPlace).not.toBeNull();
+                expect(x.metAtTime).not.toBeNull();
+                expect(x.vibe).not.toBeNull();
+                if (x.metAtPlace === false) expect(x.metPlaceText).toBeTruthy();
+                if (x.metAtTime === false) expect(x.metTime).toBeTruthy();
+              } else {
+                expect([
+                  x.metAtPlace,
+                  x.metAtTime,
+                  x.vibe,
+                  x.metPlaceText,
+                  x.metTime,
+                ]).toEqual([null, null, null, null, null]);
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+});

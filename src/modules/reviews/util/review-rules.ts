@@ -3,6 +3,14 @@
  * reference's `complete()` and its branch flags: a person is asked only what is SHOWN, and a hidden or
  * unasked answer in the body is refused rather than ignored, so the store can never hold an answer
  * the screen did not ask for.
+ *
+ * NULL IS NEVER AN ANSWER. A key sent as JSON null counts as MISSING where the question is required
+ * and as an UNASKED ANSWER (refused) where it is not asked; only an absent key means "not sent".
+ *
+ * LATE AND NO ARE STORED AS GIVEN (controller ruling). The follow-up fields under the two attendance
+ * questions (how late, heads-up, the waiting branch) arrive with Review 02, which extends
+ * `checkNormalReview`. A row stored before then lacks them by design, and no amend path exists: the
+ * release holds Reviews 01 to 03 together and `REVIEW_BLOCK_ENABLED` is off until then.
  */
 
 /** Registry section 48 `attendance`. */
@@ -96,8 +104,10 @@ const isCharm = (v: unknown): v is CharmId =>
  */
 export function checkNormalReview(input: ReviewAnswersInput): ReviewCheck {
   const { selfAttendance: self, partnerAttendance: partner } = input;
-  if (self === undefined) return refuse('selfAttendance is required');
-  if (partner === undefined) return refuse('partnerAttendance is required');
+  if (typeof self !== 'string') return refuse('selfAttendance is required');
+  if (typeof partner !== 'string') {
+    return refuse('partnerAttendance is required');
+  }
   if (!isAttendance(self)) return refuse('selfAttendance is not a known value');
   if (!isAttendance(partner)) {
     return refuse('partnerAttendance is not a known value');
@@ -110,7 +120,8 @@ export function checkNormalReview(input: ReviewAnswersInput): ReviewCheck {
       input.metPlaceText !== undefined ||
       input.metTime !== undefined ||
       input.vibe !== undefined ||
-      (input.charmIds?.length ?? 0) > 0;
+      (input.charmIds !== undefined &&
+        !(Array.isArray(input.charmIds) && input.charmIds.length === 0));
     if (unasked) {
       return refuse(
         'place, time, vibe and charms were not asked for this answer',
@@ -131,9 +142,13 @@ export function checkNormalReview(input: ReviewAnswersInput): ReviewCheck {
     };
   }
 
-  if (input.metAtPlace === undefined) return refuse('metAtPlace is required');
-  if (input.metAtTime === undefined) return refuse('metAtTime is required');
-  if (input.vibe === undefined) return refuse('vibe is required');
+  if (typeof input.metAtPlace !== 'boolean') {
+    return refuse('metAtPlace is required');
+  }
+  if (typeof input.metAtTime !== 'boolean') {
+    return refuse('metAtTime is required');
+  }
+  if (typeof input.vibe !== 'string') return refuse('vibe is required');
   if (!isVibe(input.vibe)) return refuse('vibe is not a known value');
 
   let metPlaceText: string | null = null;
@@ -142,7 +157,8 @@ export function checkNormalReview(input: ReviewAnswersInput): ReviewCheck {
       return refuse('metPlaceText was not asked: the place was met');
     }
   } else {
-    const text = input.metPlaceText?.trim() ?? '';
+    const text =
+      typeof input.metPlaceText === 'string' ? input.metPlaceText.trim() : '';
     if (text === '') {
       return refuse('metPlaceText is required when the place was not met');
     }
@@ -156,14 +172,15 @@ export function checkNormalReview(input: ReviewAnswersInput): ReviewCheck {
       return refuse('metTime was not asked: the time was met');
     }
   } else {
-    if (input.metTime === undefined || !HH_MM.test(input.metTime)) {
+    if (typeof input.metTime !== 'string' || !HH_MM.test(input.metTime)) {
       return refuse('metTime is required as HH:mm when the time was not met');
     }
     metTime = input.metTime;
   }
 
-  const picked = input.charmIds ?? [];
-  if (!picked.every(isCharm)) {
+  // Absent means none; null (or any non-array) is refused, never read as none.
+  const picked: unknown = input.charmIds === undefined ? [] : input.charmIds;
+  if (!Array.isArray(picked) || !picked.every(isCharm)) {
     return refuse('charmIds holds an id that is not a charm');
   }
   if (picked.length > 0 && !charmsAllowed(input.vibe)) {

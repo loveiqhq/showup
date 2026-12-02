@@ -149,6 +149,7 @@ export class ReviewsService {
     });
 
     if (stored) {
+      // `track` catches its own failures (it never rejects), so `void` is safe, as in `DateEndService`.
       void this.analytics.trackServerEvent({
         userId,
         ...ratingSubmittedEvent({

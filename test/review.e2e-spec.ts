@@ -320,6 +320,42 @@ describe('Review 01 rate the date (e2e)', () => {
         'place, time and vibe after a No for yourself',
         { ...SIMPLE, selfAttendance: 'no' },
       ],
+      ['null for selfAttendance', { ...SIMPLE, selfAttendance: null }],
+      ['null for partnerAttendance', { ...SIMPLE, partnerAttendance: null }],
+      [
+        'null for metAtPlace with a place text',
+        { ...SIMPLE, metAtPlace: null, metPlaceText: TYPED_PLACE },
+      ],
+      [
+        'null for metAtTime with a time',
+        { ...SIMPLE, metAtTime: null, metTime: TYPED_TIME },
+      ],
+      ['null for vibe', { ...SIMPLE, vibe: null }],
+      ['null for metPlaceText after Yes', { ...SIMPLE, metPlaceText: null }],
+      ['null for metTime after Yes', { ...SIMPLE, metTime: null }],
+      [
+        'null for metPlaceText after No',
+        { ...SIMPLE, metAtPlace: false, metPlaceText: null },
+      ],
+      [
+        'null for metTime after No',
+        { ...SIMPLE, metAtTime: false, metTime: null },
+      ],
+      ['null for charmIds', { ...SIMPLE, vibe: 'see_again', charmIds: null }],
+      ['null for charmIds after not_my_vibe', { ...SIMPLE, charmIds: null }],
+      [
+        'null for every answer after a No',
+        {
+          selfAttendance: 'no',
+          partnerAttendance: 'on_time',
+          metAtPlace: null,
+          metAtTime: null,
+          metPlaceText: null,
+          metTime: null,
+          vibe: null,
+          charmIds: null,
+        },
+      ],
       [
         'place, time and vibe after a No for the match',
         { ...SIMPLE, partnerAttendance: 'no' },
@@ -393,7 +429,7 @@ describe('Review 01 rate the date (e2e)', () => {
       ).toEqual(['timed_out', 'timed_out']);
     });
 
-    it("a no-show: the ender may send the normal review, the other person's claimed variant is not built yet", async () => {
+    it("stores a partner No without the waiting-branch answers until Review 02, and the other person's claimed variant is not built yet", async () => {
       await newDate({ endReason: EndReason.PartnerNoShow });
       await send('you', {
         selfAttendance: 'on_time',
