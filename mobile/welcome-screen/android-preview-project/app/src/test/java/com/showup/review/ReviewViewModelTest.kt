@@ -4,6 +4,10 @@
  */
 package com.showup.review
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
@@ -20,7 +24,9 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -194,14 +200,39 @@ class ReviewViewModelTest {
         assertFalse(m.ui.value.errorShown)
     }
 
+    /** The factory the host uses (MainActivity: `viewModel(key, factory = viewModelFactory { initializer { ... } })`). */
+    private fun factory() = viewModelFactory { initializer { ReviewViewModel(repo, analytics) } }
+
+    private fun key(subject: ReviewSubject) = "review-${subject.accountId}-${subject.dateId}"
+
     @Test
-    fun `a new model for the same subject starts empty, because nothing is persisted`() {
-        val a = vm()
-        a.answerAll(); a.toggleCharm("spark")
-        assertTrue(a.ui.value.complete)
-        val b = ReviewViewModel(repo, analytics).also { it.load(subject) } // the process was killed and the review reopened
+    fun `a rotation keeps the answers and a process restart does not, through the hosts factory path`() {
+        val subjectKey = key(subject)
+        // Process 1: the store is what the host's lifecycle owner holds; a rotation re-asks it with the same key.
+        val store1 = ViewModelStore()
+        val a = ViewModelProvider(store1, factory())[subjectKey, ReviewViewModel::class.java]
+        a.load(subject)
+        a.answerAll(); a.toggleCharm("spark"); a.metPlace(YesNo.No); a.placeText("Cafe Mitte Hinterhof")
+        val typed = a.ui.value.answers
+        assertTrue(typed.charms.isNotEmpty())
+        val rotated = ViewModelProvider(store1, factory())[subjectKey, ReviewViewModel::class.java]
+        assertSame("a rotation gets the same model", a, rotated)
+        assertEquals(typed, rotated.ui.value.answers)
+
+        // Process 2: the old store died with the process, so a new store means a new instance for the SAME account and date.
+        val store2 = ViewModelStore()
+        val b = ViewModelProvider(store2, factory())[subjectKey, ReviewViewModel::class.java]
+        b.load(subject)
+        assertNotSame(a, b)
         assertEquals(ReviewAnswers(), b.ui.value.answers)
         assertFalse(b.ui.value.complete)
+        // Nothing is shared or static: typing into B does not touch A, and A still holds only what A was given.
+        b.selfAttendance(Attendance.No)
+        assertEquals(typed, a.ui.value.answers)
+        // And nothing was written for B to find: a third model on a fresh store is empty too.
+        val c = ViewModelProvider(ViewModelStore(), factory())[subjectKey, ReviewViewModel::class.java]
+        c.load(subject)
+        assertEquals(ReviewAnswers(), c.ui.value.answers)
     }
 
     @Test

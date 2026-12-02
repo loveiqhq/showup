@@ -8,7 +8,7 @@
  * repeated or the sentence rewritten. A checker (Task 9) pins the strings against the ticket; the unit test pins the rule.
  *
  * The em dash and the middle dot are the literal characters in DASH and DOT below; ReviewCopyAndCaseTest pins their code
- * points (U+2014, U+00B7), so a file-encoding slip fails a test instead of changing a string.
+ * points (`the em dash is U+2014 and the middle dot is U+00B7 wherever the ticket uses them`), so a file-encoding slip fails a test instead of changing a string.
  */
 package com.showup.review
 

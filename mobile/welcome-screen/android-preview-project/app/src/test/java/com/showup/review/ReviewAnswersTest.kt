@@ -141,6 +141,40 @@ class ReviewAnswersTest {
     }
 
     @Test
+    fun `an emoji pair straddling index 200 cuts to 199 code units`() {
+        // 199 letters, then U+1F600 as its two UTF-16 units (indexes 199 and 200), then a tail.
+        val typed = "a".repeat(199) + "\uD83D\uDE00" + "tail"
+        val cut = typed.cutAtCodePoint(MAX_PLACE_TEXT)
+        assertEquals(199, cut.length)
+        assertEquals("a".repeat(199), cut)
+        val viaAnswers = full.withMetPlace(YesNo.No).withPlaceText(typed).placeText
+        assertEquals(199, viaAnswers.length)
+        assertFalse(Character.isHighSurrogate(viaAnswers.last()))
+    }
+
+    @Test
+    fun `exactly 200 code units is kept whole, a pair that fits included`() {
+        val plain = "a".repeat(200)
+        assertEquals(plain, plain.cutAtCodePoint(MAX_PLACE_TEXT))
+        val withPair = "a".repeat(198) + "\uD83D\uDE00" // 200 units, the pair ends exactly at the limit
+        assertEquals(200, withPair.length)
+        assertEquals(withPair, withPair.cutAtCodePoint(MAX_PLACE_TEXT))
+    }
+
+    @Test
+    fun `a lone high surrogate at index 199 is dropped`() {
+        val typed = "a".repeat(199) + "\uD83D" + "b".repeat(10)
+        assertEquals("a".repeat(199), typed.cutAtCodePoint(MAX_PLACE_TEXT))
+    }
+
+    @Test
+    fun `an ordinary 300 character string cuts to 200`() {
+        val typed = "b".repeat(300)
+        assertEquals("b".repeat(200), typed.cutAtCodePoint(MAX_PLACE_TEXT))
+        assertEquals(200, full.withMetPlace(YesNo.No).withPlaceText(typed).placeText.length)
+    }
+
+    @Test
     fun `vibe row 3 clears the charms and rows 1 and 2 keep them`() {
         val picked = full.withCharmToggled("spark").withCharmToggled("kind")
         assertEquals(setOf("spark", "kind"), picked.charms)
