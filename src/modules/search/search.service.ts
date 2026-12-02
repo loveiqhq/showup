@@ -440,6 +440,9 @@ export class SearchService {
     dto: CreateSearchPassDto,
     now: Date = new Date(),
   ): Promise<void> {
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): a pass writes rows and `Not interested`
+    // declines another person's like, which is a Likes action.
+    await this.reviewBlock.assertNotBlocked(viewerId);
     if (dto.targetUserId === viewerId) {
       throw new BadRequestException('You cannot pass on yourself');
     }

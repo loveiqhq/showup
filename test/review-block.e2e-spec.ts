@@ -104,12 +104,18 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
   type Call = (who: string) => request.Test;
   const queue: Call = (who) =>
     request(server).get('/search/queue').set('Authorization', as(who));
-  const endpoints: Array<[string, Call]> = [
-    ['GET /search/queue', queue],
+  /**
+   * Each guarded endpoint with the status it answers a person the block lets through. These people
+   * have no Check-In, so every read is an empty 200; a like to Eve is saved and answers 201; a
+   * `Not interested` pass answers 204 (the same codes `search.e2e-spec.ts` and `search-premium.e2e-spec.ts` see).
+   */
+  const endpoints: Array<[string, Call, number]> = [
+    ['GET /search/queue', queue, 200],
     [
       'GET /search/grid',
       (who) =>
         request(server).get('/search/grid').set('Authorization', as(who)),
+      200,
     ],
     [
       'POST /search/availability',
@@ -118,11 +124,13 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
           .post('/search/availability')
           .set('Authorization', as(who))
           .send({ userIds: [id.eve] }),
+      200,
     ],
     [
       'GET /me/likes/received',
       (who) =>
         request(server).get('/me/likes/received').set('Authorization', as(who)),
+      200,
     ],
     [
       'POST /likes',
@@ -131,14 +139,25 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
           .post('/likes')
           .set('Authorization', as(who))
           .send({ targetUserId: id.eve }),
+      201,
+    ],
+    [
+      'POST /search/passes',
+      (who) =>
+        request(server)
+          .post('/search/passes')
+          .set('Authorization', as(who))
+          .send({ targetUserId: id.eve, passType: 'not_interested' }),
+      204,
     ],
     [
       'GET /discovery',
       (who) => request(server).get('/discovery').set('Authorization', as(who)),
+      200,
     ],
   ];
 
-  const expectPending = (res: request.Response) => {
+  const expectBlocked = (res: request.Response) => {
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({
       statusCode: 409,
@@ -146,10 +165,11 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
       error: 'review_pending',
     });
   };
-  const expectOpen = (res: request.Response) => {
-    expect(res.status).not.toBe(409);
-    expect((res.body as { code?: string })?.code).not.toBe('review_pending');
+  /** The person got through: the endpoint's own success status, not merely "not 409". */
+  const expectOpen = (res: request.Response, status: number) => {
+    expect(res.status).toBe(status);
   };
+  const expectQueueOpen = (res: request.Response) => expectOpen(res, 200);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -212,10 +232,10 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
   describe('switch off (the default): nothing changes', () => {
     it.each(endpoints)(
       '%s answers as before for an unsent review',
-      async (_name, call) => {
+      async (_name, call, status) => {
         for (const flag of [undefined, 'false', 'yes']) {
           setSwitch(flag);
-          expectOpen(await call('you'));
+          expectOpen(await call('you'), status);
         }
       },
     );
@@ -239,28 +259,30 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
     it.each(endpoints)(
       '%s refuses an unsent review with 409 review_pending, every time',
       async (_name, call) => {
-        for (let i = 0; i < 3; i++) expectPending(await call('you'));
+        for (let i = 0; i < 3; i++) expectBlocked(await call('you'));
       },
     );
 
     it('blocks the other side of the date by their own row', async () => {
-      expectPending(await queue('leonie'));
+      expectBlocked(await queue('leonie'));
     });
 
     it('stays blocked however often it is read: no state, no timeout (the date is 90 days old)', async () => {
-      for (let i = 0; i < 5; i++) expectPending(await queue('you'));
+      for (let i = 0; i < 5; i++) expectBlocked(await queue('you'));
     });
 
     it('their own send unblocks only them', async () => {
       await send('you').expect(200);
-      for (const [, call] of endpoints) expectOpen(await call('you'));
-      for (const [, call] of endpoints) expectPending(await call('leonie'));
+      for (const [, call, status] of endpoints)
+        expectOpen(await call('you'), status);
+      for (const [, call] of endpoints) expectBlocked(await call('leonie'));
     });
 
     it("the other person's send does not unblock", async () => {
       await send('leonie').expect(200);
-      for (const [, call] of endpoints) expectPending(await call('you'));
-      for (const [, call] of endpoints) expectOpen(await call('leonie'));
+      for (const [, call] of endpoints) expectBlocked(await call('you'));
+      for (const [, call, status] of endpoints)
+        expectOpen(await call('leonie'), status);
     });
 
     it('a timed-out date blocks both people', async () => {
@@ -269,12 +291,17 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
         endReason: EndReason.TimedOut,
         endedById: null,
       });
-      expectPending(await queue('you'));
-      expectPending(await queue('leonie'));
+      expectBlocked(await queue('you'));
+      expectBlocked(await queue('leonie'));
     });
 
-    it('a person with no date at all is not blocked', async () => {
-      expectOpen(await queue('eve'));
+    it('a person with no date at all is not blocked, passes included', async () => {
+      expectQueueOpen(await queue('eve'));
+      const pass = await request(server)
+        .post('/search/passes')
+        .set('Authorization', as('eve'))
+        .send({ targetUserId: id.leonie, passType: 'not_interested' });
+      expectOpen(pass, 204);
     });
 
     it('is not blocked when the other side cancelled', async () => {
@@ -285,7 +312,7 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
         cancelledById: id.leonie,
         penaltyPoints: 3,
       });
-      expectOpen(await queue('you'));
+      expectQueueOpen(await queue('you'));
     });
 
     it('is not blocked when the date ended in the chat', async () => {
@@ -293,8 +320,8 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
         status: DateStatus.EndedInChat,
         endReason: null,
       });
-      expectOpen(await queue('you'));
-      expectOpen(await queue('leonie'));
+      expectQueueOpen(await queue('you'));
+      expectQueueOpen(await queue('leonie'));
     });
 
     it('the canceller (you_no_show) is not blocked', async () => {
@@ -305,7 +332,7 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
         cancelledById: id.you,
         penaltyPoints: 3,
       });
-      expectOpen(await queue('you'));
+      expectQueueOpen(await queue('you'));
     });
 
     // Reviews 03 and 05 build these; until then they cannot be sent, so they must not block.
@@ -319,7 +346,7 @@ describe('Review 01 the Search / Likes / Instant block (e2e)', () => {
       ['the uncomfortable ender (you)', EndReason.Uncomfortable, 'you'],
     ])('%s is not blocked', async (_name, endReason, who) => {
       await newDate({ endReason });
-      expectOpen(await queue(who));
+      expectQueueOpen(await queue(who));
     });
   });
 });

@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { refusalException } from '../dates/date-end.service';
+import { REFUSAL_TEXT, refusalException } from '../dates/date-end.service';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
 import {
@@ -12,15 +12,15 @@ import {
   type ReviewBlockRow,
 } from './util/review-lock';
 
-export const REVIEW_PENDING_TEXT =
-  'Send your review of your last date before searching again';
-
 /**
  * The review block (Review 01, SHOWUP-203, Esma's D2): Search, Likes and Instant refuse a person who
  * has an ended date whose review they have not sent. Built and OFF: `REVIEW_BLOCK_ENABLED` is read on
  * every call, so with it off this does nothing and no query runs. It reads the review store, never the
  * date read (the ended outcome stops being returned after `ended/seen`), and keeps no state, so a
  * restart changes nothing.
+ *
+ * Deliberately NOT guarded: `GET /me/likes/open-count` (a badge number, no one else's state) and
+ * `POST /me/search-coach/hide` (the viewer's own flag); neither is a use of Search or Likes.
  */
 @Injectable()
 export class ReviewBlockService {
@@ -36,7 +36,7 @@ export class ReviewBlockService {
       return;
     }
     if (await this.isBlocked(userId)) {
-      throw refusalException('review_pending', REVIEW_PENDING_TEXT);
+      throw refusalException('review_pending', REFUSAL_TEXT.review_pending);
     }
   }
 
