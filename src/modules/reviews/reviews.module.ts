@@ -7,6 +7,7 @@ import { CharmCount } from './entities/charm-count.entity';
 import { DateReviewCharm } from './entities/date-review-charm.entity';
 import { DateReviewFreeText } from './entities/date-review-free-text.entity';
 import { DateReview } from './entities/date-review.entity';
+import { ReviewBlockService } from './review-block.service';
 import { ReviewsController } from './reviews.controller';
 import { ReviewsService } from './reviews.service';
 
@@ -27,7 +28,7 @@ import { ReviewsService } from './reviews.service';
     AnalyticsModule,
   ],
   controllers: [ReviewsController],
-  providers: [ReviewsService],
-  exports: [ReviewsService],
+  providers: [ReviewsService, ReviewBlockService],
+  exports: [ReviewsService, ReviewBlockService],
 })
 export class ReviewsModule {}

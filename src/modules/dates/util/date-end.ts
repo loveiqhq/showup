@@ -42,7 +42,9 @@ export type RefusalCode =
   | 'date_not_active'
   | 'before_meet'
   | 'not_checked_in'
-  | 'checked_in';
+  | 'checked_in'
+  /** Review 01's block: the person owes a review (Search, Likes and Instant refuse). */
+  | 'review_pending';
 
 /**
  * Whether Date 06's end and discomfort routes and Date 07's cancel are on (R1). `flag` is the

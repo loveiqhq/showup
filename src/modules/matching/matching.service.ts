@@ -18,6 +18,7 @@ import { DatesService } from '../dates/dates.service';
 import { LatLng } from '../location/location.geo';
 import { Profile } from '../profiles/entities/profile.entity';
 import { SafetyService } from '../safety/safety.service';
+import { ReviewBlockService } from '../reviews/review-block.service';
 import { Availability, SearchService } from '../search/search.service';
 import { earliestMeetAt } from '../search/util/search';
 import { isDiscoverable } from '../safety/util/safety';
@@ -48,6 +49,7 @@ export class MatchingService {
     private readonly dates: DatesService,
     private readonly analytics: AnalyticsService,
     private readonly search: SearchService,
+    private readonly reviewBlock: ReviewBlockService,
   ) {}
 
   /**
@@ -78,6 +80,9 @@ export class MatchingService {
     if (targetId === senderId) {
       throw new BadRequestException('You cannot like yourself');
     }
+
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): an unsent review of an ended date.
+    await this.reviewBlock.assertNotBlocked(senderId);
 
     // Locked out of matching until they review their current date — no looking for others meanwhile.
     if (await this.dates.isLockedFromMatching(senderId)) {
@@ -399,6 +404,8 @@ export class MatchingService {
     userId: string,
     radiusMeters: number = DEFAULT_DISCOVERY_RADIUS_METERS,
   ): Promise<Array<{ profile: Profile; distanceMeters: number }>> {
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): 409 review_pending, not an empty feed.
+    await this.reviewBlock.assertNotBlocked(userId);
     // A person is out of the pool while they still owe a review on a live date (locked until review).
     if (await this.dates.isLockedFromMatching(userId)) return [];
 

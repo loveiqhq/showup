@@ -25,6 +25,7 @@ import {
   searchFeedRankedEvent,
 } from '../analytics/events/server-events';
 import { DatesService } from '../dates/dates.service';
+import { ReviewBlockService } from '../reviews/review-block.service';
 import { NEVER_HAPPENED } from '../dates/util/date-lifecycle';
 import { Like } from '../matching/entities/like.entity';
 import {
@@ -191,6 +192,7 @@ export class SearchService {
     private readonly analytics: AnalyticsService,
     private readonly config: ConfigService,
     private readonly rankerConfig: RankerConfigService,
+    private readonly reviewBlock: ReviewBlockService,
   ) {}
 
   /** The 1-up feed, and the first profiles of it in full. `zone` is the viewer's IANA zone. */
@@ -200,6 +202,8 @@ export class SearchService {
     now: Date = new Date(),
     limit: number = SEARCH_QUEUE_PAGE,
   ): Promise<SearchQueueDto> {
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): 409 review_pending, not an empty feed.
+    await this.reviewBlock.assertNotBlocked(viewerId);
     const tz = isTimeZone(zone) ? zone : 'UTC';
     const [ranked, viewer] = await Promise.all([
       this.rankFeed(viewerId, now, 'one_up'),
@@ -228,6 +232,8 @@ export class SearchService {
     zone: string | undefined,
     now: Date = new Date(),
   ): Promise<SearchGridDto> {
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): 409 review_pending, not an empty feed.
+    await this.reviewBlock.assertNotBlocked(viewerId);
     const tz = isTimeZone(zone) ? zone : 'UTC';
     const [ranked, viewer] = await Promise.all([
       this.rankFeed(viewerId, now, 'grid'),
@@ -266,6 +272,8 @@ export class SearchService {
     zone: string | undefined,
     now: Date = new Date(),
   ): Promise<SearchAvailabilityDto[]> {
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): 409 review_pending, not an empty feed.
+    await this.reviewBlock.assertNotBlocked(viewerId);
     const tz = isTimeZone(zone) ? zone : 'UTC';
     const ids = [...new Set(userIds)].filter((id) => id !== viewerId);
     const statuses = await this.statusAmong(viewerId, ids, now);
@@ -320,6 +328,8 @@ export class SearchService {
     zone: string | undefined,
     now: Date = new Date(),
   ): Promise<LikesReceivedDto> {
+    // Review 01's block (off unless REVIEW_BLOCK_ENABLED): 409 review_pending, not an empty feed.
+    await this.reviewBlock.assertNotBlocked(viewerId);
     const tz = isTimeZone(zone) ? zone : 'UTC';
     const { open, gone } = await this.openReceived(viewerId, now);
     if (gone.length > 0)

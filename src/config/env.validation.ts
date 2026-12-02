@@ -26,6 +26,12 @@ export const validationSchema = Joi.object({
     .insensitive()
     .optional(),
 
+  // Review 01's Search / Likes / Instant block (SHOWUP-203, D2). Unset = off; true turns it on.
+  REVIEW_BLOCK_ENABLED: Joi.string()
+    .valid('true', 'false')
+    .insensitive()
+    .optional(),
+
   // Database (required)
   DB_HOST: Joi.string().required(),
   DB_PORT: Joi.number().port().default(5432),

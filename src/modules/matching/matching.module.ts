@@ -7,6 +7,7 @@ import { CheckInsModule } from '../check-ins/check-ins.module';
 import { DatesModule } from '../dates/dates.module';
 import { Profile } from '../profiles/entities/profile.entity';
 import { QUEUE_LIKE_EXPIRY } from '../../queue/queue.constants';
+import { ReviewsModule } from '../reviews/reviews.module';
 import { SafetyModule } from '../safety/safety.module';
 import { SearchModule } from '../search/search.module';
 import { User } from '../users/entities/user.entity';
@@ -26,6 +27,7 @@ import { MatchingService } from './matching.service';
     DatesModule,
     AnalyticsModule,
     SearchModule,
+    ReviewsModule,
     BullModule.registerQueue({ name: QUEUE_LIKE_EXPIRY }),
   ],
   controllers: [MatchingController],

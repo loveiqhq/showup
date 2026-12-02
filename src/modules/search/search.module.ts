@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { DatesModule } from '../dates/dates.module';
 import { ProfilesModule } from '../profiles/profiles.module';
+import { ReviewsModule } from '../reviews/reviews.module';
 import { SafetyModule } from '../safety/safety.module';
 import { SearchPass } from './entities/search-pass.entity';
 import { SearchController, SearchDevController } from './search.controller';
@@ -20,6 +21,7 @@ import { SearchService } from './search.service';
     ProfilesModule,
     SafetyModule,
     DatesModule,
+    ReviewsModule,
     AnalyticsModule,
   ],
   controllers: [SearchController, SearchDevController],
