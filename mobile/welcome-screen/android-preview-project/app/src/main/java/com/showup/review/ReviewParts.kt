@@ -77,6 +77,10 @@ const val REVIEW_SEND_TAG = "review:send"
 const val REVIEW_HINT_TAG = "review:hint"
 const val REVIEW_TABBAR_TAG = "review:tabbar"
 
+/** One charm tile and one vibe tile each carry a tag of their own, so the fit test can count them and hold each to 44. */
+fun reviewCharmTag(id: String) = "review:charm:$id"
+fun reviewVibeTileTag(row: Int) = "review:vibe-tile:$row"
+
 /** One Manrope style of the reference: a size, a weight, an ink and, when the reference sets one, a line-height multiple. */
 internal fun manrope(
     size: Float,

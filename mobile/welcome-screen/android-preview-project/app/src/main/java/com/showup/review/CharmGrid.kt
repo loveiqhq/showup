@@ -52,6 +52,12 @@ import com.showup.designsystem.Orange
 import com.showup.designsystem.balanceWrap
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.rememberMotion
+import androidx.compose.ui.platform.testTag
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import com.showup.designsystem.fitWords
+import com.showup.designsystem.widestWord
 import com.showup.welcome.BrandIcon
 import com.showup.welcome.Icon
 
@@ -62,6 +68,12 @@ private val TileShape = RoundedCornerShape(16.dp)
 
 /** `padding: 12px 4px` plus the 1.5 border CSS counts inside the box. */
 private val TilePadding = PaddingValues(horizontal = 4.dp + 1.5.dp, vertical = 12.dp + 1.5.dp)
+
+/**
+ * How far a charm label's longest word may shrink to stay whole. Four columns at 320 leave 55 for a word, and `Butterflies`
+ * is 57 wide at the default size, so the shared floor (the size it has at the default type) is not enough; past 0.4 a word breaks.
+ */
+private const val CHARM_FIT_FLOOR = 0.4f
 
 private val LabelStyle = manrope(11f, FontWeight.Bold, Fg, lineHeight = 1.15f)
 
@@ -128,6 +140,9 @@ private fun CharmTile(charm: Charm, selected: Boolean, onClick: () -> Unit, modi
     val iconColor = if (selected) Orange else if (charm.tinted) GreenFlag else Fg
     val style = LabelStyle.copy(color = if (selected) Orange else Fg, textAlign = TextAlign.Center)
     val text = AnnotatedString(charm.label)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val widest = remember(charm.label, style, density) { widestWord(measurer, charm.label, style.copy(color = Color.Unspecified)) }
     Column(
         modifier
             .heightIn(min = 88.dp) // minHeight: 88
@@ -140,6 +155,7 @@ private fun CharmTile(charm: Charm, selected: Boolean, onClick: () -> Unit, modi
                 }
             }
             .border(1.5.dp, edge, TileShape)
+            .testTag(reviewCharmTag(charm.id))
             .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onClick() })
             .padding(TilePadding),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -148,7 +164,9 @@ private fun CharmTile(charm: Charm, selected: Boolean, onClick: () -> Unit, modi
         Icon(iconOf(charm.icon), 22.dp, tint = iconColor, strokeWidth = 2f)
         Text(
             charm.label,
-            modifier = Modifier.balanceWrap(text, style, centered = true).cssLineBox(style.lineHeight),
+            // A word wider than the tile is shrunk to it instead of broken in two (`Butterflies` read `Butterflie` / `s` on
+            // a 320 phone); CSS keeps a word whole, and the grid stays four columns.
+            modifier = Modifier.fitWords(widest, CHARM_FIT_FLOOR).balanceWrap(text, style, centered = true).cssLineBox(style.lineHeight),
             style = style,
         )
     }

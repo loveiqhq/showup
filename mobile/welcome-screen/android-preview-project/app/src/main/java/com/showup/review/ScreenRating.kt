@@ -131,13 +131,15 @@ fun ScreenRating(
     /** Under "Did {name} show up?": Review 02's. Null removes the slot. */
     partnerFollowUp: (@Composable () -> Unit)? = null,
     scroll: ScrollState = rememberScrollState(),
+    /** The fit test and the evidence draw Why we ask open, its three paragraphs being the longest text on the screen. Product: collapsed. */
+    whyInitiallyOpen: Boolean = false,
 ) {
     // No exit: the person owes this review, and Android back does nothing.
     BackHandler(enabled = true) {}
 
     val answers = ui.answers
     // Plain `remember`: a killed process reopens the screen empty and collapsed, with no half-state restored.
-    var whyOpen by remember { mutableStateOf(false) }
+    var whyOpen by remember { mutableStateOf(whyInitiallyOpen) }
 
     // The bar is pinned BELOW the scroll, as the kit's sticky bar sits in flow at the end of its container: the content
     // never scrolls under it and nothing can be tapped through it.

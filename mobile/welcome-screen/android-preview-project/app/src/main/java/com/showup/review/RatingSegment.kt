@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.showup.designsystem.fitWordsOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -187,9 +188,12 @@ private fun Segment(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (on) Icon(if (locked) BrandIcon.Lock else BrandIcon.Check, 14.dp, tint = Color.White, strokeWidth = 2.6f)
+            // `On time` broke inside `time` at 180 % on a 320 phone; a word wider than its option is shrunk to it instead.
+            val optionStyle = manrope(14f, FontWeight.Bold, textColor)
             Text(
                 text,
-                style = manrope(14f, FontWeight.Bold, textColor),
+                modifier = Modifier.fitWordsOf(text, optionStyle),
+                style = optionStyle,
             )
         }
     }

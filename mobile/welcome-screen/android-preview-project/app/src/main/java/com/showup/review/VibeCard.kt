@@ -49,6 +49,7 @@ import com.showup.designsystem.Orange
 import com.showup.designsystem.Purple
 import com.showup.designsystem.Raised
 import com.showup.designsystem.rememberMotion
+import androidx.compose.ui.platform.testTag
 import com.showup.welcome.BrandIcon
 import com.showup.welcome.Icon
 
@@ -103,6 +104,7 @@ private fun VibeTile(row: VibeRow, index: Int, selected: Boolean, onClick: () ->
             .heightIn(min = 44.dp)
             .background(fillOf(index), TileShape)
             .border(1.5.dp, edge, TileShape)
+            .testTag(reviewVibeTileTag(index))
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(TilePadding),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
