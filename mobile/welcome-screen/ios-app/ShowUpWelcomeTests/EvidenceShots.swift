@@ -409,4 +409,46 @@ final class EvidenceShots: XCTestCase {
             try shoot(PartnerEndedSamples.frame(.dateTimedOut, scrollToEnd: true), "timed-out-scrolled-end", on: device, into: dir)
         }
     }
+
+    /// SHOWUP-203's evidence: Review 01, "Rate the date". Frames A (empty and answered through to Send) and B (the send failed) at
+    /// the three frames the ticket names, the top of the scroll and its bottom each -- 18 images, the bottom ones showing Send
+    /// review reached by scrolling at 375 x 667 -- then the tallest A (Place = No and Time = No open, charms picked) at the
+    /// three, top and bottom (6), the extremes (320 x 568 Display Zoom SE, 320 x 686, 440 x 956: A empty and the tallest, top
+    /// and bottom, 12), AX5 type on 320 wide (A empty and the tallest, top and bottom, 4), and the edge screens of
+    /// `edgeFitDevices` (A empty at each but the one already shot, 11). Android's `SHOWUP-203` block. The names carry the state, the end of the scroll and
+    /// the type, so no two files are ambiguous: `<state>-<top|bottom>[-AX5]-<w>x<h>.png`.
+    func testReviewRateTheDateEvidence() throws {
+        let dir = try folder("203-review-rate-the-date")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        var written = 0
+        func both(_ ui: ReviewUi, _ state: String, on device: FitDevice, type: DynamicTypeSize = .large, whyOpen: Bool = false,
+                  tag: String = "") throws {
+            try shoot(ReviewSamples.screen(ui, whyOpen: whyOpen), "\(state)-top\(tag)", on: device, type: type, into: dir)
+            try shoot(ReviewSamples.screen(ui, whyOpen: whyOpen, scrollToEnd: true), "\(state)-bottom\(tag)", on: device, type: type,
+                      into: dir)
+            written += 2
+        }
+        for device in frames {
+            try both(ReviewSamples.empty, "A-empty", on: device)
+            try both(ReviewSamples.answered, "A-answered", on: device)
+            try both(ReviewSamples.failed, "B-send-failed", on: device)
+            try both(ReviewSamples.tallest, "A-tallest", on: device)
+        }
+        let zoomSE = try XCTUnwrap(edgeFitDevices.first { ($0.width, $0.height) == (320, 568) })
+        let narrow = try XCTUnwrap(fitDevices.first { ($0.width, $0.height) == (320, 686) })
+        let widest = try XCTUnwrap(fitDevices.first { ($0.width, $0.height) == (440, 956) })
+        for device in [zoomSE, narrow, widest] {
+            try both(ReviewSamples.empty, "A-empty", on: device)
+            try both(ReviewSamples.tallest, "A-tallest", on: device)
+        }
+        // AX5 on the narrow phone: the largest text on the least room.
+        try both(ReviewSamples.empty, "A-empty", on: narrow, type: .accessibility5, tag: "-AX5")
+        try both(ReviewSamples.tallest, "A-tallest", on: narrow, type: .accessibility5, tag: "-AX5")
+        // 320 x 568 was shot above with the extremes; every other edge screen, once.
+        let edges = edgeFitDevices.filter { ($0.width, $0.height) != (320, 568) }
+        for device in edges { try shoot(ReviewSamples.screen(ReviewSamples.empty), "A-empty-top", on: device, into: dir); written += 1 }
+        let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(files.count, written, "every shot is a file of its own (no two names collide)")
+        XCTAssertEqual(written, 3 * 8 + 6 * 2 + 4 + edges.count)
+    }
 }

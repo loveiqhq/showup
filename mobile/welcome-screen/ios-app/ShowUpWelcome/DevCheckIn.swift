@@ -199,6 +199,10 @@ let devStates: [DevState] = [
     DevState(id: "201-long", ticket: "SHOWUP-201 Match Mate", label: "201-long · The longest question (ib_024)"),
     DevState(id: "201-three", ticket: "SHOWUP-201 Match Mate", label: "201-three · A list of 3, through the reshuffle"),
     DevState(id: "201-none", ticket: "SHOWUP-201 Match Mate", label: "201-none · No list: no card"),
+    DevState(id: "203", ticket: "SHOWUP-203 Review 01", label: "203 · Review 01 A: the review"),
+    DevState(id: "203-answered", ticket: "SHOWUP-203 Review 01", label: "203-answered · A, answered through to Send (vibe 1, three charms)"),
+    DevState(id: "203-send-failed", ticket: "SHOWUP-203 Review 01", label: "203-send-failed · B: send failed"),
+    DevState(id: "203-long", ticket: "SHOWUP-203 Review 01", label: "203-long · The tallest: Place = No and Time = No open, vibe 1 with charms"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -226,6 +230,7 @@ enum DevFrame: Equatable, CaseIterable {
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
     case timedOut, timedOutChat
     case matchMate, matchMateLong, matchMateThree, matchMateNone
+    case review, reviewAnswered, reviewSendFailed, reviewLong
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -324,6 +329,10 @@ enum DevFrame: Equatable, CaseIterable {
         case "201-long": return .matchMateLong
         case "201-three": return .matchMateThree
         case "201-none": return .matchMateNone
+        case "203": return .review
+        case "203-answered": return .reviewAnswered
+        case "203-send-failed": return .reviewSendFailed
+        case "203-long": return .reviewLong
         default: return nil
         }
     }
@@ -434,6 +443,11 @@ struct CheckInGalleryFrame: View {
         case .matchMate?, .matchMateThree?: MatchMateSamples.dateFrame(question: MatchMateSamples.all[0].text)
         case .matchMateLong?: MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text)
         case .matchMateNone?: MatchMateSamples.dateFrame(question: nil)
+        // 203's rows open live (the real route over the flow, a demo repository behind Send); the picture is the fallback.
+        case .review?: ReviewSamples.screen(ReviewSamples.empty)
+        case .reviewAnswered?: ReviewSamples.screen(ReviewSamples.answered)
+        case .reviewSendFailed?: ReviewSamples.screen(ReviewSamples.failed)
+        case .reviewLong?: ReviewSamples.screen(ReviewSamples.tallest, whyOpen: true)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

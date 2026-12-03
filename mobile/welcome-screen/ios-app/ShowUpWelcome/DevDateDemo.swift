@@ -92,7 +92,7 @@ func demoDeck(frame: String, dateId: String) -> Deck? {
 /// Every frame id a launch can carry: Date 05's letters, and the three tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
 let devLiveFrames: Set<String> =
     Set(ChangeSamples.letters + DateEndSamples.letters.map { "197" + $0 } + CancelSamples.letters.map { "198" + $0 })
-        .union(partnerEndFrames).union(matchMateFrames)
+        .union(partnerEndFrames).union(matchMateFrames).union(reviewFrames)
 
 /// The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. Android's `demoQuery`.
 func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
@@ -107,6 +107,8 @@ func devLiveFrame(_ state: DevState) -> String? {
     if state.id.hasPrefix("199") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
     // 201's frames are live too: the card's Next card works on the demo date.
     if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
+    // 203's frames are live: the real review route with a demo repository, Send review answering from memory.
+    if state.id.hasPrefix("203") { return reviewFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
     if state.id.hasPrefix("196") { return ChangeSamples.letters.contains(letter) ? letter : nil }
     if state.id.hasPrefix("197") { return DateEndSamples.letters.contains(letter) ? state.id : nil }
