@@ -148,6 +148,7 @@ import com.showup.chat.chatRoute
 import com.showup.chat.outcomeRoute
 import com.showup.chat.partnerEndedReferrer
 import com.showup.review.ApiReviewRepository
+import com.showup.review.ReviewLanding
 import com.showup.review.ReviewOnce
 import com.showup.review.ReviewRoute
 import com.showup.review.ReviewViewModel
@@ -1573,20 +1574,32 @@ class MainActivity : ComponentActivity() {
             }
 
             /**
-             * An end the server confirmed, or one found on a read (this phone's own, or one found after a restart): the
-             * date is over for this person, so it is marked seen and the normal Search resume runs. FLOW 10 (Review
-             * your date) PLUGS IN HERE for the person who ended it: until it exists, their Date 06 end lands where a
-             * date that went away does (R1). The match's side is Date 08, [startReview] below.
+             * An end the server confirmed, or one found on a read (this phone's own, or one found after a restart). The
+             * person who ended it, with a `normal` review owed, opens Review 01 (see [landAfterEnd]); every other end
+             * counts once per date here, is marked seen and runs the normal Search resume (R1). The match's side is
+             * Date 08, [startReview] below.
              */
             val landedOnce = remember { LandedOnce() }
 
             /**
-             * REVIEW 01 (SHOWUP-203): Review your date, over whatever is up, with only the flow under it. The guard keeps it to
-             * one open per date; [ReviewOnce.leftForSettings] lets a person who went to Settings be sent back.
+             * REVIEW 01 (SHOWUP-203): Review your date, over whatever is up, with only the flow under it. Opening it twice is
+             * harmless (`launchSingleTop`), and nothing here remembers that it is "on screen", so a route popped by any other
+             * path simply opens again.
              */
             val reviewOnce = remember { ReviewOnce() }
+            /**
+             * Flow 11 (Show-up Rate) slot: until it exists this goes to Search (Esma, 2 Dec). Wiring flow 11 later is a
+             * one-line change HERE and nowhere else.
+             */
+            fun flow11ShowUpRate() = findNextDate()
+
+            val reviewLanding = ReviewLanding(
+                reviewOnce,
+                markSeen = { id -> dateScope.launch { chatStore.markEndSeen(id) } },
+                flow11 = { flow11ShowUpRate() },
+            )
             fun openReview(route: AppRoute.Review) {
-                if (!reviewOnce.open(route.dateId)) return
+                if (!reviewLanding.open(route.dateId)) return
                 navController.navigate(route) {
                     popUpTo(AppRoute.Flow) { inclusive = false }
                     launchSingleTop = true
@@ -1594,21 +1607,11 @@ class MainActivity : ComponentActivity() {
             }
 
             /**
-             * Flow 11 (Show-up Rate) slot: until it exists this goes to Search (Esma, 2 Dec). Wiring flow 11 later is a
-             * one-line change HERE and nowhere else.
-             */
-            fun flow11ShowUpRate() = findNextDate()
-
-            /**
              * Send review succeeded: the end is marked seen only NOW (the ended outcome stops being returned after it, so a
              * re-read or a relaunch before this returns to the review), then the person lands through the flow 11 slot.
              * Once per date: the model's callback and its `sent` effect can both report.
              */
-            fun reviewSent(dateId: String) {
-                if (!reviewOnce.landed(dateId)) return
-                dateScope.launch { chatStore.markEndSeen(dateId) }
-                flow11ShowUpRate()
-            }
+            fun reviewSent(dateId: String) = reviewLanding.sent(dateId)
 
             fun landAfterEnd(outcome: EndedOutcome) {
                 // A `normal` review that is owed opens Review 01 instead; every other end lands as it always did.
@@ -1623,11 +1626,11 @@ class MainActivity : ComponentActivity() {
             }
 
             /**
-             * `Proceed to review` on Date 08: the FLOW 10 SLOT (R1). Flow 10 is not built, so this does what
-             * [landAfterEnd] does -- the end is marked seen and Search opens -- once per date. Until it is tapped the end
-             * stays unseen, so every read and every launch returns to Date 08. When flow 10 exists this opens its
-             * `ScreenRating` (`claimedNoShow` for [PartnerScreen.YouNoShowed]) and the mark-seen moves to the review's
-             * send. Nothing else changes.
+             * `Proceed to review` on Date 08 / 09 for an end whose review is NOT Review 01's (a claimed variant, an unknown one
+             * or none: Reviews 02 to 05 are not built). It does what it always did -- the end is marked seen and Search
+             * opens -- once per date. Until it is tapped the end stays unseen, so every read and every launch returns to
+             * Date 08. A `normal` review opens Review 01 instead, from the route (see `onProceed`), and marks the end seen
+             * only when Send review succeeds.
              */
             val reviewStarted = remember { LandedOnce() }
             fun startReview(outcome: EndedOutcome) {
@@ -3450,7 +3453,6 @@ class MainActivity : ComponentActivity() {
                     referrer = referrerOf(route),
                     onSent = { reviewSent(route.dateId) },
                     onSettings = {
-                        reviewOnce.leftForSettings(route.dateId)
                         navController.popBackStack(AppRoute.Flow, inclusive = false)
                         goTo(FlowScreen.CheckInSettings)
                     },

@@ -44,7 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -136,7 +136,8 @@ fun ScreenRating(
     BackHandler(enabled = true) {}
 
     val answers = ui.answers
-    var whyOpen by rememberSaveable { mutableStateOf(false) }
+    // Plain `remember`: a killed process reopens the screen empty and collapsed, with no half-state restored.
+    var whyOpen by remember { mutableStateOf(false) }
 
     // The bar is pinned BELOW the scroll, as the kit's sticky bar sits in flow at the end of its container: the content
     // never scrolls under it and nothing can be tapped through it.
@@ -149,7 +150,7 @@ fun ScreenRating(
     ) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
             // The kit's Phone scrolls its AppHeader with the content; no leading control, so no way back.
-            AppHeader(title = ReviewCopy.HEADER, leading = HeaderLeading.None)
+            AppHeader(title = ReviewCopy.HEADER, leading = HeaderLeading.None, titleIsHeading = true)
             Column(
                 Modifier.padding(ColumnPadding),
                 verticalArrangement = Arrangement.spacedBy(14.dp), // gap: 14

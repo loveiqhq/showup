@@ -26,7 +26,16 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -89,19 +98,42 @@ internal fun manrope(
 /** The uppercase small label over an answer: 12 / 700 / 0.08 px, `--liq-fg-subtle` (`suFollowLabel`). */
 internal val FollowLabelStyle = manrope(12f, FontWeight.Bold, FgSubtle, letterSpacing = 0.08f)
 
+/** True once a block's entrance has played to its end; the tests read it, nothing else does. */
+internal val EntranceFinished = SemanticsPropertyKey<Boolean>("ReviewEntranceFinished")
+private var SemanticsPropertyReceiver.entranceFinished by EntranceFinished
+
+/** Where an entrance starts: at its end when it already played (a rotation) or when motion is off. */
+internal fun entranceStartsAt(played: Boolean, motionOn: Boolean): Float = if (played || !motionOn) 1f else 0f
+
+/**
+ * Whether this block's entrance already played when it mounted: false for a block entering the column, true after a
+ * rotation. The flag is set when the block is COMMITTED, not when the fade ends, so a rotation mid-fade does not replay
+ * it either, and it is saved with the block's state, which is dropped when the block leaves the composition.
+ */
+@Composable
+internal fun rememberEntrancePlayedAtMount(): Boolean {
+    var played by rememberSaveable { mutableStateOf(false) }
+    val atMount = remember { played }
+    SideEffect { played = true }
+    return atMount
+}
+
 /**
  * `su-mismatch-in`: opacity 0 -> 1 and a rise from -6 to 0, once, on the block entering the column, on the brand curve.
  * The rise is drawn, never laid out, as CSS `transform` is: nothing below the block moves while it plays. Reduced motion
- * is instant. A block that goes and comes back plays again, because a hidden block is removed and mounts anew.
+ * is instant. A block that goes and comes back plays again, because a hidden block is removed and mounts anew; but a
+ * ROTATION does not replay it (the browser, the reference, replays nothing): the "already played" flag is saved with the
+ * block's state, which is dropped when the block leaves the composition. A process kill may replay.
  */
 @Composable
 internal fun Modifier.mismatchIn(durationMs: Int): Modifier {
     val motion = rememberMotion()
-    val progress = remember { Animatable(if (motion.enabled) 0f else 1f) }
+    val playedAtMount = rememberEntrancePlayedAtMount()
+    val progress = remember { Animatable(entranceStartsAt(playedAtMount, motion.enabled)) }
     LaunchedEffect(Unit) {
-        if (motion.enabled) progress.animateTo(1f, tween(durationMs, easing = ShowUpEasing))
+        if (!playedAtMount && motion.enabled) progress.animateTo(1f, tween(durationMs, easing = ShowUpEasing))
     }
-    return graphicsLayer {
+    return semantics { entranceFinished = progress.value >= 1f }.graphicsLayer {
         val p = progress.value
         alpha = p
         translationY = -6.dp.toPx() * (1f - p) // the keyframe's translateY(-6px)
@@ -140,7 +172,11 @@ internal fun FollowUpBlock(label: String, modifier: Modifier = Modifier, content
     }
 }
 
-/** `Where did you meet?`'s field: a free-text input, `Enter location name` until typed. */
+/**
+ * `Where did you meet?`'s field: a free-text input, `Enter location name` until typed. THE CHROME IS INSIDE THE
+ * `decorationBox`, so the field's own tap-to-focus covers the whole visible box and not only the text line: a tap in the
+ * padding or on the border focuses it.
+ */
 @Composable
 internal fun PlaceInput(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     BasicTextField(
@@ -149,43 +185,61 @@ internal fun PlaceInput(value: String, onChange: (String) -> Unit, modifier: Mod
         singleLine = true,
         textStyle = FollowInputStyle,
         cursorBrush = SolidColor(Purple),
-        modifier = modifier.fillMaxWidth().followInputChrome(),
+        modifier = modifier.fillMaxWidth(),
         decorationBox = { inner ->
-            Box(Modifier.cssLineBox(FollowInputStyle.lineHeight)) {
-                if (value.isEmpty()) Text(ReviewCopy.PLACE_PLACEHOLDER, style = FollowInputStyle.copy(color = PlaceholderGrey))
-                inner()
+            Box(Modifier.fillMaxWidth().followInputChrome()) {
+                Box(Modifier.cssLineBox(FollowInputStyle.lineHeight)) {
+                    if (value.isEmpty()) Text(ReviewCopy.PLACE_PLACEHOLDER, style = FollowInputStyle.copy(color = PlaceholderGrey))
+                    inner()
+                }
             }
         },
     )
 }
 
+/** Opens a time picker for [current] (`HH:mm` or empty) and reports the picked `HH:mm`. */
+internal typealias TimePicker = (current: String, onPicked: (String) -> Unit) -> Unit
+
+/** The tests' seam: null draws the system's own dialog; a test supplies a lambda and no dialog is built. */
+internal val LocalTimePicker = staticCompositionLocalOf<TimePicker?> { null }
+
+@Composable
+private fun rememberSystemTimePicker(): TimePicker {
+    val context = LocalContext.current
+    return remember(context) {
+        { current, onPicked ->
+            val start = current.split(':').let { p ->
+                val h = p.getOrNull(0)?.toIntOrNull()
+                val m = p.getOrNull(1)?.toIntOrNull()
+                if (h != null && m != null) LocalTime.of(h.coerceIn(0, 23), m.coerceIn(0, 59)) else LocalTime.now()
+            }
+            TimePickerDialog(
+                context,
+                { _, h, m -> onPicked(formatPickedTime(h, m)) },
+                start.hour,
+                start.minute,
+                DateFormat.is24HourFormat(context),
+            ).show()
+        }
+    }
+}
+
 /**
  * `When did you meet?`'s field: the browser's `type=time` input, here a read-only box showing HH:mm that opens the system's
- * own time picker. The dialog is not styled. [value] is `HH:mm` or empty; what the picker returns is [formatPickedTime].
+ * own time picker. MODIFIER ORDER IS THE HIT AREA: clip, then clickable, THEN the chrome and its padding, so the whole
+ * visible box opens the picker. [value] is `HH:mm` or empty; what the picker returns is [formatPickedTime].
  */
 @Composable
 internal fun TimeInput(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+    val pick = LocalTimePicker.current ?: rememberSystemTimePicker()
     val shown = value.ifEmpty { "--:--" } // the empty `type=time` field's own placeholder
     Box(
         modifier
             .widthIn(min = 140.dp) // `minWidth: 140`
-            .followInputChrome()
             .semantics { contentDescription = "${ReviewCopy.TIME_FOLLOW_UP} ${if (value.isEmpty()) "none chosen" else value}" }
-            .clickable(role = Role.Button) {
-                val start = value.split(':').let { p ->
-                    val h = p.getOrNull(0)?.toIntOrNull()
-                    val m = p.getOrNull(1)?.toIntOrNull()
-                    if (h != null && m != null) LocalTime.of(h.coerceIn(0, 23), m.coerceIn(0, 59)) else LocalTime.now()
-                }
-                TimePickerDialog(
-                    context,
-                    { _, h, m -> onChange(formatPickedTime(h, m)) },
-                    start.hour,
-                    start.minute,
-                    DateFormat.is24HourFormat(context),
-                ).show()
-            },
+            .clip(FollowInputShape)
+            .clickable(role = Role.Button) { pick(value, onChange) }
+            .followInputChrome(),
     ) {
         Text(shown, modifier = Modifier.cssLineBox(FollowInputStyle.lineHeight), style = FollowInputStyle)
     }

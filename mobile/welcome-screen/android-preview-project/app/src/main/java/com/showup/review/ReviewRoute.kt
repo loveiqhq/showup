@@ -39,10 +39,13 @@ fun ReviewRoute(
     onSent: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Whether the composition is going away for a configuration change (a rotation). The tests inject it. */
+    changingConfigurations: () -> Boolean = { false },
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val landing by rememberUpdatedState(onSent)
     val activity = LocalContext.current.activity()
+    val rotating by rememberUpdatedState(changingConfigurations)
 
     LaunchedEffect(subject.dateId, subject.accountId) {
         vm.load(subject)
@@ -53,7 +56,7 @@ fun ReviewRoute(
         onDispose {
             vm.clearOnSent()
             // A rotation disposes the composition too; only a route that is really left may count as a new mount next time.
-            if (activity?.isChangingConfigurations != true) vm.resetShown()
+            if (activity?.isChangingConfigurations != true && !rotating()) vm.resetShown()
         }
     }
     LaunchedEffect(ui.sent) { if (ui.sent) landing() }

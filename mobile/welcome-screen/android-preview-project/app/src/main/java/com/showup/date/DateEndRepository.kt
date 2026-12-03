@@ -78,6 +78,7 @@ internal fun EndedOutcomeDto.toOutcome(api: ShowUpApi) = EndedOutcome(
     partnerScreen = PartnerScreen.fromWire(partnerScreen?.value),
     // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
     meetAt = meetAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
+    placeName = placeName,
     // Review 01: the variant is read leniently (see ReviewVariant); an unreadable one is no review, never a failed read.
     reviewVariant = com.showup.review.ReviewVariant.fromWire(reviewVariant?.value),
     reviewSent = reviewSent == true,

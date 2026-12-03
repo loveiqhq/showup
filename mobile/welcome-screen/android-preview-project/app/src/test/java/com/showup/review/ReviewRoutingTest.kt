@@ -100,18 +100,51 @@ class ReviewRoutingTest {
         assertEquals(ProfileScreen.DateScreen, referrerOf(route.copy(referrer = "date_screen")))
     }
 
-    @Test fun `the review opens once per date, again after Settings, and lands once`() {
+    @Test fun `the ended outcome's own place wins over the held date, which wins over the fallback`() {
+        val withPlace = outcome().copy(placeName = "Bar Centrale")
+        assertEquals("Bar Centrale", reviewRouteFor(withPlace, heldDate("d1", "Cafe Krone"), null)!!.place)
+        assertEquals("Bar Centrale", reviewRouteFor(withPlace, null, null)!!.place)
+        assertEquals("Cafe Krone", reviewRouteFor(outcome(), heldDate("d1", "Cafe Krone"), null)!!.place)
+        assertEquals("Cafe Krone", reviewRouteFor(outcome().copy(placeName = "  "), heldDate("d1", "Cafe Krone"), null)!!.place)
+        // Only when BOTH are absent does the subject read the fallback.
+        val bare = reviewRouteFor(outcome(), null, null)!!
+        assertNull(bare.place)
+        assertEquals(PLACE_UNKNOWN, reviewSubjectOf(bare, 1, ZoneId.of("UTC"), true).place)
+        assertEquals("Bar Centrale", reviewSubjectOf(reviewRouteFor(withPlace, null, null)!!, 1, ZoneId.of("UTC"), true).place)
+    }
+
+    @Test fun `the meet time comes from the outcome in the device's 12 or 24 hour clock`() {
+        val route = reviewRouteFor(outcome(), null, null)!!
+        assertEquals("18:00", reviewSubjectOf(route, 1, ZoneId.of("UTC"), true).time)
+        assertEquals("6:00 PM", reviewSubjectOf(route, 1, ZoneId.of("UTC"), false).time.replace(' ', ' '))
+        assertEquals(TIME_UNKNOWN, reviewSubjectOf(route.copy(meetAt = null), 1, ZoneId.of("UTC"), true).time)
+    }
+
+    @Test fun `the review is not blocked by a route another path popped, and a sent one never reopens`() {
         val once = ReviewOnce()
         assertFalse(once.inProgress("d1"))
         assertTrue(once.open("d1"))
-        assertFalse(once.open("d1")) // a second read of the same end
+        assertTrue(once.open("d1")) // popped elsewhere, read again: it opens again (the host's singleTop dedups a live one)
         assertTrue(once.inProgress("d1"))
-        once.leftForSettings("d1")
-        assertTrue(once.open("d1")) // back from Settings
         assertTrue(once.landed("d1"))
         assertFalse(once.landed("d1")) // the model's callback and its effect both report
         assertFalse(once.inProgress("d1"))
         assertFalse(once.open("d1")) // sent: never again
         assertTrue(once.open("d2")) // another date is its own
+    }
+
+    @Test fun `opening the review marks nothing seen and a successful send marks it once then lands`() {
+        val calls = mutableListOf<String>()
+        val landing = ReviewLanding(ReviewOnce(), markSeen = { calls += "seen:$it" }, flow11 = { calls += "flow11" })
+        assertTrue(landing.open("d1"))
+        assertTrue(landing.open("d1"))
+        assertEquals(emptyList<String>(), calls) // a re-read or a relaunch before the send returns to the review
+        landing.sent("d1")
+        assertEquals(listOf("seen:d1", "flow11"), calls) // seen FIRST, then the slot
+        landing.sent("d1")
+        assertEquals(2, calls.size) // once per date
+        assertFalse(landing.open("d1"))
+        landing.sent("d2")
+        assertEquals(listOf("seen:d1", "flow11", "seen:d2", "flow11"), calls)
     }
 }

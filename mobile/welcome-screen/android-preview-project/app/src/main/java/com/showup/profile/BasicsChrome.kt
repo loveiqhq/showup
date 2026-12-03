@@ -104,6 +104,11 @@ fun AppHeader(
      * its 36 so the title never moves.
      */
     trailing: (@Composable () -> Unit)? = null,
+    /**
+     * Mark the title as a heading for TalkBack's heading navigation. OFF by default so every existing screen's semantics are
+     * unchanged; the review (SHOWUP-203) passes true.
+     */
+    titleIsHeading: Boolean = false,
 ) {
     Row(
         modifier
@@ -146,8 +151,7 @@ fun AppHeader(
 
         Text(
             title,
-            // The screen's title is its heading for TalkBack's heading navigation.
-            modifier = Modifier.weight(1f).semantics { heading() },
+            modifier = Modifier.weight(1f).then(if (titleIsHeading) Modifier.semantics { heading() } else Modifier),
             color = Fg,
             fontFamily = Manrope,
             fontWeight = FontWeight.SemiBold,

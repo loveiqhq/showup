@@ -41,7 +41,8 @@ fun reviewRouteFor(outcome: EndedOutcome, heldDate: ActiveDate?, referrer: Profi
     return AppRoute.Review(
         dateId = outcome.dateId,
         name = outcome.name,
-        place = held?.place?.name,
+        // The ended outcome's own place first (the server sends the latest agreed one), then the held date's.
+        place = outcome.placeName?.takeIf { it.isNotBlank() } ?: held?.place?.name,
         meetAt = (outcome.meetAt ?: held?.meetAt)?.toString(),
         endReason = outcome.reason.wire,
         referrer = referrer?.screenId,
@@ -64,29 +65,48 @@ fun referrerOf(route: AppRoute.Review): ProfileScreen? = route.referrer?.let { i
 /**
  * The review's once-per-date guards, held by the host for the session.
  *
- *  - [open]: true the first time the review is asked for while it is not already up. A person who leaves for Settings
- *    ([leftForSettings]) can be sent back to it.
+ * It does NOT track whether the review is on screen: a flag for that went stale when anything else popped the route (a
+ * `popBackStack(Flow)`, a deep link) and then locked the person out. Opening the same review twice is harmless instead,
+ * because the host navigates `launchSingleTop`: the second open reuses the entry on top, and when the route is gone it
+ * opens again.
+ *
+ *  - [open]: false once the review of [dateId] was sent; true otherwise.
  *  - [inProgress]: the review was opened this session and not yet sent, so a read that finds the end again goes straight
  *    back to it (and not to Date 08 a second time).
  *  - [landed]: true once, when Send review succeeded.
  */
 class ReviewOnce {
-    private val showing = mutableSetOf<String>()
     private val started = mutableSetOf<String>()
     private val sent = mutableSetOf<String>()
 
     fun open(dateId: String): Boolean {
-        if (dateId in sent || !showing.add(dateId)) return false
+        if (dateId in sent) return false
         started.add(dateId)
         return true
     }
 
     fun inProgress(dateId: String): Boolean = dateId in started && dateId !in sent
 
-    /** The review route was left for Settings: it may be opened again when the Date screen reads the end. */
-    fun leftForSettings(dateId: String) {
-        showing.remove(dateId)
-    }
-
     fun landed(dateId: String): Boolean = sent.add(dateId)
+}
+
+/**
+ * What a successful Send review does, as one small decision the host calls: mark the end SEEN (the ended outcome stops being
+ * returned after it), then land through the flow 11 slot, once per date. Opening the review marks nothing seen: until the
+ * send succeeds a re-read or a relaunch returns to the review.
+ */
+class ReviewLanding(
+    private val once: ReviewOnce,
+    private val markSeen: (String) -> Unit,
+    private val flow11: () -> Unit,
+) {
+    /** The review of [dateId] is being opened. Marks nothing. */
+    fun open(dateId: String): Boolean = once.open(dateId)
+
+    /** Send review succeeded. */
+    fun sent(dateId: String) {
+        if (!once.landed(dateId)) return
+        markSeen(dateId)
+        flow11()
+    }
 }
