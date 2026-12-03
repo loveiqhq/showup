@@ -57,7 +57,12 @@ extension EndedOutcome {
                   reason: OutcomeReason.fromWire(dto.reason.value1.rawValue),
                   partnerScreen: PartnerScreen.fromWire(dto.partnerScreen?.value1.rawValue),
                   // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
-                  meetAt: dto.meetAt.flatMap(parseMeetAt))
+                  meetAt: dto.meetAt.flatMap(parseMeetAt),
+                  placeName: dto.placeName,
+                  // Lenient: the generated enum is strict, so a value this build does not know is dropped before it
+                  // gets here (`ReviewVariantLeniency`), and every value but `normal` reads as `.unknown`.
+                  reviewVariant: ReviewVariant.fromWire(dto.reviewVariant?.value1.rawValue),
+                  reviewSent: dto.reviewSent ?? false)
     }
 }
 

@@ -386,7 +386,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let held = date(checkedIn: true)
         let outcome = ended(.timedOut, byYou: false)
         func meetAt(_ route: AppRoute) -> String? {
-            if case .partnerEnded(_, _, _, _, let at) = route { return at }
+            if case .partnerEnded(_, _, _, _, let at, _) = route { return at }
             return "not a Date 08 route"
         }
         XCTAssertEqual(meetAt(partnerEndedRoute(outcome, screen: .dateTimedOut, photoURL: nil, heldDate: held)),

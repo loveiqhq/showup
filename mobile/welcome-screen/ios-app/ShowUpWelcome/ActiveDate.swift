@@ -86,6 +86,13 @@ struct EndedOutcome: Hashable, Sendable {
     var partnerScreen: PartnerScreen? = nil
     /// The latest agreed meet time, for Date 09's `{time}`; nil from a server that does not send it.
     var meetAt: Date? = nil
+    /// The NAME of the latest agreed place, for the review's `{place}` (SHOWUP-203); nil when the date had no venue or the
+    /// server does not send it.
+    var placeName: String? = nil
+    /// Which review the viewer owes, as the server picked it; nil when the date carries none. Read leniently (R5).
+    var reviewVariant: ReviewVariant? = nil
+    /// The viewer's own review of this date is sent.
+    var reviewSent: Bool = false
 }
 
 /// How an ended date ended, the server's `reason`. The raw value is the wire value.

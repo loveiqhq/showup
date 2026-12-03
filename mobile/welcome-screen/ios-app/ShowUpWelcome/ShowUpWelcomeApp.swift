@@ -394,8 +394,17 @@ private struct TutorialFlow: View {
     @State private var partnerEndedFrom: ProfileScreen?
     /// Date 08 shows once per ended date: the chat's poll and the Date screen's read can both see one end.
     @State private var partnerEndedOnce = LandedOnce()
-    /// `Proceed to review` starts the review (flow 10's slot) once per date.
+    /// `Proceed to review` starts the review (flow 10's slot) once per date, for an end whose review is not Review 01's.
     @State private var reviewStarted = LandedOnce()
+    // ── Review 01, Rate the date (SHOWUP-203) ─────────────────────────────────
+    //
+    // One model per account and date, held for the session so a trip to Settings keeps what was answered (answers are never
+    // persisted: a new process builds a new model, and the review reopens empty). Replaced by `beginNewAccount`, and when
+    // another date opens. Android's `ReviewViewModel`, keyed on both.
+    @State private var reviewModel: ReviewModel?
+    @State private var reviewModelDateId: String?
+    /// The review's once-per-date guards: opened this session, and landed.
+    @State private var reviewLanding = ReviewLanding()
     /// The share sheet's sentence while it is up, and the calendar sheet's event.
     @State private var sharingText: String?
     @State private var calendarSheetEvent: CalendarEvent?
@@ -875,6 +884,9 @@ private struct TutorialFlow: View {
         landedOnce = LandedOnce()
         partnerEndedOnce = LandedOnce()
         reviewStarted = LandedOnce()
+        reviewModel = nil
+        reviewModelDateId = nil
+        reviewLanding = ReviewLanding()
         partnerEndedFrom = nil
         chatModel = nil
         chatDateId = nil
@@ -1425,6 +1437,13 @@ private struct TutorialFlow: View {
     /// (`endFoundFrom`), nil when the Date screen was on top; G and H then read nil as from the Date screen. Date 08's
     /// referrer is `partnerEndedReferrer`: none only when no date was held, the launch.
     private func routeEnded(_ ended: EndedOutcome, from: ProfileScreen?) {
+        // Back from Settings with the review still owed: straight to it, not to Date 08 a second time.
+        if reviewLanding.inProgress(ended.dateId),
+           let ticket = reviewTicketFor(ended, heldDate: dateModel.state.date,
+                                        referrer: partnerEndedReferrer(heldDate: dateModel.state.date, from: from)) {
+            openReview(ticket)
+            return
+        }
         switch endedRoute(ended) {
         case .dateEnded, .partnerCancelled: showOutcome(ended, from: from ?? .dateScreen)
         case .partnerEnded:
@@ -1442,6 +1461,12 @@ private struct TutorialFlow: View {
     /// The match's side is Date 08, `startReview` below. Once per ended date: a re-read that sees the end before
     /// navigation must not route twice.
     private func landAfterEnd(_ outcome: EndedOutcome) {
+        // A `normal` review that is owed opens Review 01 instead; every other end lands as it always did.
+        if let ticket = reviewTicketFor(outcome, heldDate: dateModel.state.date,
+                                        referrer: partnerEndedReferrer(heldDate: dateModel.state.date, from: nil)) {
+            openReview(ticket)
+            return
+        }
         guard landedOnce.first(outcome.dateId) else { return }
         let store = chatStore
         let id = outcome.dateId
@@ -1484,6 +1509,78 @@ private struct TutorialFlow: View {
         let id = outcome.dateId
         Task { await store.markEndSeen(dateId: id) }
         findNextDate()
+    }
+
+    /// REVIEW 01 (SHOWUP-203): Review your date, over whatever is up, with only the flow under it. Opening it twice is harmless
+    /// (the path becomes the same one route), and nothing here remembers that it is "on screen", so a route another path
+    /// replaced simply opens again. Nothing is marked seen: until Send review succeeds, a re-read or a relaunch returns here.
+    private func openReview(_ ticket: ReviewTicket) {
+        guard reviewLanding.open(ticket.dateId) else { return }
+        if reviewModel == nil || reviewModelDateId != ticket.dateId {
+            reviewModel = ReviewModel(store: reviewStore, analytics: AppAnalytics.shared)
+            reviewModelDateId = ticket.dateId
+        }
+        // The sheets live in models, not in the routes this replaces: left open they would be drawn again under the next
+        // Date screen. The chat's unsent draft is dropped with the date, as Date 08's.
+        changeStored = ""
+        chatModel?.close()
+        chatModel = nil
+        chatDateId = nil
+        dateProfileModel.close()
+        chatPath = [.review(ticket)]
+    }
+
+    /// Flow 11 (Show-up Rate) slot: until it exists this goes to Search (Esma, 2 Dec). Wiring flow 11 later is a one-line
+    /// change HERE and nowhere else.
+    private func flow11ShowUpRate() { findNextDate() }
+
+    /// Send review succeeded: the end is marked seen only NOW (the ended outcome stops being returned after it, so a re-read
+    /// or a relaunch before this returns to the review), then the person lands through the flow 11 slot. Once per date: the
+    /// model's callback and the route's `sent` effect can both report.
+    private func reviewSent(_ dateId: String) {
+        let store = chatStore
+        var landing = reviewLanding
+        landing.sent(dateId, markSeen: { id in Task { await store.markEndSeen(dateId: id) } },
+                     flow11: { flow11ShowUpRate() })
+        reviewLanding = landing
+    }
+
+    /// Settings is the one place the review lets the person go: the review leaves the path and the Settings screen opens; the
+    /// end is still unseen, so coming back returns to the review.
+    private func reviewToSettings() {
+        chatPath = []
+        go(to: .checkInSettings)
+    }
+
+    /// The review's server: the real one, or a States frame's stand-in (debug only).
+    private var reviewStore: any ReviewStoring {
+        #if DEBUG
+        if let devDate, reviewFrames.contains(devDate.frame) { return DevReviewDemo(frame: devDate.frame) }
+        #endif
+        return ApiReviewRepository(api: APIAccess.client)
+    }
+
+    /// DEBUG ONLY: a Review 01 frame's answers, put in once the model holds its date.
+    private func prefillReviewDemo() async {
+        #if DEBUG
+        guard let frame = devDate?.frame, reviewFrames.contains(frame), let model = reviewModel else { return }
+        for _ in 0..<50 where model.ui.subject == nil {
+            try? await Task.sleep(nanoseconds: 100_000_000)
+        }
+        prefillDemoReview(frame: frame, model: model)
+        #endif
+    }
+
+    @ViewBuilder private func reviewView(_ ticket: ReviewTicket) -> some View {
+        if let model = reviewModel {
+            ReviewRoute(
+                model: model,
+                subject: reviewSubjectOf(ticket, account: epoch, zone: .current, is24h: deviceUses24h()),
+                referrer: referrerOf(ticket),
+                onSent: { reviewSent(ticket.dateId) },
+                onSettings: { reviewToSettings() })
+                .task { await prefillReviewDemo() }
+        }
     }
 
     private func routeArrivalUndoOnDate() {
@@ -1535,6 +1632,9 @@ private struct TutorialFlow: View {
             findNextDate()
         case .partnerEnded?:
             // Never left by a back (R6): only Proceed to review moves on.
+            return
+        case .review?:
+            // Never left by a back either: Send review is the way on (SHOWUP-203).
             return
         default:
             chatPath = []
@@ -1730,7 +1830,7 @@ private struct TutorialFlow: View {
     /// the only way on, and until it is tapped the end stays unseen, so every launch returns here. One view per showing,
     /// with the referrer the routing recorded.
     private func partnerEndedView(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?,
-                                  meetAt: String?) -> some View {
+                                  meetAt: String?, review: ReviewTicket?) -> some View {
         PartnerEndedRoute(
             screen: screen,
             name: name,
@@ -1738,7 +1838,12 @@ private struct TutorialFlow: View {
             // Date 09's `{time}` in the device's zone and 12 / 24 h setting; nil (none, or one that does not parse) drops it.
             meetTime: meetClockOf(meetAt, timeZone: .current, is24h: deviceUses24h()),
             onShown: { chatEvents.partnerEndedShown(screen, referrer: partnerEndedFrom) },
-            onProceed: { startReview(EndedOutcome(dateId: dateId, name: name, endedByYou: false, partnerScreen: screen)) })
+            // Review 01: a `normal` review that is owed opens it; any other end keeps the old behaviour.
+            onProceed: {
+                if let review { openReview(review) } else {
+                    startReview(EndedOutcome(dateId: dateId, name: name, endedByYou: false, partnerScreen: screen))
+                }
+            })
     }
 
     /// The match's profile, read-only (SHOWUP-193 ⑫): Search's profile view with nothing to decide,
@@ -2304,6 +2409,10 @@ private struct TutorialFlow: View {
         // Every frame runs on the demo's one date id: a guard left from the last frame would swallow this one's end.
         partnerEndedOnce = LandedOnce()
         reviewStarted = LandedOnce()
+        // Review 01's frames run on their own model, built when the frame opens the review.
+        reviewModel = nil
+        reviewModelDateId = nil
+        reviewLanding = ReviewLanding()
         partnerEndedFrom = nil
         toDate()
         dateModel.foreground()
@@ -2313,6 +2422,11 @@ private struct TutorialFlow: View {
     /// Where the frame is drawn, once the demo's date is read: the Date screen, the chat, or a picker over the chat
     /// (entry `chat_chip`, as the dock's chips open it). Android's landing effect.
     private func landDevDate(_ frame: String) async {
+        // SHOWUP-203: the real review route over the flow, with the demo repository behind Send review.
+        if reviewFrames.contains(frame) {
+            openReview(demoReviewTicket(frame))
+            return
+        }
         for _ in 0..<50 where dateModel.state.date == nil {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
@@ -2514,8 +2628,10 @@ private struct TutorialFlow: View {
                     case .chatTutorial: chatTutorialView
                     case .chat(let entry): chatView(entry)
                     case .dateEnded(let outcome, let photoURL): dateEndedView(outcome, photoURL: photoURL)
-                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt):
-                        partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL, meetAt: meetAt)
+                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt, let review):
+                        partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL, meetAt: meetAt,
+                                         review: review)
+                    case .review(let ticket): reviewView(ticket)
                     case .changePicker: changePickerView
                     }
                 }

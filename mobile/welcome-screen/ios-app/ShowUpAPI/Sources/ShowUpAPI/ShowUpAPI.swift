@@ -57,7 +57,8 @@ public struct ShowUpAPI: Sendable {
             serverURL: environment.baseURL,
             configuration: Self.configuration,
             transport: transport,
-            middlewares: [AuthMiddleware(tokens: tokens, refresher: refresher)]
+            // Auth outermost (it retries a 401), then the lenient variant read, which cleans the response on its way in.
+            middlewares: [AuthMiddleware(tokens: tokens, refresher: refresher), ReviewVariantLeniency()]
         )
     }
 

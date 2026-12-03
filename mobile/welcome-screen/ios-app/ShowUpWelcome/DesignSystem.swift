@@ -43,6 +43,9 @@ extension Color {
     static let liqDangerFg   = Color(hex: 0xB71F26)                  // error helper text
     static let liqDangerDigit = Color(hex: 0x7A1F26)                 // mismatch digits - a one-off
     static let liqLavender   = Color(hex: 0xA78BFA)
+    /// Review 01's Green flag charm: the reference's `oklch(0.62 0.13 155)`, converted once through OKLab, linear sRGB and the
+    /// sRGB gamma to (52.08, 156.60, 98.48) of 255, inside the gamut. Android's `GreenFlag`.
+    static let liqCharmGreenFlag = Color(hex: 0x349D62)
 
     /// `--liq-lavender-50`. The quietest lavender in the ramp, and a SURFACE rather than an accent.
     ///

@@ -131,7 +131,10 @@ func partnerEndedScreenID(_ screen: PartnerScreen) -> ProfileScreen {
 /// Date 09's `{time}` survives with the route: the outcome's own, else `heldDate`'s, else none.
 func partnerEndedRoute(_ outcome: EndedOutcome, screen: PartnerScreen, photoURL: URL?, heldDate: ActiveDate? = nil) -> AppRoute {
     .partnerEnded(dateId: outcome.dateId, name: outcome.name, screen: screen, photoURL: outcome.photoUrl ?? photoURL,
-                  meetAt: (outcome.meetAt ?? heldDate?.meetAt)?.formatted(.iso8601))
+                  meetAt: (outcome.meetAt ?? heldDate?.meetAt)?.formatted(.iso8601),
+                  // Review 01: when a `normal` review is owed, `Proceed to review` opens it, and the review names this screen as
+                  // the one it came from. Any other variant carries none, so the button does what it always did.
+                  review: reviewTicketFor(outcome, heldDate: heldDate, referrer: partnerEndedScreenID(screen)))
 }
 
 /// The stack once Date 08 is up: Date 08 alone over the flow. The chat, a Date 05 picker, G or H leave it, so no back
@@ -142,6 +145,8 @@ func pathAfterPartnerEnd(_ path: [AppRoute], showing route: AppRoute) -> [AppRou
 /// is over and the person owes a review, so there is nothing to go back to.
 func canGoBack(from top: AppRoute?) -> Bool {
     if case .partnerEnded? = top { return false }
+    // Review 01 (SHOWUP-203): the person owes this review and has nowhere to go back to either.
+    if case .review? = top { return false }
     return true
 }
 

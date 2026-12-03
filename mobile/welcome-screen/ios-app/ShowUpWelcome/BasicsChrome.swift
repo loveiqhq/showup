@@ -43,6 +43,9 @@ struct AppHeader: View {
     /// AppHeader's `trailing`). Nil everywhere else, where the slot stays empty and still occupies
     /// its 36 so the title never moves. Last, so no existing call site changes.
     var trailing: AnyView? = nil
+    /// The title is a VoiceOver heading. Opt-in, so no other screen's header changes; Review 01's does (SHOWUP-203). Last,
+    /// so no existing call site changes.
+    var titleIsHeading: Bool = false
 
     var body: some View {
         HStack(spacing: Spacing.md) {
@@ -66,6 +69,7 @@ struct AppHeader: View {
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(titleIsHeading ? .isHeader : [])
 
             // Empty unless a screen fills it, and always occupying its 36 for the same reason the
             // leading slot does.

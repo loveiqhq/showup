@@ -167,6 +167,8 @@ enum ProfileScreen: String {
     /// Date 09, "Your date has ended": the +2 h switch closed the date for both people (SHOWUP-200, §11 row added
     /// 28 Nov 2026, registry 1.4.40).
     case dateTimedOut = "date_timed_out"
+    /// Review 01, the rating screen (SHOWUP-203; §11 row `review_rate_date`, registry 1.4.41). One id for every variant.
+    case reviewRateDate = "review_rate_date"
 
     var screenId: String { rawValue }
 
@@ -218,6 +220,7 @@ enum ProfileScreen: String {
         case .datePartnerEndedUncomfortable: return "Date - Partner ended uncomfortable"
         case .datePartnerEndedMet: return "Date - Partner ended met"
         case .dateTimedOut: return "Date - Timed out"
+        case .reviewRateDate: return "Review - Rate the date"
         }
     }
 }

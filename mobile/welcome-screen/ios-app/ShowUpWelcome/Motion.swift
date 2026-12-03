@@ -73,6 +73,11 @@ enum Motion {
     /// A control's colours following its state: the chat's composer border and fill and its Send button
     /// waking (`160ms`, SHOWUP-194), and the Date screen's Copy pill (SHOWUP-193). Android's `Motion.TINT`.
     static let tint: TimeInterval = 0.16
+    /// `su-mismatch-in`: a follow-up, the charm grid, entering the column (Review 01, SHOWUP-203): opacity 0 -> 1 and a rise
+    /// from 6 above, 220 ms on the brand curve. Android's `Motion.MISMATCH_IN`.
+    static let mismatchIn: TimeInterval = 0.22
+    /// The same keyframe for Why we ask's body: 200 ms. Android's `Motion.MISMATCH_IN_WHY`.
+    static let mismatchInWhy: TimeInterval = 0.2
     /// The unread count's `su-pulse-ring`: one ring every 1.8 s, the kit's keyframes (SHOWUP-193 ⑧).
     /// Android's `Motion.PULSE_RING`.
     static let pulseRing: TimeInterval = 1.8

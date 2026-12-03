@@ -42,7 +42,11 @@ enum AppRoute: Hashable, Sendable {
     /// Date 08 (SHOWUP-199): what the person who did NOT end the date sees. Everything it draws rides in the route; it
     /// has no way out but its one button (the path refuses a pop off it, `canGoBack`).
     /// `meetAt` is Date 09's `{time}` as an ISO instant (SHOWUP-200); the server sends it on every outcome, but only Date 09 draws it; nil from an older server.
-    case partnerEnded(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?, meetAt: String? = nil)
+    case partnerEnded(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?, meetAt: String? = nil,
+                      review: ReviewTicket? = nil)
+    /// Review 01 (SHOWUP-203): "Rate the date", pushed over whatever opened it and replacing it. Everything it draws rides in
+    /// the ticket; it has no way out but Send review (the path refuses a pop off it, `canGoBack`).
+    case review(ReviewTicket)
     /// The time or place picker (SHOWUP-196, Date 05 A, B, K, M, N), pushed over whatever opened it: the Date
     /// screen's locked card, or the chat. `kind` and the §42 `entry` ride in the route; back is Cancel.
     case changePicker(kind: ChangeKind, entry: ChangeEntry)

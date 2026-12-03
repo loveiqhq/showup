@@ -874,7 +874,11 @@ enum BrandIcon { case phone, apple, google, facebook, calendar, chevronDown, che
                  hand, shieldAlert,
                  // Date 07 (SHOWUP-198): `smile` is the guard sheet's first reason, `user-x` the match's third row on H.
                  // The same strings as Android's `KitPaths`.
-                 smile, userX }
+                 smile, userX,
+                 // Review 01 (SHOWUP-203): the charm grid and the vibe card name `sun · butterfly · flag · ear · lightbulb ·
+                 // eye`, which the set lacked. From `components/shared.jsx` as path data, the same strings as Android's
+                 // `KitPaths`; a circle is written as the two half-arcs it is.
+                 sun, butterfly, flag, ear, lightbulb, eye }
 
 struct BrandIconView: View {
     let icon: BrandIcon
@@ -1527,6 +1531,24 @@ struct BrandIconView: View {
             case .userX:
                 filled = false
                 p = Self.userXPath
+            case .sun:
+                filled = false
+                p = Self.sunPath
+            case .butterfly:
+                filled = false
+                p = Self.butterflyPath
+            case .flag:
+                filled = false
+                p = Self.flagPath
+            case .ear:
+                filled = false
+                p = Self.earPath
+            case .lightbulb:
+                filled = false
+                p = Self.lightbulbPath
+            case .eye:
+                filled = false
+                p = Self.eyePath
             case .phone:
                 filled = false
                 p = Self.phonePath
@@ -1653,6 +1675,26 @@ struct BrandIconView: View {
     static let userXPath = SVGPath.parse(
         "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7ZM17 8L22 13M22 8L17 13"
     )
+    /// `sun`: the disc (`circle 12,12 r4`) and the eight rays. Review 01's; the same string as Android's `KitPaths.sun`.
+    static let sunPath = SVGPath.parse(
+        "M16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"
+            + "M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+    )
+    /// `butterfly`: the body and the two wings.
+    static let butterflyPath = SVGPath.parse(
+        "M12 7v11M12 9C10.5 5.5 7 4 4.5 5.5S3 10 6 11c-3 1-3.5 4.5-1 6s5.5-.5 7-3.5"
+            + "M12 9c1.5-3.5 5-5 7.5-3.5S21 10 18 11c3 1 3.5 4.5 1 6s-5.5-.5-7-3.5"
+    )
+    /// `flag`: the pennant and the pole (`line 4,22 -> 4,15`).
+    static let flagPath = SVGPath.parse("M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22L4 15")
+    /// `ear`: the outer ear and the inner curl.
+    static let earPath = SVGPath.parse(
+        "M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 0 1-7 0v-1M6.5 12.5a3.5 3.5 0 1 1 7 0c0 1.6-1 2.4-1.5 3"
+    )
+    /// `lightbulb`: the base lines and the bulb.
+    static let lightbulbPath = SVGPath.parse("M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.74V17h8v-2.26A7 7 0 0 0 12 2z")
+    /// `eye`: the lid and the pupil (`circle 12,12 r3`).
+    static let eyePath = SVGPath.parse("M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z")
 
     /// How far a mark's ink is from the centre of its artboard, in 24-grid units.
     ///

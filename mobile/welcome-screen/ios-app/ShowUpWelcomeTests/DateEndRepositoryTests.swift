@@ -185,4 +185,31 @@ final class DateEndRepositoryTests: XCTestCase {
         XCTAssertTrue(date.endsEnabled)
         XCTAssertEqual(date.cancelPenaltyPoints, 7)
     }
+
+    // MARK: SHOWUP-203, the review's place on the ended outcome
+
+    func testTheEndedOutcomeCarriesTheLatestAgreedPlaceNameAndTheReviewFields() async {
+        let body = "{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":true,\"reason\":\"met\","
+            + "\"meetAt\":\"2026-12-02T18:00:00.000Z\",\"placeName\":\"Bar Centrale\",\"reviewVariant\":\"normal\",\"reviewSent\":false}}"
+        let read = await DateRepository(api: api(status: 200, body: body)).active(zone: "UTC")
+        guard case .success(.ended(let ended)) = read else { return XCTFail("expected an ended outcome, got \(read)") }
+        XCTAssertEqual(ended.placeName, "Bar Centrale")
+        XCTAssertEqual(ended.meetAt, Date(timeIntervalSince1970: 1_796_234_400))
+        XCTAssertEqual(ended.reviewVariant, .normal)
+        XCTAssertFalse(ended.reviewSent)
+        XCTAssertTrue(ended.reviewDue)
+    }
+
+    func testAnEndedOutcomeWithNoPlaceNameOrReviewFieldsReadsAsNoneOfThem() async {
+        let read = await DateRepository(api: api(status: 200, body: outcomeInDateRead("met"))).active(zone: "UTC")
+        guard case .success(.ended(let ended)) = read else { return XCTFail("expected an ended outcome, got \(read)") }
+        XCTAssertNil(ended.placeName)
+        XCTAssertNil(ended.reviewVariant)
+        XCTAssertFalse(ended.reviewSent)
+        XCTAssertFalse(ended.reviewDue)
+    }
+
+    private func outcomeInDateRead(_ reason: String) -> String {
+        "{\"date\":null,\"ended\":" + outcome(reason) + "}"
+    }
 }
