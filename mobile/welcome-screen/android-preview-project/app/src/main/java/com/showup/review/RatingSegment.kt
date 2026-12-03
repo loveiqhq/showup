@@ -22,13 +22,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Text
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.runtime.Composable
 import com.showup.designsystem.fitWordsOf
 import androidx.compose.runtime.getValue
@@ -132,6 +138,22 @@ fun RatingSegment(
     }
 }
 
+/** What an option spends beside its label: 4 + 4 padding, the 14 check or lock, the 6 gap. Counted whether or not the check is shown. */
+internal const val SEGMENT_FIXED_DP = 8f + 14f + 6f
+
+/** The smallest a label shrinks to: 0.8, which is 11.2 sp at the default type. At 200 % it is 22.4 sp, and the label then wraps between words. */
+internal const val SEGMENT_FLOOR = 0.8f
+
+/**
+ * The font scale an option's label is drawn at: 1 while the whole label fits one line in the room left by the padding, the
+ * check and the gap (always counted, so selecting an option never changes its size), otherwise that room over the label's
+ * width, never below [floor]. A real font size, not a layer scale, so semantics and touch area stay true.
+ */
+internal fun segmentLabelScale(buttonWidthDp: Float, labelWidthDp: Float, floor: Float = SEGMENT_FLOOR): Float {
+    val available = buttonWidthDp - SEGMENT_FIXED_DP
+    return if (labelWidthDp <= available || labelWidthDp <= 0f) 1f else maxOf(floor, available / labelWidthDp)
+}
+
 /** The lock label the reference spells `Locked` (Review 04's; unused until then). */
 internal object ReviewCopyLocked {
     const val LABEL = "Locked"
@@ -155,13 +177,15 @@ private fun Segment(
     val lockedOff = locked && !on
     val rest = if (lockedOff) FgSubtle else Fg
     val textColor = lerp(rest, Color.White, ink)
-    Box(
+    BoxWithConstraints(
         modifier
             .alpha(if (lockedOff) 0.5f else 1f) // opacity: lockedOff ? 0.5 : 1
             .heightIn(min = 44.dp) // height: 44; a floor so the largest font grows the segment instead of clipping it
             .selectable(selected = on, enabled = !locked, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        // Read here: inside the Row below `maxWidth` resolves against the wrong receiver.
+        val optionWidth = maxWidth.value
         // The fills are drawn as colour alpha, not as a layer's alpha, so their glow is not clipped to the node.
         if (sunset > 0f) {
             val colors = SunsetStops.map { it.second.copy(alpha = sunset) }
@@ -188,12 +212,28 @@ private fun Segment(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (on) Icon(if (locked) BrandIcon.Lock else BrandIcon.Check, 14.dp, tint = Color.White, strokeWidth = 2.6f)
-            // `On time` broke inside `time` at 180 % on a 320 phone; a word wider than its option is shrunk to it instead.
-            val optionStyle = manrope(14f, FontWeight.Bold, textColor)
+            // ONE LINE, AND THE SAME SIZE IN BOTH STATES. `On time` is 53 wide and a 320 phone's option leaves 51.3 once the
+            // check and its gap are counted, so the selected label wrapped and the row grew 16 dp on a tap. The size is
+            // decided from the room the CHECK WOULD LEAVE, selected or not, so a tap changes nothing (see [segmentLabelScale]).
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val labelDp = remember(text, density, measurer) {
+                with(density) { measurer.measure(text, manrope(14f, FontWeight.Bold, Color.Unspecified), softWrap = false, maxLines = 1).size.width.toDp().value }
+            }
+            val scale = segmentLabelScale(optionWidth, labelDp)
+            val optionStyle = manrope(14f * scale, FontWeight.Bold, textColor)
+            // Past the floor the label wraps between words; fitWordsOf then keeps a word whole (a word fits at 0.8 even at 200 %).
+            val fitsOneLine = labelDp * scale <= optionWidth - SEGMENT_FIXED_DP + 0.01f
+            // A label that fits is laid out unbounded: its width is the room it was sized to, and a sub-pixel of rounding must
+            // not truncate it. One that cannot fit even at the floor is held to the room the check leaves in BOTH states, so it
+            // wraps the same way selected or not and a tap still changes nothing.
             Text(
                 text,
-                modifier = Modifier.fitWordsOf(text, optionStyle),
+                modifier = (if (fitsOneLine) Modifier.wrapContentWidth(unbounded = true) else Modifier.widthIn(max = (optionWidth - SEGMENT_FIXED_DP).coerceAtLeast(0f).dp))
+                    .fitWordsOf(text, optionStyle),
                 style = optionStyle,
+                softWrap = !fitsOneLine,
+                maxLines = if (fitsOneLine) 1 else Int.MAX_VALUE,
             )
         }
     }

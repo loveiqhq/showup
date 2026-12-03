@@ -86,7 +86,9 @@ class ReviewFitTest {
     /** One entry per (frame x device x scale) rendered, so the count is the run's and not an estimate. */
     private val exercised = mutableListOf<String>()
 
-    private val charmLabels = ReviewCopy.charms.map { it.label }.toSet()
+    /** Rule evaluations that ran to their end, and `need()` lookups made: counted inside the rules, not in `render`, so the count check is not circular. */
+    private var ruleRuns = 0
+    private var needCalls = 0
 
     private fun rules(fr: ReviewFrame, scroll: ScrollState, scale: Float, settings: IntArray): (FitFrame) -> List<Violation> = { f ->
         val found = mutableListOf<Violation>()
@@ -94,7 +96,7 @@ class ReviewFitTest {
             found += Violation(f.device, f.screen, element, problem, detail)
         }
         val w = f.device.width.toFloat()
-        fun need(tag: String, name: String): FitRect? = f.tagged(tag) ?: run { fail(name, "MISSING", "no node carries $tag"); null }
+        fun need(tag: String, name: String): FitRect? = f.tagged(tag).also { needCalls++ } ?: run { fail(name, "MISSING", "no node carries $tag"); null }
         fun absent(tag: String, name: String) {
             if (f.tagged(tag) != null) fail(name, "DRAWN WHEN NOT SHOWN", "$tag must be removed from the column in frame '${fr.label}'")
         }
@@ -261,6 +263,7 @@ class ReviewFitTest {
         }
         if (settings[0] != 0) fail("the locked tabs", "NAVIGATED", "a locked tab opened ${settings[0]} screen(s)")
         if (!f.click(tabTag(Tab.Settings)) || settings[0] != 1) fail("the Settings tab", "NOT ENABLED", "a tap opened ${settings[0]} screens, expected 1")
+        ruleRuns++
         found
     }
 
@@ -283,6 +286,10 @@ class ReviewFitTest {
         java.io.File("build/$file").writeText("combinations: ${exercised.size}\n" + findings.joinToString("\n"))
         // A run that rendered fewer combinations than the matrix holds proved nothing about the rest.
         assertEquals("combinations rendered (frame x device x type size)", expected, exercised.size)
+        // And the RULES ran as often as that, each looking up at least the 12 parts every frame must show (hero, Why we ask,
+        // two segments, What happens next, Send, the TabBar and its slot, four tabs); counted inside the rules themselves.
+        assertEquals("rule evaluations that ran to the end", expected, ruleRuns)
+        assertTrue("part lookups made: $needCalls", needCalls >= expected * 12)
         assertTrue("Review 01 layout problems (${findings.size}):\n" + findings.take(60).joinToString("\n") { "  $it" }, findings.isEmpty())
     }
 
@@ -300,6 +307,61 @@ class ReviewFitTest {
         val fresh = mutableListOf<String>()
         for (fr in frames) for (scale in listOf(1f, 2f)) phones.forEach { d -> fresh += render(fr, d, scale) }
         report(fresh, "review-fit-findings-sdk.txt", frames.size * 2 * phones.size)
+    }
+
+    /**
+     * Selecting an option must not change its row: every segment card is the same height whichever option is selected, on
+     * every phone at every type size. The 320-wide `On time` wrapped to two lines only once selected (check plus label did not
+     * fit) and the row jumped 16 dp on a tap. Five states cover every option of every segment: none picked, On time / Yes,
+     * Late / No (the follow-ups open), you No, the match No.
+     */
+    @Test
+    fun `a segment keeps its height whichever option is selected, on every phone at every type size`() {
+        val both = com.showup.review.ReviewAnswers(
+            com.showup.review.Attendance.OnTime, com.showup.review.Attendance.OnTime,
+            com.showup.review.YesNo.Yes, "", com.showup.review.YesNo.Yes, "", 2,
+        )
+        val variants = listOf(
+            "none" to ReviewSamples.EMPTY,
+            "on time, yes" to ReviewUi(answers = both),
+            "late, no" to ReviewUi(answers = both.copy(
+                selfAttendance = com.showup.review.Attendance.Late, partnerAttendance = com.showup.review.Attendance.Late,
+                metPlace = com.showup.review.YesNo.No, metTime = com.showup.review.YesNo.No,
+            )),
+            "you no" to ReviewUi(answers = both.copy(selfAttendance = com.showup.review.Attendance.No)),
+            "match no" to ReviewUi(answers = both.copy(partnerAttendance = com.showup.review.Attendance.No)),
+        )
+        val tags = listOf(REVIEW_SEGMENT_SELF_TAG, REVIEW_SEGMENT_PARTNER_TAG, REVIEW_SEGMENT_PLACE_TAG, REVIEW_SEGMENT_TIME_TAG)
+        // Where each tag must be present: the place and time questions are asked in the first three states only.
+        val expectedIn = mapOf(REVIEW_SEGMENT_PLACE_TAG to 3, REVIEW_SEGMENT_TIME_TAG to 3, REVIEW_SEGMENT_SELF_TAG to 5, REVIEW_SEGMENT_PARTNER_TAG to 5)
+        val fresh = mutableListOf<String>()
+        val optionLabels = ReviewCopy.attendanceOptions.toSet() + ReviewCopy.yesNoOptions.toSet()
+        var measured = 0
+        for (scale in scales) phones.forEach { d ->
+            val heights = tags.associateWith { mutableListOf<Pair<String, Float>>() }
+            variants.forEach { (label, ui) ->
+                measureFit(d, "Review/segment heights $label @$scale", scale, 0, extra = { f ->
+                    tags.forEach { t -> f.tagged(t)?.let { heights.getValue(t) += label to it.height } }
+                    // Up to 115 % type every option's whole label fits one line at the 0.8 floor on every phone, selected or not.
+                    if (scale <= 1.15f) f.lineBreaks().filter { it.first in optionLabels && it.second.isNotEmpty() }
+                        .forEach { fresh += "FAIL $d @$scale '${it.first}' WRAPS TO TWO LINES ($label)" }
+                    emptyList()
+                }) { ReviewSamples.screen(ui) }
+                measured++
+            }
+            tags.forEach { t ->
+                val seen = heights.getValue(t)
+                if (seen.size != expectedIn.getValue(t)) fresh += "${d} @$scale: $t measured in ${seen.size} states, expected ${expectedIn.getValue(t)}"
+                val lo = seen.minOfOrNull { it.second }
+                val hi = seen.maxOfOrNull { it.second }
+                if (lo != null && hi != null && hi - lo > 0.5f) {
+                    fresh += "FAIL $d @$scale $t CHANGES HEIGHT WITH THE SELECTION: " + seen.joinToString { "${it.first} %.1f".format(it.second) }
+                }
+            }
+        }
+        java.io.File("build/review-fit-findings-heights.txt").writeText("renders: $measured\n" + fresh.joinToString("\n"))
+        assertEquals("renders", scales.size * phones.size * variants.size, measured)
+        assertTrue("a segment changed height with its selection (${fresh.size}):\n" + fresh.take(60).joinToString("\n") { "  $it" }, fresh.isEmpty())
     }
 
     private companion object {
