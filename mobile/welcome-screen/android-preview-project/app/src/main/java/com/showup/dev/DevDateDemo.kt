@@ -119,9 +119,9 @@ fun demoPartnerEnd(frame: String): DemoPartnerEnd? = when (frame) {
  */
 val MATCH_MATE_FRAMES: Set<String> = setOf("201", "201-long", "201-three", "201-none")
 
-/** Every frame id a launch can carry: Date 05's letters, and the three tickets' prefixed ids. */
+/** Every frame id a launch can carry: Date 05's letters, the tickets' prefixed ids, and Review 01's (SHOWUP-203, [REVIEW_FRAMES]). */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES).toSet()
+    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + REVIEW_FRAMES).toSet()
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in

@@ -85,6 +85,9 @@ import com.showup.search.SearchUiState
 import com.showup.date.DATE_LOCKED_TABS
 import com.showup.date.DateSamples
 import com.showup.dev.DevDateAction
+import com.showup.dev.DevReviewDemo
+import com.showup.dev.REVIEW_FRAMES
+import com.showup.dev.demoReviewRoute
 import com.showup.date.DateCopy
 import com.showup.date.DateProfileViewModel
 import com.showup.date.DateRepository
@@ -600,6 +603,11 @@ class MainActivity : ComponentActivity() {
                     key = "date-demo",
                     factory = viewModelFactory { initializer { DevDateDemoHolder(DevDateDemo(launch.frame)) } },
                 ).demo
+            }
+            // DEBUG ONLY: Review 01's frames (`203`, `203-answered`, `203-send-failed`, `203-long`) open the real review
+            // route with this repository, which answers from memory. Never made in a release build.
+            val reviewDemo: DevReviewDemo? = remember {
+                if (BuildConfig.DEBUG && devDate?.frame in REVIEW_FRAMES) devDate?.frame?.let(::DevReviewDemo) else null
             }
             val checkIn: CheckInViewModel = viewModel(
                 key = "checkin-$account",
@@ -1492,6 +1500,8 @@ class MainActivity : ComponentActivity() {
                 if (!BuildConfig.DEBUG) return@LaunchedEffect
                 val frame = devDate?.frame ?: return@LaunchedEffect
                 if (savedInstanceState != null) return@LaunchedEffect
+                // Review 01's frames open the review itself (below), not the Date screen.
+                if (frame in REVIEW_FRAMES) return@LaunchedEffect
                 screen = FlowScreen.Date
                 date.foreground()
                 snapshotFlow { dateState.date }.first { it != null }
@@ -1604,6 +1614,14 @@ class MainActivity : ComponentActivity() {
                     popUpTo(AppRoute.Flow) { inclusive = false }
                     launchSingleTop = true
                 }
+            }
+
+            // DEBUG ONLY: a Review 01 frame lands on the review once, over the flow, with the demo repository behind it.
+            LaunchedEffect(devDate) {
+                if (!BuildConfig.DEBUG) return@LaunchedEffect
+                val frame = devDate?.frame ?: return@LaunchedEffect
+                if (frame !in REVIEW_FRAMES || savedInstanceState != null) return@LaunchedEffect
+                openReview(demoReviewRoute(frame))
             }
 
             /**
@@ -3443,8 +3461,20 @@ class MainActivity : ComponentActivity() {
                 val review: ReviewViewModel = viewModel(
                     viewModelStoreOwner = this@MainActivity,
                     key = "review-$account-${route.dateId}",
-                    factory = viewModelFactory { initializer { ReviewViewModel(ApiReviewRepository(api), analytics = AppAnalytics) } },
+                    factory = viewModelFactory {
+                        initializer {
+                            // A debug frame answers from memory and reports nothing; every other launch is the product's.
+                            if (reviewDemo != null) ReviewViewModel(reviewDemo)
+                            else ReviewViewModel(ApiReviewRepository(api), analytics = AppAnalytics)
+                        }
+                    },
                 )
+                // DEBUG ONLY: the frame's answers, put in once the model holds its date.
+                LaunchedEffect(review, reviewDemo) {
+                    val demo = reviewDemo ?: return@LaunchedEffect
+                    review.ui.first { it.subject != null }
+                    demo.prefill(review)
+                }
                 ReviewRoute(
                     vm = review,
                     subject = reviewSubjectOf(

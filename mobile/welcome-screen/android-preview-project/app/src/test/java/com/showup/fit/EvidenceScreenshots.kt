@@ -1500,4 +1500,93 @@ class EvidenceScreenshots {
         assertEquals("one image per edge screen", names.size, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
+
+    /**
+     * One Review 01 state at [devices]: the top of the scroll and the bottom of it, two images per device. The names say
+     * which state and which end (`A-empty-top`, `B-failed-bottom`), so a file is never ambiguous.
+     */
+    private fun review(state: String, ui: com.showup.review.ReviewUi, devices: List<Device>, fontScale: Float = 1f) {
+        shoot("SHOWUP-203", "$state-top", fontScale = fontScale, devices = devices) { com.showup.review.ReviewSamples.screen(ui) }
+        val end = ScrollState(0)
+        shoot("SHOWUP-203", "$state-bottom", fontScale = fontScale, devices = devices, scrolled = end) {
+            com.showup.review.ReviewSamples.screen(ui, end)
+        }
+    }
+
+    /**
+     * SHOWUP-203's evidence of done: frames A and B at 375 x 667, 390 x 844 and 430 x 932, the top and the bottom of the scroll
+     * each (12 images), plus the same for A answered through to Send and for A at its tallest (12 more). On 375 x 667 the bottom
+     * images show Send review reached by scrolling, with nothing clipped.
+     */
+    @Test
+    fun `SHOWUP-203 Review 01 frames A and B`() {
+        val before = written.size
+        review("A-empty", com.showup.review.ReviewSamples.EMPTY, frames)
+        review("B-failed", com.showup.review.ReviewSamples.FAILED, frames)
+        review("A-answered-to-send", com.showup.review.ReviewSamples.ANSWERED, frames)
+        review("A-tallest", com.showup.review.ReviewSamples.TALLEST, frames)
+        val images = written.drop(before)
+        assertEquals("four states, three sizes, top and bottom", 24, images.size)
+        assertEquals("375 x 667, 390 x 844 and 430 x 932 are the three frames", 3, frames.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
+
+    /** The extremes: the narrowest phone, the widest, and the narrowest at the largest type; the tallest A and B, top and bottom. */
+    @Test
+    fun `SHOWUP-203 Review 01 at the extremes`() {
+        val narrowest = DEVICES.filter { it.width == 320 && it.height == 686 }
+        val widest = DEVICES.filter { it.width == 440 && it.height == 956 }
+        assertEquals(1, narrowest.size)
+        assertEquals(1, widest.size)
+        val before = written.size
+        for ((state, ui) in listOf("A-tallest" to com.showup.review.ReviewSamples.TALLEST, "B-failed" to com.showup.review.ReviewSamples.FAILED)) {
+            review(state, ui, narrowest)
+            review(state, ui, widest)
+            review(state, ui, narrowest, fontScale = 2f)
+        }
+        val images = written.drop(before)
+        assertEquals("two states, three conditions, top and bottom", 12, images.size)
+        assertEquals("the 2.0 type images are named for it", 4, images.count { it.contains("fontScale2.0") })
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
+
+    /** Review 01 on the edge screens, looked at rather than only measured: the tallest A and B on every named class. */
+    @Test
+    fun `SHOWUP-203 Review 01 on the edge screens`() {
+        val names = setOf(
+            "iPhone SE, Display Zoom", "split screen, top half", "Galaxy Z Fold 5, cover screen",
+            "unfolded foldable, Fold 5 / 6 class", "unfolded foldable, Fold 7", "Android tablet, portrait",
+        )
+        val edge = EDGE_DEVICES.filter { it.name in names }
+        assertEquals("every named edge screen exists in the matrix", names.size, edge.size)
+        val before = written.size
+        review("edge-A-tallest", com.showup.review.ReviewSamples.TALLEST, edge)
+        review("edge-B-failed", com.showup.review.ReviewSamples.FAILED, edge)
+        val images = written.drop(before)
+        assertEquals("two states on six screens, top and bottom", 24, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
+
+    /**
+     * Review 01 in full length: a frame tall enough that nothing scrolls, so the middle of the screen (the follow-up inputs,
+     * the vibe card, a red No) is seen too, which the top and bottom images never show. At 390 wide, and the tallest at 320
+     * wide at the largest type. Not the ticket's frames: the pictures somebody looks at.
+     */
+    @Test
+    fun `SHOWUP-203 Review 01 full length and the other states`() {
+        val tall = listOf(Device("full length", 390, 2600, 0, 0))
+        val narrow = listOf(Device("full length", 320, 5200, 0, 0))
+        val s = com.showup.review.ReviewSamples
+        val before = written.size
+        shoot("SHOWUP-203", "full-A-tallest", devices = tall) { s.screen(s.TALLEST) }
+        shoot("SHOWUP-203", "full-A-tallest-typed", devices = tall) { s.screen(s.TALLEST_TYPED) }
+        shoot("SHOWUP-203", "full-you-No", devices = tall) { s.screen(s.SELF_NO) }
+        shoot("SHOWUP-203", "full-match-No", devices = tall) { s.screen(s.PARTNER_NO) }
+        shoot("SHOWUP-203", "full-vibe-3", devices = tall) { s.screen(s.VIBE_THREE) }
+        shoot("SHOWUP-203", "full-why-open", devices = tall) { s.screen(s.EMPTY, whyOpen = true) }
+        shoot("SHOWUP-203", "full-A-tallest", fontScale = 2f, devices = narrow) { s.screen(s.TALLEST) }
+        val images = written.drop(before)
+        assertEquals(7, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
 }

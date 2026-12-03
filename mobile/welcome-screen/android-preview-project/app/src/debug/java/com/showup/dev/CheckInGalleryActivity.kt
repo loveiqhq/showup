@@ -203,6 +203,11 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "201", "201-three" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.ALL.first().text)
         "201-long" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.LONGEST.text)
         "201-none" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(null)
+        // 203's rows open live on a demo repository; these pictures are the fallback: A, answered to Send, B and the tallest.
+        "203" -> com.showup.review.ReviewSamples.screen(com.showup.review.ReviewSamples.EMPTY)
+        "203-answered" -> com.showup.review.ReviewSamples.screen(com.showup.review.ReviewSamples.ANSWERED)
+        "203-send-failed" -> com.showup.review.ReviewSamples.screen(com.showup.review.ReviewSamples.FAILED)
+        "203-long" -> com.showup.review.ReviewSamples.screen(com.showup.review.ReviewSamples.TALLEST)
         else -> Text("Unknown state $state")
     }
 }

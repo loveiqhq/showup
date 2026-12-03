@@ -134,6 +134,17 @@ class DateEndRepositoryTest {
     }
 
     @Test
+    fun `the ended object's placeName and meetAt reach the outcome, and a missing or unreadable one is none`() = runTest {
+        json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"met\",\"placeName\":\"Cafe Krone\",\"meetAt\":\"2026-12-02T18:00:00.000Z\"}}")
+        val read = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome
+        assertEquals("Cafe Krone", read.placeName)
+        assertEquals(java.time.Instant.parse("2026-12-02T18:00:00Z"), read.meetAt)
+        val bare = readEnded("met", null)
+        assertEquals(null, bare.placeName)
+        assertEquals(null, bare.meetAt)
+    }
+
+    @Test
     fun `the ended object maps every reason and the matchs screen`() = runTest {
         val screens = mapOf(
             "met" to "date_closed_positive",

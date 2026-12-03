@@ -313,6 +313,10 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("201-long", "SHOWUP-201 Match Mate", "201-long · The longest question (ib_024)"),
     DevState("201-three", "SHOWUP-201 Match Mate", "201-three · A list of 3, through the reshuffle"),
     DevState("201-none", "SHOWUP-201 Match Mate", "201-none · No list: no card"),
+    DevState("203", "SHOWUP-203 Review 01", "203 · Review 01 A: the review"),
+    DevState("203-answered", "SHOWUP-203 Review 01", "203-answered · A, answered through to Send (vibe 1, three charms)"),
+    DevState("203-send-failed", "SHOWUP-203 Review 01", "203-send-failed · B: send failed"),
+    DevState("203-long", "SHOWUP-203 Review 01", "203-long · The tallest: Place = No and Time = No open, vibe 1 with charms"),
 )
 
 /** The developer menu's Date actions (SHOWUP-193), each a dev-server route. */
@@ -374,5 +378,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("199") || state.id.startsWith("200") -> state.id.takeIf { it in PARTNER_END_FRAMES }
     // 201's frames are live too: the card's Next card works on the demo date.
     state.id.startsWith("201") -> state.id.takeIf { it in MATCH_MATE_FRAMES }
+    // 203's frames are live: the real review route with a demo repository, Send review answering from memory.
+    state.id.startsWith("203") -> state.id.takeIf { it in REVIEW_FRAMES }
     else -> null
 }

@@ -470,6 +470,38 @@ class FitFrame internal constructor(
             .firstOrNull { it.layoutInfo.isPlaced }?.let { rect(it, root) }
     }
 
+    /**
+     * Taps the first node tagged [tag], or the first control under it, the way a finger does: its own `OnClick` action,
+     * run on the UI thread, then the frame it causes. False when nothing under the tag answers a tap.
+     */
+    fun click(tag: String): Boolean {
+        fun find(n: SemanticsNode): SemanticsNode? =
+            if (n.config.getOrNull(SemanticsActions.OnClick) != null) n else n.children.firstNotNullOfOrNull { find(it) }
+        val target = nodes(tag).firstOrNull { it.layoutInfo.isPlaced }?.let { find(it) } ?: return false
+        settle { target.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() }
+        return true
+    }
+
+    /** Every placed node that carries text: the text and its box, read fresh. */
+    fun textBoxes(): List<Pair<String, FitRect>> {
+        val root = root()
+        val out = mutableListOf<Pair<String, FitRect>>()
+        fun walk(node: SemanticsNode) {
+            if (!node.layoutInfo.isPlaced) return
+            val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+            if (!text.isNullOrBlank() && node.size.width > 0) {
+                // As DRAWN: `fitWords` lays a word out wide and draws it scaled into its box, so the laid-out size overstates it.
+                val inner = node.layoutInfo.coordinates
+                val scale = (inner.localToRoot(Offset(inner.size.width.toFloat(), 0f)).x - inner.localToRoot(Offset.Zero).x) / inner.size.width
+                val r = rect(node, root)
+                out += text to FitRect(r.top, r.top + r.height * scale, r.left, r.left + r.width * scale)
+            }
+            node.children.forEach { walk(it) }
+        }
+        walk(root)
+        return out
+    }
+
     /** Every placed paragraph's text and the breaks the renderer chose: where each line but the last
      *  ends, as offsets into the text. Text cleared from semantics (a TabBar label) is not here. */
     fun lineBreaks(): List<Pair<String, List<Int>>> {
