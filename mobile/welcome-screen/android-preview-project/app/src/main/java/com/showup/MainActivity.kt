@@ -3463,8 +3463,9 @@ class MainActivity : ComponentActivity() {
                     key = "review-$account-${route.dateId}",
                     factory = viewModelFactory {
                         initializer {
-                            // A debug frame answers from memory and reports nothing; every other launch is the product's.
-                            if (reviewDemo != null) ReviewViewModel(reviewDemo)
+                            // A debug frame answers from memory (no server) but reports its mount events through the shared
+                            // tracker like every screen the host builds; every other launch uses the real repository.
+                            if (reviewDemo != null) ReviewViewModel(reviewDemo, analytics = AppAnalytics)
                             else ReviewViewModel(ApiReviewRepository(api), analytics = AppAnalytics)
                         }
                     },

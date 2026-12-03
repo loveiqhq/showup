@@ -4,7 +4,7 @@
  *
  * The review is one screen with a model, so a frame is the real route opened over the flow with this stand-in for the
  * server: the real host, the real model, the real Send review button. Nothing here reaches the network, the account or the
- * phone's stored state: the demo repository answers from memory, the launch passes no analytics, and the demo date server
+ * phone's stored state: the demo repository answers from memory, the launch reports only through the shared tracker, and the demo date server
  * the launch already builds answers the end-seen call.
  *
  * Reached only through `MainActivity`'s debug launch extra `dev_date_frame` (see [DevDateLaunch]); its construction sits
