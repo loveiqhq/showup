@@ -12,7 +12,7 @@
 import Foundation
 
 /// One of the 16 charms, in the §51 order the grid shows them. `tinted` is Green flag's green.
-struct Charm: Equatable, Sendable {
+struct ReviewCharm: Equatable, Sendable {
     let id: String
     let label: String
     let icon: BrandIcon
@@ -65,6 +65,9 @@ enum ReviewCopy {
     static let placePlaceholder = "Enter location name"
     static func timeQuestion(_ time: String) -> String { "Did you meet at \(time)?" }
     static let timeFollowUp = "When did you meet?"
+    /// The time wheel's own buttons (not in the ticket: the OS picker's chrome, as the Android dialog's OK and Cancel).
+    static let timeDone = "Done"
+    static let timeCancel = "Cancel"
     static func vibeQuestion(_ name: String) -> String { "How was your time with \(name)?" }
 
     static let onTime = "On time"
@@ -97,23 +100,23 @@ enum ReviewCopy {
     static func charmSub(_ name: String) -> String { "\(name) can add them to their profile. Pick as many as fit." }
 
     /// Registry section 51 `charm_id`, ids and icons as in the reference, labels as in `enums.json`.
-    static let charms: [Charm] = [
-        Charm(id: "spark", label: "Spark", icon: .zap),
-        Charm(id: "butterflies", label: "Butterflies", icon: .butterfly),
-        Charm(id: "greenflag", label: "Green flag", icon: .flag, tinted: true),
-        Charm(id: "laugh", label: "Made me laugh", icon: .smile),
-        Charm(id: "listener", label: "Great listener", icon: .ear),
-        Charm(id: "vibes", label: "Good vibes", icon: .sun),
-        Charm(id: "safe", label: "Felt safe", icon: .shieldCheck),
-        Charm(id: "curious", label: "Curious mind", icon: .lightbulb),
-        Charm(id: "easytalk", label: "Easy to talk to", icon: .messageCircle),
-        Charm(id: "seen", label: "Made me feel seen", icon: .eye),
-        Charm(id: "connection", label: "Felt a connection", icon: .sparkles),
-        Charm(id: "kind", label: "Genuinely kind", icon: .gift),
-        Charm(id: "energy", label: "Great energy", icon: .flame),
-        Charm(id: "easygoing", label: "Easygoing", icon: .coffee),
-        Charm(id: "romantic", label: "Felt romantic", icon: .heart),
-        Charm(id: "confident", label: "Confident", icon: .star),
+    static let charms: [ReviewCharm] = [
+        ReviewCharm(id: "spark", label: "Spark", icon: .zap),
+        ReviewCharm(id: "butterflies", label: "Butterflies", icon: .butterfly),
+        ReviewCharm(id: "greenflag", label: "Green flag", icon: .flag, tinted: true),
+        ReviewCharm(id: "laugh", label: "Made me laugh", icon: .smile),
+        ReviewCharm(id: "listener", label: "Great listener", icon: .ear),
+        ReviewCharm(id: "vibes", label: "Good vibes", icon: .sun),
+        ReviewCharm(id: "safe", label: "Felt safe", icon: .shieldCheck),
+        ReviewCharm(id: "curious", label: "Curious mind", icon: .lightbulb),
+        ReviewCharm(id: "easytalk", label: "Easy to talk to", icon: .messageCircle),
+        ReviewCharm(id: "seen", label: "Made me feel seen", icon: .eye),
+        ReviewCharm(id: "connection", label: "Felt a connection", icon: .sparkles),
+        ReviewCharm(id: "kind", label: "Genuinely kind", icon: .gift),
+        ReviewCharm(id: "energy", label: "Great energy", icon: .flame),
+        ReviewCharm(id: "easygoing", label: "Easygoing", icon: .coffee),
+        ReviewCharm(id: "romantic", label: "Felt romantic", icon: .heart),
+        ReviewCharm(id: "confident", label: "Confident", icon: .star),
     ]
     static let charmIds: [String] = charms.map(\.id)
 

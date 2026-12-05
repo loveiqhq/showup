@@ -67,7 +67,7 @@ final class ReviewAnswersTests: XCTestCase {
         if !has(you) || !has(she) { return false }
         if you == "No" { return true }
         if she == "No" { return true } // Review 02's branch: nothing more is asked here
-        return has(metPlace) && (metPlace != "No" || !placeName.trimmingCharacters(in: .whitespaces).isEmpty)
+        return has(metPlace) && (metPlace != "No" || !placeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             && has(metTime) && (metTime != "No" || has(actualTime)) && vibe != nil
     }
 
@@ -78,7 +78,7 @@ final class ReviewAnswersTests: XCTestCase {
         let times = ["", "19:35"]
         let vibes: [Int?] = [nil, 0, 1, 2]
         let charms: [Set<String>] = [[], ["spark"]]
-        func s(_ a: Attendance?) -> String? {
+        func sAtt(_ a: Attendance?) -> String? {
             switch a {
             case nil: return nil
             case .onTime?: return "On time"
@@ -86,7 +86,7 @@ final class ReviewAnswersTests: XCTestCase {
             case .no?: return "No"
             }
         }
-        func s(_ y: YesNo?) -> String? { y?.label }
+        func sYn(_ y: YesNo?) -> String? { y?.label }
         var n = 0
         for a in att { for p in att { for mp in yn { for pt in places { for mt in yn { for tt in times {
             for v in vibes { for c in charms {
@@ -94,7 +94,7 @@ final class ReviewAnswersTests: XCTestCase {
                 let answers = ReviewAnswers(selfAttendance: a, partnerAttendance: p, metPlace: mp, placeText: pt,
                                             metTime: mt, timeText: tt, vibe: v, charms: c)
                 XCTAssertEqual(reviewComplete(answers),
-                               oracle(you: s(a), she: s(p), metPlace: s(mp), placeName: pt, metTime: s(mt), actualTime: tt, vibe: v),
+                               oracle(you: sAtt(a), she: sAtt(p), metPlace: sYn(mp), placeName: pt, metTime: sYn(mt), actualTime: tt, vibe: v),
                                "\(answers)")
                 n += 1
             } }

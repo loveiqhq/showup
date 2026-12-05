@@ -25,7 +25,7 @@ let reviewLockedTabs: Set<AppTab> = [.search, .likes, .instant]
 
 /// Every callback the screen reports to its owner. All default to nothing, so a picture (samples, previews, fit tests) is
 /// `ScreenRating(ui:name:place:time:)`.
-struct ReviewActions {
+struct ReviewCallbacks {
     var selfAttendance: (Attendance) -> Void = { _ in }
     var partnerAttendance: (Attendance) -> Void = { _ in }
     var metPlace: (YesNo) -> Void = { _ in }
@@ -59,7 +59,7 @@ struct ScreenRating: View {
     let name: String
     let place: String
     let time: String
-    var actions = ReviewActions()
+    var actions = ReviewCallbacks()
     /// The hero's payload; nil draws this ticket's. Reviews 02 and 03 pass theirs.
     var hero: AnyView? = nil
     /// Under "Did you show up to {name}?": Review 02's Late / No follow-ups. Nil removes the slot.
@@ -72,7 +72,7 @@ struct ScreenRating: View {
     /// longest text on the screen. Local and disposable: a killed process reopens it collapsed.
     @State private var whyOpen: Bool
 
-    init(ui: ReviewUi, name: String, place: String, time: String, actions: ReviewActions = ReviewActions(),
+    init(ui: ReviewUi, name: String, place: String, time: String, actions: ReviewCallbacks = ReviewCallbacks(),
          hero: AnyView? = nil, youFollowUp: AnyView? = nil, partnerFollowUp: AnyView? = nil,
          whyInitiallyOpen: Bool = false) {
         self.ui = ui

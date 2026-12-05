@@ -403,6 +403,9 @@ private struct TutorialFlow: View {
     // another date opens. Android's `ReviewViewModel`, keyed on both.
     @State private var reviewModel: ReviewModel?
     @State private var reviewModelDateId: String?
+    /// The latest ticket of the open review. The route's identity is the date alone (`ReviewTicket.==`), so a re-read that
+    /// brings new values updates the review from here instead of re-creating it.
+    @State private var reviewTicket: ReviewTicket?
     /// The review's once-per-date guards: opened this session, and landed.
     @State private var reviewLanding = ReviewLanding()
     /// The share sheet's sentence while it is up, and the calendar sheet's event.
@@ -886,6 +889,7 @@ private struct TutorialFlow: View {
         reviewStarted = LandedOnce()
         reviewModel = nil
         reviewModelDateId = nil
+        reviewTicket = nil
         reviewLanding = ReviewLanding()
         partnerEndedFrom = nil
         chatModel = nil
@@ -1520,6 +1524,7 @@ private struct TutorialFlow: View {
             reviewModel = ReviewModel(store: reviewStore, analytics: AppAnalytics.shared)
             reviewModelDateId = ticket.dateId
         }
+        reviewTicket = ticket
         // The sheets live in models, not in the routes this replaces: left open they would be drawn again under the next
         // Date screen. The chat's unsent draft is dropped with the date, as Date 08's.
         changeStored = ""
@@ -1571,7 +1576,14 @@ private struct TutorialFlow: View {
         #endif
     }
 
-    @ViewBuilder private func reviewView(_ ticket: ReviewTicket) -> some View {
+    /// The latest values for this date; the pushed ticket only when none was kept for it.
+    private func latestReviewTicket(_ pushed: ReviewTicket) -> ReviewTicket {
+        if let kept = reviewTicket, kept.dateId == pushed.dateId { return kept }
+        return pushed
+    }
+
+    @ViewBuilder private func reviewView(_ pushed: ReviewTicket) -> some View {
+        let ticket = latestReviewTicket(pushed)
         if let model = reviewModel {
             ReviewRoute(
                 model: model,
@@ -2412,6 +2424,7 @@ private struct TutorialFlow: View {
         // Review 01's frames run on their own model, built when the frame opens the review.
         reviewModel = nil
         reviewModelDateId = nil
+        reviewTicket = nil
         reviewLanding = ReviewLanding()
         partnerEndedFrom = nil
         toDate()

@@ -149,16 +149,27 @@ struct SegmentOption: View {
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// The height-giver: the label at the floor, wrapping, with the room the check would leave. Hidden, but laid out, so the
-    /// option is 44 and grows only when even the floor wraps; selected or not, it is the same box.
+    /// The height-giver: the SAME `FitWords` the face draws when the label does not fit one line, offered the same room (the
+    /// option's width less the padding, the check and the gap), so it takes exactly the height the face takes, at the same
+    /// scale, down to the third `FitWords` shrinks to at AX5. Where the label fits one line it is one line here too, so the
+    /// option is the 44 floor. Hidden, but laid out; selected or not, it is the same box.
     private var sizer: some View {
-        Text(text)
-            .font(F.manrope(14 * segmentFloor, .bold))
-            .multilineTextAlignment(.center)
+        wrappedLabel(ink: .liqFg)
             .padding(EdgeInsets(top: 0, leading: 4 + 14 + 6, bottom: 0, trailing: 4))
             .frame(maxWidth: .infinity, minHeight: 44)
             .hidden()
             .accessibilityHidden(true)
+    }
+
+    /// The label wrapped between words with each word kept whole: the face's branch for a label that cannot fit one line even
+    /// at the floor, and the sizer's measure of every label.
+    private func wrappedLabel(ink: Color) -> some View {
+        FitWords(text: text, font: { s in F.manrope(14 * segmentFloor * s, .bold) }) { s in
+            Text(text)
+                .font(F.manrope(14 * segmentFloor * s, .bold))
+                .multilineTextAlignment(.center)
+                .foregroundColor(ink)
+        }
     }
 
     private func fills(_ shape: RoundedRectangle) -> some View {
@@ -176,6 +187,9 @@ struct SegmentOption: View {
         let scale = segmentLabelScale(buttonWidth: width, labelWidth: natural)
         let room = max(0, width - segmentFixed)
         let fits = natural * scale <= room + 0.01
+        let ink: Color = on ? .white : (lockedOff ? .liqSubtle : .liqFg)
+        // Only the ink follows the state over 160 ms (the reference transitions background, colour and shadow): the
+        // animation sits on the text alone, so the check's arrival and the label's centring are never animated.
         return HStack(spacing: 6) {
             if on {
                 BrandIconView(icon: locked ? .lock : .check, size: 14, stroke: 2.6, tint: .white)
@@ -183,21 +197,18 @@ struct SegmentOption: View {
             if fits {
                 Text(text)
                     .font(F.manrope(14 * scale, .bold))
+                    .foregroundColor(ink)
+                    .animation(reduceMotion ? nil : Motion.cssEase(Motion.tint), value: on)
                     .lineLimit(1)
                     .fixedSize()
                     .fitAnchor(ifGiven: lineAnchor)
             } else {
                 // Not even the floor fits one line: wrap between words, a word kept whole.
-                FitWords(text: text, font: { s in F.manrope(14 * segmentFloor * s, .bold) }) { s in
-                    Text(text)
-                        .font(F.manrope(14 * segmentFloor * s, .bold))
-                        .multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: room)
+                wrappedLabel(ink: ink)
+                    .animation(reduceMotion ? nil : Motion.cssEase(Motion.tint), value: on)
+                    .frame(maxWidth: room)
             }
         }
-        .foregroundColor(on ? .white : (lockedOff ? .liqSubtle : .liqFg))
-        .animation(reduceMotion ? nil : Motion.cssEase(Motion.tint), value: on)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

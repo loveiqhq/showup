@@ -28,7 +28,7 @@ struct ReviewRoute: View {
     var body: some View {
         ScreenRating(
             ui: model.ui, name: subject.name, place: subject.place, time: subject.time,
-            actions: ReviewActions(
+            actions: ReviewCallbacks(
                 selfAttendance: { model.selfAttendance($0) },
                 partnerAttendance: { model.partnerAttendance($0) },
                 metPlace: { model.metPlace($0) },
@@ -57,5 +57,8 @@ struct ReviewRoute: View {
             .onChange(of: model.ui.sent) { _, sent in
                 if sent { onSent() }
             }
+            // The same date with a value changed (the place name arrived): the view stays, the model takes the new subject and
+            // keeps what is typed (`load` resets only for another date or account), and nothing is reported again.
+            .onChange(of: subject) { _, now in model.load(now) }
     }
 }

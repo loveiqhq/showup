@@ -30,6 +30,14 @@ struct ReviewTicket: Hashable, Sendable {
     var meetAt: String? = nil
     let endReason: String
     var referrer: String? = nil
+
+    /// THE ROUTE'S IDENTITY IS THE DATE ALONE. A re-read that finds the same end with a value changed (the place name arrives, the
+    /// meet time moves) must update the review in place, not make a different route: a different route re-creates the view,
+    /// `mounted` resets and `screen_viewed` fires a second time. The host keeps the latest ticket beside the path and draws the
+    /// review from it.
+    static func == (a: ReviewTicket, b: ReviewTicket) -> Bool { a.dateId == b.dateId }
+
+    func hash(into hasher: inout Hasher) { hasher.combine(dateId) }
 }
 
 /// `text` unless it is nil or only whitespace.

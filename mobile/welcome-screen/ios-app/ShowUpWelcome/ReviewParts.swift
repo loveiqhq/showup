@@ -235,7 +235,7 @@ struct PlaceInput: View {
 }
 
 /// `When did you meet?`'s field: the browser's `type=time` input, here a box showing `HH:mm` that opens the system's own
-/// time picker (`DatePicker`, hour and minute, in a sheet). THE WHOLE BOX OPENS IT. What the picker returns is
+/// time picker (`DatePicker`, hour and minute, in a sheet with Cancel and Done). THE WHOLE BOX OPENS IT. Only Done answers, with
 /// `pickedTime`. A sheet's swipe-down closes the sheet only, never the review.
 struct TimeInput: View {
     let value: String
@@ -259,30 +259,72 @@ struct TimeInput: View {
         .fitTapArea()
         .fitAnchor(FitAnchorID.reviewTimeInput)
         .sheet(isPresented: $picking) {
-            TimePickerSheet(value: value, onChange: onChange)
+            TimePickerSheet(value: value, onDone: onChange)
         }
     }
 }
 
-/// The system's time wheel. What it shows is what is stored: the sheet commits its starting time when it opens (the wheel
-/// has no "unset"), and every turn after it.
-private struct TimePickerSheet: View {
-    let onChange: (String) -> Void
-    @State private var picked: Date
+/// What the time wheel's two buttons do, as plain values so the rule is tested without a view: the wheel starts on `value`
+/// (or now) and holds a DRAFT; only Done turns the draft into an answer. The wheel has no "unset", so committing on open or on
+/// every turn would answer "When did you meet?" with a time nobody chose; Cancel and a swipe-down commit nothing. Android's
+/// dialog reports only on OK.
+enum TimeWheelAction { case done, cancel }
 
-    init(value: String, onChange: @escaping (String) -> Void) {
-        self.onChange = onChange
-        _picked = State(initialValue: pickerDate(for: value))
+struct TimeWheelDraft: Equatable {
+    var picked: Date
+
+    init(value: String, now: Date = Date(), calendar: Calendar = .current) {
+        picked = pickerDate(for: value, now: now, calendar: calendar)
+    }
+
+    /// The `HH:mm` this action commits, or nil when it commits nothing.
+    func result(_ action: TimeWheelAction, calendar: Calendar = .current) -> String? {
+        action == .done ? pickedTime(picked, calendar: calendar) : nil
+    }
+
+    /// What a button does to the answer: Done reports the picked time, Cancel reports nothing. The sheet calls this and nothing
+    /// else, so the tests drive the same path.
+    func commit(_ action: TimeWheelAction, calendar: Calendar = .current, onDone: (String) -> Void) {
+        if let time = result(action, calendar: calendar) { onDone(time) }
+    }
+}
+
+/// The system's time wheel with an explicit Cancel and Done. Only Done reports; swiping the sheet down is a Cancel.
+private struct TimePickerSheet: View {
+    let onDone: (String) -> Void
+    @State private var draft: TimeWheelDraft
+    @Environment(\.dismiss) private var dismiss
+
+    init(value: String, onDone: @escaping (String) -> Void) {
+        self.onDone = onDone
+        _draft = State(initialValue: TimeWheelDraft(value: value))
     }
 
     var body: some View {
-        DatePicker("", selection: $picked, displayedComponents: .hourAndMinute)
-            .datePickerStyle(.wheel)
-            .labelsHidden()
-            .environment(\.locale, Locale.current)
+        VStack(spacing: 0) {
+            HStack {
+                Button(ReviewCopy.timeCancel) { finish(.cancel) }
+                    .font(F.manrope(16, .semibold))
+                    .foregroundColor(.liqMuted)
+                    .minTapTarget()
+                Spacer(minLength: 0)
+                Button(ReviewCopy.timeDone) { finish(.done) }
+                    .font(F.manrope(16, .bold))
+                    .foregroundColor(.liqPurple)
+                    .minTapTarget(alignment: .trailing)
+            }
             .padding(.horizontal, ReviewMetrics.gutter)
-            .presentationDetents([.height(280)])
-            .onAppear { onChange(pickedTime(picked)) }
-            .onChange(of: picked) { _, now in onChange(pickedTime(now)) }
+            .padding(.top, 8)
+            DatePicker("", selection: $draft.picked, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.wheel)
+                .labelsHidden()
+                .padding(.horizontal, ReviewMetrics.gutter)
+        }
+        .presentationDetents([.height(320)])
+    }
+
+    private func finish(_ action: TimeWheelAction) {
+        draft.commit(action, onDone: onDone)
+        dismiss()
     }
 }

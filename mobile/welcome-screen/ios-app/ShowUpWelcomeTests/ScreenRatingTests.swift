@@ -207,6 +207,87 @@ final class ScreenRatingTests: XCTestCase {
         XCTAssertGreaterThan(base.height, 150, "the default hero is the badge, the headline and the sub")
     }
 
+    // MARK: the time wheel answers only on Done
+
+    private let wheelSubject = ReviewSubject(dateId: "d1", accountId: "a", name: "Leonie", place: "Cafe Krone", time: "19:00",
+                                             endReason: "met")
+
+    /// Everything answered but the time: place No with text, time No, vibe row 1.
+    private func modelWaitingForATime() -> ReviewModel {
+        let m = ReviewModel(store: FakeReviewStore())
+        m.load(wheelSubject)
+        m.selfAttendance(.onTime)
+        m.partnerAttendance(.onTime)
+        m.metPlace(.no)
+        m.placeText("Bar Zentral")
+        m.metTime(.no)
+        m.vibe(0)
+        return m
+    }
+
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        return calendar
+    }
+
+    func testOpeningAndCancellingTheTimeWheelLeavesTheTimeEmptyAndSendOff() {
+        let m = modelWaitingForATime()
+        XCTAssertEqual(m.ui.answers.timeText, "")
+        XCTAssertFalse(m.ui.complete)
+        // Opening: the wheel holds a draft that starts on now; nothing is reported.
+        var reported: [String] = []
+        var draft = TimeWheelDraft(value: m.ui.answers.timeText, now: Date(timeIntervalSince1970: 1_796_234_400), calendar: utc)
+        // The wheel is turned, then Cancel (and a swipe-down is the same): nothing is reported.
+        draft.picked = pickerDate(for: "21:15", now: draft.picked, calendar: utc)
+        draft.commit(.cancel, calendar: utc) { reported.append($0) }
+        XCTAssertEqual(reported, [])
+        XCTAssertNil(draft.result(.cancel, calendar: utc))
+        XCTAssertEqual(m.ui.answers.timeText, "")
+        XCTAssertFalse(m.ui.complete, "Send review stays off: nobody chose a time")
+        XCTAssertFalse(m.ui.sendEnabled)
+    }
+
+    func testDoneCommitsThePickedValueZeroPaddedTwentyFourHour() {
+        let m = modelWaitingForATime()
+        var draft = TimeWheelDraft(value: "", now: Date(timeIntervalSince1970: 1_796_234_400), calendar: utc)
+        XCTAssertEqual(draft.result(.done, calendar: utc), "18:00", "the wheel starts on now, and only Done turns that into an answer")
+        draft.picked = pickerDate(for: "07:05", now: draft.picked, calendar: utc)
+        draft.commit(.done, calendar: utc) { m.timeText($0) }
+        XCTAssertEqual(m.ui.answers.timeText, "07:05")
+        XCTAssertTrue(m.ui.complete)
+        XCTAssertTrue(m.ui.sendEnabled)
+        // A time already answered starts the wheel on it.
+        let again = TimeWheelDraft(value: "19:30", now: Date(timeIntervalSince1970: 1_796_234_400), calendar: utc)
+        XCTAssertEqual(again.result(.done, calendar: utc), "19:30")
+    }
+
+    // MARK: the route's identity is the date alone
+
+    func testAChangedTicketForTheSameDateIsTheSameRouteSoTheViewIsNotRecreated() {
+        let first = ReviewTicket(dateId: "d1", name: "Leonie", place: nil, meetAt: nil, endReason: "met", referrer: nil)
+        let later = ReviewTicket(dateId: "d1", name: "Leonie", place: "Bar Centrale", meetAt: "2026-12-02T18:00:00Z",
+                                 endReason: "met", referrer: "date_screen")
+        XCTAssertEqual(AppRoute.review(first), AppRoute.review(later))
+        XCTAssertEqual(AppRoute.review(first).hashValue, AppRoute.review(later).hashValue)
+        XCTAssertEqual(Set([AppRoute.review(first), AppRoute.review(later)]).count, 1)
+        // Another date is another route.
+        let other = ReviewTicket(dateId: "d2", name: "Leonie", place: nil, meetAt: nil, endReason: "met", referrer: nil)
+        XCTAssertNotEqual(AppRoute.review(first), AppRoute.review(other))
+        // The new values still reach the model, which keeps what was typed and reports `screen_viewed` once.
+        let analytics = RecordingAnalytics()
+        let m = ReviewModel(store: FakeReviewStore(), analytics: analytics)
+        let utc = TimeZone(identifier: "UTC") ?? .current
+        m.load(reviewSubjectOf(first, account: 1, zone: utc, is24h: true))
+        m.onShown(referrer: nil)
+        m.selfAttendance(.onTime)
+        m.load(reviewSubjectOf(later, account: 1, zone: utc, is24h: true))
+        m.onShown(referrer: nil)
+        XCTAssertEqual(m.ui.subject?.place, "Bar Centrale")
+        XCTAssertEqual(m.ui.answers.selfAttendance, .onTime)
+        XCTAssertEqual(analytics.of("screen_viewed").count, 1)
+    }
+
     // MARK: the pure helpers the entrance and the time rely on
 
     func testTheEntranceConstantsAreTheReferencesAndTheRiseIsSixPoints() {

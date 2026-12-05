@@ -45,7 +45,7 @@ struct CharmGrid: View {
 }
 
 private struct CharmTile: View {
-    let charm: Charm
+    let charm: ReviewCharm
     let selected: Bool
     let onTap: () -> Void
 
