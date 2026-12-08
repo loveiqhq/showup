@@ -181,7 +181,7 @@ export class ActiveDateDto {
   @ApiProperty({
     type: ImHereDto,
     description:
-      "Date 03: the viewer's I'm here -- state, met, the window and whether the other person is here. Never a method, a place, a distance or an id.",
+      "Date 03: the viewer's I'm here -- state, met, the window and whether (and since when) the other person is here. Never a method, a place, a distance or an id.",
   })
   imHere: ImHereDto;
 

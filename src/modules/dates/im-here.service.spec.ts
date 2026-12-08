@@ -125,7 +125,11 @@ function setup(
     return Promise.reject(new Error(`unexpected SQL: ${text}`));
   });
 
-  const pick = (r: StoredRow) => ({ userId: r.userId, met: r.met });
+  const pick = (r: StoredRow) => ({
+    userId: r.userId,
+    met: r.met,
+    createdAt: r.createdAt,
+  });
   const em = {
     findOne: jest.fn((entity: unknown, o: { lock?: unknown }) => {
       expect(entity).toBe(DateEntity);
@@ -280,6 +284,7 @@ describe('ImHereService.tap (the GPS I’m here)', () => {
       opensAt: '2026-12-08T18:50:00.000Z',
       closesAt: '2026-12-08T19:30:00.000Z',
       partnerHere: false,
+      partnerHereAt: null,
       iceBreakerId: null,
     });
     expect(s.table).toHaveLength(1);
@@ -675,6 +680,7 @@ describe('ImHereService.confirmPartner ("{name} is here")', () => {
       state: 'both',
       met: true,
       partnerHere: true,
+      partnerHereAt: '2026-12-08T19:05:00.000Z',
     });
     expect(s.table.find((r) => r.userId === B)).toMatchObject({
       method: ImHereMethod.Partner,
@@ -725,13 +731,20 @@ describe('ImHereService.blockFor (the payload block)', () => {
     scheduledAt: MEET,
   } as DateEntity;
 
-  it('none, with the partner here, reads no ice breakers', async () => {
+  it('none, with the partner here since their stored time, reads no ice breakers', async () => {
     const s = setup({ rows: [gpsRow(B)] });
     const block = await s.service.blockFor(date, A, t('19:00:00'));
     expect(block).toMatchObject({
       state: 'none',
       partnerHere: true,
+      partnerHereAt: '2026-12-08T18:55:00.000Z',
       iceBreakerId: null,
+    });
+    const own = await s.service.blockFor(date, B, t('19:00:00'));
+    expect(own).toMatchObject({
+      state: 'you',
+      partnerHere: false,
+      partnerHereAt: null,
     });
   });
 
@@ -754,6 +767,7 @@ describe('ImHereService.blockFor (the payload block)', () => {
       'met',
       'opensAt',
       'partnerHere',
+      'partnerHereAt',
       'state',
       'window',
     ]);

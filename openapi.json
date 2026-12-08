@@ -60,7 +60,7 @@
                 "$ref": "#/components/schemas/ImHereDto"
               }
             ],
-            "description": "Date 03: the viewer's I'm here -- state, met, the window and whether the other person is here. Never a method, a place, a distance or an id."
+            "description": "Date 03: the viewer's I'm here -- state, met, the window and whether (and since when) the other person is here. Never a method, a place, a distance or an id."
           },
           "match": {
             "$ref": "#/components/schemas/DateMatchDto"
@@ -1870,6 +1870,12 @@
             "description": "The other person's I'm here is stored",
             "type": "boolean"
           },
+          "partnerHereAt": {
+            "description": "When the other person's I'm here was stored (the time on their \"{name} is here\" card); null while partnerHere is false",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
           "state": {
             "allOf": [
               {
@@ -1894,6 +1900,7 @@
           "opensAt",
           "closesAt",
           "partnerHere",
+          "partnerHereAt",
           "iceBreakerId"
         ],
         "type": "object"

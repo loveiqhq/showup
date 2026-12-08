@@ -21,6 +21,7 @@ import {
   dateEndsAt,
   imHereActive,
   ImHereMethod,
+  type ImHereRow,
   type ImHereRefusal,
   scanOpen,
   tapInWindow,
@@ -241,7 +242,7 @@ export class ImHereService {
   ): Promise<ImHereDto> {
     const rows = await this.rows.find({
       where: { dateId: date.id },
-      select: { userId: true, met: true },
+      select: { userId: true, met: true, createdAt: true },
     });
     const both = rows.length >= 2;
     const ids = both
@@ -331,7 +332,7 @@ export class ImHereService {
   ): Promise<ImHereOutcome> {
     const rows = await em.find(DateImHere, {
       where: { dateId: date.id },
-      select: { userId: true, met: true },
+      select: { userId: true, met: true, createdAt: true },
     });
     const ids =
       rows.length >= 2
@@ -400,7 +401,7 @@ function partnerOf(date: DateEntity, userId: string): string {
 function build(
   date: DateEntity,
   viewerId: string,
-  rows: Array<{ userId: string; met: boolean }>,
+  rows: ImHereRow[],
   iceBreakerIds: string[],
   now: Date,
 ): ImHereDto {

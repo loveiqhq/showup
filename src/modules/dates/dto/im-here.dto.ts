@@ -148,6 +148,15 @@ export class ImHereDto implements ImHereBlock {
 
   @ApiProperty({
     type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the other person\'s I\'m here was stored (the time on their "{name} is here" card); null while partnerHere is false',
+  })
+  partnerHereAt: string | null;
+
+  @ApiProperty({
+    type: String,
     nullable: true,
     description:
       "Once both are here: the viewer's Match Mate question id (GET /ice-breakers), different from the other person's. Null before, or when fewer than two questions are active.",

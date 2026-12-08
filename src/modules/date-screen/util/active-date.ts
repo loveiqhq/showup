@@ -213,6 +213,7 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
       opensAt: src.imHere.opensAt,
       closesAt: src.imHere.closesAt,
       partnerHere: src.imHere.partnerHere,
+      partnerHereAt: src.imHere.partnerHereAt,
       iceBreakerId: src.imHere.iceBreakerId,
     },
     endsEnabled: src.endsEnabled,

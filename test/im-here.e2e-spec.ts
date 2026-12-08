@@ -158,6 +158,7 @@ describe('I’m here (e2e)', () => {
     'met',
     'opensAt',
     'partnerHere',
+    'partnerHereAt',
     'state',
     'window',
   ];
@@ -240,6 +241,7 @@ describe('I’m here (e2e)', () => {
         met: false,
         window: 'open',
         partnerHere: false,
+        partnerHereAt: null,
         iceBreakerId: null,
       });
       expectNoLeak(res.body);
@@ -552,6 +554,7 @@ describe('I’m here (e2e)', () => {
         met: false,
         window: 'before',
         partnerHere: false,
+        partnerHereAt: null,
         iceBreakerId: null,
       });
       expect(new Date(before.opensAt).getTime()).toBeGreaterThan(Date.now());
@@ -569,10 +572,25 @@ describe('I’m here (e2e)', () => {
       expect(you.iceBreakerId).not.toBe(leonie.iceBreakerId);
     });
 
-    it('the other person sees partnerHere with state none after your tap', async () => {
+    it('the other person sees partnerHere with state none and the stored time after your tap', async () => {
+      const before = Date.now();
       await tap('you').expect(200);
       const hers = (await me('leonie')).body.date.imHere;
       expect(hers).toMatchObject({ state: 'none', partnerHere: true });
+      const at = new Date(hers.partnerHereAt as string).getTime();
+      expect(at).toBeGreaterThanOrEqual(before - 1_000);
+      expect(at).toBeLessThanOrEqual(Date.now() + 1_000);
+      const stored = await db.query<Array<{ created_at: Date }>>(
+        `SELECT created_at FROM date_im_here WHERE date_id = $1 AND user_id = $2`,
+        [dateId, id.you],
+      );
+      expect(hers.partnerHereAt).toBe(stored[0].created_at.toISOString());
+      // Your own view never carries your own time as the partner's.
+      expect((await me('you')).body.date.imHere).toMatchObject({
+        state: 'you',
+        partnerHere: false,
+        partnerHereAt: null,
+      });
       expectNoLeak((await me('leonie')).body.date.imHere);
     });
   });

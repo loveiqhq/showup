@@ -257,62 +257,71 @@ describe('the end of the date, scans and the active check', () => {
 describe('imHereStateOf', () => {
   const V = 'viewer';
   const P = 'partner';
+  const row = (userId: string, met: boolean, hms = '18:55:00') => ({
+    userId,
+    met,
+    createdAt: t(hms),
+  });
 
   it('none: no row for the viewer', () => {
     expect(imHereStateOf([], V, P)).toEqual({
       state: 'none',
       met: false,
       partnerHere: false,
+      partnerHereAt: null,
     });
   });
 
-  it('none, but the partner is here (frames N and O)', () => {
-    expect(imHereStateOf([{ userId: P, met: false }], V, P)).toEqual({
+  it('none, but the partner is here (frames N and O), with the partner’s time', () => {
+    expect(imHereStateOf([row(P, false, '18:52:30')], V, P)).toEqual({
       state: 'none',
       met: false,
       partnerHere: true,
+      partnerHereAt: '2026-12-08T18:52:30.000Z',
     });
   });
 
-  it('you: only the viewer is stored', () => {
-    expect(imHereStateOf([{ userId: V, met: false }], V, P)).toEqual({
+  it('you: only the viewer is stored; the viewer’s own time is never partnerHereAt', () => {
+    expect(imHereStateOf([row(V, false)], V, P)).toEqual({
       state: 'you',
       met: false,
       partnerHere: false,
+      partnerHereAt: null,
     });
   });
 
   it('both by GPS: both stored, met stays false', () => {
     expect(
       imHereStateOf(
-        [
-          { userId: V, met: false },
-          { userId: P, met: false },
-        ],
+        [row(V, false, '18:51:00'), row(P, false, '18:58:00')],
         V,
         P,
       ),
-    ).toEqual({ state: 'both', met: false, partnerHere: true });
+    ).toEqual({
+      state: 'both',
+      met: false,
+      partnerHere: true,
+      partnerHereAt: '2026-12-08T18:58:00.000Z',
+    });
   });
 
   it('both after a scan or J: met for a fact', () => {
     expect(
-      imHereStateOf(
-        [
-          { userId: P, met: true },
-          { userId: V, met: true },
-        ],
-        V,
-        P,
-      ),
-    ).toEqual({ state: 'both', met: true, partnerHere: true });
+      imHereStateOf([row(P, true, '19:02:00'), row(V, true)], V, P),
+    ).toEqual({
+      state: 'both',
+      met: true,
+      partnerHere: true,
+      partnerHereAt: '2026-12-08T19:02:00.000Z',
+    });
   });
 
   it('ignores a row of somebody else', () => {
-    expect(imHereStateOf([{ userId: 'x', met: true }], V, P)).toEqual({
+    expect(imHereStateOf([row('x', true)], V, P)).toEqual({
       state: 'none',
       met: false,
       partnerHere: false,
+      partnerHereAt: null,
     });
   });
 });
@@ -367,18 +376,23 @@ describe('iceBreakerPair (R10: one each, different, from the date id)', () => {
 });
 
 describe('toImHere (the payload block, R5)', () => {
+  const row = (userId: string, met: boolean, hms = '18:55:00') => ({
+    userId,
+    met,
+    createdAt: t(hms),
+  });
   const base = {
     dateId: '7f9c2ba4-e88f-11ea-adc1-0242ac120002',
     meetAt: MEET,
     viewerId: 'a',
     userAId: 'a',
     userBId: 'b',
-    rows: [] as Array<{ userId: string; met: boolean }>,
+    rows: [] as Array<{ userId: string; met: boolean; createdAt: Date }>,
     iceBreakerIds: ['ib_001', 'ib_002', 'ib_003', 'ib_004'],
     now: t('19:05:00'),
   };
 
-  it('carries exactly the R5 keys, the window from the latest agreed time', () => {
+  it('carries exactly the R5 keys and partnerHereAt, the window from the latest agreed time', () => {
     const block = toImHere(base);
     expect(block).toEqual({
       state: 'none',
@@ -387,6 +401,7 @@ describe('toImHere (the payload block, R5)', () => {
       opensAt: '2026-12-08T18:50:00.000Z',
       closesAt: '2026-12-08T19:30:00.000Z',
       partnerHere: false,
+      partnerHereAt: null,
       iceBreakerId: null,
     });
   });
@@ -396,17 +411,28 @@ describe('toImHere (the payload block, R5)', () => {
     expect(toImHere({ ...base, now: t('19:30:01') }).window).toBe('closed');
   });
 
+  it('gives each viewer the OTHER person’s time, null until the other is here', () => {
+    const rows = [row('b', false, '18:52:00')];
+    expect(toImHere({ ...base, rows, viewerId: 'a' })).toMatchObject({
+      state: 'none',
+      partnerHere: true,
+      partnerHereAt: '2026-12-08T18:52:00.000Z',
+    });
+    expect(toImHere({ ...base, rows, viewerId: 'b' })).toMatchObject({
+      state: 'you',
+      partnerHere: false,
+      partnerHereAt: null,
+    });
+  });
+
   it('gives no ice breaker until both are here', () => {
-    const you = toImHere({ ...base, rows: [{ userId: 'a', met: false }] });
+    const you = toImHere({ ...base, rows: [row('a', false)] });
     expect(you.state).toBe('you');
     expect(you.iceBreakerId).toBeNull();
   });
 
   it('once both are here, each person gets a different ice breaker', () => {
-    const rows = [
-      { userId: 'a', met: true },
-      { userId: 'b', met: true },
-    ];
+    const rows = [row('a', true), row('b', true)];
     const forA = toImHere({ ...base, rows, viewerId: 'a' });
     const forB = toImHere({ ...base, rows, viewerId: 'b' });
     expect(forA.state).toBe('both');
@@ -422,20 +448,14 @@ describe('toImHere (the payload block, R5)', () => {
   });
 
   it('both by GPS also get ice breakers, with met false', () => {
-    const rows = [
-      { userId: 'a', met: false },
-      { userId: 'b', met: false },
-    ];
+    const rows = [row('a', false), row('b', false)];
     const block = toImHere({ ...base, rows });
     expect(block.met).toBe(false);
     expect(block.iceBreakerId).not.toBeNull();
   });
 
   it('both here with an empty list: Q without a card', () => {
-    const rows = [
-      { userId: 'a', met: true },
-      { userId: 'b', met: true },
-    ];
+    const rows = [row('a', true), row('b', true)];
     expect(
       toImHere({ ...base, rows, iceBreakerIds: [] }).iceBreakerId,
     ).toBeNull();
@@ -443,9 +463,9 @@ describe('toImHere (the payload block, R5)', () => {
 
   it('never carries a method, a coordinate, a distance, a code or an id', () => {
     const rows = [
-      { userId: 'a', met: true, method: 'scan', location: { x: 1 } },
-      { userId: 'b', met: true, method: 'partner', confirmedById: 'a' },
-    ] as unknown as Array<{ userId: string; met: boolean }>;
+      { ...row('a', true), method: 'scan', location: { x: 1 } },
+      { ...row('b', true), method: 'partner', confirmedById: 'a' },
+    ];
     const json = JSON.stringify(toImHere({ ...base, rows }));
     for (const banned of [
       'method',
@@ -457,6 +477,7 @@ describe('toImHere (the payload block, R5)', () => {
       'code',
       'userId',
       'confirmedById',
+      'createdAt',
       '"a"',
       '"b"',
       'scan',
@@ -464,5 +485,15 @@ describe('toImHere (the payload block, R5)', () => {
     ]) {
       expect(json).not.toContain(banned);
     }
+    expect(Object.keys(toImHere({ ...base, rows })).sort()).toEqual([
+      'closesAt',
+      'iceBreakerId',
+      'met',
+      'opensAt',
+      'partnerHere',
+      'partnerHereAt',
+      'state',
+      'window',
+    ]);
   });
 });

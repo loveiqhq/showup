@@ -310,6 +310,7 @@ describe('toActiveDate', () => {
       opensAt: '2026-11-03T17:50:00.000Z',
       closesAt: '2026-11-03T18:30:00.000Z',
       partnerHere: false,
+      partnerHereAt: null as string | null,
       iceBreakerId: null as string | null,
     },
   };
@@ -322,6 +323,7 @@ describe('toActiveDate', () => {
       opensAt: '2026-11-03T17:50:00.000Z',
       closesAt: '2026-11-03T18:30:00.000Z',
       partnerHere: true,
+      partnerHereAt: '2026-11-03T17:52:00.000Z',
       iceBreakerId: 'ib_007',
     };
     // Anything else on the source object never reaches the payload.
@@ -347,6 +349,7 @@ describe('toActiveDate', () => {
         'met',
         'opensAt',
         'partnerHere',
+        'partnerHereAt',
         'state',
         'window',
       ].sort(),

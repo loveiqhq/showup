@@ -139,21 +139,28 @@ export function scanOpen(meetAt: Date, now: Date): boolean {
   return now.getTime() >= imHereWindow(meetAt).opensAt.getTime();
 }
 
-/** One stored I'm here, as far as the state needs it. */
+/** One stored I'm here, as far as the state needs it: whose, met, and when it was stored. */
 export interface ImHereRow {
   userId: string;
   met: boolean;
+  createdAt: Date;
 }
 
 /**
  * The viewer's state from the date's stored rows: `none` (no row of their own), `you` (only theirs),
  * `both`. `met` is true once a scan or a "{name} is here" set it (both rows carry it).
+ * `partnerHereAt` is when the OTHER person's I'm here was stored (frame N's time); null until then.
  */
 export function imHereStateOf(
   rows: readonly ImHereRow[],
   viewerId: string,
   partnerId: string,
-): { state: ImHereState; met: boolean; partnerHere: boolean } {
+): {
+  state: ImHereState;
+  met: boolean;
+  partnerHere: boolean;
+  partnerHereAt: string | null;
+} {
   const mine = rows.find((r) => r.userId === viewerId);
   const theirs = rows.find((r) => r.userId === partnerId);
   const state: ImHereState = !mine ? 'none' : theirs ? 'both' : 'you';
@@ -161,6 +168,7 @@ export function imHereStateOf(
     state,
     met: Boolean(mine?.met || theirs?.met),
     partnerHere: Boolean(theirs),
+    partnerHereAt: theirs ? theirs.createdAt.toISOString() : null,
   };
 }
 
@@ -190,6 +198,7 @@ export interface ImHereBlock {
   opensAt: string;
   closesAt: string;
   partnerHere: boolean;
+  partnerHereAt: string | null;
   iceBreakerId: string | null;
 }
 
@@ -209,7 +218,7 @@ export function toImHere(src: {
 }): ImHereBlock {
   const viewerIsA = src.userAId === src.viewerId;
   const partnerId = viewerIsA ? src.userBId : src.userAId;
-  const { state, met, partnerHere } = imHereStateOf(
+  const { state, met, partnerHere, partnerHereAt } = imHereStateOf(
     src.rows,
     src.viewerId,
     partnerId,
@@ -224,6 +233,7 @@ export function toImHere(src: {
     opensAt: opensAt.toISOString(),
     closesAt: closesAt.toISOString(),
     partnerHere,
+    partnerHereAt,
     iceBreakerId: pair ? pair[viewerIsA ? 0 : 1] : null,
   };
 }
