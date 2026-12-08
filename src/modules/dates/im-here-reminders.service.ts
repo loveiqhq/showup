@@ -19,11 +19,12 @@ export const REMINDER_SWEEP_LIMIT = 500;
 /**
  * Claims the due reminders of one kind: every person of a confirmed date whose meet time is in range
  * and who has no stored I'm here and no reminder of this kind yet. The INSERT is the claim, so two
- * workers or two runs cannot both send one (`ON CONFLICT DO NOTHING` on the unique index).
+ * workers or two runs cannot both send one (`ON CONFLICT DO NOTHING` on the unique index). The
+ * parameters in the SELECT list are cast: an untyped one there would be read as text.
  */
 export const CLAIM_DUE_REMINDERS = `
   INSERT INTO "date_im_here_reminders" ("date_id", "user_id", "kind", "sent_at")
-  SELECT d."id", p."user_id", $1::"im_here_reminder_kind", $4
+  SELECT d."id", p."user_id", $1::"im_here_reminder_kind", $4::timestamptz
     FROM "dates" d
     CROSS JOIN LATERAL (VALUES (d."user_a_id"), (d."user_b_id")) AS p("user_id")
    WHERE d."status" = 'confirmed'

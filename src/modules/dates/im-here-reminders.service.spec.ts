@@ -86,6 +86,8 @@ describe('ImHereRemindersService.sendDue (R11: meet − 10 and meet + 5, once, o
   it('the claim is the once-guard: only a confirmed date, no stored I’m here, no reminder of the kind yet', () => {
     const sql = CLAIM_DUE_REMINDERS.replace(/\s+/g, ' ');
     expect(sql).toContain('INSERT INTO "date_im_here_reminders"');
+    // Typed, or Postgres reads a parameter in a SELECT list as text and refuses the INSERT.
+    expect(sql).toContain('$1::"im_here_reminder_kind", $4::timestamptz');
     expect(sql).toContain(`d."status" = 'confirmed'`);
     expect(sql).toContain('d."scheduled_at" > $2 AND d."scheduled_at" <= $3');
     expect(sql).toMatch(/NOT EXISTS \( SELECT 1 FROM "date_im_here" h/);
