@@ -11,6 +11,8 @@ export type NotificationCategory = 'essential' | 'engagement' | 'marketing';
 export type NotificationType =
   | 'date_reminder'
   | 'date_partner_here'
+  | 'date_im_here_open'
+  | 'date_im_here_nudge'
   | 'date_change_suggested'
   | 'date_change_agreed'
   | 'date_change_expired'
@@ -42,6 +44,8 @@ export const DEFAULT_PREFERENCES: NotificationPreferenceState = {
 const CATEGORY_BY_TYPE: Record<NotificationType, NotificationCategory> = {
   date_reminder: 'engagement',
   date_partner_here: 'engagement',
+  date_im_here_open: 'engagement',
+  date_im_here_nudge: 'engagement',
   date_change_suggested: 'engagement',
   date_change_agreed: 'engagement',
   date_change_expired: 'engagement',

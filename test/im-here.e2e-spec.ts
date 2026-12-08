@@ -10,6 +10,7 @@ import { AppModule } from './../src/app.module';
 import { AnalyticsService } from './../src/modules/analytics/analytics.service';
 import { COPY_COMMITTED_ARRIVALS } from './../src/database/migrations/1717000041000-DateImHere';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
+import { ImHereRemindersService } from './../src/modules/dates/im-here-reminders.service';
 import { ArrivalRetentionProcessor } from './../src/modules/dates/jobs/arrival-retention.processor';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import {
@@ -778,6 +779,64 @@ describe('I’m here (e2e)', () => {
           new RegExp(`${VENUE.lat}|${id.you}|${id.leonie}`),
         );
       }
+    });
+  });
+
+  describe('the reminders (meet − 10 and meet + 5, once, only without an I’m here)', () => {
+    const sweep = (at: Date) =>
+      app.get(ImHereRemindersService, { strict: false }).sendDue(at);
+    const meetOf = async () =>
+      (await dates.findOneByOrFail({ id: dateId })).scheduledAt;
+    const sent = () =>
+      pushes.map(([userId, type]) => ({ userId, type }) as const);
+
+    it('at meet − 10 both get the open push once; a second run sends nothing', async () => {
+      const meet = await meetOf();
+      const at = new Date(meet.getTime() - 10 * MINUTE);
+      expect(await sweep(at)).toBe(2);
+      expect(sent()).toEqual(
+        expect.arrayContaining([
+          { userId: id.you, type: 'date_im_here_open' },
+          { userId: id.leonie, type: 'date_im_here_open' },
+        ]),
+      );
+      const [, , params, data] = pushes.find((p) => p[0] === id.you)!;
+      expect(params).toEqual({ name: 'Leonie' });
+      expect(data).toEqual({ type: 'date_im_here_open', dateId });
+      expect(await sweep(at)).toBe(0);
+      expect(await sweep(new Date(at.getTime() + MINUTE))).toBe(0);
+      expect(pushes).toHaveLength(2);
+    });
+
+    it('one minute before meet − 10 nothing is due', async () => {
+      const meet = await meetOf();
+      expect(await sweep(new Date(meet.getTime() - 11 * MINUTE))).toBe(0);
+      expect(pushes).toHaveLength(0);
+    });
+
+    it('at meet + 5 only the person without an I’m here is nudged, once', async () => {
+      await tap('you').expect(200);
+      pushes = [];
+      const meet = await meetOf();
+      const at = new Date(meet.getTime() + 5 * MINUTE);
+      expect(await sweep(at)).toBe(1);
+      expect(sent()).toEqual([
+        { userId: id.leonie, type: 'date_im_here_nudge' },
+      ]);
+      expect(await sweep(new Date(at.getTime() + 10 * MINUTE))).toBe(0);
+      const rows = await db.query<Array<{ user_id: string; kind: string }>>(
+        `SELECT user_id, kind FROM date_im_here_reminders WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(rows).toEqual([{ user_id: id.leonie, kind: 'nudge_push' }]);
+    });
+
+    it('a date that is over is reminded of nothing', async () => {
+      await dates.update({ id: dateId }, { status: DateStatus.Ended });
+      const meet = await meetOf();
+      expect(await sweep(new Date(meet.getTime() - 5 * MINUTE))).toBe(0);
+      expect(await sweep(new Date(meet.getTime() + 6 * MINUTE))).toBe(0);
+      expect(pushes).toHaveLength(0);
     });
   });
 

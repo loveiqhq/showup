@@ -27,6 +27,8 @@ export const QUEUE_DATE_TIMEOUT = 'date-timeout';
  * a day. The store is retired (SHOWUP-211) but its table is kept until a later cleanup drops it.
  */
 export const QUEUE_ARRIVAL_RETENTION = 'arrival-retention';
+/** I'm here reminders (Date 03, SHOWUP-211 R11): the meet − 10 and meet + 5 pushes, every minute. */
+export const QUEUE_IM_HERE_REMINDERS = 'im-here-reminders';
 
 /**
  * Default options applied to every job (SHOWUP-94/95):

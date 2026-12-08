@@ -52,6 +52,29 @@ const CATALOG: Record<NotificationType, Record<Locale, Template>> = {
             body: 'Dein Date ist an eurem Treffpunkt.',
           },
   },
+  // TEMPORARY copy (Date 03, I'm here, R11): the two reminders, sent once each to a person who has
+  // not tapped I'm here, at meet − 10 and meet + 5. The name is the other person's. Typographic
+  // apostrophes; "I’m here" is the product term (not translated).
+  date_im_here_open: {
+    en: (p) => ({
+      title: p.name ? `Your date with ${p.name}` : 'Your date',
+      body: 'You can tap I’m here',
+    }),
+    de: (p) => ({
+      title: p.name ? `Dein Date mit ${p.name}` : 'Dein Date',
+      body: 'Du kannst jetzt auf I’m here tippen',
+    }),
+  },
+  date_im_here_nudge: {
+    en: (p) => ({
+      title: p.name ? `Your date with ${p.name}` : 'Your date',
+      body: 'Are you there? Tap I’m here',
+    }),
+    de: (p) => ({
+      title: p.name ? `Dein Date mit ${p.name}` : 'Dein Date',
+      body: 'Bist du da? Tippe auf I’m here',
+    }),
+  },
   // Interim copy (Date 05, R10): all notification copy is written at the end of the project. Never a
   // place, a time other than the deadline, or anything else about the suggestion: only that there is one.
   date_change_suggested: {

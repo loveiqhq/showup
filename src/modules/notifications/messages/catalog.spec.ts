@@ -46,6 +46,40 @@ describe('message catalog (EN/DE rendering)', () => {
     });
   });
 
+  it('renders the two I’m here reminders (Date 03, temporary copy) with typographic apostrophes', () => {
+    expect(
+      renderMessage('date_im_here_open', 'en', { name: 'Leonie' }),
+    ).toEqual({
+      title: 'Your date with Leonie',
+      body: 'You can tap I’m here',
+    });
+    expect(
+      renderMessage('date_im_here_nudge', 'en', { name: 'Leonie' }),
+    ).toEqual({
+      title: 'Your date with Leonie',
+      body: 'Are you there? Tap I’m here',
+    });
+    expect(renderMessage('date_im_here_open', 'en', { name: '' }).title).toBe(
+      'Your date',
+    );
+    expect(
+      renderMessage('date_im_here_open', 'de', { name: 'Leonie' }),
+    ).toEqual({
+      title: 'Dein Date mit Leonie',
+      body: 'Du kannst jetzt auf I’m here tippen',
+    });
+    expect(renderMessage('date_im_here_nudge', 'de', { name: '' })).toEqual({
+      title: 'Dein Date',
+      body: 'Bist du da? Tippe auf I’m here',
+    });
+    for (const type of ['date_im_here_open', 'date_im_here_nudge'] as const) {
+      for (const locale of ['en', 'de'] as const) {
+        const m = renderMessage(type, locale, { name: 'Leonie' });
+        expect(`${m.title} ${m.body}`).not.toContain("'");
+      }
+    }
+  });
+
   it('renders the Date 07 cancel push (temporary copy) in full, with and without a name', () => {
     expect(renderMessage('date_cancelled', 'en', { name: 'Max' })).toEqual({
       title: 'Max cancelled your date',
