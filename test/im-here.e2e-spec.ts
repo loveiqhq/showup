@@ -1,0 +1,605 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { randomUUID } from 'crypto';
+import request from 'supertest';
+import { DataSource, In, Repository } from 'typeorm';
+
+import { AppModule } from './../src/app.module';
+import { COPY_COMMITTED_ARRIVALS } from './../src/database/migrations/1717000041000-DateImHere';
+import { DateEntity } from './../src/modules/dates/entities/date.entity';
+import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
+import {
+  imHereCodeSecret,
+  issueImHereCode,
+} from './../src/modules/dates/util/im-here-code';
+import { Profile } from './../src/modules/profiles/entities/profile.entity';
+import { User } from './../src/modules/users/entities/user.entity';
+
+/**
+ * I'm here (Date 03, SHOWUP-211; spec R1, R5–R10) through the real app against a real database: the
+ * PostGIS 50 m check, the window with the 60 s client-clock rule, the date lock, the code, the scan,
+ * "{name} is here", the payload block and the migration's copy of committed arrival check-ins. The
+ * pure rules are `im-here.spec.ts` / `im-here-code.spec.ts`, the service's paths
+ * `im-here.service.spec.ts`.
+ */
+const PHONES = {
+  you: '+491702110001',
+  leonie: '+491702110002',
+  other: '+491702110003',
+};
+const VENUE = { name: 'I’m here e2e cafe', lat: 52.5186, lng: 13.3761 };
+const MINUTE = 60_000;
+/** Metres per degree of latitude near 52.5° N (WGS84 meridian arc, ~111.26 km). */
+const M_PER_DEG_LAT = 111_260;
+const north = (metres: number) => ({
+  latitude: VENUE.lat + metres / M_PER_DEG_LAT,
+  longitude: VENUE.lng,
+});
+
+describe('I’m here (e2e)', () => {
+  let app: INestApplication;
+  let server: ReturnType<INestApplication['getHttpServer']>;
+  let db: DataSource;
+  let dates: Repository<DateEntity>;
+  let venueId: string;
+  let dateId: string;
+  const token: Record<string, string> = {};
+  const id: Record<string, string> = {};
+
+  const as = (who: string) => `Bearer ${token[who]}`;
+  const tapBody = (over: Record<string, unknown> = {}) => ({
+    ...north(10),
+    accuracyM: 9.5,
+    entry: 'date_screen',
+    clientTime: new Date().toISOString(),
+    clientId: randomUUID(),
+    ...over,
+  });
+  const tap = (who: string, body: object = tapBody(), on = () => dateId) =>
+    request(server)
+      .post(`/dates/${on()}/im-here`)
+      .set('Authorization', as(who))
+      .send(body);
+  const code = (who: string, on = () => dateId) =>
+    request(server)
+      .get(`/dates/${on()}/im-here/code`)
+      .set('Authorization', as(who));
+  const scan = (who: string, value: string, on = () => dateId) =>
+    request(server)
+      .post(`/dates/${on()}/im-here/scan`)
+      .set('Authorization', as(who))
+      .send({ code: value });
+  const confirmPartner = (who: string, on = () => dateId) =>
+    request(server)
+      .post(`/dates/${on()}/im-here/partner`)
+      .set('Authorization', as(who));
+  const me = (who: string) =>
+    request(server)
+      .get('/me/date')
+      .query({ tz: 'Europe/Berlin' })
+      .set('Authorization', as(who))
+      .expect(200);
+  const rows = (on = dateId) =>
+    db.query<
+      Array<{
+        user_id: string;
+        method: string;
+        met: boolean;
+        accuracy_m: number | null;
+        code_id: string | null;
+        confirmed_by_id: string | null;
+        lng: number | null;
+        lat: number | null;
+      }>
+    >(
+      `SELECT user_id, method, met, accuracy_m, code_id, confirmed_by_id,
+              ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat
+         FROM date_im_here WHERE date_id = $1 ORDER BY created_at, user_id`,
+      [on],
+    );
+  const rowOf = async (who: string) =>
+    (await rows()).find((r) => r.user_id === id[who]);
+
+  const signIn = async (who: keyof typeof PHONES) => {
+    const start = await request(server)
+      .post('/auth/phone/start')
+      .send({ phone: PHONES[who] })
+      .expect(200);
+    const verify = await request(server)
+      .post('/auth/phone/verify')
+      .send({ phone: PHONES[who], code: start.body.devCode })
+      .expect(200);
+    token[who] = verify.body.accessToken;
+    id[who] = verify.body.user.id;
+  };
+
+  /** A confirmed date at the venue whose agreed time is `minutes` from now. */
+  const makeDate = async (minutes: number, status = DateStatus.Confirmed) =>
+    (
+      await dates.save(
+        dates.create({
+          userAId: id.you,
+          userBId: id.leonie,
+          scheduledAt: new Date(Date.now() + minutes * MINUTE),
+          venueId,
+          status,
+        }),
+      )
+    ).id;
+
+  /** No coordinate, accuracy, distance, method, code or person id in an answer. */
+  const expectNoLeak = (body: unknown) => {
+    const json = JSON.stringify(body);
+    for (const banned of [
+      // Four decimals: an ISO timestamp has three after its seconds, so it can never match by chance.
+      String(VENUE.lat),
+      String(VENUE.lng),
+      'latitude',
+      'longitude',
+      'accuracy',
+      'distance',
+      'metres',
+      'method',
+      'codeId',
+      'code_id',
+      'confirmedBy',
+      id.you,
+      id.leonie,
+    ]) {
+      expect(json).not.toContain(banned);
+    }
+  };
+
+  const IM_HERE_KEYS = [
+    'closesAt',
+    'iceBreakerId',
+    'met',
+    'opensAt',
+    'partnerHere',
+    'state',
+    'window',
+  ];
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
+    await app.init();
+    server = app.getHttpServer();
+    db = app.get(DataSource);
+    dates = app.get<Repository<DateEntity>>(getRepositoryToken(DateEntity), {
+      strict: false,
+    });
+    const users = app.get<Repository<User>>(getRepositoryToken(User), {
+      strict: false,
+    });
+    await users.delete({ phone: In(Object.values(PHONES)) });
+    for (const who of Object.keys(PHONES) as Array<keyof typeof PHONES>) {
+      await signIn(who);
+    }
+    const profiles = db.getRepository(Profile);
+    for (const [who, name] of [
+      ['you', 'Max'],
+      ['leonie', 'Leonie'],
+    ] as const) {
+      await profiles.save(
+        profiles.create({
+          userId: id[who],
+          displayName: name,
+          dateOfBirth: '1996-01-01',
+          isVisible: true,
+        }),
+      );
+    }
+    await db.query(`DELETE FROM venues WHERE name = $1`, [VENUE.name]);
+    const [venue] = await db.query<Array<{ id: string }>>(
+      `INSERT INTO venues (name, location)
+       VALUES ($1, ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography) RETURNING id`,
+      [VENUE.name, VENUE.lng, VENUE.lat],
+    );
+    venueId = venue.id;
+  });
+
+  beforeEach(async () => {
+    await dates
+      .createQueryBuilder()
+      .delete()
+      .where('user_a_id IN (:...ids) OR user_b_id IN (:...ids)', {
+        ids: [id.you, id.leonie],
+      })
+      .execute();
+    // Meet in 5 minutes: the window (meet − 10 … + 30) is open now.
+    dateId = await makeDate(5);
+  });
+
+  afterAll(async () => {
+    await dates
+      .createQueryBuilder()
+      .delete()
+      .where('user_a_id IN (:...ids) OR user_b_id IN (:...ids)', {
+        ids: [id.you, id.leonie],
+      })
+      .execute();
+    await db.query(`DELETE FROM venues WHERE name = $1`, [VENUE.name]);
+    await db.getRepository(User).delete({ phone: In(Object.values(PHONES)) });
+    await app.close();
+  });
+
+  describe('the GPS tap', () => {
+    it('stores a gps fact with the point and accuracy, and answers only the block', async () => {
+      const res = await tap('you').expect(200);
+      expect(Object.keys(res.body).sort()).toEqual(IM_HERE_KEYS);
+      expect(res.body).toMatchObject({
+        state: 'you',
+        met: false,
+        window: 'open',
+        partnerHere: false,
+        iceBreakerId: null,
+      });
+      expectNoLeak(res.body);
+      const [row] = await rows();
+      expect(row).toMatchObject({
+        user_id: id.you,
+        method: 'gps',
+        met: false,
+        accuracy_m: 9.5,
+        code_id: null,
+        confirmed_by_id: null,
+      });
+      expect(row.lng).toBeCloseTo(VENUE.lng, 5);
+      expect(row.lat).toBeCloseTo(north(10).latitude, 5);
+    });
+
+    it('a second tap is idempotent: one row, the same state', async () => {
+      await tap('you').expect(200);
+      const again = await tap('you', tapBody(north(200))).expect(200);
+      expect(again.body.state).toBe('you');
+      const stored = await rows();
+      expect(stored).toHaveLength(1);
+      expect(stored[0].lat).toBeCloseTo(north(10).latitude, 5);
+    });
+
+    it('two taps at once store one row (serialised under the date lock)', async () => {
+      const [a, b] = await Promise.all([tap('you'), tap('you')]);
+      expect(a.status).toBe(200);
+      expect(b.status).toBe(200);
+      expect(await rows()).toHaveLength(1);
+    });
+
+    it('measures 50 m on the server: 45 m is stored, 55 m is too_far with nothing stored and no distance', async () => {
+      const far = await tap('you', tapBody(north(55))).expect(409);
+      expect(far.body.code).toBe('too_far');
+      expectNoLeak(far.body);
+      expect(JSON.stringify(far.body)).not.toMatch(/\d+(\.\d+)?\s?m\b/);
+      expect(await rows()).toHaveLength(0);
+      await tap('you', tapBody(north(45))).expect(200);
+      expect(await rows()).toHaveLength(1);
+    });
+
+    it('a date with no meeting point is too_far', async () => {
+      await dates.update({ id: dateId }, { venueId: null });
+      expect((await tap('you').expect(409)).body.code).toBe('too_far');
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('refuses outside_window before meet − 10, storing nothing', async () => {
+      const early = await makeDate(60);
+      const res = await tap('you', tapBody(), () => early).expect(409);
+      expect(res.body.code).toBe('outside_window');
+      expect(await rows(early)).toHaveLength(0);
+    });
+
+    it('counts a client time inside the window within 60 s of the server, after the window closed', async () => {
+      // The window closed 20 s ago; the phone tapped 30 s ago (inside it, 30 s off).
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() - 30 * MINUTE - 20_000) },
+      );
+      const res = await tap(
+        'you',
+        tapBody({ clientTime: new Date(Date.now() - 30_000).toISOString() }),
+      ).expect(200);
+      expect(res.body).toMatchObject({ state: 'you', window: 'closed' });
+    });
+
+    it('ignores a client time more than 60 s off: the server decides', async () => {
+      // The window closed 20 s ago; the phone claims a time 2 min ago (inside it, but 120 s off).
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() - 30 * MINUTE - 20_000) },
+      );
+      const res = await tap(
+        'you',
+        tapBody({
+          clientTime: new Date(Date.now() - 2 * MINUTE).toISOString(),
+        }),
+      ).expect(409);
+      expect(res.body.code).toBe('outside_window');
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('refuses not_active on a date that is over', async () => {
+      await dates.update({ id: dateId }, { status: DateStatus.Ended });
+      expect((await tap('you').expect(409)).body.code).toBe('not_active');
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('403 for a person not on the date; 400 for a body without a valid point or time', async () => {
+      await tap('other').expect(403);
+      await tap('you', tapBody({ latitude: 123 })).expect(400);
+      await tap('you', tapBody({ clientTime: 'yesterday' })).expect(400);
+      await tap('you', tapBody({ entry: 'wrapup' })).expect(400);
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('accepts every §41 entry', async () => {
+      for (const entry of [
+        'date_screen',
+        'coordinate_card',
+        'chat_chip',
+        'report',
+      ]) {
+        await dates
+          .createQueryBuilder()
+          .delete()
+          .where('id = :id', { id: dateId })
+          .execute();
+        dateId = await makeDate(5);
+        await tap('you', tapBody({ entry })).expect(200);
+      }
+    });
+  });
+
+  describe('the code and the scan', () => {
+    it('issues a compact code for the caller, valid until meet + 2 h', async () => {
+      const res = await code('you').expect(200);
+      expect(Object.keys(res.body).sort()).toEqual(['code', 'expiresAt']);
+      expect(res.body.code).toMatch(/^[A-Za-z0-9_-]{71}$/);
+      const [d] = await dates.findBy({ id: dateId });
+      expect(new Date(res.body.expiresAt).getTime()).toBe(
+        Math.floor((d.scheduledAt.getTime() + 120 * MINUTE) / 1000) * 1000,
+      );
+      expect(JSON.stringify(res.body)).not.toContain(String(VENUE.lat));
+    });
+
+    it('a valid scan confirms both, met for a fact; each sees Q with a different ice breaker', async () => {
+      const yours = (await code('you').expect(200)).body.code as string;
+      const res = await scan('leonie', yours).expect(200);
+      expect(res.body).toMatchObject({
+        state: 'both',
+        met: true,
+        partnerHere: true,
+      });
+      expectNoLeak(res.body);
+      const stored = await rows();
+      expect(stored).toHaveLength(2);
+      for (const r of stored) {
+        expect(r).toMatchObject({ method: 'scan', met: true, lng: null });
+        expect(r.code_id).toMatch(/^[0-9a-f]{32}$/);
+        expect(yours).not.toContain(r.code_id);
+      }
+      const you = (await me('you')).body.date.imHere;
+      const leonie = (await me('leonie')).body.date.imHere;
+      expect(you).toMatchObject({ state: 'both', met: true });
+      expect(leonie).toMatchObject({ state: 'both', met: true });
+      expect(you.iceBreakerId).toMatch(/^ib_\d{3}$/);
+      expect(leonie.iceBreakerId).toMatch(/^ib_\d{3}$/);
+      expect(you.iceBreakerId).not.toBe(leonie.iceBreakerId);
+      const listed = await request(server)
+        .get('/ice-breakers')
+        .set('Authorization', as('you'))
+        .expect(200);
+      const ids = (listed.body.items as Array<{ id: string }>).map((i) => i.id);
+      expect(ids).toContain(you.iceBreakerId);
+      expect(ids).toContain(leonie.iceBreakerId);
+    });
+
+    it('never rewrites a stored GPS fact: the scanned person keeps gps and gains met', async () => {
+      await tap('you').expect(200);
+      const yours = (await code('you').expect(200)).body.code as string;
+      await scan('leonie', yours).expect(200);
+      const you = await rowOf('you');
+      expect(you).toMatchObject({ method: 'gps', met: true, code_id: null });
+      expect(you!.lat).toBeCloseTo(north(10).latitude, 5);
+      expect(await rowOf('leonie')).toMatchObject({
+        method: 'scan',
+        met: true,
+      });
+    });
+
+    it('works after + 30 until the date ends', async () => {
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() - 45 * MINUTE) },
+      );
+      const yours = (await code('you').expect(200)).body.code as string;
+      const res = await scan('leonie', yours).expect(200);
+      expect(res.body).toMatchObject({
+        state: 'both',
+        met: true,
+        window: 'closed',
+      });
+    });
+
+    it('refuses bad_code and stores nothing: your own code, another date’s, garbage', async () => {
+      const own = (await code('leonie').expect(200)).body.code as string;
+      expect((await scan('leonie', own).expect(409)).body.code).toBe(
+        'bad_code',
+      );
+
+      const otherDate = await makeDate(5);
+      const foreign = (await code('you', () => otherDate).expect(200)).body
+        .code as string;
+      expect((await scan('leonie', foreign).expect(409)).body.code).toBe(
+        'bad_code',
+      );
+
+      for (const junk of ['', 'hello', 'x'.repeat(71), `${own}x`]) {
+        expect((await scan('leonie', junk).expect(409)).body.code).toBe(
+          'bad_code',
+        );
+      }
+      expect(await rows()).toHaveLength(0);
+      expect(await rows(otherDate)).toHaveLength(0);
+    });
+
+    it('refuses an expired code (signed by the server, its expiry passed) with bad_code', async () => {
+      const config = app.get(ConfigService);
+      const expired = issueImHereCode(
+        {
+          dateId,
+          userId: id.you,
+          expiresAt: new Date(Date.now() - 1_000),
+        },
+        imHereCodeSecret({
+          secret: config.get<string>('IM_HERE_CODE_SECRET'),
+          nodeEnv: config.get<string>('app.env'),
+        }),
+      );
+      expect((await scan('leonie', expired).expect(409)).body.code).toBe(
+        'bad_code',
+      );
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('refuses a scan once the date is past meet + 2 h: not_active', async () => {
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() - 100 * MINUTE) },
+      );
+      const yours = (await code('you').expect(200)).body.code as string;
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() - 125 * MINUTE) },
+      );
+      expect((await scan('leonie', yours).expect(409)).body.code).toBe(
+        'not_active',
+      );
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('a code for a date that is over is not issued', async () => {
+      await dates.update({ id: dateId }, { status: DateStatus.Ended });
+      expect((await code('you').expect(409)).body.code).toBe('not_active');
+    });
+
+    it('a person not on the date cannot scan or get a code', async () => {
+      const yours = (await code('you').expect(200)).body.code as string;
+      await scan('other', yours).expect(403);
+      await code('other').expect(403);
+      expect(await rows()).toHaveLength(0);
+    });
+  });
+
+  describe('"{name} is here"', () => {
+    it('needs your own I’m here first: not_yet_here', async () => {
+      expect((await confirmPartner('you').expect(409)).body.code).toBe(
+        'not_yet_here',
+      );
+      expect(await rows()).toHaveLength(0);
+    });
+
+    it('confirms the other person: partner, confirmed by the caller, met on both', async () => {
+      await tap('you').expect(200);
+      const res = await confirmPartner('you').expect(200);
+      expect(res.body).toMatchObject({ state: 'both', met: true });
+      expectNoLeak(res.body);
+      expect(await rowOf('leonie')).toMatchObject({
+        method: 'partner',
+        met: true,
+        confirmed_by_id: id.you,
+        lng: null,
+      });
+      expect(await rowOf('you')).toMatchObject({ method: 'gps', met: true });
+      const hers = (await me('leonie')).body.date.imHere;
+      expect(hers).toMatchObject({ state: 'both', met: true });
+      // A repeat changes nothing.
+      await confirmPartner('you').expect(200);
+      expect(await rows()).toHaveLength(2);
+    });
+  });
+
+  describe('the payload block', () => {
+    it('carries only the R5 keys, before the window and once open', async () => {
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() + 60 * MINUTE) },
+      );
+      const before = (await me('you')).body.date.imHere;
+      expect(Object.keys(before).sort()).toEqual(IM_HERE_KEYS);
+      expect(before).toMatchObject({
+        state: 'none',
+        met: false,
+        window: 'before',
+        partnerHere: false,
+        iceBreakerId: null,
+      });
+      expect(new Date(before.opensAt).getTime()).toBeGreaterThan(Date.now());
+      expectNoLeak(before);
+    });
+
+    it('both by GPS: both confirmed, met false, still two different ice breakers', async () => {
+      await tap('you').expect(200);
+      const second = await tap('leonie').expect(200);
+      expect(second.body).toMatchObject({ state: 'both', met: false });
+      const you = (await me('you')).body.date.imHere;
+      const leonie = (await me('leonie')).body.date.imHere;
+      expect(you).toMatchObject({ state: 'both', met: false });
+      expect(you.iceBreakerId).not.toBeNull();
+      expect(you.iceBreakerId).not.toBe(leonie.iceBreakerId);
+    });
+
+    it('the other person sees partnerHere with state none after your tap', async () => {
+      await tap('you').expect(200);
+      const hers = (await me('leonie')).body.date.imHere;
+      expect(hers).toMatchObject({ state: 'none', partnerHere: true });
+      expectNoLeak((await me('leonie')).body.date.imHere);
+    });
+  });
+
+  describe('the migration', () => {
+    it('copies only committed arrival check-ins, as gps facts, and leaves the old rows alone', async () => {
+      const arrival = (who: string, committed: boolean) =>
+        db.query(
+          `INSERT INTO date_arrival_check_ins
+             (date_id, user_id, location, accuracy_m, entry, client_id, checked_in_at, committed_at)
+           VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography, 7,
+                   'date_screen', $5, now() - interval '3 minutes', $6)`,
+          [
+            dateId,
+            id[who],
+            VENUE.lng,
+            VENUE.lat,
+            randomUUID(),
+            committed ? new Date() : null,
+          ],
+        );
+      await arrival('you', true);
+      await arrival('leonie', false);
+      await db.query(COPY_COMMITTED_ARRIVALS);
+      await db.query(COPY_COMMITTED_ARRIVALS); // a second run copies nothing more
+
+      const stored = await rows();
+      expect(stored).toHaveLength(1);
+      expect(stored[0]).toMatchObject({
+        user_id: id.you,
+        method: 'gps',
+        met: false,
+        accuracy_m: 7,
+      });
+      expect(stored[0].lat).toBeCloseTo(VENUE.lat, 5);
+      const old = await db.query<Array<{ n: string }>>(
+        `SELECT count(*) AS n FROM date_arrival_check_ins WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(Number(old[0].n)).toBe(2);
+      expect((await me('you')).body.date.imHere.state).toBe('you');
+    });
+  });
+});
