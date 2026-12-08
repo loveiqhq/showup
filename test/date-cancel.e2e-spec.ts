@@ -74,13 +74,12 @@ describe('Date 07 cancel (e2e)', () => {
   const me = (who: string) =>
     request(server).get('/me/date').set('Authorization', as(who)).expect(200);
   const dateRow = () => dates.findOneByOrFail({ id: dateId });
-  const checkIn = (who: string) =>
+  /** A stored I'm here (Date 03, `date_im_here`): the person is confirmed, as "checked in" now reads. */
+  const imHere = (who: string) =>
     db.query(
-      `INSERT INTO date_arrival_check_ins
-         (date_id, user_id, location, entry, client_id, committed_at)
-       VALUES ($1, $2, ST_SetSRID(ST_MakePoint(13.42, 52.5), 4326)::geography,
-               'date_screen', $3, now())`,
-      [dateId, id[who], randomUUID()],
+      `INSERT INTO date_im_here (date_id, user_id, method, location)
+       VALUES ($1, $2, 'gps', ST_SetSRID(ST_MakePoint(13.42, 52.5), 4326)::geography)`,
+      [dateId, id[who]],
     );
   const pairBlocks = () =>
     db.query<Array<{ user_low: string; user_high: string; reason: string }>>(
@@ -354,8 +353,8 @@ describe('Date 07 cancel (e2e)', () => {
     ]);
   });
 
-  it('stores both check-in states: the match had checked in, the canceller had not', async () => {
-    await checkIn('leonie');
+  it('stores both I’m here states: the match was here, the canceller was not', async () => {
+    await imHere('leonie');
     await cancel('max').expect(200);
     expect(await dateRow()).toMatchObject({
       enderCheckedIn: false,
@@ -363,8 +362,8 @@ describe('Date 07 cancel (e2e)', () => {
     });
   });
 
-  it('refuses a checked-in canceller with 409 checked_in, and stores and fires nothing', async () => {
-    await checkIn('max');
+  it('refuses a canceller with a stored I’m here with 409 checked_in, and stores and fires nothing', async () => {
+    await imHere('max');
     const res = await cancel('max').expect(409);
     expect(res.body.code).toBe('checked_in');
     expect(await dateRow()).toMatchObject({

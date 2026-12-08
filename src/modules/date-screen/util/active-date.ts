@@ -7,7 +7,6 @@ import { SearchProfileDto } from '../../search/dto/search.dto';
 import { roundedDistanceKm } from '../../search/util/search';
 import {
   ActiveDateDto,
-  DateArrivalDto,
   DateMatchDto,
   DateUnreadDto,
   EndedOutcomeDto,
@@ -33,20 +32,15 @@ export interface ActiveDateSource {
   distanceMeters: number | null;
   viewer: { motivation: string | null; vibes: string[]; interests: string[] };
   unread: DateUnreadDto | null;
-  checkedIn: boolean;
-  /** The match's arrival as the viewer may see it (`arrivalOf`). */
-  arrival: DateArrivalDto | null;
   /** The viewer has tapped "Open the chat" on this date's tutorial (Date 02). */
   chatTutorialSeen: boolean;
   /** Date 03: the viewer's I'm here block, built by `ImHereService.blockFor` (R5). */
   imHere: ImHereBlock;
-  /** The date's `coordinate_unlocked_at`: set once the chat has opened, by time or by a check-in. */
-  coordinateUnlockedAt: Date | null;
   /**
-   * Either person has a COMMITTED check-in on this date. A commit opens the chat for good even when
-   * its stamp was lost, so the chat never relocks on a failed write (Date 03, 16 Nov).
+   * The date's `coordinate_unlocked_at`: set by the unlock job at meet − 1:30 (or by an old arrival
+   * check-in before 8 Dec 2026). An I'm here never opens the chat early (Date 03, R4).
    */
-  anyCommittedCheckIn: boolean;
+  coordinateUnlockedAt: Date | null;
   meetDay: 'today' | 'tomorrow';
   /** Date 06 / 07: the end and cancel routes are on (`DATE_ENDS_ENABLED`). */
   endsEnabled: boolean;
@@ -191,8 +185,7 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     unlockAt: unlockAt.toISOString(),
     coordinateOpen:
       src.now.getTime() >= unlockAt.getTime() ||
-      src.coordinateUnlockedAt != null ||
-      src.anyCommittedCheckIn,
+      src.coordinateUnlockedAt != null,
     place: src.venue
       ? src.venue.address
         ? { name: src.venue.name, address: src.venue.address }
@@ -203,8 +196,6 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     sharedVibes: sharedInOrder(p.vibes ?? [], src.viewer.vibes),
     sharedInterests: sharedInOrder(p.interests ?? [], src.viewer.interests),
     unread: src.unread,
-    checkedIn: src.checkedIn,
-    arrival: src.arrival,
     chatTutorialSeen: src.chatTutorialSeen,
     imHere: {
       state: src.imHere.state,

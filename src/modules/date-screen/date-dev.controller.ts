@@ -188,16 +188,17 @@ export class DateDevController {
   }
 
   /**
-   * The test match taps "I'm here" and commits it (Date 03), through the real service, so the event
-   * and the push to the caller fire exactly as in production.
+   * The test match taps I'm here (Date 03, SHOWUP-211) at the meeting point, through the real service,
+   * so the window, the 50 m check, the event and the push to the caller are exactly production's. 409
+   * `outside_window` before meet − 10 or after + 30; 204 and nothing new once she is here.
    */
-  @Post('arrival')
+  @Post('im-here')
   @HttpCode(204)
-  @ApiOperation({ operationId: 'devPartnerCheckIn' })
+  @ApiOperation({ operationId: 'devPartnerImHere' })
   @ApiNoContentResponse()
-  async arrival(@CurrentUser() user: User): Promise<void> {
+  async imHere(@CurrentUser() user: User): Promise<void> {
     this.refuseInProduction();
-    await this.dev.partnerArrives(user.id);
+    await this.dev.partnerImHere(user.id);
   }
 
   /**

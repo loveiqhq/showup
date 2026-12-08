@@ -38,7 +38,6 @@ const BINDING_PLACE_ID = 'fixture:cafe-fraeulein';
 const KRONE = { lat: 52.5028, lng: 13.4223 };
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const SPOT = { latitude: 52.5186, longitude: 13.3761, accuracyM: 12.5 };
 
 interface SentEvent {
   userId: string;
@@ -110,22 +109,24 @@ describe('Date 09 the +2 h switch (e2e)', () => {
         [[id.you, id.leonie]],
       )
     )[0].status;
-  const arrive = (who: string) =>
+  /** The real I'm here tap at the meeting point (Date 03). */
+  const tap = (who: string) =>
     request(server)
-      .post(`/dates/${dateId}/arrival`)
+      .post(`/dates/${dateId}/im-here`)
       .set('Authorization', as(who))
-      .send({ ...SPOT, entry: 'date_screen', clientId: randomUUID() });
-  const commit = (who: string) =>
-    request(server)
-      .post(`/dates/${dateId}/arrival/commit`)
-      .set('Authorization', as(who));
-  const checkIn = (who: string) =>
+      .send({
+        latitude: KRONE.lat,
+        longitude: KRONE.lng,
+        entry: 'date_screen',
+        clientTime: new Date().toISOString(),
+        clientId: randomUUID(),
+      });
+  /** A stored I'm here (Date 03, `date_im_here`): the person is confirmed, as "checked in" now reads. */
+  const imHere = (who: string) =>
     db.query(
-      `INSERT INTO date_arrival_check_ins
-         (date_id, user_id, location, entry, client_id, committed_at)
-       VALUES ($1, $2, ST_SetSRID(ST_MakePoint(13.42, 52.5), 4326)::geography,
-               'date_screen', $3, now())`,
-      [dateId, id[who], randomUUID()],
+      `INSERT INTO date_im_here (date_id, user_id, method, location)
+       VALUES ($1, $2, 'gps', ST_SetSRID(ST_MakePoint(13.42, 52.5), 4326)::geography)`,
+      [dateId, id[who]],
     );
   const end = (who: string) =>
     request(server)
@@ -293,10 +294,10 @@ describe('Date 09 the +2 h switch (e2e)', () => {
 
   describe('closing a date at +2 h', () => {
     it.each([0, 1, 2])(
-      'closes it with %i committed check-in(s), for both people, and fires date_ended once',
+      'closes it with %i stored I’m here(s), for both people, and fires date_ended once',
       async (count) => {
-        if (count >= 1) await checkIn('you');
-        if (count >= 2) await checkIn('leonie');
+        if (count >= 1) await imHere('you');
+        if (count >= 2) await imHere('leonie');
 
         await expect(sweep(due())).resolves.toBe(1);
 
@@ -451,14 +452,14 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       expect(named('date_cancelled')).toHaveLength(0);
     });
 
-    it('an arrival check-in and an undo answer 409 date_not_active', async () => {
-      const made = await arrive('you').expect(409);
-      expect(made.body).toMatchObject({ code: 'date_not_active' });
-      const undone = await request(server)
-        .delete(`/dates/${dateId}/arrival`)
-        .set('Authorization', as('you'))
-        .expect(409);
-      expect(undone.body).toMatchObject({ code: 'date_not_active' });
+    it('an I’m here answers 409 not_active and stores nothing', async () => {
+      const made = await tap('you').expect(409);
+      expect(made.body).toMatchObject({ code: 'not_active' });
+      const rows = await db.query<Array<{ n: number }>>(
+        `SELECT count(*)::int AS n FROM date_im_here WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(rows[0].n).toBe(0);
     });
   });
 
@@ -518,27 +519,19 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     });
   });
 
-  it('a check-in made before the switch but committed after gets 409, keeps its row, and tells no one', async () => {
-    await arrive('you').expect(201);
-    await expect(sweep(due())).resolves.toBe(1);
-
-    const res = await commit('you').expect(409);
-    expect(res.body).toMatchObject({ code: 'date_not_active' });
-    const rows = await db.query<Array<{ committed_at: Date | null }>>(
-      `SELECT committed_at FROM date_arrival_check_ins WHERE date_id = $1`,
-      [dateId],
-    );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].committed_at).toBeNull();
-    expect(pushes.filter((p) => p.type === 'date_partner_arrived')).toEqual([]);
-  });
-
-  it('a check-in committed while the date is confirmed still tells her, and is counted by the switch', async () => {
-    await arrive('you').expect(201);
-    await commit('you').expect(204);
-    expect(pushes.map((p) => p.type)).toContain('date_partner_arrived');
+  it('an I’m here stored while the date is confirmed is counted by the switch', async () => {
+    // Meet in 5 minutes: the I'm here window (meet − 10 … + 30) is open now.
+    meetAt = new Date(Date.now() + 5 * MINUTE);
+    await dates.update({ id: dateId }, { scheduledAt: meetAt });
+    await tap('you').expect(200);
 
     await expect(sweep(due())).resolves.toBe(1);
     expect(named('date_ended')[0].properties?.checked_in_count).toBe(1);
+    // The stored fact outlives the close: nothing removes it.
+    const rows = await db.query<Array<{ user_id: string }>>(
+      `SELECT user_id FROM date_im_here WHERE date_id = $1`,
+      [dateId],
+    );
+    expect(rows.map((r) => r.user_id)).toEqual([id.you]);
   });
 });

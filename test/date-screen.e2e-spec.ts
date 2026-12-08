@@ -541,33 +541,44 @@ describe('The Date screen (e2e)', () => {
     expect((await getDate('other')).body).toEqual({ date: null, ended: null });
   });
 
-  it('the test match arrives through the real path: one push, the arrival set, a second call silent', async () => {
+  it('the test match taps I’m here through the real path: she is here, a second call is silent', async () => {
     const sendPush = jest
       .spyOn(app.get(NotificationDispatchService), 'sendPush')
       .mockResolvedValue({ status: 'sent', delivered: 1 } as never);
     try {
       await request(server)
-        .post('/dev/date/arrival')
+        .post('/dev/date/im-here')
         .set('Authorization', as('other'))
         .expect(404);
+      // Outside the window the real tap refuses: meet in an hour is before meet − 10.
       await request(server)
         .post('/dev/date')
         .set('Authorization', as('other'))
         .send({ minutesFromNow: 60 })
         .expect(204);
+      const early = await request(server)
+        .post('/dev/date/im-here')
+        .set('Authorization', as('other'))
+        .expect(409);
+      expect(early.body.code).toBe('outside_window');
+      // Meet in 5 minutes: the window is open, and she taps at the meeting point.
       await request(server)
-        .post('/dev/date/arrival')
+        .post('/dev/date')
+        .set('Authorization', as('other'))
+        .send({ minutesFromNow: 5 })
+        .expect(204);
+      await request(server)
+        .post('/dev/date/im-here')
         .set('Authorization', as('other'))
         .expect(204);
       await request(server)
-        .post('/dev/date/arrival')
+        .post('/dev/date/im-here')
         .set('Authorization', as('other'))
         .expect(204);
-      expect(
-        typeof (await getDate('other')).body.date.arrival.checkedInAt,
-      ).toBe('string');
-      expect(sendPush).toHaveBeenCalledTimes(1);
-      expect(sendPush.mock.calls[0][1]).toBe('date_partner_arrived');
+      const { imHere } = (await getDate('other')).body.date;
+      expect(imHere).toMatchObject({ state: 'none', partnerHere: true });
+      expect(typeof imHere.partnerHereAt).toBe('string');
+      expect((await getDate('other')).body.date).not.toHaveProperty('arrival');
     } finally {
       sendPush.mockRestore();
       await request(server)

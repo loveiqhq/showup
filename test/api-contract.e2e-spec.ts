@@ -100,11 +100,8 @@ const PROTECTED: Route[] = [
   { method: 'post', path: `/dates/${ID}/chat/tutorial` },
   { method: 'post', path: `/dates/${ID}/end-in-chat` },
   { method: 'post', path: `/dates/${ID}/ended/seen` },
-  // SHOWUP-195 -- the arrival check-in: store, undo, commit.
-  { method: 'post', path: `/dates/${ID}/arrival` },
-  { method: 'delete', path: `/dates/${ID}/arrival` },
-  { method: 'post', path: `/dates/${ID}/arrival/commit` },
-  { method: 'post', path: '/dev/date/arrival' },
+  // SHOWUP-211 -- the test match's I'm here (replaces SHOWUP-195's arrival routes, retired).
+  { method: 'post', path: '/dev/date/im-here' },
   // SHOWUP-211 -- Date 03, I'm here: the tap, the caller's own code, the scan, "{name} is here".
   { method: 'post', path: `/dates/${ID}/im-here` },
   { method: 'get', path: `/dates/${ID}/im-here/code` },

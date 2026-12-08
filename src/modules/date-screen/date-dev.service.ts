@@ -11,8 +11,8 @@ import { randomUUID } from 'crypto';
 import { CheckInsService } from '../check-ins/check-ins.service';
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
 import { CheckInVibe } from '../check-ins/util/check-in-flow';
-import { ArrivalCheckInsService } from '../dates/arrival-check-ins.service';
-import { ArrivalEntry } from '../dates/util/arrival';
+import { ImHereService } from '../dates/im-here.service';
+import { ImHereEntry } from '../dates/util/im-here';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
 import { DateChangeService } from '../dates/date-change.service';
 import { DatesService } from '../dates/dates.service';
@@ -72,7 +72,7 @@ export class DateDevService {
     private readonly dates: DatesService,
     private readonly checkIns: CheckInsService,
     private readonly screen: DateScreenService,
-    private readonly arrivals: ArrivalCheckInsService,
+    private readonly imHere: ImHereService,
     private readonly changes: ChangeSuggestionsService,
     private readonly changeSlots: DateChangeService,
     private readonly ends: DateEndService,
@@ -127,12 +127,13 @@ export class DateDevService {
 
   /**
    * The test match ends the caller's date from Date 06, through the real path, so the caller lands on
-   * the match's side of the outcome. A no-show or an uncomfortable end needs her check-in, so she
-   * arrives first; a no-show is still refused before the agreed time (409 `before_meet`).
+   * the match's side of the outcome. A no-show or an uncomfortable end needs her own I'm here, so she
+   * taps it first (inside the window only, as the real tap); a no-show is still refused before the
+   * agreed time (409 `before_meet`).
    */
   async partnerEnds(userId: string, reason: EndReason): Promise<void> {
     const { date, partnerId } = await this.testDate(userId);
-    if (reason !== EndReason.Met) await this.partnerArrives(userId);
+    if (reason !== EndReason.Met) await this.partnerImHere(userId);
     await this.ends.end(date.id, partnerId, {
       reason,
       entry: EndEntry.EndDateBar,
@@ -149,13 +150,13 @@ export class DateDevService {
   }
 
   /**
-   * The test match arrives (Date 03): stores and commits her check-in through the real service, at
-   * the venue's point when it has one. Already arrived answers quietly, with no second push.
+   * The test match taps I'm here (Date 03, SHOWUP-211) through the real service, at the meeting
+   * point's own coordinates, so the window, the 50 m check, the event and the push to the caller are
+   * exactly production's: outside meet − 10 … + 30 it is refused (409 `outside_window`), and a date
+   * with no meeting point is `too_far`. Already here answers quietly: nothing stored, nothing sent.
    */
-  async partnerArrives(userId: string): Promise<void> {
+  async partnerImHere(userId: string): Promise<void> {
     const { date, partnerId } = await this.testDate(userId);
-    const rows = await this.arrivals.rowsFor(date.id);
-    if (rows.some((r) => r.userId === partnerId && r.committedAt)) return;
     const [point] = date.venueId
       ? await this.db.query<Array<{ lat: number; lng: number }>>(
           `SELECT ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng"
@@ -163,13 +164,13 @@ export class DateDevService {
           [date.venueId],
         )
       : [];
-    await this.arrivals.create(date.id, partnerId, {
+    await this.imHere.tap(date.id, partnerId, {
       latitude: point?.lat ?? BERLIN.lat,
       longitude: point?.lng ?? BERLIN.lng,
-      entry: ArrivalEntry.DateScreen,
+      entry: ImHereEntry.DateScreen,
+      clientTime: new Date().toISOString(),
       clientId: randomUUID(),
     });
-    await this.arrivals.commit(date.id, partnerId);
   }
 
   /**

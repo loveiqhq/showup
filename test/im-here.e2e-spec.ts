@@ -9,6 +9,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import { AppModule } from './../src/app.module';
 import { COPY_COMMITTED_ARRIVALS } from './../src/database/migrations/1717000041000-DateImHere';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
+import { ArrivalRetentionProcessor } from './../src/modules/dates/jobs/arrival-retention.processor';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import {
   imHereCodeSecret,
@@ -660,6 +661,33 @@ describe('I’m here (e2e)', () => {
       );
       expect(Number(old[0].n)).toBe(2);
       expect((await me('you')).body.date.imHere.state).toBe('you');
+    });
+
+    it('the old table keeps its retention sweep: a row a year and a second old goes, one a second younger stays', async () => {
+      // Ported from the retired arrival e2e (SHOWUP-195): the table is not dropped, so its sweep stays.
+      const now = new Date('2027-06-15T12:00:00.000Z');
+      const old = new Date('2026-06-15T11:59:59.000Z');
+      const young = new Date('2026-06-15T12:00:01.000Z');
+      for (const [who, at] of [
+        ['you', old],
+        ['leonie', young],
+      ] as const) {
+        await db.query(
+          `INSERT INTO date_arrival_check_ins
+             (date_id, user_id, location, entry, client_id, checked_in_at)
+           VALUES ($1, $2, ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
+                   'date_screen', $5, $6)`,
+          [dateId, id[who], VENUE.lng, VENUE.lat, randomUUID(), at],
+        );
+      }
+      const sweep = app.get(ArrivalRetentionProcessor, { strict: false });
+      expect(await sweep.deleteExpired(now)).toBe(1);
+      const left = await db.query<Array<{ user_id: string }>>(
+        `SELECT user_id FROM date_arrival_check_ins WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(left.map((r) => r.user_id)).toEqual([id.leonie]);
+      expect(await sweep.deleteExpired(now)).toBe(0);
     });
   });
 });

@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Param,
@@ -30,8 +29,6 @@ import {
   SuggestChangeDto,
 } from './dto/change.dto';
 import { ChangeSuggestionsService } from './change-suggestions.service';
-import { ArrivalCheckInDto, CreateArrivalCheckInDto } from './dto/arrival.dto';
-import { ArrivalCheckInsService } from './arrival-check-ins.service';
 import {
   CreateImHereDto,
   ImHereCodeDto,
@@ -57,7 +54,6 @@ import { DatesService } from './dates.service';
 export class DatesController {
   constructor(
     private readonly dates: DatesService,
-    private readonly arrivals: ArrivalCheckInsService,
     private readonly imHere: ImHereService,
     private readonly places: PlacesService,
     private readonly changes: ChangeSuggestionsService,
@@ -179,8 +175,8 @@ export class DatesController {
    * Ends the date for both people from the Date screen (Date 06, SHOWUP-197): we met, my date is not
    * showing up, or I do not feel comfortable. 200 with the outcome; 409 with a body `code` of
    * `date_not_active` (over already, or the other person got there first), `before_meet` (a no-show
-   * before the agreed time) or `not_checked_in` (a no-show or uncomfortable end without a committed
-   * check-in); 404 while `DATE_ENDS_ENABLED` is off.
+   * before the agreed time) or `not_checked_in` (a no-show or uncomfortable end without the caller's
+   * own I'm here, Date 03); 404 while `DATE_ENDS_ENABLED` is off.
    */
   @Post('dates/:id/end')
   @ApiOperation({ operationId: 'endDate' })
@@ -240,47 +236,6 @@ export class DatesController {
     );
     // Just sent: the other person cannot have read it yet.
     return ChatMessageDto.from(message, user.id, null);
-  }
-
-  /** "I'm here" (Date 03): store the caller's arrival, private and undoable until it is committed. */
-  @Post('dates/:id/arrival')
-  @ApiOperation({ operationId: 'createArrivalCheckIn' })
-  @HttpCode(201)
-  @ApiCreatedResponse({ type: ArrivalCheckInDto })
-  async createArrival(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CreateArrivalCheckInDto,
-  ): Promise<ArrivalCheckInDto> {
-    const row = await this.arrivals.create(id, user.id, dto);
-    return {
-      checkedInAt: row.checkedInAt.toISOString(),
-      committed: row.committedAt !== null,
-    };
-  }
-
-  /** Take the arrival back before Close. Idempotent; 409 once committed. */
-  @Delete('dates/:id/arrival')
-  @ApiOperation({ operationId: 'undoArrivalCheckIn' })
-  @HttpCode(204)
-  @ApiNoContentResponse()
-  async undoArrival(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<void> {
-    await this.arrivals.undo(id, user.id);
-  }
-
-  /** Close: commit the arrival and tell the match, once. 404 if there is none. */
-  @Post('dates/:id/arrival/commit')
-  @ApiOperation({ operationId: 'commitArrivalCheckIn' })
-  @HttpCode(204)
-  @ApiNoContentResponse()
-  async commitArrival(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<void> {
-    await this.arrivals.commit(id, user.id);
   }
 
   /**
@@ -370,7 +325,7 @@ export class DatesController {
   /**
    * Suggest a new meet time or place (Date 05). The binding values do not change until the other
    * person agrees. 404 unknown date, 403 not yours, 400 a missing value or a non-public place, 409 past
-   * meet - 0:30, after a check-in, for a time outside the slots or for the current place, 503 when
+   * meet - 0:30, once either person is here (I'm here), for a time outside the slots or for the current place, 503 when
    * places cannot be fetched. A resend of a `clientId` answers 201 with the stored suggestion.
    */
   @Post('dates/:id/suggestions')

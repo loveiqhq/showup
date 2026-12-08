@@ -295,11 +295,8 @@ describe('toActiveDate', () => {
       interests: ['hiking', 'reading', 'cooking'],
     },
     unread: null,
-    checkedIn: false,
-    arrival: null,
     chatTutorialSeen: false,
     coordinateUnlockedAt: null as Date | null,
-    anyCommittedCheckIn: false,
     meetDay: 'today' as const,
     endsEnabled: true,
     cancelPenaltyPoints: 10,
@@ -378,7 +375,7 @@ describe('toActiveDate', () => {
     ).toBe(true);
   });
 
-  it('opens before meet − 1:30 once an arrival check-in is committed (Date 03, 16 Nov)', () => {
+  it('stays open before meet − 1:30 on a stamp an old arrival check-in set (it never relocks)', () => {
     const early = at('2026-11-03T15:00:00Z');
     const stamp = at('2026-11-03T14:59:00Z');
     expect(
@@ -406,13 +403,18 @@ describe('toActiveDate', () => {
     expect(off.cancelPenaltyPoints).toBe(15);
   });
 
-  it('stays open from a committed check-in alone, when its stamp was lost', () => {
+  it('an I’m here never opens the chat early: before meet − 1:30 only a stamp does (Date 03, R4)', () => {
     const early = at('2026-11-03T15:00:00Z');
+    const confirmed = {
+      ...base.imHere,
+      state: 'both' as ImHereState,
+      met: true,
+      partnerHere: true,
+      partnerHereAt: '2026-11-03T14:59:00.000Z',
+    };
     expect(
-      toActiveDate({ ...base, now: early, anyCommittedCheckIn: true })
-        .coordinateOpen,
-    ).toBe(true);
-    expect(toActiveDate({ ...base, now: early }).coordinateOpen).toBe(false);
+      toActiveDate({ ...base, now: early, imHere: confirmed }).coordinateOpen,
+    ).toBe(false);
   });
 
   it('carries only the shared vibes and interests, in the match’s order', () => {
@@ -447,22 +449,13 @@ describe('toActiveDate', () => {
     });
     expect(d.meetAt).toBe('2026-11-03T18:00:00.000Z');
     expect(d.meetDay).toBe('today');
-    expect(d.checkedIn).toBe(false);
   });
 
-  it('carries the match’s arrival as a time only, and null when there is none', () => {
-    const arrival = { checkedInAt: '2026-11-03T17:50:00.000Z' };
-    const d = toActiveDate({
-      ...base,
-      arrival,
-      checkedIn: true,
-      now: at('2026-11-03T17:55:00Z'),
-    });
-    expect(d.arrival).toEqual(arrival);
-    expect(d.checkedIn).toBe(true);
-    expect(
-      toActiveDate({ ...base, now: at('2026-11-03T17:55:00Z') }).arrival,
-    ).toBeNull();
+  it('carries no old arrival fields: checkedIn and arrival are retired for imHere (Date 03)', () => {
+    const d = toActiveDate({ ...base, now: at('2026-11-03T17:55:00Z') });
+    expect(d).not.toHaveProperty('checkedIn');
+    expect(d).not.toHaveProperty('arrival');
+    expect(d).not.toHaveProperty('anyCommittedCheckIn');
   });
 
   it('leaves out what the partner hid or never gave, and an unknown distance', () => {

@@ -199,7 +199,7 @@ export class ChangeStateDto {
   cutoffAt: string;
 
   @ApiProperty({
-    description: 'False once either person has a committed arrival check-in',
+    description: "False once either person has a stored I'm here",
   })
   allowed: boolean;
 
