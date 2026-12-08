@@ -105,6 +105,11 @@ const PROTECTED: Route[] = [
   { method: 'delete', path: `/dates/${ID}/arrival` },
   { method: 'post', path: `/dates/${ID}/arrival/commit` },
   { method: 'post', path: '/dev/date/arrival' },
+  // SHOWUP-211 -- Date 03, I'm here: the tap, the caller's own code, the scan, "{name} is here".
+  { method: 'post', path: `/dates/${ID}/im-here` },
+  { method: 'get', path: `/dates/${ID}/im-here/code` },
+  { method: 'post', path: `/dates/${ID}/im-here/scan` },
+  { method: 'post', path: `/dates/${ID}/im-here/partner` },
   // SHOWUP-196 -- change meet time / place: suggest, agree, the thread's history, the dev routes.
   { method: 'post', path: `/dates/${ID}/suggestions` },
   { method: 'get', path: `/dates/${ID}/suggestions` },
