@@ -22,7 +22,8 @@ const PROHIBITED_NORMALISED = new Set<string>([
   'gps',
   'coordinates',
   'coords',
-  // How close a location fix was (Date 03 arrival check-in): it travels with the coordinates.
+  // How close a location fix was (Date 03, the arrival check-in and I'm here): it travels with the
+  // coordinates.
   'accuracy',
   'accuracym',
   // Date 03, I'm here (SHOWUP-211): the reported point and how far it was from the meeting point

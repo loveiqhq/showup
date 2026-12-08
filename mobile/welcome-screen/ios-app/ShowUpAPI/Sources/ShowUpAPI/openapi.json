@@ -1222,7 +1222,7 @@
         "type": "object"
       },
       "DateEndReason": {
-        "description": "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and a committed check-in; `uncomfortable` needs a committed check-in; `met` needs neither.",
+        "description": "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and the caller's own I'm here; `uncomfortable` needs the caller's own I'm here; `met` needs neither.",
         "enum": [
           "met",
           "partner_no_show",
@@ -1503,7 +1503,7 @@
                 "$ref": "#/components/schemas/DateEndReason"
               }
             ],
-            "description": "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and a committed check-in; `uncomfortable` needs a committed check-in; `met` needs neither."
+            "description": "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and the caller's own I'm here; `uncomfortable` needs the caller's own I'm here; `met` needs neither."
           }
         },
         "required": [

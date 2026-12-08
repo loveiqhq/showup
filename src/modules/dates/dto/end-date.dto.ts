@@ -14,7 +14,7 @@ export class EndDateDto {
     enum: CLIENT_END_REASONS,
     enumName: 'DateEndReason',
     description:
-      'How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and a committed check-in; `uncomfortable` needs a committed check-in; `met` needs neither.',
+      "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and the caller's own I'm here; `uncomfortable` needs the caller's own I'm here; `met` needs neither.",
   })
   @IsIn(CLIENT_END_REASONS)
   reason: EndReason;

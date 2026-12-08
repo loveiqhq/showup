@@ -93,7 +93,7 @@ const code = async (p: Promise<unknown>) => {
 };
 
 describe('DateEndService.end', () => {
-  it('stores the reason, entry, ender, time and both check-in states, and closes the match', async () => {
+  it('stores the reason, entry, ender, time and both I’m here states, and closes the match', async () => {
     const { service, em } = build({ committed: [ME] });
     const out = await service.end(
       'd1',
