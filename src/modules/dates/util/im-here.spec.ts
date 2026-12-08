@@ -91,8 +91,9 @@ describe('trustedClientTime (the 60 s rule)', () => {
 });
 
 /**
- * Spec §4.1: the window edges with a 60 s client skew. A tap counts when its client time is inside
- * the window AND within 60 s of server time; otherwise the server's time decides.
+ * Spec §4.1: the window edges with a 60 s client skew. The 60 s rule picks the tap's ONE time: the
+ * client's when within 60 s of the server's, otherwise the server's. That time alone is tested
+ * against the window; the server's clock is never a second chance for a trusted client time.
  */
 describe('tapInWindow (window × skew table)', () => {
   it.each([
@@ -134,8 +135,20 @@ describe('tapInWindow (window × skew table)', () => {
     [
       '18:49:59',
       '18:50:59',
-      true,
-      'client before but server inside: server decides',
+      false,
+      'client trusted (60 s) and before the window; server inside does not count',
+    ],
+    [
+      '18:49:59',
+      '18:50:00',
+      false,
+      'client trusted (1 s) and before the window; server on the opening edge',
+    ],
+    [
+      '19:30:01',
+      '19:29:30',
+      false,
+      'client ahead, trusted (31 s), after closing; server inside does not count',
     ],
     ['18:49:59', '18:49:00', false, 'client before, server before'],
     [

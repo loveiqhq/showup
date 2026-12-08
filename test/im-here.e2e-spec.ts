@@ -324,6 +324,20 @@ describe('I’m here (e2e)', () => {
       expect(await rows()).toHaveLength(0);
     });
 
+    it('refuses a trusted client time before the window even when the server is inside it', async () => {
+      // The window opened 20 s ago; the phone tapped 30 s ago (trusted: 30 s off, but before it).
+      await dates.update(
+        { id: dateId },
+        { scheduledAt: new Date(Date.now() + 10 * MINUTE - 20_000) },
+      );
+      const res = await tap(
+        'you',
+        tapBody({ clientTime: new Date(Date.now() - 30_000).toISOString() }),
+      ).expect(409);
+      expect(res.body.code).toBe('outside_window');
+      expect(await rows()).toHaveLength(0);
+    });
+
     it('refuses not_active on a date that is over', async () => {
       await dates.update({ id: dateId }, { status: DateStatus.Ended });
       expect((await tap('you').expect(409)).body.code).toBe('not_active');

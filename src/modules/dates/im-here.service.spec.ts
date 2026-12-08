@@ -327,6 +327,16 @@ describe('ImHereService.tap (the GPS I’m here)', () => {
     ['19:30:01', '19:30:01', 'after the window'],
     ['19:29:00', '19:31:30', 'a client clock 150 s off is ignored'],
     ['19:30:00', '19:31:01', 'a client clock 61 s off is ignored'],
+    [
+      '18:49:59',
+      '18:50:30',
+      'a trusted client time before the window, server inside',
+    ],
+    [
+      '19:30:20',
+      '19:29:50',
+      'a trusted client time after the window, server inside',
+    ],
   ])(
     'refuses outside_window (client %s, server %s: %s) and stores nothing',
     async (client, server) => {

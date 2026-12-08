@@ -59,7 +59,7 @@ export class CreateImHereDto {
   @ApiProperty({
     format: 'date-time',
     description:
-      "The phone's clock at the tap. It counts only when inside the window and within 60 s of the server's clock; otherwise the server's time decides.",
+      "The phone's clock at the tap. It is the tap's time when within 60 s of the server's clock; otherwise the server's time is used. That time must be inside the window.",
   })
   @IsISO8601({ strict: true })
   clientTime: string;

@@ -89,18 +89,19 @@ export function trustedClientTime(
 }
 
 /**
- * Whether a tap counts against the window (8 Dec 2026): its client time counts when it is inside the
- * window AND within 60 s of the server's; otherwise the server's own time decides. So a tap at
- * 19:29:59 that reaches the server at 19:30:01 counts, and a phone clock far off is ignored.
+ * Whether a tap counts against the window (R7, 8 Dec 2026). The 60 s rule picks the tap's ONE time:
+ * the client's when it is within 60 s of the server's, otherwise the server's. That time alone is
+ * tested against meet − 10 … meet + 30. So a tap at 19:29:59 that reaches the server at 19:30:01
+ * counts, a phone clock far off is ignored, and a trusted client time outside the window is refused
+ * even when the server's clock is inside it.
  */
 export function tapInWindow(
   meetAt: Date,
   clientAt: Date | null | undefined,
   serverNow: Date,
 ): boolean {
-  const client = trustedClientTime(clientAt, serverNow);
-  if (client && isInWindow(meetAt, client)) return true;
-  return isInWindow(meetAt, serverNow);
+  const tapAt = trustedClientTime(clientAt, serverNow) ?? serverNow;
+  return isInWindow(meetAt, tapAt);
 }
 
 /**
