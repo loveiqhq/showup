@@ -19,7 +19,8 @@ interface ImHerePoint {
 /**
  * One person's I'm here on one date (Date 03, SHOWUP-211; spec R1, migration 1717000041000). At most
  * one row per person per date. A stored row is a fact (*a fact stands*): it is never deleted or
- * changed to un-confirm anybody, and only `met` may turn from false to true.
+ * changed to un-confirm anybody, and only `met` may turn from false to true. After a year the
+ * retention sweep clears the point and its accuracy (`location_purged_at`); the row stays.
  *
  * Everything but the state is internal and `select: false`: the point and its accuracy (gps), the
  * scanned code's one-way id (scan) and the confirming person (partner) are never in a response, a
@@ -83,4 +84,16 @@ export class DateImHere {
   @Index('idx_date_im_here_created_at')
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
+
+  /**
+   * When the retention sweep cleared `location` and `accuracy_m` (one year after `created_at`;
+   * migration 1717000043000). The row, the confirmed fact, stays.
+   */
+  @Column({
+    name: 'location_purged_at',
+    type: 'timestamptz',
+    nullable: true,
+    select: false,
+  })
+  locationPurgedAt: Date | null;
 }

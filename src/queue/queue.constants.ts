@@ -29,6 +29,8 @@ export const QUEUE_DATE_TIMEOUT = 'date-timeout';
 export const QUEUE_ARRIVAL_RETENTION = 'arrival-retention';
 /** I'm here reminders (Date 03, SHOWUP-211 R11): the meet − 10 and meet + 5 pushes, every minute. */
 export const QUEUE_IM_HERE_REMINDERS = 'im-here-reminders';
+/** I'm here retention (Date 03, SHOWUP-211): clears a stored point a year on, keeps the row; daily. */
+export const QUEUE_IM_HERE_RETENTION = 'im-here-retention';
 
 /**
  * Default options applied to every job (SHOWUP-94/95):

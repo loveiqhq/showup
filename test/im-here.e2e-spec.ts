@@ -12,6 +12,7 @@ import { COPY_COMMITTED_ARRIVALS } from './../src/database/migrations/1717000041
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
 import { ImHereRemindersService } from './../src/modules/dates/im-here-reminders.service';
 import { ArrivalRetentionProcessor } from './../src/modules/dates/jobs/arrival-retention.processor';
+import { ImHereRetentionProcessor } from './../src/modules/dates/jobs/im-here-retention.processor';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import {
   imHereCodeSecret,
@@ -837,6 +838,84 @@ describe('I’m here (e2e)', () => {
       expect(await sweep(new Date(meet.getTime() - 5 * MINUTE))).toBe(0);
       expect(await sweep(new Date(meet.getTime() + 6 * MINUTE))).toBe(0);
       expect(pushes).toHaveLength(0);
+    });
+  });
+
+  describe('retention: the point goes after a year, the fact stays (ruling T1-2)', () => {
+    const purge = (now: Date) =>
+      app.get(ImHereRetentionProcessor, { strict: false }).purgeExpired(now);
+    const full = () =>
+      db.query<
+        Array<{
+          user_id: string;
+          method: string;
+          has_location: boolean;
+          accuracy_m: number | null;
+          location_purged_at: Date | null;
+        }>
+      >(
+        `SELECT user_id, method, location IS NOT NULL AS has_location, accuracy_m, location_purged_at
+           FROM date_im_here WHERE date_id = $1 ORDER BY user_id`,
+        [dateId],
+      );
+
+    it('clears the point and accuracy of a GPS row a year and a second old, keeps a younger one and every row', async () => {
+      await tap('you').expect(200);
+      await tap('leonie').expect(200);
+      const now = new Date('2027-12-08T19:00:00.000Z');
+      await db.query(
+        `UPDATE date_im_here SET created_at = CASE WHEN user_id = $2 THEN $3::timestamptz ELSE $4::timestamptz END
+          WHERE date_id = $1`,
+        [
+          dateId,
+          id.you,
+          new Date('2026-12-08T18:59:59.000Z'),
+          new Date('2026-12-08T19:00:01.000Z'),
+        ],
+      );
+      expect(await purge(now)).toBe(1);
+      const byUser = new Map((await full()).map((r) => [r.user_id, r]));
+      expect(byUser.get(id.you)).toMatchObject({
+        method: 'gps',
+        has_location: false,
+        accuracy_m: null,
+      });
+      expect(byUser.get(id.you)!.location_purged_at).toEqual(now);
+      expect(byUser.get(id.leonie)).toMatchObject({
+        has_location: true,
+        accuracy_m: 9.5,
+        location_purged_at: null,
+      });
+      // The fact stands: both are still confirmed, and a second run clears nothing.
+      expect((await me('you')).body.date.imHere.state).toBe('both');
+      expect(await purge(now)).toBe(0);
+    });
+
+    it('leaves scan and partner rows (no point) alone', async () => {
+      const yours = (await code('you').expect(200)).body.code as string;
+      await scan('leonie', yours).expect(200);
+      await db.query(
+        `UPDATE date_im_here SET created_at = now() - interval '2 years' WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(await purge(new Date())).toBe(0);
+      for (const r of await full()) {
+        expect(r.location_purged_at).toBeNull();
+      }
+    });
+
+    it('the relaxed check: a GPS row may lack its point only once purged', async () => {
+      const insert = (purgedAt: Date | null) =>
+        db.query(
+          `INSERT INTO date_im_here (date_id, user_id, method, location_purged_at)
+           VALUES ($1, $2, 'gps', $3)`,
+          [dateId, id.you, purgedAt],
+        );
+      await expect(insert(null)).rejects.toThrow(
+        /CHK_date_im_here_gps_location/,
+      );
+      await insert(new Date());
+      expect(await full()).toHaveLength(1);
     });
   });
 
