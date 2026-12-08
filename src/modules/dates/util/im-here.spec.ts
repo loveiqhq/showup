@@ -1,3 +1,6 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+
 import { haversineMeters } from '../../location/location.geo';
 import { DateStatus } from './date-lifecycle';
 import {
@@ -5,6 +8,8 @@ import {
   dateEndsAt,
   iceBreakerPair,
   imHereActive,
+  ImHereEntry,
+  ImHereMethod,
   imHereStateOf,
   imHereWindow,
   isInWindow,
@@ -495,5 +500,33 @@ describe('toImHere (the payload block, R5)', () => {
       'state',
       'window',
     ]);
+  });
+});
+
+describe('the value sets match the registry (drift guard, 1.4.44)', () => {
+  const registry = JSON.parse(
+    readFileSync(
+      join(
+        __dirname,
+        '..',
+        '..',
+        '..',
+        '..',
+        'design_handoff_showup',
+        'tracking',
+        'enums.json',
+      ),
+      'utf-8',
+    ),
+  ) as { sets: { id: string; values?: string[] }[] };
+  const setOf = (id: string) => registry.sets.find((s) => s.id === id)!.values;
+
+  it('§41 arrival_entry is ImHereEntry, in order, with no wrapup', () => {
+    expect(Object.values(ImHereEntry)).toEqual(setOf('e41'));
+    expect(Object.values(ImHereEntry)).not.toContain('wrapup');
+  });
+
+  it('§52 arrival_method is ImHereMethod, in order', () => {
+    expect(Object.values(ImHereMethod)).toEqual(setOf('e52'));
   });
 });
