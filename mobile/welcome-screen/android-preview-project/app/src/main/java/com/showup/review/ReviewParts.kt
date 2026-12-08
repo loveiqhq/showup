@@ -76,6 +76,9 @@ const val REVIEW_ERROR_TAG = "review:error"
 const val REVIEW_SEND_TAG = "review:send"
 const val REVIEW_HINT_TAG = "review:hint"
 const val REVIEW_TABBAR_TAG = "review:tabbar"
+/** The sunset badge in the hero and the 80 above the tab bar: the pixel audit (SHOWUP-203, Task 7) measures both. */
+const val REVIEW_HERO_BADGE_TAG = "review:hero-badge"
+const val REVIEW_SPACER_TAG = "review:spacer"
 
 /** One charm tile and one vibe tile each carry a tag of their own, so the fit test can count them and hold each to 44. */
 fun reviewCharmTag(id: String) = "review:charm:$id"

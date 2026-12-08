@@ -260,7 +260,8 @@ fun ScreenRating(
                 }
 
                 // So the tab bar never covers the last action.
-                Spacer(Modifier.height(80.dp))
+                // Full width like the kit's div: a zero-width node reports empty bounds, which the pixel audit cannot measure.
+                Spacer(Modifier.fillMaxWidth().height(80.dp).testTag(REVIEW_SPACER_TAG))
             }
         }
         Box(Modifier.testTag(REVIEW_TABBAR_TAG)) {
@@ -293,6 +294,7 @@ fun ReviewHero(modifier: Modifier = Modifier) {
                 Modifier
                     .padding(bottom = 14.dp) // margin: 0 auto 14px
                     .size(60.dp)
+                    .testTag(REVIEW_HERO_BADGE_TAG)
                     .pillShadows(
                         cssLinearGradientBrush(135f, SunsetStops.map { it.second }, SunsetStops.map { it.first }),
                         ShadowViolet,
