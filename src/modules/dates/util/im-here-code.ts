@@ -18,7 +18,7 @@ import { createHash, createHmac, timingSafeEqual } from 'crypto';
 export const IM_HERE_CODE_VERSION = 1;
 /** Characters in every code (53 bytes, base64url, no padding). */
 export const IM_HERE_CODE_LENGTH = 71;
-/** Used outside production when `IM_HERE_CODE_SECRET` is unset. Never valid in production. */
+/** Used only when NODE_ENV is local or test and `IM_HERE_CODE_SECRET` is unset. */
 export const IM_HERE_CODE_DEV_SECRET =
   'showup-im-here-code-dev-only-secret-never-for-production';
 
@@ -102,10 +102,14 @@ export function readImHereCode(
   };
 }
 
+/** The NODE_ENVs that may run on the committed dev-only secret. Every other value fails closed. */
+const DEV_SECRET_ENVS: readonly string[] = ['local', 'test'];
+
 /**
- * The secret codes are signed with: `IM_HERE_CODE_SECRET`, required in production (the boot
- * validation refuses to start without it, and this throws as a second guard); elsewhere a fixed
- * dev-only secret stands in when it is unset, so local runs and CI need no extra setup.
+ * The secret codes are signed with: `IM_HERE_CODE_SECRET`, required in every NODE_ENV but `local`
+ * and `test` (the boot validation refuses to start without it, and this throws as a second guard,
+ * also for an unknown or missing NODE_ENV). Only local runs and the test suites fall back to the
+ * fixed dev-only secret, so they need no extra setup.
  */
 export function imHereCodeSecret(env: {
   secret?: string;
@@ -113,10 +117,12 @@ export function imHereCodeSecret(env: {
 }): string {
   const secret = env.secret?.trim();
   if (secret) return secret;
-  if (env.nodeEnv === 'production') {
-    throw new Error('IM_HERE_CODE_SECRET is required in production');
+  if (env.nodeEnv && DEV_SECRET_ENVS.includes(env.nodeEnv)) {
+    return IM_HERE_CODE_DEV_SECRET;
   }
-  return IM_HERE_CODE_DEV_SECRET;
+  throw new Error(
+    `IM_HERE_CODE_SECRET is required when NODE_ENV is ${env.nodeEnv || 'unset'}`,
+  );
 }
 
 function mac(payload: Buffer, secret: string): Buffer {

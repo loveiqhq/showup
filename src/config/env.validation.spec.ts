@@ -13,36 +13,39 @@ describe('env validation: IM_HERE_CODE_SECRET', () => {
   const check = (env: Record<string, string>) =>
     validationSchema.validate({ ...base, ...env }, { abortEarly: false }).error;
 
-  it('is required in production', () => {
-    expect(check({ NODE_ENV: 'production' })?.message).toMatch(
-      /IM_HERE_CODE_SECRET/,
-    );
-    expect(
-      check({ NODE_ENV: 'production', IM_HERE_CODE_SECRET: '' })?.message,
-    ).toMatch(/IM_HERE_CODE_SECRET/);
+  const STRICT = ['production', 'staging', 'development'];
+
+  it('is required in every NODE_ENV but local and test', () => {
+    for (const NODE_ENV of STRICT) {
+      expect(check({ NODE_ENV })?.message).toMatch(/IM_HERE_CODE_SECRET/);
+      expect(check({ NODE_ENV, IM_HERE_CODE_SECRET: '' })?.message).toMatch(
+        /IM_HERE_CODE_SECRET/,
+      );
+    }
   });
 
   it('needs at least 32 characters wherever it is set', () => {
-    expect(
-      check({ NODE_ENV: 'production', IM_HERE_CODE_SECRET: 'x'.repeat(31) })
-        ?.message,
-    ).toMatch(/IM_HERE_CODE_SECRET/);
-    expect(
-      check({ NODE_ENV: 'local', IM_HERE_CODE_SECRET: 'short' })?.message,
-    ).toMatch(/IM_HERE_CODE_SECRET/);
+    for (const NODE_ENV of [...STRICT, 'local', 'test']) {
+      expect(
+        check({ NODE_ENV, IM_HERE_CODE_SECRET: 'x'.repeat(31) })?.message,
+      ).toMatch(/IM_HERE_CODE_SECRET/);
+    }
   });
 
-  it('accepts a long secret in production', () => {
-    expect(
-      check({ NODE_ENV: 'production', IM_HERE_CODE_SECRET: LONG }),
-    ).toBeUndefined();
+  it('accepts a long secret everywhere', () => {
+    for (const NODE_ENV of [...STRICT, 'local', 'test']) {
+      expect(check({ NODE_ENV, IM_HERE_CODE_SECRET: LONG })).toBeUndefined();
+    }
   });
 
-  it('may be unset or empty outside production', () => {
-    for (const NODE_ENV of ['local', 'development', 'staging', 'test']) {
+  it('may be unset or empty for local and test only', () => {
+    for (const NODE_ENV of ['local', 'test']) {
       expect(check({ NODE_ENV })).toBeUndefined();
       expect(check({ NODE_ENV, IM_HERE_CODE_SECRET: '' })).toBeUndefined();
     }
+  });
+
+  it('treats an unset NODE_ENV as its default, local', () => {
     expect(check({})).toBeUndefined();
   });
 });

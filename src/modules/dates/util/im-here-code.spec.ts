@@ -215,14 +215,8 @@ describe('imHereCodeSecret (IM_HERE_CODE_SECRET)', () => {
     expect(imHereCodeSecret({ secret: SECRET, nodeEnv: 'local' })).toBe(SECRET);
   });
 
-  it('falls back to a dev-only secret outside production', () => {
-    for (const nodeEnv of [
-      'local',
-      'development',
-      'test',
-      'staging',
-      undefined,
-    ]) {
+  it('falls back to a dev-only secret for local and test only', () => {
+    for (const nodeEnv of ['local', 'test']) {
       expect(imHereCodeSecret({ secret: undefined, nodeEnv })).toBe(
         IM_HERE_CODE_DEV_SECRET,
       );
@@ -232,12 +226,21 @@ describe('imHereCodeSecret (IM_HERE_CODE_SECRET)', () => {
     }
   });
 
-  it('throws in production without a secret (boot validation also refuses it)', () => {
-    expect(() =>
-      imHereCodeSecret({ secret: undefined, nodeEnv: 'production' }),
-    ).toThrow(/IM_HERE_CODE_SECRET/);
-    expect(() =>
-      imHereCodeSecret({ secret: '', nodeEnv: 'production' }),
-    ).toThrow(/IM_HERE_CODE_SECRET/);
+  it('throws without a secret everywhere else, an unknown or missing NODE_ENV included (fail closed)', () => {
+    for (const nodeEnv of [
+      'production',
+      'staging',
+      'development',
+      'prod',
+      '',
+      undefined,
+    ]) {
+      expect(() => imHereCodeSecret({ secret: undefined, nodeEnv })).toThrow(
+        /IM_HERE_CODE_SECRET/,
+      );
+      expect(() => imHereCodeSecret({ secret: '', nodeEnv })).toThrow(
+        /IM_HERE_CODE_SECRET/,
+      );
+    }
   });
 });
