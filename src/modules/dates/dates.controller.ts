@@ -33,6 +33,13 @@ import { ChangeSuggestionsService } from './change-suggestions.service';
 import { ArrivalCheckInDto, CreateArrivalCheckInDto } from './dto/arrival.dto';
 import { ArrivalCheckInsService } from './arrival-check-ins.service';
 import {
+  CreateImHereDto,
+  ImHereCodeDto,
+  ImHereDto,
+  ImHereScanDto,
+} from './dto/im-here.dto';
+import { ImHereService } from './im-here.service';
+import {
   CancelDateDto,
   ChatMessageDto,
   ConfirmHappenedDto,
@@ -51,6 +58,7 @@ export class DatesController {
   constructor(
     private readonly dates: DatesService,
     private readonly arrivals: ArrivalCheckInsService,
+    private readonly imHere: ImHereService,
     private readonly places: PlacesService,
     private readonly changes: ChangeSuggestionsService,
     private readonly ends: DateEndService,
@@ -273,6 +281,72 @@ export class DatesController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     await this.arrivals.commit(id, user.id);
+  }
+
+  /**
+   * I'm here (Date 03, SHOWUP-211): one location fix, checked on the server -- the date is active,
+   * the tap is inside meet − 10 … meet + 30 (its client time counts within 60 s of the server's),
+   * and within 50 m of the meeting point. 200 with the caller's `imHere`, also for a repeat of a
+   * stored I'm here (nothing more is stored). 409 with a body `code` of `not_active`,
+   * `outside_window` or `too_far`; nothing is stored and no distance is ever answered.
+   */
+  @Post('dates/:id/im-here')
+  @ApiOperation({ operationId: 'tapImHere' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImHereDto })
+  async tapImHere(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateImHereDto,
+  ): Promise<ImHereDto> {
+    return (await this.imHere.tap(id, user.id, dto)).imHere;
+  }
+
+  /**
+   * The caller's own code for the other person to scan: a signed token valid only for the other
+   * person of this date, until its end (meet + 2 h). Never holds a location. 409 `not_active`.
+   */
+  @Get('dates/:id/im-here/code')
+  @ApiOperation({ operationId: 'getImHereCode' })
+  @ApiOkResponse({ type: ImHereCodeDto })
+  async imHereCode(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ImHereCodeDto> {
+    return this.imHere.code(id, user.id);
+  }
+
+  /**
+   * A scan of the other person's code: both are confirmed and met for a fact, also after + 30 until
+   * the date ends. A person already stored keeps their I'm here. 200 with the caller's `imHere`; 409
+   * `not_active`, `outside_window` (before meet − 10) or `bad_code` (nothing stored).
+   */
+  @Post('dates/:id/im-here/scan')
+  @ApiOperation({ operationId: 'scanImHereCode' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImHereDto })
+  async scanImHere(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ImHereScanDto,
+  ): Promise<ImHereDto> {
+    return (await this.imHere.scan(id, user.id, dto)).imHere;
+  }
+
+  /**
+   * "{name} is here": the caller confirms the other person; the two met for a fact. No undo. 200 with
+   * the caller's `imHere` (also on a repeat); 409 `not_active` or `not_yet_here` (the caller's own
+   * I'm here comes first).
+   */
+  @Post('dates/:id/im-here/partner')
+  @ApiOperation({ operationId: 'confirmPartnerImHere' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImHereDto })
+  async confirmPartnerImHere(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ImHereDto> {
+    return (await this.imHere.confirmPartner(id, user.id)).imHere;
   }
 
   /**

@@ -4,6 +4,7 @@ import { DataSource, In, IsNull, Not } from 'typeorm';
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
 import { ArrivalCheckInsService } from '../dates/arrival-check-ins.service';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
+import { ImHereService } from '../dates/im-here.service';
 import { arrivalOf } from '../dates/util/arrival';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
@@ -42,6 +43,7 @@ export class DateScreenService {
     private readonly arrivals: ArrivalCheckInsService,
     private readonly changes: ChangeSuggestionsService,
     private readonly config: ConfigService,
+    private readonly imHere: ImHereService,
   ) {}
 
   /** The `DATE_ENDS_ENABLED` switch (R1), read per request so a changed variable needs no rebuild. */
@@ -76,18 +78,26 @@ export class DateScreenService {
     const viewerIsA = date.userAId === viewerId;
     const partnerId = viewerIsA ? date.userBId : date.userAId;
 
-    const [windows, viewerProfile, venue, meters, messages, arrivalRows] =
-      await Promise.all([
-        this.latestWindows([viewerId, partnerId]),
-        this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
-        this.venueOf(date.venueId),
-        this.metersBetween(viewerId, partnerId),
-        this.db.getRepository(DateChatMessage).find({
-          where: { dateId: date.id },
-          order: { createdAt: 'ASC' },
-        }),
-        this.arrivals.rowsFor(date.id),
-      ]);
+    const [
+      windows,
+      viewerProfile,
+      venue,
+      meters,
+      messages,
+      arrivalRows,
+      imHere,
+    ] = await Promise.all([
+      this.latestWindows([viewerId, partnerId]),
+      this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
+      this.venueOf(date.venueId),
+      this.metersBetween(viewerId, partnerId),
+      this.db.getRepository(DateChatMessage).find({
+        where: { dateId: date.id },
+        order: { createdAt: 'ASC' },
+      }),
+      this.arrivals.rowsFor(date.id),
+      this.imHere.blockFor(date, viewerId, now),
+    ]);
     const partner = await this.search.profileFor(
       partnerId,
       windows.get(partnerId) ?? null,
@@ -136,6 +146,7 @@ export class DateScreenService {
       ),
       chatTutorialSeen:
         (viewerIsA ? date.aChatTutorialAt : date.bChatTutorialAt) !== null,
+      imHere,
       coordinateUnlockedAt: date.coordinateUnlockedAt,
       anyCommittedCheckIn,
       change,

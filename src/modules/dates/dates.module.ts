@@ -16,6 +16,9 @@ import { LocationModule } from '../location/location.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PlacesModule } from '../places/places.module';
 import { ArrivalCheckInsService } from './arrival-check-ins.service';
+import { ImHereService } from './im-here.service';
+import { DateImHere } from './entities/date-im-here.entity';
+import { IceBreaker } from '../ice-breakers/ice-breaker.entity';
 import { DatesController } from './dates.controller';
 import { DatesService } from './dates.service';
 import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
@@ -46,6 +49,8 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
       DateStatusChange,
       DateChatMessage,
       DateArrivalCheckIn,
+      DateImHere,
+      IceBreaker,
       DateChangeSuggestion,
       DateDiscomfortFlag,
       Profile,
@@ -65,6 +70,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
   providers: [
     DatesService,
     ArrivalCheckInsService,
+    ImHereService,
     DateChangeService,
     ChangeSuggestionsService,
     DateEndService,
@@ -82,6 +88,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
   exports: [
     DatesService,
     ArrivalCheckInsService,
+    ImHereService,
     DateChangeService,
     ChangeSuggestionsService,
     DateEndService,

@@ -1,5 +1,6 @@
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
+import type { ImHereBlock } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
 import { chatOpensAt, ChatReason } from '../../dates/util/pre-date-chat';
 import { SearchProfileDto } from '../../search/dto/search.dto';
@@ -37,6 +38,8 @@ export interface ActiveDateSource {
   arrival: DateArrivalDto | null;
   /** The viewer has tapped "Open the chat" on this date's tutorial (Date 02). */
   chatTutorialSeen: boolean;
+  /** Date 03: the viewer's I'm here block, built by `ImHereService.blockFor` (R5). */
+  imHere: ImHereBlock;
   /** The date's `coordinate_unlocked_at`: set once the chat has opened, by time or by a check-in. */
   coordinateUnlockedAt: Date | null;
   /**
@@ -203,6 +206,15 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     checkedIn: src.checkedIn,
     arrival: src.arrival,
     chatTutorialSeen: src.chatTutorialSeen,
+    imHere: {
+      state: src.imHere.state,
+      met: src.imHere.met,
+      window: src.imHere.window,
+      opensAt: src.imHere.opensAt,
+      closesAt: src.imHere.closesAt,
+      partnerHere: src.imHere.partnerHere,
+      iceBreakerId: src.imHere.iceBreakerId,
+    },
     endsEnabled: src.endsEnabled,
     cancelPenaltyPoints: src.cancelPenaltyPoints,
     ...(src.change ? { change: src.change } : {}),

@@ -7,6 +7,7 @@ import {
   toActiveDate,
   unreadOf,
 } from './active-date';
+import type { ImHereState, ImHereWindowState } from '../../dates/util/im-here';
 
 const VIEWER = 'viewer';
 const PARTNER = 'partner';
@@ -302,7 +303,68 @@ describe('toActiveDate', () => {
     meetDay: 'today' as const,
     endsEnabled: true,
     cancelPenaltyPoints: 10,
+    imHere: {
+      state: 'none' as ImHereState,
+      met: false,
+      window: 'before' as ImHereWindowState,
+      opensAt: '2026-11-03T17:50:00.000Z',
+      closesAt: '2026-11-03T18:30:00.000Z',
+      partnerHere: false,
+      iceBreakerId: null as string | null,
+    },
   };
+
+  it('carries the I’m here block as built, with only its R5 keys (Date 03)', () => {
+    const block = {
+      state: 'both' as ImHereState,
+      met: true,
+      window: 'open' as ImHereWindowState,
+      opensAt: '2026-11-03T17:50:00.000Z',
+      closesAt: '2026-11-03T18:30:00.000Z',
+      partnerHere: true,
+      iceBreakerId: 'ib_007',
+    };
+    // Anything else on the source object never reaches the payload.
+    const leaky = {
+      ...block,
+      method: 'scan',
+      location: { type: 'Point', coordinates: [13.37, 52.5] },
+      accuracyM: 12,
+      distanceMeters: 31,
+      codeId: 'abc',
+      confirmedById: PARTNER,
+    };
+    const d = toActiveDate({
+      ...base,
+      imHere: leaky,
+      now: at('2026-11-03T18:00:00Z'),
+    });
+    expect(d.imHere).toEqual(block);
+    expect(Object.keys(d.imHere).sort()).toEqual(
+      [
+        'closesAt',
+        'iceBreakerId',
+        'met',
+        'opensAt',
+        'partnerHere',
+        'state',
+        'window',
+      ].sort(),
+    );
+    const json = JSON.stringify(d.imHere);
+    for (const banned of [
+      'method',
+      'location',
+      'accuracy',
+      'distance',
+      'code',
+      'confirmedBy',
+      `"${PARTNER}"`,
+      '13.37',
+    ]) {
+      expect(json).not.toContain(banned);
+    }
+  });
 
   it('locks coordination more than 90 minutes before and unlocks at meet − 1:30', () => {
     const locked = toActiveDate({ ...base, now: at('2026-11-03T16:29:59Z') });

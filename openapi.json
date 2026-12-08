@@ -54,6 +54,14 @@
           "id": {
             "type": "string"
           },
+          "imHere": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImHereDto"
+              }
+            ],
+            "description": "Date 03: the viewer's I'm here -- state, met, the window and whether the other person is here. Never a method, a place, a distance or an id."
+          },
           "match": {
             "$ref": "#/components/schemas/DateMatchDto"
           },
@@ -126,6 +134,7 @@
           "checkedIn",
           "arrival",
           "chatTutorialSeen",
+          "imHere",
           "endsEnabled",
           "cancelPenaltyPoints"
         ],
@@ -1105,6 +1114,54 @@
         ],
         "type": "object"
       },
+      "CreateImHereDto": {
+        "properties": {
+          "accuracyM": {
+            "description": "Horizontal accuracy of the fix in metres (stored, not checked)",
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "clientId": {
+            "description": "The id the phone gave this tap; a resend of the same tap is answered with the stored state",
+            "format": "uuid",
+            "type": "string"
+          },
+          "clientTime": {
+            "description": "The phone's clock at the tap. It counts only when inside the window and within 60 s of the server's clock; otherwise the server's time decides.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "entry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImHereEntry"
+              }
+            ],
+            "description": "Where the I'm here tap started (registry §41)"
+          },
+          "latitude": {
+            "example": 52.5186,
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "longitude": {
+            "example": 13.3761,
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "entry",
+          "clientTime",
+          "clientId"
+        ],
+        "type": "object"
+      },
       "CreateLikeDto": {
         "properties": {
           "feedRequestId": {
@@ -1767,6 +1824,120 @@
           "items"
         ],
         "type": "object"
+      },
+      "ImHereCodeDto": {
+        "properties": {
+          "code": {
+            "description": "A compact signed token (71 characters) to render as a QR code. Valid only for the other person of this date, until expiresAt. Never holds a location.",
+            "example": "AX-cK6Tojx...",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "The date's end (meet + 2 h): the code is refused from then on",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "ImHereDto": {
+        "properties": {
+          "closesAt": {
+            "description": "meetAt + 30 minutes: after it, the bar offers only the scan",
+            "format": "date-time",
+            "type": "string"
+          },
+          "iceBreakerId": {
+            "description": "Once both are here: the viewer's Match Mate question id (GET /ice-breakers), different from the other person's. Null before, or when fewer than two questions are active.",
+            "example": "ib_007",
+            "nullable": true,
+            "type": "string"
+          },
+          "met": {
+            "description": "They met for a fact: a code scan, or one confirmed the other (\"{name} is here\"). Both I'm here by GPS alone leave it false.",
+            "type": "boolean"
+          },
+          "opensAt": {
+            "description": "meetAt − 10 minutes: the bar reads \"From {time}\" before it",
+            "format": "date-time",
+            "type": "string"
+          },
+          "partnerHere": {
+            "description": "The other person's I'm here is stored",
+            "type": "boolean"
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImHereState"
+              }
+            ],
+            "description": "`none` until the viewer's own I'm here is stored (a tap, a scan, or being confirmed); `you` while only the viewer's is; `both` once the other person's is too"
+          },
+          "window": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImHereWindow"
+              }
+            ],
+            "description": "The server's clock against the window (meet − 10 … meet + 30 of the latest agreed time, both edges inclusive)"
+          }
+        },
+        "required": [
+          "state",
+          "met",
+          "window",
+          "opensAt",
+          "closesAt",
+          "partnerHere",
+          "iceBreakerId"
+        ],
+        "type": "object"
+      },
+      "ImHereEntry": {
+        "description": "Where the I'm here tap started (registry §41)",
+        "enum": [
+          "date_screen",
+          "coordinate_card",
+          "chat_chip",
+          "report"
+        ],
+        "type": "string"
+      },
+      "ImHereScanDto": {
+        "properties": {
+          "code": {
+            "description": "The scanned code exactly as read. Anything that is not the other person's valid code for this date is refused with `bad_code`.",
+            "maxLength": 4096,
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "ImHereState": {
+        "description": "`none` until the viewer's own I'm here is stored (a tap, a scan, or being confirmed); `you` while only the viewer's is; `both` once the other person's is too",
+        "enum": [
+          "none",
+          "you",
+          "both"
+        ],
+        "type": "string"
+      },
+      "ImHereWindow": {
+        "description": "The server's clock against the window (meet − 10 … meet + 30 of the latest agreed time, both edges inclusive)",
+        "enum": [
+          "before",
+          "open",
+          "closed"
+        ],
+        "type": "string"
       },
       "InterestTag": {
         "description": "Registry §3 interest tags, the \"What I am into\" chips. Between one and ten; stored de-duplicated and in list order, whatever order is sent.",
@@ -6327,6 +6498,290 @@
         ],
         "responses": {
           "204": {
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/im-here": {
+      "post": {
+        "operationId": "tapImHere",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateImHereDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImHereDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/im-here/code": {
+      "get": {
+        "operationId": "getImHereCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImHereCodeDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/im-here/partner": {
+      "post": {
+        "operationId": "confirmPartnerImHere",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImHereDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/im-here/scan": {
+      "post": {
+        "operationId": "scanImHereCode",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImHereScanDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImHereDto"
+                }
+              }
+            },
             "description": ""
           },
           "400": {

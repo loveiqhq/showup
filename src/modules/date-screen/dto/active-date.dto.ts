@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
+import { ImHereDto } from '../../dates/dto/im-here.dto';
 import { ChatReason } from '../../dates/util/pre-date-chat';
 
 /** Why a date is over, as the viewer's ended outcome reports it (R3). `cancelled` is Date 07's. */
@@ -176,6 +177,13 @@ export class ActiveDateDto {
       'The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial',
   })
   chatTutorialSeen: boolean;
+
+  @ApiProperty({
+    type: ImHereDto,
+    description:
+      "Date 03: the viewer's I'm here -- state, met, the window and whether the other person is here. Never a method, a place, a distance or an id.",
+  })
+  imHere: ImHereDto;
 
   @ApiPropertyOptional({
     type: ChangeStateDto,
