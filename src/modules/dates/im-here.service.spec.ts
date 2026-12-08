@@ -494,6 +494,20 @@ describe('ImHereService.code', () => {
     expect(read.ok && read.claims.expiresAt.toISOString()).toBe(out.expiresAt);
   });
 
+  it('refuses outside_window before meet − 10; open from 18:50:00 and after + 30 until the end', async () => {
+    const s = setup();
+    expect(await refusal(s.service.code(DATE_ID, A, t('18:49:59')))).toBe(
+      'outside_window',
+    );
+    expect(await refusal(s.service.code(DATE_ID, A, t('12:00:00')))).toBe(
+      'outside_window',
+    );
+    for (const hms of ['18:50:00', '19:30:01', '20:59:59']) {
+      const out = await s.service.code(DATE_ID, A, t(hms));
+      expect(readImHereCode(out.code, SECRET, t(hms)).ok).toBe(true);
+    }
+  });
+
   it('refuses not_active for a date that is over', async () => {
     const ended = setup({ status: DateStatus.Ended });
     expect(await refusal(ended.service.code(DATE_ID, A, t('19:00:00')))).toBe(

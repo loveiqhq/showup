@@ -89,7 +89,7 @@ export class ImHereScanDto {
 export class ImHereCodeDto {
   @ApiProperty({
     description:
-      'A compact signed token (71 characters) to render as a QR code. Valid only for the other person of this date, until expiresAt. Never holds a location.',
+      'A compact signed token (71 characters) to render as a QR code. Valid only for the other person of this date, until expiresAt. Never holds a location. Issued from meet − 10 on.',
     example: 'AX-cK6Tojx...',
   })
   code: string;

@@ -146,7 +146,8 @@ export class ImHereService {
 
   /**
    * The caller's own code (`GET /dates/:id/im-here/code`), valid until the date's end (meet + 2 h)
-   * and only for the other person of this date. 409 `not_active` once the date is over.
+   * and only for the other person of this date. Issued from meet − 10 on, and after + 30 until the
+   * end, as the scan: 409 `outside_window` before the window opens, `not_active` once it is over.
    */
   async code(
     dateId: string,
@@ -156,6 +157,9 @@ export class ImHereService {
     const date = await this.participantDate(dateId, userId);
     if (!imHereActive(date.status, date.scheduledAt, now)) {
       throw imHereRefusal('not_active');
+    }
+    if (!scanOpen(date.scheduledAt, now)) {
+      throw imHereRefusal('outside_window');
     }
     // Whole seconds, as the token holds it, so the answer and the code agree to the second.
     const expiresAt = new Date(

@@ -304,7 +304,8 @@ export class DatesController {
 
   /**
    * The caller's own code for the other person to scan: a signed token valid only for the other
-   * person of this date, until its end (meet + 2 h). Never holds a location. 409 `not_active`.
+   * person of this date, until its end (meet + 2 h). Never holds a location. Issued from meet − 10
+   * on (also after + 30 until the end); 409 `outside_window` before that, `not_active` once over.
    */
   @Get('dates/:id/im-here/code')
   @ApiOperation({ operationId: 'getImHereCode' })

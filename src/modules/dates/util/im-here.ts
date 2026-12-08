@@ -134,7 +134,10 @@ export function imHereActive(
   );
 }
 
-/** A scan is possible from the window's opening on, and after + 30 until the date ends (R7). */
+/**
+ * A scan, and the code it reads, are possible from the window's opening on, and after + 30 until the
+ * date ends (R7, proof rules §5). Before meet − 10 both are refused.
+ */
 export function scanOpen(meetAt: Date, now: Date): boolean {
   return now.getTime() >= imHereWindow(meetAt).opensAt.getTime();
 }

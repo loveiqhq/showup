@@ -500,6 +500,13 @@ describe('I’m here (e2e)', () => {
       expect(await rows()).toHaveLength(0);
     });
 
+    it('a code is not issued before meet − 10: outside_window', async () => {
+      const early = await makeDate(60);
+      expect((await code('you', () => early).expect(409)).body.code).toBe(
+        'outside_window',
+      );
+    });
+
     it('a code for a date that is over is not issued', async () => {
       await dates.update({ id: dateId }, { status: DateStatus.Ended });
       expect((await code('you').expect(409)).body.code).toBe('not_active');
