@@ -256,7 +256,10 @@ describe('The Date screen (e2e)', () => {
     expect(typeof date.match.age).toBe('number');
     // Brandenburg Gate to the Reichstag is about 260 m: "under 1 km" is 0.
     expect(date.match.distanceKm).toBe(0);
-    expect(date.checkedIn).toBe(false);
+    // Date 03: the I'm here block replaced `checkedIn` and `arrival`.
+    expect(date).not.toHaveProperty('checkedIn');
+    expect(date).not.toHaveProperty('arrival');
+    expect(date.imHere).toMatchObject({ state: 'none', window: 'before' });
     expect(date.unread).toBeNull();
   });
 
@@ -367,37 +370,40 @@ describe('The Date screen (e2e)', () => {
     });
   });
 
-  it('tells each side only what the arrival rules allow: committed, and until the chat is read', async () => {
-    const dateId = await makeDate(60);
-    const body = (clientId: string) => ({
-      latitude: REICHSTAG.lat,
-      longitude: REICHSTAG.lng,
-      entry: 'date_screen',
-      clientId,
+  it('tells each side the I’m here state: yours as you, the other’s as partnerHere with its time, never a place', async () => {
+    const dateId = await makeDate(5);
+    await request(server)
+      .post(`/dates/${dateId}/im-here`)
+      .set('Authorization', as('you'))
+      .send({
+        latitude: REICHSTAG.lat,
+        longitude: REICHSTAG.lng,
+        entry: 'date_screen',
+        clientTime: new Date().toISOString(),
+        clientId: '3f0b8e0e-8a5e-4c43-9a55-0a1a3d9d1c01',
+      })
+      .expect(200);
+    const mine = (await getDate('you')).body.date;
+    expect(mine.imHere).toMatchObject({
+      state: 'you',
+      partnerHere: false,
+      partnerHereAt: null,
     });
-    await request(server)
-      .post(`/dates/${dateId}/arrival`)
-      .set('Authorization', as('you'))
-      .send(body('3f0b8e0e-8a5e-4c43-9a55-0a1a3d9d1c01'))
-      .expect(201);
-    expect((await getDate('you')).body.date.checkedIn).toBe(false);
-    expect((await getDate('leonie')).body.date.arrival).toBeNull();
-
-    await request(server)
-      .post(`/dates/${dateId}/arrival/commit`)
-      .set('Authorization', as('you'))
-      .expect(204);
-    expect((await getDate('you')).body.date.checkedIn).toBe(true);
-    expect((await getDate('you')).body.date.arrival).toBeNull();
     const seen = (await getDate('leonie')).body.date;
-    expect(typeof seen.arrival.checkedInAt).toBe('string');
-    expect(JSON.stringify(seen.arrival)).not.toMatch(/52\.5|13\.37/);
+    expect(seen.imHere).toMatchObject({ state: 'none', partnerHere: true });
+    expect(typeof seen.imHere.partnerHereAt).toBe('string');
+    expect(JSON.stringify(seen.imHere)).not.toMatch(/52\.5|13\.37/);
+    for (const d of [mine, seen]) {
+      expect(d).not.toHaveProperty('checkedIn');
+      expect(d).not.toHaveProperty('arrival');
+    }
 
+    // Reading the chat changes nothing about the fact (the card's hoisting is the app's).
     await request(server)
       .post(`/dates/${dateId}/chat/read`)
       .set('Authorization', as('leonie'))
       .expect(204);
-    expect((await getDate('leonie')).body.date.arrival).toBeNull();
+    expect((await getDate('leonie')).body.date.imHere.partnerHere).toBe(true);
   });
 
   it('stamps coordinate_unlocked once for a due date, and leaves a later one alone', async () => {
