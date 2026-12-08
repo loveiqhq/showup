@@ -104,6 +104,7 @@ const ICONS = {
   'user-plus':     <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></>,
   'book-user':     <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><circle cx="12" cy="9" r="2"/><path d="M9 15a3 3 0 0 1 6 0"/></>,
   'alert-circle':  <><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></>,
+  'info':          <><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="11"/><line x1="12" y1="8" x2="12.01" y2="8"/></>,
   'phone-call':    <><path d="M15.05 5A5 5 0 0 1 19 8.95M15.05 1A9 9 0 0 1 23 8.94"/><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.37 1.9.72 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.35 1.85.59 2.81.72A2 2 0 0 1 22 16.92z"/></>,
   'ear':           <><path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 0 1-7 0v-1"/><path d="M6.5 12.5a3.5 3.5 0 1 1 7 0c0 1.6-1 2.4-1.5 3"/></>,
   'mail':          <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></>,
@@ -785,22 +786,39 @@ function ShowUpPill({ value = 94, variant = 'soft', size = 'md' }) {
 //                     confirmed date yet — decided 20 Oct 2026)
 //   count ≥ 1    → "N date(s) attended"
 // ─────────────────────────────────────────────────────────────
-function ShowUpCount({ count, variant = 'soft', size = 'md' }) {
-  const isNew = !(count > 0);
+// ShowUpCount (8 Dec 2026, rule §2): the last 5 dates as dots — filled = confirmed — plus "4/5" and an
+// info icon that says it can be tapped (opens the Show-up info sheet). Fewer than 5 counted dates →
+// only as many dots as dates ("2/2"). No counted date yet → "New" (was "New in the App" — too wide
+// next to "19:00 tomorrow" on the 1-up card, 8 Dec 2026).
+// count = confirmed among the last 5 · of = dates counted (≤ 5; default min(count, 5)).
+function ShowUpCount({ count, of, variant = 'soft', size = 'md', info = true, onInfo }) {
+  const dc = window.DCCtx ? React.useContext(window.DCCtx) : null;
+  const isNew = !(count > 0) && !(of > 0);
+  const total = Math.min(5, of != null ? of : Math.min(5, count || 0));
+  const filled = Math.min(count || 0, total);
   const t = showUpTone(100);
   const fs = size === 'xs' ? 11 : size === 'sm' ? 12 : 12.5;
-  const pad = size === 'xs' ? '4px 9px' : '7px 12px';
+  const pad = size === 'xs' ? '4px 8px 4px 9px' : '7px 11px 7px 12px';
+  const dot = size === 'xs' ? 6 : 7;
   const pal = isNew
     ? (variant === 'dark' ? { bg: 'rgba(255,255,255,0.92)', fg: 'var(--liq-primary-500)' } : { bg: 'rgba(129,42,236,0.10)', fg: 'var(--liq-primary-500)' })
     : variant === 'dark' ? { bg: t.pillBg, fg: t.pillFg } : { bg: t.softBg, fg: t.fg };
+  const tap = (e) => { e.stopPropagation(); if (onInfo) onInfo(); else if (dc) dc.setFocus('show-up-rate/showup-info'); };
   return (
-    <div style={{
-      display: 'inline-flex', alignItems: 'center', gap: 6, padding: pad, borderRadius: 9999,
+    <div onClick={info ? tap : undefined} role={info ? 'button' : undefined} aria-label={isNew ? 'New — what this means' : `${filled} of ${total} dates confirmed — what this means`} style={{
+      display: 'inline-flex', alignItems: 'center', gap: 6, padding: pad, borderRadius: 9999, cursor: info ? 'pointer' : 'default',
       background: pal.bg, color: pal.fg, backdropFilter: variant === 'dark' ? 'blur(8px)' : undefined,
       fontFamily: 'var(--liq-font-sans)', fontSize: fs, fontWeight: 700, lineHeight: 1, whiteSpace: 'nowrap',
     }}>
-      <Icon name={isNew ? 'sparkles' : 'shield-check'} size={fs + 1} stroke={2.2}/>
-      {isNew ? 'New in the App' : <span><span style={{ fontWeight: 800 }}>{count}</span> {count === 1 ? 'date' : 'dates'} attended</span>}
+      {isNew ? (<><Icon name="sparkles" size={fs + 1} stroke={2.2}/>New</>) : (<>
+        <span style={{ display: 'inline-flex', gap: 3 }}>
+          {Array.from({ length: total }).map((_, i) => (
+            <span key={i} style={{ width: dot, height: dot, borderRadius: 9999, background: 'currentColor', opacity: i < filled ? 1 : 0.25 }}/>
+          ))}
+        </span>
+        <span><span style={{ fontWeight: 800 }}>{filled}</span>/{total}</span>
+      </>)}
+      {info && <Icon name="info" size={fs + 2} stroke={2.1} style={{ opacity: 0.7, marginLeft: 1 }}/>}
     </div>
   );
 }

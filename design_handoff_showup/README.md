@@ -2,13 +2,15 @@
 
 Prepared 6 Aug 2026 · **revised 8 Sep 2026** · design system **Show Up** · backend read at `loveiqhq/showup` **main @ c195089** · event taxonomy **v1.2**
 
+> **Bundle revision 8 Dec 2026 — proof rework.** Supersedes any copy dated before this. Dates are now run by **`showup-proof-rules.md`** (in this folder), which wins over this README and older tickets on whether a date counts, is confirmed, or how it ends. Changed: I'm here replaces check-in · the place never changes, only the time until meet − 0:45 · Cancel my date and Call it off together · the show-up record ("4/5", last 5 dates) replaces the percentage · no bans. Build items 04 and 05 below are superseded and marked. Start every 07a story with `date/tickets/00-epic.md`.
+
 > **Bundle revision 8 Sep 2026.** Supersedes any copy dated before this. Changed since the previous zip: the tracking taxonomy was reconciled against the built sign-up and tutorial code (see `tracking/RECONCILIATION.md` and `tracking/ALIGNMENT-BRIEF.md`), and every ticket's Tracking section now cites `tracking/events.json` rather than describing events in prose. Profile screens 01–04 additionally carry a registered `screen_name` and `screen_id` (`tracking/enums.json` §11).
 
 ---
 
 ## Overview
 
-Show Up is a dating app with one unusual rule: **a match is a binding date.** No open-ended texting. If two people match, the app schedules a 30-minute date at a mutually available time and a halfway-point public location. Every profile carries a public **Show-up Rate**; miss dates and it drops, drop too low and you stop getting dates.
+Show Up is a dating app with one unusual rule: **a match is a binding date.** No open-ended texting. If two people match, the app schedules a 30-minute date at a mutually available time and a halfway-point public location. Every profile shows a public **show-up record**: how many of the last 5 dates the person was confirmed at ("4/5"). It feeds search ranking and the Premium filter — it never bans anyone. *(Updated 8 Dec 2026.)*
 
 This bundle covers eleven designed screens — the sign-up / verification path, the nine-step profile-creation flow, and the late-cancellation screen — plus the full design token set, the component primitives, the 270-event tracking taxonomy in machine-readable form, and a gap report against the current backend.
 
@@ -144,20 +146,12 @@ Height 44, min-width 64, padding-x 12, radius 12, Manrope 600 / 14px, `transitio
 ### StepProgress
 Row of segmented bars, `flex: 1` each, height 5, radius 999, `gap: 6`. Filled `--liq-primary-500`, unfilled `--liq-border`, `transition: background 280ms`. Sits at the top of every stepped screen.
 
-### ScoreRing / ShowUpPill — the Show-up Rate
-The system's most important component. A donut around a numeric percentage, banded:
+### ShowUpCount — the show-up record (8 Dec 2026)
+The system's most important component. **No percentage on any profile.** A pill with one dot per counted date (max 5, filled = confirmed), then "4/5" and an info icon — e.g. ●●●●○ 4/5 ⓘ. Fewer than 5 counted dates → only that many dots (●● 2/2). No counted date → "New" ⓘ. Tapping it opens `ShowUpInfoSheet`. Variants `soft` / `dark` / `plain`, sizes `xs` / `sm` / `md` — values in `components/shared.jsx` (`ShowUpCount`) and `showup-proof-rules.md` §2.
 
-| Value | Band | Ring | Text | Tint |
-| --- | --- | --- | --- | --- |
-| ≥ 80 | Trusted | `#00AB55` | `#0A7A47` | `rgba(0,171,85,0.14)` |
-| 50–79 | Steady / Watch | `#FE6839` | `#C44A22` | `rgba(254,104,57,0.16)` |
-| < 50 | At risk | `#FB323B` | `#B71F26` | `rgba(251,50,59,0.16)` |
+The owner's own Show-up Rate screen (flow 11) uses `SegmentRing` — one segment per counted date — not the old percentage ring.
 
-`ScoreRing`: SVG rotated `-90deg`, track `--liq-border`, progress `strokeLinecap: round`, `stroke-dashoffset` transition **600ms**. Centre numeral is Lora 700 at `size × 0.32`, `--liq-fg`.
-
-`ShowUpPill` has three variants — `soft` (tinted, for cards and rows), `dark` (translucent capsule for photo overlays, e.g. `rgba(34,22,16,0.78)` + `blur(8px)`), `plain` (text + ring only). Sizes `xs` / `sm` / `md` → ring 18 / 22 / 28, stroke 2.2 / 2.6 / 3, font 11 / 12 / 13.
-
-⚠️ **Nothing computes this number yet** — see build item 05.
+*Retired 8 Dec 2026: `ScoreRing` / `ShowUpPill` with a percentage and Trusted / Watch / At risk bands. Do not build them.*
 
 ### ProfileVisibility
 The "don't display this on my profile" control that appears on **all nine** profile-creation steps, unticked by default. Semantics were settled in taxonomy conflict 07c: **display is suppressed, matching is unaffected.** The copy lives in the component so screens stop inventing wording — keep it centralised. ⚠️ No backend state exists for it — build item 02.
@@ -188,7 +182,7 @@ All eleven are in `designs/`. Open them in a browser — they are self-contained
 10. **Embrace details** — the completion / summary step
 
 **Date lifecycle**
-11. **Late cancellation** — the 10-minute grace rule. Past ten minutes the person waiting may leave with **no penalty**, and the cost lands on the person who broke it. This asymmetry is a brand promise, stated on the screen. ⚠️ It does not exist in the backend lifecycle — build item 04.
+11. **Late cancellation** — the 10-minute grace rule. Past ten minutes the person waiting may leave with **no penalty**, and the cost lands on the person who broke it. This asymmetry is a brand promise, stated on the screen. ⚠️ It does not exist in the backend lifecycle — build item 04. *Superseded 8 Dec 2026 by the proof rules — see build item 04.*
 
 Copy is final. Follow it exactly, including capitalisation of the proper nouns: **Show Up**, **Show-up Rate**, **Instant Mode**, **Match Mate**, **Check-In**.
 
@@ -197,7 +191,7 @@ Copy is final. Follow it exactly, including capitalisation of the proper nouns: 
 ## Interactions & behaviour
 
 - **Easing:** `cubic-bezier(.22, 1, .36, 1)` everywhere — overshoot-free.
-- **Durations:** 180ms colour/state · 280ms progress bars · 600ms ScoreRing reveal (`stroke-dashoffset` lerp). No bounces, no parallax.
+- **Durations:** 180ms colour/state · 280ms progress bars · 600ms ring reveal (`stroke-dashoffset` lerp). No bounces, no parallax.
 - **Press:** scale to `0.98` on press-down, snap back on release. This is the only interactive feedback.
 - **No hover.** Mobile-first by design.
 - **No page transitions.** Stepped screens swap instantly — the feel is fast and disposable.
@@ -213,7 +207,7 @@ Intimate, editorial, faintly confrontational — closer to a manifesto than a pr
 - One italicised word per headline, always with the orange wash: *"Stop texting. Start meeting."* · *"A match is a binding date."* · *"Just thirty minutes."*
 - Sentence case in headings. Sentence-case buttons.
 - CTAs are **first-person commitment** on consequential screens ("I'm ready to show up", "Confirm this date", "I'll be there") and verb-led on routine ones ("Continue", "Next", "Skip for now").
-- Numbers stay numeric: "30 minutes", "48 hours", "94%".
+- Numbers stay numeric: "30 minutes", "48 hours", "4/5".
 - No emoji. No "Welcome!" / "Hi there!" filler — the brand opens with a thesis, not a greeting.
 
 ---
@@ -294,8 +288,8 @@ Nine gaps between these designs and the backend at `main @ c195089`. Full reason
 | 01 | **Six of nine profile steps have nowhere to live.** Designed: height, gender, orientation, habits, interests (max 10), prompts (pairs), living situation, age, + a per-field visibility flag. In code: `displayName`, `dateOfBirth`, `bio`, `gender varchar(40)`, `lookingFor`, `isVisible`, `isComplete`, `verificationStatus`, `moderationStanding`. Two calls: **shape** (typed columns / one JSONB blob / child tables — interests and prompts are multi-row and capped, so they want tables regardless) and **vocabulary ownership** (generate Postgres enums from the registry, don't retype). Urgent because matching and discovery read profile attributes: choosing late means rewriting the query layer, not adding a migration. | Eng + Product |
 | 02 | **"Don't display on my profile" has no persisted state.** Conflict 07c requires completion-time state to be **authoritative over the event stream** — a user who ticks then unticks must end up displayed. Today it is only inferable from analytics, which the decision explicitly ruled out. Needs a `profile_field_visibility` row per hidden field, or a mask on the profile. Rides along with 01. | Engineering |
 | 03 | **Discovery has no filters, and `lookingFor` sits in the wrong place.** Matching centres on the viewer's active check-in and searches a hard-coded `DEFAULT_DISCOVERY_RADIUS_METERS = 50_000` with no filter state at all. Designed: `meet_gender` multi, `meet_orientation` multi, `age_range` 18–99, user-set `distance_km`. The taxonomy already resolved (Enums §10) that `looking_for` is **search state, not a profile attribute** — move it to a discovery-preferences table over the same enums, and have `getDiscovery` read it. | Engineering |
-| 04 | **The 10-minute grace rule does not exist.** Backend has one path — `cancel(dateId, userId, reason?)`. Nothing models lateness, the grace window, or the asymmetry. Needs: a "running late" declaration; a timestamp to measure the window from; a distinct terminal state for *closed because one side left inside the rules* vs an ordinary cancellation; and the rule that the waiter's score is untouched. Product confirms ten minutes is fixed and universal; Engineering adds the states. A lifecycle change, not a field. | Product + Eng |
-| 05 | **Show-up Rate is displayed everywhere and computed nowhere.** Screens show a concrete number and a concrete movement (94% → 90%). The backend stores the inputs (`aRating`, `bRating`, `aConfirmedHappened`, `bConfirmedHappened`, plus a permanent per-date status history — a good foundation) but derives no score. **Needs the formula, and it is a Product decision:** what counts as a miss, what a late cancellation costs, lifetime or rolling window, new-user starting value, and whether the number is public or owner-only. Every screen quoting a percentage is unbuildable until this is answered — and a placeholder formula becomes visible to users the moment it is wrong. **Do not guess it.** | **Product** |
+| 04 | ⚠ **Superseded 8 Dec 2026** — the date lifecycle is now specified by `showup-proof-rules.md` and the 07a stories (I'm here, Cancel my date, Call it off together, no-show guide from meet + 10). Original text kept for history: **The 10-minute grace rule does not exist.** Backend has one path — `cancel(dateId, userId, reason?)`. Nothing models lateness, the grace window, or the asymmetry. Needs: a "running late" declaration; a timestamp to measure the window from; a distinct terminal state for *closed because one side left inside the rules* vs an ordinary cancellation; and the rule that the waiter's score is untouched. Product confirms ten minutes is fixed and universal; Engineering adds the states. A lifecycle change, not a field. | Product + Eng |
+| 05 | ✅ **Decided 8 Dec 2026** — the show-up record is the last 5 counted dates, confirmed or not (`showup-proof-rules.md` §2); Reliability New 0.9 · all confirmed 1.0 · one not confirmed 0.9 · two 0.75 · three or more 0.5; Premium filter Any · 3+ of 5 · 4+ of 5 (counted as missed dates). Original text kept for history: **Show-up Rate is displayed everywhere and computed nowhere.** Screens show a concrete number and a concrete movement (94% → 90%). The backend stores the inputs (`aRating`, `bRating`, `aConfirmedHappened`, `bConfirmedHappened`, plus a permanent per-date status history — a good foundation) but derives no score. **Needs the formula, and it is a Product decision:** what counts as a miss, what a late cancellation costs, lifetime or rolling window, new-user starting value, and whether the number is public or owner-only. Every screen quoting a percentage is unbuildable until this is answered — and a placeholder formula becomes visible to users the moment it is wrong. **Do not guess it.** | **Product** |
 | 06 | **The 270-event taxonomy has no ingestion point.** Sequencing note, not a conflict — see Tracking above. | Not started |
 | 07 | **OTP must be six digits.** ✅ **Decided 6 Aug 2026 — six digits, the design is the truth, the code changes.** Not yet developed; still four digits in `otp.service.ts` at this commit. A two-line change with a test alongside it. Applies to **both** code paths — the phone SMS OTP and the email OTP in item 08. | Decided · build |
 | 08 | **Email capture + verification.** ✅ **Decided 6 Aug 2026 — an email address will be requested during profile creation and must be verified by a 6-digit code.** Not yet developed; the design is the target. The two code screens are different things and neither replaces the other: **Verify code** is phone verification (flow "01 · Welcome & sign-up", backed by `auth/otp.service.ts`) and **Verify email** is labelled "03 · Profile creation · Email verification", step 2 of 3 of *The basics*, running **after** phone auth. **To build:** an email column on the account or profile; an outbound mail sender; a **second OTP path distinct from the SMS one**, also 6 digits, with its own resend cooldown and attempt counter; and a verification state so collected-but-unverified is distinguishable from verified. The five Family D events (`email_submitted`, `email_validation_failed`, `email_code_sent`, `email_code_resent`, `email_code_submitted`) already carry their full spec and flip from `Not built` to `Live` once it exists — **no taxonomy change needed.** | Decided · build |
@@ -317,6 +311,8 @@ Re-run the design-vs-backend diff at **every commit that touches an entity**. Th
 design_handoff_showup/
 ├── README.md                     this document — self-sufficient
 ├── CLAUDE.md                     drop into the repo root; project memory for Claude Code
+├── showup-proof-rules.md         the rulebook for dates — wins on whether a date counts or is confirmed (8 Dec 2026)
+├── date/ · review/ · search/ …   one folder per flow: README, tickets/, spec-sheets/, reference .jsx
 ├── designs/                      11 screen prototypes + the full UI kit + tokens
 │   └── ui_kits/show-up/          the JSX the prototypes load at runtime (8 files)
 ├── components/shared.jsx         primitive reference implementation — port, don't import
@@ -329,6 +325,6 @@ Not included: the 16 portrait JPEGs (prototype content, not shippable assets) an
 
 ## Open questions for the design side
 
-- **The Show-up Rate formula** (item 05) is not designed yet — the score screens are blocked until it is, and it should not be guessed.
+- ~~The Show-up Rate formula (item 05)~~ — **decided 8 Dec 2026**, see item 05 and `showup-proof-rules.md`.
 - **Is a verified email ever the *only* way to reach or recover an account?** Email itself is decided (item 08); this narrower question decides whether it is an identity credential needing a recovery path, or notification-only.
 - Font delivery: is Google Fonts CDN acceptable, or should the woff2 files be vendored?

@@ -4,7 +4,7 @@ Drop this at the repo root so Claude Code picks it up automatically. It is a con
 
 ## What this app is
 
-A dating app where **a match is a binding date**. No open-ended texting. On a match, the app schedules a 30-minute date at a mutually available time and a halfway-point public location. Every profile carries a public **Show-up Rate**; miss dates and it drops, drop too low and you stop getting dates.
+A dating app where **a match is a binding date**. No open-ended texting. On a match, the app schedules a 30-minute date at a mutually available time and a halfway-point public location. Every profile shows a public **show-up record** — how many of the last 5 dates the person was confirmed at ("4/5"). It is information, never a ban: it feeds search ranking and the Premium filter. *(Updated 8 Dec 2026 — was a percentage that could stop you getting dates.)*
 
 Product surface is **iOS-first**, drawn at 390×844. Backend is **NestJS + TypeORM + PostGIS**, API only — no frontend exists yet.
 
@@ -19,6 +19,19 @@ Product surface is **iOS-first**, drawn at 390×844. Backend is **NestJS + TypeO
 - **Proper nouns capitalise as shown:** Show Up · Show-up Rate · Instant Mode · Match Mate · Check-In.
 - **Shadows are violet- or orange-tinted, never grey.** No inner shadows. No accent left-border cards.
 - **No hover states** — mobile-first. Press scales to `0.98`, snaps back.
+
+## Proof rework — binding, decided 27 Nov – 8 Dec 2026
+
+**`design_handoff_showup/showup-proof-rules.md` is the rulebook for dates. On whether a date counts, is confirmed, or how it ends, it wins over everything else — this file, the handoff README, older tickets and older spec sheets.** The 07a epic (`date/tickets/00-epic.md`, reissued 8 Dec 2026) lists what changed screen by screen. Short form:
+
+- **I'm here replaces Check-in.** A person taps I'm here at the meeting point, within 50 m, from meet − 10 to meet + 30. The server checks the distance and the window. When location can't prove it, one person scans the other's code, or confirms them with "{name} is here". There is no undo.
+- **The place never changes** after the match ("Your meeting point"). Only the meet time can change, inside the other person's availability, until meet − 0:45. Not agreed → the original time stays binding.
+- **The chat opens at meet − 1:30, and only then.** A check-in no longer opens it early.
+- **Cancel my date** (was "Cancel this date"): until your own I'm here, a message is required, it counts as 1 date not confirmed for the canceller, and the two never see each other again. **Call it off together** (from the chat, after "I can't make it today") counts for neither.
+- **The show-up record replaces the percentage.** Profiles show the last 5 counted dates as dots plus "4/5" and an info icon (`ShowUpCount`); "New" before the first counted date. **No percentage anywhere on a profile, no bans, no suspensions.** The number feeds search ranking (Reliability: New 0.9 · all confirmed 1.0 · one not confirmed 0.9 · two 0.75 · three or more 0.5) and the Premium filter (Any · 3+ of 5 · 4+ of 5, counted as missed dates; New always shown).
+- **No pronouns in copy.** `{name}` is repeated, and names are always the live value.
+
+Older lines in this file about the Show-up Rate formula, the 10-minute grace rule or check-in are superseded by the above and marked where they appear.
 
 ## Provider sign-in buttons — binding, decided 26 Aug 2026
 
@@ -102,7 +115,7 @@ The pre-account screens are in `design_handoff_showup/welcome/`, and profile cre
 
 ## Rules the backend already enforces — don't relitigate
 
-Photos min 4 / max 6 · verification states `none · pending · verified · rejected` · biometric consent mandatory, raw capture discarded, one-way template kept · one active check-in at a time · no continuous location tracking · a match needs mutual interest **and** both live, likes persist · both sides confirm before a date completes, with a permanent status history · blocks hide people in both directions.
+Photos min 4 / max 6 · verification states `none · pending · verified · rejected` · biometric consent mandatory, raw capture discarded, one-way template kept · one active check-in at a time · no continuous location tracking · a match needs mutual interest **and** both live, likes persist · both sides confirm before a date completes, with a permanent status history (*8 Dec 2026: "confirmed" now means an I'm here fact — see Proof rework*) · blocks hide people in both directions.
 
 ## Known gaps — read before touching entities
 
@@ -111,8 +124,8 @@ Full detail and ownership in the handoff README. Short form:
 1. **Six of nine profile steps have no column** (height, gender, orientation, How I live (6 fields), interests max 10, prompts, living situation, age, per-field visibility). Interests and prompts are multi-row and capped — they want tables.
 2. **"Don't display on my profile" has no persisted state.** Completion-time state must be authoritative over the event stream.
 3. **Discovery has no filters**, and `lookingFor` is search state sitting on the profile — it belongs in a discovery-preferences table over the same enums.
-4. **The 10-minute grace rule does not exist** in the date lifecycle. It needs new states, not a field.
-5. **Show-up Rate is computed nowhere.** Inputs are stored; no formula exists. **Product decision — do not guess it**, a wrong placeholder is visible to users immediately.
+4. ~~The 10-minute grace rule does not exist.~~ **Superseded 8 Dec 2026** by the proof rules (I'm here window, Cancel my date, Call it off together, the no-show guide from meet + 10) — build the date lifecycle from `showup-proof-rules.md` and the 07a stories.
+5. ~~Show-up Rate is computed nowhere — do not guess it.~~ **Decided 8 Dec 2026:** the record is the last 5 counted dates, confirmed or not (`showup-proof-rules.md` §2), with Reliability and the filter as in *Proof rework* above. Build it from those rules.
 6. **OTP is six digits** — decided 6 Aug 2026, design is the truth. Still four in `otp.service.ts`; not yet developed. Applies to **both** the phone SMS OTP and the email OTP.
 7. **Email is required and must be verified** — decided 6 Aug 2026. Requested during *profile creation* (not sign-in — that is phone), verified by a **6-digit code**. Needs an email column, a mail sender, and a **second OTP path distinct from the SMS one**, plus a verification state. Five Family D events already specced; they go `Live` once it exists.
 8. `isProfileComplete` ignores all nine detail steps.
