@@ -15,6 +15,7 @@ import { CheckInsModule } from '../check-ins/check-ins.module';
 import { LocationModule } from '../location/location.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PlacesModule } from '../places/places.module';
+import { ImHereAnnouncer } from './im-here-announcer';
 import { ImHereService } from './im-here.service';
 import { DateImHere } from './entities/date-im-here.entity';
 import { IceBreaker } from '../ice-breakers/ice-breaker.entity';
@@ -67,6 +68,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
   providers: [
     DatesService,
     ImHereService,
+    ImHereAnnouncer,
     DateChangeService,
     ChangeSuggestionsService,
     DateEndService,

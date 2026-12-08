@@ -5,6 +5,7 @@ import { haversineMeters } from '../../location/location.geo';
 import { DateStatus } from './date-lifecycle';
 import {
   CLIENT_CLOCK_TOLERANCE_MS,
+  confirmedFacts,
   dateEndsAt,
   iceBreakerPair,
   imHereActive,
@@ -528,5 +529,122 @@ describe('the value sets match the registry (drift guard, 1.4.44)', () => {
 
   it('§52 arrival_method is ImHereMethod, in order', () => {
     expect(Object.values(ImHereMethod)).toEqual(setOf('e52'));
+  });
+});
+
+describe('confirmedFacts (one arrival_confirmed per person stored, Date 03 tracking)', () => {
+  const ME = 'me';
+  const THEM = 'them';
+  const facts = (
+    stored: Array<{ userId: string; method: ImHereMethod }>,
+    after: { state: 'none' | 'you' | 'both'; partnerHere: boolean },
+  ) => confirmedFacts({ callerId: ME, partnerId: THEM, stored, ...after });
+
+  it('nothing stored (a repeat, a met-only scan, a refusal) is no fact', () => {
+    expect(facts([], { state: 'both', partnerHere: true })).toEqual([]);
+    expect(facts([], { state: 'you', partnerHere: false })).toEqual([]);
+  });
+
+  it('the first GPS tap is_first, not both', () => {
+    expect(
+      facts([{ userId: ME, method: ImHereMethod.Gps }], {
+        state: 'you',
+        partnerHere: false,
+      }),
+    ).toEqual([
+      {
+        userId: ME,
+        method: ImHereMethod.Gps,
+        isFirst: true,
+        bothConfirmed: false,
+      },
+    ]);
+  });
+
+  it('the second GPS tap makes both confirmed, not first', () => {
+    expect(
+      facts([{ userId: ME, method: ImHereMethod.Gps }], {
+        state: 'both',
+        partnerHere: true,
+      }),
+    ).toEqual([
+      {
+        userId: ME,
+        method: ImHereMethod.Gps,
+        isFirst: false,
+        bothConfirmed: true,
+      },
+    ]);
+  });
+
+  it('a scan of two new people yields two: the scanner first, the code owner makes it both', () => {
+    expect(
+      facts(
+        [
+          { userId: ME, method: ImHereMethod.Scan },
+          { userId: THEM, method: ImHereMethod.Scan },
+        ],
+        { state: 'both', partnerHere: true },
+      ),
+    ).toEqual([
+      {
+        userId: ME,
+        method: ImHereMethod.Scan,
+        isFirst: true,
+        bothConfirmed: false,
+      },
+      {
+        userId: THEM,
+        method: ImHereMethod.Scan,
+        isFirst: false,
+        bothConfirmed: true,
+      },
+    ]);
+  });
+
+  it('a scan when the code owner was already here by GPS yields one, for the scanner, both', () => {
+    expect(
+      facts([{ userId: ME, method: ImHereMethod.Scan }], {
+        state: 'both',
+        partnerHere: true,
+      }),
+    ).toEqual([
+      {
+        userId: ME,
+        method: ImHereMethod.Scan,
+        isFirst: false,
+        bothConfirmed: true,
+      },
+    ]);
+  });
+
+  it('"{name} is here" yields one, for the confirmed person, both', () => {
+    expect(
+      facts([{ userId: THEM, method: ImHereMethod.Partner }], {
+        state: 'both',
+        partnerHere: true,
+      }),
+    ).toEqual([
+      {
+        userId: THEM,
+        method: ImHereMethod.Partner,
+        isFirst: false,
+        bothConfirmed: true,
+      },
+    ]);
+  });
+
+  it('per date, exactly one fact is_first and exactly one makes both confirmed', () => {
+    const first = facts([{ userId: THEM, method: ImHereMethod.Gps }], {
+      state: 'none',
+      partnerHere: true,
+    });
+    const second = facts([{ userId: ME, method: ImHereMethod.Gps }], {
+      state: 'both',
+      partnerHere: true,
+    });
+    const all = [...first, ...second];
+    expect(all.filter((f) => f.isFirst)).toHaveLength(1);
+    expect(all.filter((f) => f.bothConfirmed)).toHaveLength(1);
   });
 });

@@ -7,6 +7,7 @@ import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 
 import { AppModule } from './../src/app.module';
+import { AnalyticsService } from './../src/modules/analytics/analytics.service';
 import { COPY_COMMITTED_ARRIVALS } from './../src/database/migrations/1717000041000-DateImHere';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
 import { ArrivalRetentionProcessor } from './../src/modules/dates/jobs/arrival-retention.processor';
@@ -15,6 +16,7 @@ import {
   imHereCodeSecret,
   issueImHereCode,
 } from './../src/modules/dates/util/im-here-code';
+import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
 import { User } from './../src/modules/users/entities/user.entity';
 
@@ -39,8 +41,17 @@ const north = (metres: number) => ({
   longitude: VENUE.lng,
 });
 
+interface SentEvent {
+  userId: string;
+  eventName: string;
+  properties?: Record<string, unknown>;
+}
+
 describe('I’m here (e2e)', () => {
   let app: INestApplication;
+  let events: SentEvent[] = [];
+  let pushes: unknown[][] = [];
+  let sendPush: jest.SpyInstance;
   let server: ReturnType<INestApplication['getHttpServer']>;
   let db: DataSource;
   let dates: Repository<DateEntity>;
@@ -206,9 +217,25 @@ describe('I’m here (e2e)', () => {
       [VENUE.name, VENUE.lng, VENUE.lat],
     );
     venueId = venue.id;
+
+    jest
+      .spyOn(app.get(AnalyticsService), 'trackServerEvent')
+      .mockImplementation((p) => {
+        events.push(p);
+        return Promise.resolve();
+      });
+    sendPush = jest
+      .spyOn(app.get(NotificationDispatchService), 'sendPush')
+      .mockImplementation((...args: unknown[]) => {
+        pushes.push(args);
+        return Promise.resolve({ status: 'sent', delivered: 1 } as never);
+      });
   });
 
   beforeEach(async () => {
+    events = [];
+    pushes = [];
+    sendPush.mockClear();
     await dates
       .createQueryBuilder()
       .delete()
@@ -621,6 +648,136 @@ describe('I’m here (e2e)', () => {
         partnerHereAt: null,
       });
       expectNoLeak((await me('leonie')).body.date.imHere);
+    });
+  });
+
+  describe('after a stored I’m here: arrival_confirmed and the push to the other person', () => {
+    const confirmed = () =>
+      events.filter((e) => e.eventName === 'arrival_confirmed');
+
+    it('a GPS tap: one event for the tapper (gps, entry, first) and one push to the other person; a repeat fires nothing', async () => {
+      await tap('you', tapBody({ entry: 'coordinate_card' })).expect(200);
+      expect(confirmed()).toHaveLength(1);
+      expect(confirmed()[0].userId).toBe(id.you);
+      expect(confirmed()[0].properties).toMatchObject({
+        date_id: dateId,
+        method: 'gps',
+        entry: 'coordinate_card',
+        is_first: true,
+        both_confirmed: false,
+        met: false,
+      });
+      expect(typeof confirmed()[0].properties?.minutes_vs_start).toBe('number');
+      expect(pushes).toEqual([
+        [
+          id.leonie,
+          'date_partner_here',
+          { name: 'Max' },
+          { type: 'date_partner_here', dateId },
+        ],
+      ]);
+
+      await tap('you').expect(200);
+      expect(confirmed()).toHaveLength(1);
+      expect(pushes).toHaveLength(1);
+
+      // The second person's tap makes both confirmed, and tells the first.
+      await tap('leonie').expect(200);
+      expect(confirmed()[1]).toMatchObject({
+        userId: id.leonie,
+        properties: { is_first: false, both_confirmed: true, met: false },
+      });
+      expect(pushes[1].slice(0, 3)).toEqual([
+        id.you,
+        'date_partner_here',
+        { name: 'Leonie' },
+      ]);
+    });
+
+    it('a scan fires it for both people, met, with no entry; one push, to the code owner', async () => {
+      const yours = (await code('you').expect(200)).body.code as string;
+      await scan('leonie', yours).expect(200);
+      expect(confirmed().map((e) => e.userId)).toEqual([id.leonie, id.you]);
+      for (const e of confirmed()) {
+        expect(e.properties).toMatchObject({
+          method: 'scan',
+          entry: null,
+          met: true,
+        });
+      }
+      expect(confirmed().filter((e) => e.properties?.is_first)).toHaveLength(1);
+      expect(
+        confirmed().filter((e) => e.properties?.both_confirmed),
+      ).toHaveLength(1);
+      expect(pushes).toHaveLength(1);
+      expect(pushes[0].slice(0, 2)).toEqual([id.you, 'date_partner_here']);
+    });
+
+    it('"{name} is here" fires one, for the confirmed person, and pushes that person', async () => {
+      await tap('you').expect(200);
+      events = [];
+      pushes = [];
+      await confirmPartner('you').expect(200);
+      expect(confirmed()).toHaveLength(1);
+      expect(confirmed()[0]).toMatchObject({
+        userId: id.leonie,
+        properties: {
+          method: 'partner',
+          entry: null,
+          is_first: false,
+          both_confirmed: true,
+          met: true,
+        },
+      });
+      expect(pushes).toHaveLength(1);
+      expect(pushes[0].slice(0, 3)).toEqual([
+        id.leonie,
+        'date_partner_here',
+        { name: 'Max' },
+      ]);
+    });
+
+    it('a refusal fires nothing and pushes nothing', async () => {
+      await tap('you', tapBody(north(55))).expect(409);
+      await scan('leonie', 'garbage').expect(409);
+      await confirmPartner('you').expect(409);
+      expect(confirmed()).toHaveLength(0);
+      expect(pushes).toHaveLength(0);
+    });
+
+    it('a push failure does not fail the write', async () => {
+      sendPush.mockRejectedValueOnce(new Error('fcm down'));
+      const res = await tap('you').expect(200);
+      expect(res.body.state).toBe('you');
+      expect(sendPush).toHaveBeenCalledTimes(1);
+      expect(await rows()).toHaveLength(1);
+    });
+
+    it('neither the event nor the push carries a coordinate, a distance, the code or the other person’s id', async () => {
+      await tap('you').expect(200);
+      const yours = (await code('you').expect(200)).body.code as string;
+      await scan('leonie', yours).expect(200);
+      for (const e of confirmed()) {
+        const json = JSON.stringify(e.properties);
+        for (const banned of [
+          String(VENUE.lat),
+          String(VENUE.lng),
+          'latitude',
+          'accuracy',
+          'distance',
+          'metres',
+          yours,
+          id.you,
+          id.leonie,
+        ]) {
+          expect(json).not.toContain(banned);
+        }
+      }
+      for (const [, , params, data] of pushes) {
+        expect(JSON.stringify([params, data])).not.toMatch(
+          new RegExp(`${VENUE.lat}|${id.you}|${id.leonie}`),
+        );
+      }
     });
   });
 

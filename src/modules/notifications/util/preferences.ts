@@ -10,7 +10,7 @@ export type NotificationCategory = 'essential' | 'engagement' | 'marketing';
 /** Every kind of message the backend can send. Add new kinds here + in the maps below + the catalog. */
 export type NotificationType =
   | 'date_reminder'
-  | 'date_partner_arrived'
+  | 'date_partner_here'
   | 'date_change_suggested'
   | 'date_change_agreed'
   | 'date_change_expired'
@@ -41,7 +41,7 @@ export const DEFAULT_PREFERENCES: NotificationPreferenceState = {
 
 const CATEGORY_BY_TYPE: Record<NotificationType, NotificationCategory> = {
   date_reminder: 'engagement',
-  date_partner_arrived: 'engagement',
+  date_partner_here: 'engagement',
   date_change_suggested: 'engagement',
   date_change_agreed: 'engagement',
   date_change_expired: 'engagement',

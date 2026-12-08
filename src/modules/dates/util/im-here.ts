@@ -240,3 +240,48 @@ export function toImHere(src: {
     iceBreakerId: pair ? pair[viewerIsA ? 0 : 1] : null,
   };
 }
+
+/** One person an I'm here call stored, as `arrival_confirmed` reports it. */
+export interface ConfirmedFact {
+  userId: string;
+  method: ImHereMethod;
+  /** The other person had no I'm here when this one was stored. */
+  isFirst: boolean;
+  /** This one made both people confirmed. */
+  bothConfirmed: boolean;
+}
+
+/**
+ * The `arrival_confirmed` facts of one I'm here call (Date 03 tracking): one per person it STORED, in
+ * the order stored (a scan stores the scanner, then the code owner). Who was here before the call is
+ * the state after it minus what it stored. Each fact is judged against the rows at the moment it was
+ * stored, so per date exactly one fact `is_first` and exactly one makes `both_confirmed`.
+ */
+export function confirmedFacts(src: {
+  callerId: string;
+  partnerId: string;
+  stored: ReadonlyArray<{ userId: string; method: ImHereMethod }>;
+  /** The caller's state after the call. */
+  state: ImHereState;
+  /** The other person has a row after the call. */
+  partnerHere: boolean;
+}): ConfirmedFact[] {
+  const storedIds = new Set(src.stored.map((f) => f.userId));
+  const here = new Set<string>();
+  if (src.state !== 'none' && !storedIds.has(src.callerId)) {
+    here.add(src.callerId);
+  }
+  if (src.partnerHere && !storedIds.has(src.partnerId)) {
+    here.add(src.partnerId);
+  }
+  return src.stored.map((f) => {
+    const otherHere = [...here].some((id) => id !== f.userId);
+    here.add(f.userId);
+    return {
+      userId: f.userId,
+      method: f.method,
+      isFirst: !otherHere,
+      bothConfirmed: otherHere,
+    };
+  });
+}

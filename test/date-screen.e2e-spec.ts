@@ -541,7 +541,7 @@ describe('The Date screen (e2e)', () => {
     expect((await getDate('other')).body).toEqual({ date: null, ended: null });
   });
 
-  it('the test match taps I’m here through the real path: she is here, a second call is silent', async () => {
+  it('the test match taps I’m here through the real path: one push, she is here, a second call silent', async () => {
     const sendPush = jest
       .spyOn(app.get(NotificationDispatchService), 'sendPush')
       .mockResolvedValue({ status: 'sent', delivered: 1 } as never);
@@ -579,6 +579,8 @@ describe('The Date screen (e2e)', () => {
       expect(imHere).toMatchObject({ state: 'none', partnerHere: true });
       expect(typeof imHere.partnerHereAt).toBe('string');
       expect((await getDate('other')).body.date).not.toHaveProperty('arrival');
+      expect(sendPush).toHaveBeenCalledTimes(1);
+      expect(sendPush.mock.calls[0][1]).toBe('date_partner_here');
     } finally {
       sendPush.mockRestore();
       await request(server)

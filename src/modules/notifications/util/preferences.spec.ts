@@ -57,9 +57,9 @@ describe('notification preferences (pure gating logic)', () => {
       ).toBe(true);
     });
     it('keeps the other date pushes on the engagement toggle', () => {
-      expect(isCriticalType('date_partner_arrived')).toBe(false);
+      expect(isCriticalType('date_partner_here')).toBe(false);
       expect(isCriticalType('date_change_agreed')).toBe(false);
-      expect(categoryForType('date_partner_arrived')).toBe('engagement');
+      expect(categoryForType('date_partner_here')).toBe('engagement');
     });
     it('treats reminders and marketing as non-critical', () => {
       expect(isCriticalType('date_reminder')).toBe(false);

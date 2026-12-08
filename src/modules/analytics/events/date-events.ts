@@ -93,6 +93,41 @@ export function dateEndedInChatEvent(
   };
 }
 
+export const ARRIVAL_CONFIRMED = 'arrival_confirmed';
+
+/**
+ * `arrival_confirmed` (Date 03, I'm here; RESPECIFIED taxonomy 1.4.38, registry 1.4.44; server). One
+ * per person per date, when an I'm here was STORED for that person: `method` (§52) how; `entry` (§41)
+ * where the tap started, for `gps` only (null otherwise); whole minutes from the latest agreed meet
+ * time (negative before it); `is_first` when the other person had no I'm here yet; `both_confirmed`
+ * when this makes both confirmed; `met` when they met for a fact (a scan or "{name} is here"). A scan
+ * fires it for both people, "{name} is here" for the confirmed person. Never a coordinate, an
+ * accuracy, a distance, the code or the other person's id. Matching reads "date happened" from
+ * `both_confirmed`.
+ */
+export function arrivalConfirmedEvent(p: {
+  dateId: string;
+  method: 'gps' | 'scan' | 'partner';
+  entry: string | null;
+  minutesVsStart: number;
+  isFirst: boolean;
+  bothConfirmed: boolean;
+  met: boolean;
+}): AnalyticsEventSpec {
+  return {
+    eventName: ARRIVAL_CONFIRMED,
+    properties: {
+      date_id: p.dateId,
+      method: p.method,
+      entry: p.method === 'gps' ? p.entry : null,
+      minutes_vs_start: p.minutesVsStart,
+      is_first: p.isFirst,
+      both_confirmed: p.bothConfirmed,
+      met: p.met,
+    },
+  };
+}
+
 export const CHANGE_SUGGESTED = 'change_suggested';
 export const CHANGE_AGREED = 'change_agreed';
 export const CHANGE_EXPIRED = 'change_expired';

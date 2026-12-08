@@ -519,11 +519,12 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     });
   });
 
-  it('an I’m here stored while the date is confirmed is counted by the switch', async () => {
+  it('an I’m here stored while the date is confirmed tells her, and is counted by the switch', async () => {
     // Meet in 5 minutes: the I'm here window (meet − 10 … + 30) is open now.
     meetAt = new Date(Date.now() + 5 * MINUTE);
     await dates.update({ id: dateId }, { scheduledAt: meetAt });
     await tap('you').expect(200);
+    expect(pushes).toEqual([{ userId: id.leonie, type: 'date_partner_here' }]);
 
     await expect(sweep(due())).resolves.toBe(1);
     expect(named('date_ended')[0].properties?.checked_in_count).toBe(1);

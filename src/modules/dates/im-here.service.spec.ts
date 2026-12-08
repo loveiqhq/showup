@@ -46,6 +46,7 @@ function setup(
     metres?: number | null;
     rows?: StoredRow[];
     iceBreakers?: string[];
+    announceFails?: boolean;
   } = {},
 ) {
   const date = {
@@ -190,15 +191,29 @@ function setup(
       key === 'IM_HERE_CODE_SECRET' ? SECRET : 'test',
     ),
   };
+  // The event and the push after a write (ImHereAnnouncer), recorded with whether the write's
+  // transaction was still open when they were asked for.
+  const announced: Array<{ inTransaction: boolean; a: unknown }> = [];
+  const announcer = {
+    announce: jest.fn((a: unknown) => {
+      announced.push({ inTransaction, a });
+      return opts.announceFails
+        ? Promise.reject(new Error('push down'))
+        : Promise.resolve();
+    }),
+  };
   const service = new ImHereService(
     { transaction } as never,
     dates as never,
     rows as never,
     iceBreakers as never,
     config as never,
+    announcer as never,
   );
   return {
     service,
+    announcer,
+    announced,
     table,
     locks,
     sql,
@@ -734,6 +749,89 @@ describe('ImHereService.confirmPartner ("{name} is here")', () => {
       await refusal(s.service.confirmPartner(DATE_ID, A, t('19:05:00'))),
     ).toBe('not_active');
     expect(s.table).toHaveLength(1);
+  });
+});
+
+describe('after a write: the event and the push (R11, R12), on the outcome, after the commit', () => {
+  it('a stored GPS tap announces the locked date, the caller, the stored fact, the block and the entry', async () => {
+    const s = setup();
+    const out = await s.service.tap(
+      DATE_ID,
+      A,
+      tapBody({ entry: ImHereEntry.ChatChip }),
+      t('19:00:00'),
+    );
+    expect(s.announcer.announce).toHaveBeenCalledTimes(1);
+    expect(s.announced[0].inTransaction).toBe(false);
+    expect(s.announced[0].a).toEqual({
+      date: expect.objectContaining({
+        id: DATE_ID,
+        userAId: A,
+        userBId: B,
+        scheduledAt: MEET,
+      }),
+      callerId: A,
+      stored: [{ userId: A, method: ImHereMethod.Gps }],
+      imHere: out.imHere,
+      entry: ImHereEntry.ChatChip,
+      now: t('19:00:00'),
+    });
+  });
+
+  it('a scan announces both stored people with no entry; a confirm the confirmed person', async () => {
+    const s = setup();
+    await s.service.scan(DATE_ID, B, { code: codeOf(A) }, t('19:05:00'));
+    expect(s.announced[0].a).toMatchObject({
+      callerId: B,
+      stored: [
+        { userId: B, method: ImHereMethod.Scan },
+        { userId: A, method: ImHereMethod.Scan },
+      ],
+      entry: null,
+    });
+
+    const c = setup({ rows: [gpsRow(A)] });
+    await c.service.confirmPartner(DATE_ID, A, t('19:05:00'));
+    expect(c.announced[0].a).toMatchObject({
+      callerId: A,
+      stored: [{ userId: B, method: ImHereMethod.Partner }],
+      entry: null,
+    });
+    expect(c.announced[0].inTransaction).toBe(false);
+  });
+
+  it('a repeat announces nothing stored (so no event and no push go out)', async () => {
+    const s = setup({ rows: [gpsRow(A)] });
+    await s.service.tap(DATE_ID, A, tapBody(), t('19:00:00'));
+    expect(s.announced[0].a).toMatchObject({ stored: [] });
+  });
+
+  it('a refusal announces nothing', async () => {
+    const s = setup({ metres: 50.1 });
+    await expect(
+      s.service.tap(DATE_ID, A, tapBody(), t('19:00:00')),
+    ).rejects.toBeInstanceOf(ConflictException);
+    const n = setup();
+    await expect(
+      n.service.scan(DATE_ID, B, { code: codeOf(B) }, t('19:05:00')),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(s.announcer.announce).not.toHaveBeenCalled();
+    expect(n.announcer.announce).not.toHaveBeenCalled();
+  });
+
+  it('a failed push never fails the write: the stored state is answered', async () => {
+    const s = setup({ announceFails: true });
+    const out = await s.service.tap(DATE_ID, A, tapBody(), t('19:00:00'));
+    expect(out.imHere.state).toBe('you');
+    expect(s.table).toHaveLength(1);
+    const c = setup({ rows: [gpsRow(A)], announceFails: true });
+    await expect(
+      c.service.confirmPartner(DATE_ID, A, t('19:05:00')),
+    ).resolves.toMatchObject({ imHere: { state: 'both', met: true } });
+    const sc = setup({ announceFails: true });
+    await expect(
+      sc.service.scan(DATE_ID, B, { code: codeOf(A) }, t('19:05:00')),
+    ).resolves.toMatchObject({ imHere: { state: 'both' } });
   });
 });
 

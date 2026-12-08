@@ -41,6 +41,33 @@ describe('redactForLog', () => {
     expect(out.flowPosition).toBe('politics');
   });
 
+  it('redacts an I’m here point, its distance, the code and the other person, however nested (Date 03)', () => {
+    const out = redactForLog({
+      dateId: 'd1',
+      body: {
+        location: { type: 'Point', coordinates: [13.4, 52.5] },
+        distanceMeters: 31,
+        metres: 31,
+        code: 'AQ…',
+        codeId: 'abc',
+        partnerId: 'u2',
+        confirmedById: 'u2',
+      },
+    }) as { dateId: string; body: Record<string, unknown> };
+    expect(out.dateId).toBe('d1');
+    for (const key of [
+      'location',
+      'distanceMeters',
+      'metres',
+      'code',
+      'codeId',
+      'partnerId',
+      'confirmedById',
+    ]) {
+      expect(out.body[key]).toBe(REDACTED);
+    }
+  });
+
   it('redacts private message content', () => {
     const out = redactForLog({ message: 'see you at 8' }) as Record<
       string,

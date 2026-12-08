@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -17,9 +18,11 @@ import {
 } from './dto/im-here.dto';
 import { DateImHere } from './entities/date-im-here.entity';
 import { DateEntity } from './entities/date.entity';
+import { ImHereAnnouncer } from './im-here-announcer';
 import {
   dateEndsAt,
   imHereActive,
+  type ImHereEntry,
   ImHereMethod,
   type ImHereRow,
   type ImHereRefusal,
@@ -65,6 +68,11 @@ export interface ImHereOutcome {
   metSet: boolean;
 }
 
+/** A write's outcome inside the service, with the locked date row the announcement reads. */
+interface Written extends ImHereOutcome {
+  date: DateEntity;
+}
+
 interface NewFact extends ImHereFact {
   codeId?: string;
   confirmedById?: string;
@@ -84,9 +92,15 @@ interface NewFact extends ImHereFact {
  *
  * NOTHING LEAKS. Coordinates, accuracy and distances are read and written in SQL here and nowhere
  * else: never in a response, a log, an event or an error. Every answer is the caller's `imHere`.
+ *
+ * AFTER THE COMMIT, the write's outcome is announced (`ImHereAnnouncer`): one `arrival_confirmed` per
+ * person stored and the `date_partner_here` push to the other person. Awaited, so the other phone's
+ * re-read on that push already sees the fact; a failure there never fails the write.
  */
 @Injectable()
 export class ImHereService {
+  private readonly logger = new Logger(ImHereService.name);
+
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     @InjectRepository(DateEntity)
@@ -96,6 +110,7 @@ export class ImHereService {
     @InjectRepository(IceBreaker)
     private readonly iceBreakers: Repository<IceBreaker>,
     private readonly config: ConfigService,
+    private readonly announcer: ImHereAnnouncer,
   ) {}
 
   /**
@@ -109,7 +124,7 @@ export class ImHereService {
     now: Date = new Date(),
   ): Promise<ImHereOutcome> {
     await this.participantDate(dateId, userId);
-    return this.db.transaction(async (em) => {
+    const done = await this.db.transaction(async (em) => {
       const date = await this.lockActive(em, dateId, now);
       if (await this.hasRow(em, dateId, userId)) {
         return this.outcome(em, date, userId, [], false, now);
@@ -142,6 +157,7 @@ export class ImHereService {
       }));
       return this.outcome(em, date, userId, stored, false, now);
     });
+    return this.announced(done, userId, dto.entry, now);
   }
 
   /**
@@ -187,7 +203,7 @@ export class ImHereService {
     now: Date = new Date(),
   ): Promise<ImHereOutcome> {
     await this.participantDate(dateId, userId);
-    return this.db.transaction(async (em) => {
+    const done = await this.db.transaction(async (em) => {
       const date = await this.lockActive(em, dateId, now);
       if (!scanOpen(date.scheduledAt, now)) {
         throw imHereRefusal('outside_window');
@@ -208,6 +224,7 @@ export class ImHereService {
       const metSet = await this.setMet(em, dateId);
       return this.outcome(em, date, userId, stored, metSet, now);
     });
+    return this.announced(done, userId, null, now);
   }
 
   /**
@@ -221,7 +238,7 @@ export class ImHereService {
     now: Date = new Date(),
   ): Promise<ImHereOutcome> {
     await this.participantDate(dateId, userId);
-    return this.db.transaction(async (em) => {
+    const done = await this.db.transaction(async (em) => {
       const date = await this.lockActive(em, dateId, now);
       if (!(await this.hasRow(em, dateId, userId))) {
         throw imHereRefusal('not_yet_here');
@@ -236,6 +253,7 @@ export class ImHereService {
       const metSet = await this.setMet(em, dateId);
       return this.outcome(em, date, userId, stored, metSet, now);
     });
+    return this.announced(done, userId, null, now);
   }
 
   /** The viewer's `imHere` block for the Date screen's payload (`GET /me/date`). */
@@ -326,6 +344,36 @@ export class ImHereService {
     return metres == null ? null : Number(metres);
   }
 
+  /**
+   * Announces a committed write (the event and the push) and answers its outcome. Runs after the
+   * transaction: the fact is stored whatever happens here, so a failure is logged by name only.
+   */
+  private async announced(
+    done: Written,
+    callerId: string,
+    entry: ImHereEntry | null,
+    now: Date,
+  ): Promise<ImHereOutcome> {
+    const { date, ...outcome } = done;
+    try {
+      await this.announcer.announce({
+        date,
+        callerId,
+        stored: outcome.stored,
+        imHere: outcome.imHere,
+        entry,
+        now,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `I'm here announce failed for date ${date.id}: ${
+          error instanceof Error ? error.name : 'unknown error'
+        }`,
+      );
+    }
+    return outcome;
+  }
+
   private async outcome(
     em: EntityManager,
     date: DateEntity,
@@ -333,7 +381,7 @@ export class ImHereService {
     stored: ImHereFact[],
     metSet: boolean,
     now: Date,
-  ): Promise<ImHereOutcome> {
+  ): Promise<Written> {
     const rows = await em.find(DateImHere, {
       where: { dateId: date.id },
       select: { userId: true, met: true, createdAt: true },
@@ -351,6 +399,7 @@ export class ImHereService {
       imHere: build(date, viewerId, rows, ids, now),
       stored,
       metSet,
+      date,
     };
   }
 
