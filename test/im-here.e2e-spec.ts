@@ -284,6 +284,27 @@ describe('I’m here (e2e)', () => {
       expect(await rows()).toHaveLength(1);
     });
 
+    it('pins the PostGIS edge: 50.5 m is refused, 49.5 m is stored', async () => {
+      // The WGS84 meridian arc near 52.5° N is about 111 277 m per degree, so the constant above puts
+      // these points about 8 mm further out than named: still half a metre either side of 50 m.
+      const [measured] = await db.query<Array<{ near: number; far: number }>>(
+        `SELECT ST_Distance(v.location, ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography) AS near,
+                ST_Distance(v.location, ST_SetSRID(ST_MakePoint($2, $4), 4326)::geography) AS far
+           FROM venues v WHERE v.id = $1`,
+        [venueId, VENUE.lng, north(49.5).latitude, north(50.5).latitude],
+      );
+      expect(Number(measured.near)).toBeGreaterThan(49.4);
+      expect(Number(measured.near)).toBeLessThan(50);
+      expect(Number(measured.far)).toBeGreaterThan(50);
+      expect(Number(measured.far)).toBeLessThan(50.6);
+
+      const far = await tap('you', tapBody(north(50.5))).expect(409);
+      expect(far.body.code).toBe('too_far');
+      expect(await rows()).toHaveLength(0);
+      await tap('you', tapBody(north(49.5))).expect(200);
+      expect(await rows()).toHaveLength(1);
+    });
+
     it('a date with no meeting point is too_far', async () => {
       await dates.update({ id: dateId }, { venueId: null });
       expect((await tap('you').expect(409)).body.code).toBe('too_far');
