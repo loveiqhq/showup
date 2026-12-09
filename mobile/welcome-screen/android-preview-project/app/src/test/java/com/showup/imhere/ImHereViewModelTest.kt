@@ -681,6 +681,41 @@ class ImHereViewModelTest {
     }
 
     @Test
+    fun `F after a failed Yes stays F on the next read, with no code reported`() = runTest(dispatcher) {
+        store.confirmAnswers += ImHereResult.Failed(CallFailure.Network)
+        val vm = ready(imHereBlock(ImHereState.You))
+        vm.partnerArrived(); runCurrent()
+        vm.openPartnerGuard()
+        vm.confirmPartner(); runCurrent()
+        assertEquals(ImHerePopup.NotSaved, vm.popup)
+        analytics.clear()
+        vm.bind(date(imHere = imHereBlock(ImHereState.You))); runCurrent()
+        assertEquals(ImHerePopup.NotSaved, vm.popup)
+        assertEquals(emptyList<String>(), analytics.names())
+        // Its Try again is still the resend.
+        vm.retry(); runCurrent()
+        assertEquals(2, store.confirms)
+        assertEquals(ImHerePopup.BothHere, vm.popup)
+    }
+
+    @Test
+    fun `F after a failed scan stays F on the next read, with no code reported`() = runTest(dispatcher) {
+        store.scanAnswers += ImHereResult.Failed(CallFailure.Network)
+        val vm = ready(imHereBlock(ImHereState.You))
+        vm.openScanner()
+        vm.scan(FakeImHereStore.TOKEN); runCurrent()
+        assertEquals(ImHerePopup.NotSaved, vm.popup)
+        analytics.clear()
+        vm.bind(date(imHere = imHereBlock(ImHereState.You))); runCurrent()
+        assertEquals(ImHerePopup.NotSaved, vm.popup)
+        assertEquals(emptyList<String>(), analytics.names())
+        assertEquals(0, store.codes)
+        vm.retry(); runCurrent()
+        assertEquals(listOf(FakeImHereStore.TOKEN, FakeImHereStore.TOKEN), store.scans)
+        assertEquals(ImHerePopup.BothHere, vm.popup)
+    }
+
+    @Test
     fun `facts only move forward, and another date starts clean`() = runTest(dispatcher) {
         val vm = ready(imHereBlock(ImHereState.You))
         vm.bind(date(imHere = imHereBlock(ImHereState.None)))

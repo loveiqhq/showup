@@ -449,15 +449,18 @@ class ImHereViewModel(
 
     /**
      * The sheets follow a read: once both are here, Q replaces whatever is up (or it closes, Q already seen); a stored
-     * I'm here of your own under E, F or G (an answer that was lost) is H. A check or a request in flight decides for
-     * itself when it lands.
+     * I'm here of your own under E, F or G AFTER A TAP (its answer was lost) is H. F after a scan or a J Yes is not: being
+     * `you` says nothing about that request, so F keeps its Try again (a resend) and no code is reported shown. A check
+     * or a request in flight decides for itself when it lands.
      */
     private fun settle() {
         val ui = _ui.value
         if (ui.busy || ui.popup == ImHerePopup.Locating) return
         when (ui.state) {
             ImHereState.Both -> if (ui.popup != ImHerePopup.BothHere) bothOrClose()
-            ImHereState.You -> if (ui.popup in ERROR_SHEETS) showCode(ImHerePopup.QrFirst, ImHereCodeReason.First)
+            ImHereState.You -> if (ui.popup in ERROR_SHEETS && last is Attempt.Tap) {
+                showCode(ImHerePopup.QrFirst, ImHereCodeReason.First)
+            }
             ImHereState.None -> Unit
         }
     }

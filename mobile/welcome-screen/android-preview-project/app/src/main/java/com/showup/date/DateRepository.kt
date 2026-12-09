@@ -20,6 +20,7 @@ import com.showup.change.ChangeKind
 import com.showup.change.toChange
 import com.showup.change.toSuggestion
 import com.showup.chat.ChatReason
+import com.showup.imhere.ImHere
 import com.showup.imhere.ImHereState
 import com.showup.imhere.toImHere
 import com.showup.search.SearchProfile
@@ -163,7 +164,10 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         api.dev.timeOutDevDate().isSuccessful
     }
 
-    private fun ActiveDateDto.toActiveDate(): ActiveDate = imHere.toImHere().let { here -> ActiveDate(
+    private fun ActiveDateDto.toActiveDate(): ActiveDate = toActiveDate(imHere.toImHere())
+
+    /** [here] is the payload's `imHere` block, mapped once: the old readers' two fields come from it. */
+    private fun ActiveDateDto.toActiveDate(here: ImHere) = ActiveDate(
         id = id,
         meetAt = meetAt.toInstant(),
         meetDay = meetDay.value,
@@ -193,5 +197,5 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         endsEnabled = endsEnabled,
         cancelPenaltyPoints = cancelPenaltyPoints,
         imHere = here,
-    ) }
+    )
 }
