@@ -18,6 +18,7 @@ import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { ChatReason } from './../src/modules/dates/util/pre-date-chat';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
 import { User } from './../src/modules/users/entities/user.entity';
+import { pauseImHereReminders } from './pause-im-here-reminders';
 
 /**
  * The Date screen's reads (Date 01, SHOWUP-193) through the real app against a real database:
@@ -98,6 +99,8 @@ describe('The Date screen (e2e)', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     await app.init();
+    // The live reminder sweep would push mid-assertion (SHOWUP-211 review I-1).
+    await pauseImHereReminders(app);
     server = app.getHttpServer();
     db = app.get(DataSource);
     dates = app.get<Repository<DateEntity>>(getRepositoryToken(DateEntity), {

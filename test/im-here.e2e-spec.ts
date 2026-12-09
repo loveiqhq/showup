@@ -21,6 +21,7 @@ import {
 import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
 import { User } from './../src/modules/users/entities/user.entity';
+import { pauseImHereReminders } from './pause-im-here-reminders';
 
 /**
  * I'm here (Date 03, SHOWUP-211; spec R1, R5–R10) through the real app against a real database: the
@@ -186,6 +187,8 @@ describe('I’m here (e2e)', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     await app.init();
+    // The live reminder sweep would push mid-assertion (SHOWUP-211 review I-1).
+    await pauseImHereReminders(app);
     server = app.getHttpServer();
     db = app.get(DataSource);
     dates = app.get<Repository<DateEntity>>(getRepositoryToken(DateEntity), {

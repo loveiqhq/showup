@@ -13,6 +13,7 @@ import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
 import { User } from './../src/modules/users/entities/user.entity';
+import { pauseImHereReminders } from './pause-im-here-reminders';
 
 /**
  * Date 06 (SHOWUP-197): end the date and "Stay for now", through the real app and database. The
@@ -122,6 +123,8 @@ describe('Date 06 end and report (e2e)', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     await app.init();
+    // The live reminder sweep would push mid-assertion (SHOWUP-211 review I-1).
+    await pauseImHereReminders(app);
     server = app.getHttpServer();
     db = app.get(DataSource);
     config = app.get(ConfigService);
