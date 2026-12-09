@@ -42,14 +42,25 @@ fun dateState(now: Instant, unlockAt: Instant, unread: DateUnread?, coordinateOp
 }
 
 /**
- * Whether a card is hoisted under the hero: the match's arrival (Date 03), the match's change request (Date 05)
- * or an unread message, in that order (R11, R8: the request has a deadline, a message does not). The slot holds one.
+ * Whether a card is hoisted under the hero: the other person's "{name} is here" (Date 03 N), the match's change
+ * request (Date 05) or an unread message, in that order (R11, R8: the request has a deadline, a message does not).
+ * The slot holds one. [arrival] is [arrivalCard]'s answer.
  */
-fun hoisted(state: DateState, arrival: DateArrival?, request: ChangeSuggestion? = null): Boolean =
+fun hoisted(state: DateState, arrival: Instant?, request: ChangeSuggestion? = null): Boolean =
     arrival != null || request != null || state == DateState.Unread
 
-/** The request card shows: the server sent one and the match's arrival, which outranks it, is not in the slot. */
-fun requestShown(date: ActiveDate): Boolean = date.arrival == null && date.changeRequest != null
+/** The request card shows: the server sent one and N, which outranks it, is not in the slot. */
+fun requestShown(date: ActiveDate, arrival: Instant?): Boolean = arrival == null && date.changeRequest != null
+
+/**
+ * Date 03 N, the other person's "{name} is here" card: when their I'm here was stored (`imHere.partnerHereAt`), unless
+ * this phone cleared it this session ([seenAt]: `Open chat` on the card) and no later one has come since. The server
+ * keeps the fact forever; whether the card still shows is this phone's (SHOWUP-211). Null: no card.
+ */
+fun arrivalCard(date: ActiveDate, seenAt: Instant?): Instant? {
+    val at = date.imHere.partnerHereAt?.takeIf { date.imHere.partnerHere } ?: return null
+    return if (seenAt != null && !at.isAfter(seenAt)) null else at
+}
 
 /**
  * How often the Date screen re-reads the date while it is on screen (SHOWUP-194, the design's §3):

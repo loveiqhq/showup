@@ -96,7 +96,7 @@ class ChangePickerViewModelTest {
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
         motivationYou = "long_term", motivationThem = "long_term",
-        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null, checkedIn = false, chatTutorialSeen = false,
+        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null, chatTutorialSeen = false,
         change = DateChange(
             cutoffAt = meet.minusSeconds(1800), allowed = true, slots = listOf(slot, slot.plusSeconds(900)),
             timeWas = null, placeWas = null, pending = emptyList(),

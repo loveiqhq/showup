@@ -18,7 +18,6 @@ package com.showup.dev
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.showup.arrival.ArrivalSamples
 import com.showup.change.ChangeSamples
 import com.showup.date.cancel.CancelSamples
 import com.showup.date.end.DateEndSamples
@@ -153,15 +152,6 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "194I" -> ChatFrame(ChatSamples.I, leave)
         "194J" -> ChatFrame(ChatSamples.J, leave)
         "194K" -> ChatFrame(ChatSamples.K, leave)
-        "195A" -> ArrivalSamples.dateScreen()
-        "195B" -> ArrivalSamples.over(ArrivalSamples.B, leave) { ArrivalSamples.dateScreen() }
-        "195C" -> ArrivalSamples.over(ArrivalSamples.C, leave) { ArrivalSamples.dateScreen() }
-        "195C2" -> ArrivalSamples.over(ArrivalSamples.C2, leave) { ArrivalSamples.dateScreen() }
-        "195D" -> ArrivalSamples.over(ArrivalSamples.D, leave) { ArrivalSamples.dateScreen() }
-        "195E" -> ArrivalSamples.dateScreen(ArrivalSamples.CHECKED_IN)
-        "195F" -> ArrivalSamples.over(ArrivalSamples.F, leave) { ArrivalSamples.chat(leave) }
-        "195G" -> ArrivalSamples.gate(LocationState.Denied)
-        "195H" -> ArrivalSamples.dateScreen(ArrivalSamples.ARRIVED)
         "196A" -> ChangeSamples.frame("A")
         "196B" -> ChangeSamples.frame("B")
         "196C" -> ChangeSamples.frame("C")

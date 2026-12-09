@@ -6,7 +6,7 @@
  * (14, 13, 11, 46…), as the Search cards do; the tokens are used wherever one exists.
  *
  * Built once and named after the reference, because later 07a tickets extend them in place:
- * [CoordinateModule] gains the arrival variant in Date 04, the time + place card gains the change
+ * [CoordinateModule] gains Date 03's "{name} is here" variant (N), the time + place card gains the change
  * tags and binding note in Date 05. Extended, never forked.
  */
 package com.showup.date
@@ -87,7 +87,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.showup.arrival.ArrivalCopy
+import com.showup.imhere.ImHereCopy
 import com.showup.change.BindingNote
 import com.showup.change.ChangeCopy
 import com.showup.change.ChangeKind
@@ -472,13 +472,22 @@ internal fun CoordinateModule(
     onAgree: () -> Unit = {},
     /** `Suggest another` while the chat is locked: the picker of the request's kind (the host's route). */
     onSuggestAnother: (ChangeKind) -> Unit = {},
+    /**
+     * Date 03 N: when the other person's I'm here was stored, while this phone has not cleared the card (`DateUi.arrival`);
+     * null draws no N.
+     */
+    arrival: Instant? = null,
+    /** This person's own I'm here is stored: N's two buttons give way to `Open chat` (the reference's `youHere`). */
+    youHere: Boolean = false,
+    /** N's `I'm here`: the one tap, entry `coordinate_card`. */
+    onImHere: () -> Unit = {},
+    /** N's `Scan {name}'s code`: the scanner. */
+    onScan: () -> Unit = {},
 ) {
     val unread = date.unread
-    // Date 03 H: the match's check-in outranks an unread message (R11), locked or not.
-    date.arrival?.let { arrival ->
-        // Open chat always opens the chat (16 Nov): the card only exists after a committed check-in, and that
-        // check-in has opened the chat, so there is no locked-only clear any more.
-        ArrivalCoordinate(date.match, arrival, now, zone, onOpenChat, modifier)
+    // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
+    arrival?.let { at ->
+        ImHereCoordinate(date.match, at, now, zone, youHere, onImHere, onScan, onOpenChat, modifier)
         return
     }
     // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -793,27 +802,43 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
     )
 }
 
+const val DATE_IM_HERE_TAP_TAG = "date:im-here-tap"
+const val DATE_IM_HERE_SCAN_TAG = "date:im-here-scan"
+
 /**
- * Date 03 H: the match has checked in. The unread card's frame in orange with a count of 1 and the pulse
- * ring, `ARRIVED`, `checked in · {time}` (R10, the unread card's formatter), and one line in the panel:
- * `map-pin` 17 / 2.2 in the tone, gap 9, `{name} has arrived at the meeting location.` (Manrope 600 14 / 1.4).
- * [onCta] is the host's: it opens the chat, in every state (16 Nov: the card only exists after a committed check-in).
+ * Date 03 N (SHOWUP-211): the other person is here. The unread card's frame in orange with a count of 1 and the pulse
+ * ring, `IS HERE`, `is here · {time}` (the unread card's formatter, from `imHere.partnerHereAt`), and one line in the
+ * panel: `map-pin` 17 / 2.2 in the tone, gap 9, `{name} is here at your meeting point.` (Manrope 600 14 / 1.4). Under
+ * it, 14 below, while this person is not here yet: `I’m here` (min-h 48, pill, the tone's fill, `--liq-shadow-cta`,
+ * `map-pin` 18 / 2.2, Manrope 700 15) over `Scan {name}’s code` (min-h 46, white, a 1.5 border in the tone's chip
+ * border, `camera` 17 / 2.2, 14.5), gap 8 -- the main action first (Q5). Once this person is here too ([youHere]): the
+ * card's `Open chat` instead, which clears it.
  */
 @Composable
-private fun ArrivalCoordinate(
+private fun ImHereCoordinate(
     match: DateMatch,
-    arrival: DateArrival,
+    at: Instant,
     now: Instant,
     zone: ZoneId,
-    onCta: () -> Unit,
+    youHere: Boolean,
+    onImHere: () -> Unit,
+    onScan: () -> Unit,
+    onOpenChat: () -> Unit,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
     HoistedCoordinate(
-        match, 1, tone, ArrivalCopy.ARRIVED_TAG,
-        ArrivalCopy.ARRIVED_TIME.format(unreadTime(arrival.checkedInAt, now, zone)),
+        match, 1, tone, ImHereCopy.CARD_PILL,
+        ImHereCopy.cardTime(unreadTime(at, now, zone)),
         modifier,
-        footer = { ToneCta(tone, ArrivalCopy.OPEN_CHAT, onCta) },
+        footer = {
+            if (youHere) {
+                ToneCta(tone, ImHereCopy.OPEN_CHAT, onOpenChat)
+            } else {
+                Spacer(Modifier.height(14.dp))
+                ImHereCardButtons(match.name, tone, onImHere, onScan)
+            }
+        },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Box(Modifier.clearAndSetSemantics {}) { Icon(BrandIcon.MapPin, 17.dp, tint = tone.fg, strokeWidth = 2.2f) }
@@ -824,8 +849,48 @@ private fun ArrivalCoordinate(
                 fontSize = 14.sp,
                 lineHeight = (14 * 1.4).sp,
             )
-            val text = AnnotatedString(ArrivalCopy.ARRIVED_BODY.format(match.name))
+            val text = AnnotatedString(ImHereCopy.named(ImHereCopy.CARD_BODY, match.name))
             Text(text, Modifier.weight(1f).prettyWrap(text, style).cssLineBox(style.lineHeight), style = style)
+        }
+    }
+}
+
+/** N's two buttons, the main action on top. Each grows with its label at the largest type, never cut. */
+@Composable
+private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Unit, onScan: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .testTag(DATE_IM_HERE_TAP_TAG)
+                .pressable(Role.Button, onClick = onImHere)
+                .pillShadows(SolidColor(tone.fg), ShadowCta)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(BrandIcon.MapPin, 18.dp, tint = Color.White, strokeWidth = 2.2f)
+            Text(ImHereCopy.IM_HERE, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 46.dp)
+                .testTag(DATE_IM_HERE_SCAN_TAG)
+                .pressable(Role.Button, onClick = onScan)
+                .background(Color.White, pill)
+                .border(1.5.dp, tone.chipBorder, pill)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(BrandIcon.Camera, 17.dp, tint = tone.fg, strokeWidth = 2.2f)
+            Text(
+                ImHereCopy.named(ImHereCopy.SCAN_CODE, name),
+                color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, textAlign = TextAlign.Center,
+            )
         }
     }
 }

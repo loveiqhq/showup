@@ -21,7 +21,6 @@ import com.showup.change.toChange
 import com.showup.change.toSuggestion
 import com.showup.chat.ChatReason
 import com.showup.imhere.ImHere
-import com.showup.imhere.ImHereState
 import com.showup.imhere.toImHere
 import com.showup.search.SearchProfile
 import com.showup.search.toProfile
@@ -55,8 +54,9 @@ interface DateStore {
     suspend fun matchEndsInChat(): Result<Boolean>
 
     /**
-     * The viewer has seen the match's arrival card: the chat-read stamp, the same one the chat's open sets
-     * (Date 03 R3). A stamp: a failed one is not reported, the chat's open stamps the same field.
+     * The viewer opened the chat from the other person's "{name} is here" card (Date 03 N): the chat-read stamp, the
+     * same one the chat's open sets. A stamp: a failed one is not reported, the chat's open stamps the same field.
+     * The card itself is cleared by this phone for the session (`DateViewModel.arrivalSeen`), not by the server.
      */
     suspend fun markArrivalSeen(dateId: String)
 
@@ -166,7 +166,7 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
 
     private fun ActiveDateDto.toActiveDate(): ActiveDate = toActiveDate(imHere.toImHere())
 
-    /** [here] is the payload's `imHere` block, mapped once: the old readers' two fields come from it. */
+    /** [here] is the payload's `imHere` block, mapped once: every reader of the viewer's and the other's I'm here uses it. */
     private fun ActiveDateDto.toActiveDate(here: ImHere) = ActiveDate(
         id = id,
         meetAt = meetAt.toInstant(),
@@ -188,10 +188,7 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         sharedVibes = sharedVibes,
         sharedInterests = sharedInterests,
         unread = unread?.let { DateUnread(it.count, ChatReason.fromWire(it.reason?.value), it.body, it.sentAt.toInstant()) },
-        // The old readers' two fields, until Task 4 moves them onto the block: your own I'm here, and theirs.
-        checkedIn = here.state != ImHereState.None,
         chatTutorialSeen = chatTutorialSeen,
-        arrival = here.partnerHereAt?.let(::DateArrival),
         change = change?.toChange(),
         changeRequest = changeRequest?.toSuggestion(),
         endsEnabled = endsEnabled,

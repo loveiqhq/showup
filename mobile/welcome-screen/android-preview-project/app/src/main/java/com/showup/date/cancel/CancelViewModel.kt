@@ -144,7 +144,7 @@ class CancelViewModel(
         change { it.copy(date = date, now = now) }
         // The link is gone and the route may be off: a sheet over a date that no longer allows it closes, silently.
         val u = _ui.value
-        if (u.open && (!date.endsEnabled || date.checkedIn)) change(::closed)
+        if (u.open && (!date.endsEnabled || date.youHere)) change(::closed)
     }
 
     /**
@@ -160,7 +160,7 @@ class CancelViewModel(
     fun open() {
         val u = _ui.value
         val date = u.date ?: return
-        if (u.open || !date.endsEnabled || date.checkedIn) return
+        if (u.open || !date.endsEnabled || date.youHere) return
         change { closed(it).copy(open = true) }
         analytics?.report(CancelAnalytics.guardShown(date.id, u.chatOpen, date.cancelPenaltyPoints, minutesBeforeStart(date.meetAt, u.now)))
     }

@@ -20,7 +20,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
-import com.showup.arrival.ARRIVAL_BAR_TAG
+import com.showup.imhere.IM_HERE_BAR_TAG
+import com.showup.imhere.hereAt
 import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
 import com.showup.change.ChangePlace
@@ -75,7 +76,7 @@ class DateChangeScreenTest {
         change: DateChange? = change(),
         request: ChangeSuggestion? = null,
         unread: DateUnread? = null,
-        arrival: DateArrival? = null,
+        arrival: Instant? = null,
         meetAt: Instant = meet,
         placeName: String = "Cafe Krone",
     ) = ActiveDate(
@@ -84,7 +85,7 @@ class DateChangeScreenTest {
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = unread, checkedIn = false, chatTutorialSeen = true, arrival = arrival,
+        unread = unread, chatTutorialSeen = true, imHere = hereAt(meetAt, partnerAt = arrival),
         change = change, changeRequest = request,
     )
 
@@ -302,23 +303,23 @@ class DateChangeScreenTest {
     }
 
     @Test
-    fun `the arrival outranks the request`() = runComposeUiTest {
-        setContent { DateScreen(ui(date(request = timeSuggestion(false), arrival = DateArrival(open)), now = open), zone = berlin) }
-        onNodeWithText("ARRIVED").assertExists()
+    fun `the other person's I'm here outranks the request`() = runComposeUiTest {
+        setContent { DateScreen(ui(date(request = timeSuggestion(false), arrival = open), now = open), zone = berlin) }
+        onNodeWithText("IS HERE").assertExists()
         onAllNodesWithText("CHANGE REQUEST").assertCountEquals(0)
     }
 
     // ── the States pictures ─────────────────────────────────────────────────────────────────
 
-    /** The spec sheet draws Date 03's Check-in bar in every Date-screen frame (D, E, G, I, J, L), so the pictures do too. */
+    /** The spec sheet draws Date 03's bar in every Date-screen frame (D, E, G, I, J, L): since SHOWUP-211 the I'm here bar. */
     @Test
-    fun `every Date-screen frame carries the Check-in bar, as the sheet draws it`() = runComposeUiTest {
+    fun `every Date-screen frame carries the I'm here bar, as the sheet draws it`() = runComposeUiTest {
         var frame by mutableStateOf("D")
         setContent { ChangeSamples.frame(frame) }
         for (id in listOf("D", "E", "G", "I", "J", "L")) {
             frame = id
             waitForIdle()
-            onNodeWithTag(ARRIVAL_BAR_TAG, useUnmergedTree = true).assertExists("frame $id has no Check-in bar")
+            onNodeWithTag(IM_HERE_BAR_TAG, useUnmergedTree = true).assertExists("frame $id has no I'm here bar")
         }
     }
 }

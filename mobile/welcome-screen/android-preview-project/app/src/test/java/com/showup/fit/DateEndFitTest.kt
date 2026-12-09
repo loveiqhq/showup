@@ -16,6 +16,7 @@
  */
 package com.showup.fit
 
+import com.showup.imhere.hereAt
 import androidx.compose.runtime.Composable
 import com.showup.date.ActiveDate
 import com.showup.date.DateMatch
@@ -60,7 +61,7 @@ class DateEndFitTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = true, chatTutorialSeen = true, arrival = null, endsEnabled = true,
+        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = true),
     )
 
     private fun sheet(
@@ -83,9 +84,9 @@ class DateEndFitTest {
     private val barFrame = {
         Frame("A bar", END_BAR_TAG) {
             DateScreen(
-                DateUi(DateSamples.DATE.copy(checkedIn = true, endsEnabled = true), DateSamples.A_NOW, loading = false),
+                DateUi(DateSamples.DATE.copy(endsEnabled = true, imHere = hereAt(DateSamples.DATE.meetAt, you = true)), DateSamples.A_NOW, loading = false),
                 zone,
-                endDateBar = { EndDateBar("Leonie", onEnd = {}) },
+                statusBar = { EndDateBar("Leonie", onEnd = {}) },
             )
         }
     }

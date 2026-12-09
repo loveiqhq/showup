@@ -16,6 +16,7 @@
  */
 package com.showup.fit
 
+import com.showup.imhere.hereAt
 import com.showup.chat.ChatReason
 import androidx.compose.foundation.ScrollState
 import com.showup.date.ActiveDate
@@ -67,7 +68,7 @@ class DateFitTest {
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = listOf("coffee_chat", "nature_walk", "playful", "deep_talk"),
         sharedInterests = listOf("reading", "hiking", "brunch"),
-        unread = null, checkedIn = false, chatTutorialSeen = false,
+        unread = null, chatTutorialSeen = false,
     )
     private val unread = DateUnread(
         2, ChatReason.RunningLate,
@@ -97,7 +98,7 @@ class DateFitTest {
             loading = false,
         ),
         "tomorrow" to DateUi(date.copy(meetDay = "tomorrow"), Instant.parse("2026-11-02T22:00:00Z"), loading = false),
-        "checked in" to DateUi(date.copy(checkedIn = true), unlock, loading = false),
+        "your I'm here" to DateUi(date.copy(imHere = hereAt(meet, you = true)), unlock, loading = false),
         // A with the change tiles switched on (5 Nov 2026), as they will be once Date 05 ships.
         "A change tiles" to DateUi(date, stateA, loading = false),
         "failed first read" to DateUi(now = stateA, loading = false, failed = com.showup.api.CallFailure.Network),

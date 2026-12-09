@@ -231,7 +231,7 @@ private fun ScreensPage(
                 DevTextButton("Message from Leonie (C, needs B)") { onDateAction(DevDateAction.Message) }
                 DevTextButton("Leonie can't make it (End date card, needs B)") { onDateAction(DevDateAction.MatchCantMakeIt) }
                 DevTextButton("Leonie ends the date in the chat (H, needs her can't-make-it)") { onDateAction(DevDateAction.MatchEndsInChat) }
-                DevTextButton("Leonie checks in (H, the arrival card)") { onDateAction(DevDateAction.PartnerChecksIn) }
+                DevTextButton("Leonie taps I'm here (N, her card)") { onDateAction(DevDateAction.PartnerChecksIn) }
                 DevTextButton("Leonie suggests a later time (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsTime) }
                 DevTextButton("Leonie suggests another place (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsPlace) }
                 DevTextButton("Leonie agrees to my suggestion (SHOWUP-196 G)") { onDateAction(DevDateAction.MatchAgrees) }

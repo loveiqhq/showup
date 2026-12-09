@@ -11,6 +11,7 @@ import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
 import com.showup.chat.ChatReason
 import com.showup.imhere.ImHere
+import com.showup.imhere.ImHereState
 import java.time.Instant
 
 /** The agreed meeting place. [address] is null for a venue stored without one. */
@@ -35,12 +36,6 @@ data class DateMatch(
 /** The newest unread message from the match. [reason] is its chip, null for a message sent with none. */
 data class DateUnread(val count: Int, val reason: ChatReason?, val body: String?, val sentAt: Instant)
 
-/**
- * The match's arrival card (SHOWUP-195), shown until the viewer opens the chat or taps the card. Since SHOWUP-211 it
- * is read from `imHere.partnerHereAt` (the other person's stored I'm here); Task 4 replaces the card with frame N.
- */
-data class DateArrival(val checkedInAt: Instant)
-
 /** Everything the Date screen renders. Time and place are the latest AGREED values. */
 data class ActiveDate(
     val id: String,
@@ -58,15 +53,8 @@ data class ActiveDate(
     val sharedVibes: List<String>,
     val sharedInterests: List<String>,
     val unread: DateUnread?,
-    /**
-     * The viewer's own I'm here is stored (SHOWUP-211: `imHere.state` is not `none`; it was a committed arrival
-     * check-in). Its readers -- cancel, End date, the footer -- move onto [imHere] in Task 4.
-     */
-    val checkedIn: Boolean,
     /** The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial. */
     val chatTutorialSeen: Boolean,
-    /** The match's committed check-in the viewer has not seen; null once seen (Date 03). */
-    val arrival: DateArrival? = null,
     /**
      * Date 05: the cutoff, the later slots and the open suggestions. Null from a server before Date 05, which
      * shows no change tile or chip (the one gate, `ChangeRules`).
@@ -79,11 +67,15 @@ data class ActiveDate(
     /** Date 07: the Show-up Rate points a cancel costs, as the server's rate config says; never a number written in the app. */
     val cancelPenaltyPoints: Int = 0,
     /**
-     * Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here.
-     * A date built without one (samples, previews) has nobody here yet, its window taken from [meetAt].
+     * Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here --
+     * the one source for everything that used to read the arrival check-in (the footer, cancel, End date, the other
+     * person's card). A date built without one (samples, previews) has nobody here yet, its window from [meetAt].
      */
     val imHere: ImHere = ImHere.initial(meetAt),
-)
+) {
+    /** The viewer's own I'm here is stored (a tap, a scan, or being confirmed): `imHere.state` is not `none`. */
+    val youHere: Boolean get() = imHere.state != ImHereState.None
+}
 
 /**
  * A date that ended -- in the chat (Date 02), by a cancel (Date 07) or by an end (Date 06) -- that the viewer

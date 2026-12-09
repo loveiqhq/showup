@@ -66,7 +66,7 @@ class DateRepositoryTest {
         assertTrue("expected Ok, got $read", read is Outcome.Ok<*>)
         val date = ((read as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals("d1", date.id)
-        assertEquals(DateArrival(Instant.parse("2026-11-03T17:50:00Z")), date.arrival)
+        assertEquals(Instant.parse("2026-11-03T17:50:00Z"), date.imHere.partnerHereAt)
         assertEquals(Instant.parse("2026-11-03T18:00:00Z"), date.meetAt)
         assertEquals("today", date.meetDay)
         assertEquals(Instant.parse("2026-11-03T16:30:00Z"), date.unlockAt)
@@ -83,7 +83,7 @@ class DateRepositoryTest {
         assertEquals(listOf("coffee_chat", "playful"), date.sharedVibes)
         assertEquals(listOf("reading"), date.sharedInterests)
         assertEquals(DateUnread(2, ChatReason.RunningLate, "Ten minutes late!", Instant.parse("2026-11-03T17:10:00Z")), date.unread)
-        assertEquals(false, date.checkedIn)
+        assertEquals(false, date.youHere)
         assertEquals(ImHereState.None, date.imHere.state)
         assertEquals(true, date.imHere.partnerHere)
         assertEquals(true, date.chatTutorialSeen)
@@ -107,7 +107,7 @@ class DateRepositoryTest {
         assertNull(date.match.photoUrl)
         assertNull(date.motivationYou)
         assertNull(date.unread)
-        assertNull(date.arrival)
+        assertNull(date.imHere.partnerHereAt)
         assertEquals("tomorrow", date.meetDay)
     }
 
@@ -140,7 +140,7 @@ class DateRepositoryTest {
     }
 
     @Test
-    fun `the imHere block maps whole, and the old readers' fields follow it`() = runTest {
+    fun `the imHere block maps whole`() = runTest {
         json(
             full.replace("\"state\":\"none\",\"met\":false", "\"state\":\"both\",\"met\":true")
                 .replace("\"iceBreakerId\":null", "\"iceBreakerId\":\"ib_007\""),
@@ -159,21 +159,20 @@ class DateRepositoryTest {
             ),
             date.imHere,
         )
-        // Until Task 4 moves its readers: checked in = your own I'm here is stored; the arrival card = theirs.
-        assertEquals(true, date.checkedIn)
-        assertEquals(DateArrival(Instant.parse("2026-11-03T17:50:00Z")), date.arrival)
+        // Your own I'm here is stored: what every reader of the old check-in reads now.
+        assertEquals(true, date.youHere)
     }
 
     @Test
-    fun `your own I'm here alone is checked in, with no arrival card`() = runTest {
+    fun `your own I'm here alone, with the other person not here`() = runTest {
         json(
             full.replace("\"state\":\"none\"", "\"state\":\"you\"")
                 .replace("\"partnerHere\":true,\"partnerHereAt\":\"2026-11-03T17:50:00.000Z\"", "\"partnerHere\":false,\"partnerHereAt\":null"),
         )
         val date = ((repo.active("UTC") as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals(ImHereState.You, date.imHere.state)
-        assertEquals(true, date.checkedIn)
-        assertNull(date.arrival)
+        assertEquals(true, date.youHere)
+        assertNull(date.imHere.partnerHereAt)
     }
 
     @Test

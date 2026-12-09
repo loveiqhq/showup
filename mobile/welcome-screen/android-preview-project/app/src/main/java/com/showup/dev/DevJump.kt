@@ -262,15 +262,6 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("194I", "SHOWUP-194 Coordinate chat", "I · Chat couldn't load"),
     DevState("194J", "SHOWUP-194 Coordinate chat", "J · Message didn't send"),
     DevState("194K", "SHOWUP-194 Coordinate chat", "K · End date didn't go through"),
-    DevState("195A", "SHOWUP-195 Arrival check-in", "A · Check-in bar"),
-    DevState("195B", "SHOWUP-195 Arrival check-in", "B · Guard sheet, Are you at the spot?"),
-    DevState("195C", "SHOWUP-195 Arrival check-in", "C · Couldn't find your location"),
-    DevState("195C2", "SHOWUP-195 Arrival check-in", "C2 · Check-in not saved"),
-    DevState("195D", "SHOWUP-195 Arrival check-in", "D · Done, Leonie is told on Close"),
-    DevState("195E", "SHOWUP-195 Arrival check-in", "E · After Close, footer empty"),
-    DevState("195F", "SHOWUP-195 Arrival check-in", "F · Chat chip, guard over the chat"),
-    DevState("195G", "SHOWUP-195 Arrival check-in", "G · Date location gate (denied)"),
-    DevState("195H", "SHOWUP-195 Arrival check-in", "H · Leonie arrived card"),
     DevState("196A", "SHOWUP-196 Change time and place", "A · Time picker"),
     DevState("196B", "SHOWUP-196 Change time and place", "B · Place picker"),
     DevState("196C", "SHOWUP-196 Change time and place", "C · Sent, waiting"),
@@ -288,7 +279,7 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("197A", "SHOWUP-197 End date and report", "A · End date bar"),
     DevState("197B", "SHOWUP-197 End date and report", "B · How did it go?"),
     DevState("197C", "SHOWUP-197 End date and report", "C · We met"),
-    DevState("197D", "SHOWUP-197 End date and report", "D · Check in first (Date 03's gate)"),
+    DevState("197D", "SHOWUP-197 End date and report", "D · Before your I'm here (Report starts Date 03's)"),
     DevState("197E", "SHOWUP-197 End date and report", "E · Not here yet? — before meet time"),
     DevState("197F", "SHOWUP-197 End date and report", "F · Not here yet? — after meet time"),
     DevState("197G", "SHOWUP-197 End date and report", "G · Thanks for waiting"),
@@ -300,7 +291,7 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("198C", "SHOWUP-198 Cancel this date", "C · Guard sheet — chat open"),
     DevState("198D", "SHOWUP-198 Cancel this date", "D · After a change request"),
     DevState("198E", "SHOWUP-198 Cancel this date", "E · Cancel didn't go through"),
-    DevState("198F", "SHOWUP-198 Cancel this date", "F · After check-in — no link"),
+    DevState("198F", "SHOWUP-198 Cancel this date", "F · After your I'm here — no link"),
     DevState("198H", "SHOWUP-198 Cancel this date", "H · What the match sees"),
     DevState("198I", "SHOWUP-198 Cancel this date", "I · Guard sheet — from meet − 0:30"),
     DevState("199A", "SHOWUP-199 What the other side sees", "A · You didn't show up"),
@@ -329,7 +320,7 @@ sealed interface DevDateAction {
     /** Leonie ends the date in the chat, after her can't-make-it message: this phone lands on H. */
     data object MatchEndsInChat : DevDateAction
 
-    /** Leonie checks in at the spot (SHOWUP-195 H): her arrival card shows under the hero. */
+    /** Leonie taps I'm here at the meeting point (SHOWUP-211 N): her "Leonie is here" card shows under the hero. */
     data object PartnerChecksIn : DevDateAction
 
     /** Leonie suggests a later time (SHOWUP-196 E / J): her request card shows. */

@@ -89,6 +89,13 @@ class MatchMateViewModel(
         show(current(advanced, list)?.text)
     }
 
+    /**
+     * Date 03's Q (SHOWUP-211): the text of question [id] in the list this model holds -- the cached `GET /ice-breakers`,
+     * one list for both stories. Null with no list or an id it does not have: Q then shows without its card, as this
+     * card is not drawn with no list.
+     */
+    fun iceBreakerText(id: String?): String? = id?.let { wanted -> list.firstOrNull { it.id == wanted }?.text }
+
     /** The app left or came back to the front: the clock follows. */
     fun onForeground(inFront: Boolean) {
         foreground = inFront

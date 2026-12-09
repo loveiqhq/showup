@@ -13,7 +13,7 @@ import com.showup.change.DateChange
 import com.showup.date.ActiveDate
 import com.showup.date.CancelResult
 import com.showup.date.CancelStore
-import com.showup.date.DateArrival
+import com.showup.imhere.hereAt
 import com.showup.date.DateMatch
 import com.showup.date.DatePlace
 import com.showup.date.EndedOutcome
@@ -79,7 +79,7 @@ class CancelViewModelTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = checkedIn, chatTutorialSeen = true, arrival = null, endsEnabled = endsEnabled,
+        unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
         change = change, cancelPenaltyPoints = penalty,
     )
 
@@ -165,8 +165,8 @@ class CancelViewModelTest {
     }
 
     @Test
-    fun `the match's check-in does not stop it opening`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = true).copy(arrival = DateArrival(meet.minusSeconds(600))))
+    fun `the other person's I'm here does not stop it opening`() = runTest(dispatcher) {
+        val vm = vm(date(chatOpen = true).copy(imHere = hereAt(meet, partnerAt = meet.minusSeconds(600))))
         vm.open()
         assertTrue(vm.ui.value.open)
     }

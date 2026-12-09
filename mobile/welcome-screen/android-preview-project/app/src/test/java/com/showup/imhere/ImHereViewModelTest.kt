@@ -113,7 +113,7 @@ class ImHereViewModelTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = imHere.state != ImHereState.None, chatTutorialSeen = true,
+        unread = null, chatTutorialSeen = true,
         imHere = imHere,
     )
 

@@ -7,6 +7,7 @@
  */
 package com.showup.date
 
+import com.showup.imhere.hereAt
 import androidx.compose.ui.test.performClick
 import com.showup.chat.ChatReason
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -48,7 +50,7 @@ class DateScreenTest {
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = listOf("coffee_chat", "deep_talk"), sharedInterests = listOf("reading", "hiking"),
-        unread = unread, checkedIn = checkedIn, chatTutorialSeen = false,
+        unread = unread, chatTutorialSeen = false, imHere = hereAt(meet, you = checkedIn),
     )
 
     private fun ui(now: Instant = locked, unread: DateUnread? = null, checkedIn: Boolean = false, copied: Boolean = false) =
@@ -199,7 +201,7 @@ class DateScreenTest {
     }
 
     @Test
-    fun `the footer slot draws nothing of its own, before check-in or after (9 Nov)`() = runComposeUiTest {
+    fun `the footer slot draws nothing of its own, before your own I'm here or after (9 Nov)`() = runComposeUiTest {
         var state by mutableStateOf(ui())
         setContent { DateScreen(state, zone = berlin) }
         val tabBarBefore = onNodeWithTag(com.showup.designsystem.TAB_BAR_TAG, useUnmergedTree = true).top()
@@ -213,21 +215,25 @@ class DateScreenTest {
     }
 
     @Test
-    fun `the slot swaps on checkedIn - Date 03's bar before, Date 06's after`() = runComposeUiTest {
+    fun `the slot swaps on the viewer's own I'm here - the I'm here bar before, the status bar after (R15)`() = runComposeUiTest {
         var state by mutableStateOf(ui())
         setContent {
             DateScreen(
                 state, zone = berlin,
-                checkInBar = { androidx.compose.material3.Text("Date 03 bar") },
-                endDateBar = { androidx.compose.material3.Text("Date 06 bar") },
+                imHereBar = { androidx.compose.material3.Text("I'm here bar") },
+                statusBar = { androidx.compose.material3.Text("Status bar") },
             )
         }
-        onNodeWithText("Date 03 bar").assertExists()
-        onAllNodesWithText("Date 06 bar").assertCountEquals(0)
+        onNodeWithText("I'm here bar").assertExists()
+        onAllNodesWithText("Status bar").assertCountEquals(0)
         state = ui(checkedIn = true)
         waitForIdle()
-        onNodeWithText("Date 06 bar").assertExists()
-        onAllNodesWithText("Date 03 bar").assertCountEquals(0)
+        onNodeWithText("Status bar").assertExists()
+        onAllNodesWithText("I'm here bar").assertCountEquals(0)
+        // Both here: still the status bar (K becomes M inside it), never the I'm here bar again.
+        state = state.copy(date = state.date?.copy(imHere = hereAt(meet, you = true, partnerAt = meet)))
+        waitForIdle()
+        onNodeWithText("Status bar").assertExists()
     }
 
     @Test
@@ -266,41 +272,62 @@ class DateScreenTest {
         onAllNodesWithText("WHAT YOU HAVE IN COMMON").assertCountEquals(0)
     }
 
-    // ── Date 03 · H, the match's arrival ────────────────────────────────────────────────────────
+    // ── Date 03 · N, the other person is here (SHOWUP-211) ─────────────────────────────────────
 
-    private fun arrivalUi(now: Instant, checkedInAt: Instant) =
-        DateUi(date = date().copy(arrival = DateArrival(checkedInAt)), now = now, loading = false)
+    private fun arrivalUi(now: Instant, partnerAt: Instant, you: Boolean = false, seenAt: Instant? = null) =
+        DateUi(date = date().copy(imHere = hereAt(meet, you = you, partnerAt = partnerAt)), now = now, loading = false, arrivalSeenAt = seenAt)
 
     @Test
-    fun `H - an arrival draws the orange card above the time and place card`() = runComposeUiTest {
-        val now = unlock.plusSeconds(600)
-        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10)), zone = berlin) }
+    fun `N - the other person's I'm here draws the orange card above the time and place card, I'm here over Scan`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
+        var taps = 0
+        var scans = 0
+        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10)), zone = berlin, onImHere = { taps++ }, onScan = { scans++ }) }
         val card = onNodeWithTag(DATE_ARRIVAL_TAG, useUnmergedTree = true).top()
         val time = onNodeWithTag(DATE_TIME_CARD_TAG, useUnmergedTree = true).top()
-        assertTrue("the arrival card is hoisted", card < time)
-        onNodeWithText("ARRIVED").assertExists()
-        onNodeWithText("checked in · now").assertExists()
-        onNodeWithText("Leonie has arrived at the meeting location.").assertExists()
-        onNodeWithText("Open chat").assertExists()
+        assertTrue("the card is hoisted", card < time)
+        onNodeWithText("IS HERE").assertExists()
+        onNodeWithText("is here · now").assertExists()
+        onNodeWithText("Leonie is here at your meeting point.").assertExists()
+        val tap = onNodeWithTag(DATE_IM_HERE_TAP_TAG).top()
+        val scan = onNodeWithTag(DATE_IM_HERE_SCAN_TAG).top()
+        assertTrue("I'm here is the main action, first", tap < scan)
+        onNodeWithText("Scan Leonie’s code").assertExists()
+        onAllNodesWithText("Open chat").assertCountEquals(0)
+        onNodeWithTag(DATE_IM_HERE_TAP_TAG).performClick()
+        onNodeWithTag(DATE_IM_HERE_SCAN_TAG).performClick()
+        assertEquals(1, taps)
+        assertEquals(1, scans)
+        for (tag in listOf(DATE_IM_HERE_TAP_TAG, DATE_IM_HERE_SCAN_TAG)) {
+            val b = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag is at least 44 tall", b.height >= with(density) { 44.dp.toPx() } - 1f)
+        }
     }
 
     @Test
-    fun `H - open, Open chat opens the chat`() = runComposeUiTest {
-        val now = unlock.plusSeconds(600)
+    fun `N - its time is the clock once past the minute`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
+        setContent { DateScreen(arrivalUi(now, meet.minusSeconds(8 * 60)), zone = berlin) }
+        onNodeWithText("is here · 18:52").assertExists()
+    }
+
+    @Test
+    fun `N - once this person is here too, Open chat instead, and it opens the chat`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
         var chat = 0
-        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10)), zone = berlin, onOpenChat = { chat++ }) }
+        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10), you = true), zone = berlin, onOpenChat = { chat++ }) }
+        onAllNodesWithText("Scan Leonie’s code").assertCountEquals(0)
         onNodeWithText("Open chat").performClick()
         assertEquals(1, chat)
     }
 
     @Test
-    fun `H - still locked on the clock, Open chat opens the chat all the same (16 Nov)`() = runComposeUiTest {
-        // The card can only exist after a committed check-in, and that check-in has opened the chat: there is
-        // no locked-only clear any more.
-        var chat = 0
-        setContent { DateScreen(arrivalUi(locked, locked.minusSeconds(10)), zone = berlin, onOpenChat = { chat++ }) }
-        onNodeWithText("ARRIVED").assertExists()
-        onNodeWithText("Open chat").performClick()
-        assertEquals(1, chat)
+    fun `N - a card this phone cleared is gone, and the plain Coordinate card is back`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
+        val at = now.minusSeconds(60)
+        setContent { DateScreen(arrivalUi(now, at, you = true, seenAt = at), zone = berlin) }
+        onAllNodesWithText("IS HERE").assertCountEquals(0)
+        onAllNodesWithTag(DATE_ARRIVAL_TAG, useUnmergedTree = true).assertCountEquals(0)
+        onNodeWithTag(DATE_COORDINATE_TAG, useUnmergedTree = true).assertExists()
     }
 }
