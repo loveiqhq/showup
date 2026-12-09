@@ -12,6 +12,9 @@ import com.showup.api.CallFailure
 import com.showup.api.InMemoryTokenStore
 import com.showup.api.Outcome
 import com.showup.api.ShowUpApi
+import com.showup.imhere.ImHere
+import com.showup.imhere.ImHereState
+import com.showup.imhere.ImHereWindow
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -53,7 +56,7 @@ class DateRepositoryTest {
          "motivations":{"you":"long_term","them":"long_term"},
          "sharedVibes":["coffee_chat","playful"],"sharedInterests":["reading"],
          "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00.000Z"},
-         "checkedIn":false,"arrival":{"checkedInAt":"2026-11-03T17:50:00.000Z"},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
+         "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00.000Z","iceBreakerId":null},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
     """.trimIndent()
 
     @Test
@@ -81,6 +84,8 @@ class DateRepositoryTest {
         assertEquals(listOf("reading"), date.sharedInterests)
         assertEquals(DateUnread(2, ChatReason.RunningLate, "Ten minutes late!", Instant.parse("2026-11-03T17:10:00Z")), date.unread)
         assertEquals(false, date.checkedIn)
+        assertEquals(ImHereState.None, date.imHere.state)
+        assertEquals(true, date.imHere.partnerHere)
         assertEquals(true, date.chatTutorialSeen)
         assertEquals("/me/date?tz=Europe%2FBerlin", server.takeRequest().path)
     }
@@ -92,7 +97,7 @@ class DateRepositoryTest {
                "unlockAt":"2026-11-03T16:30:00.000Z","coordinateOpen":true,"place":null,
                "match":{"userId":"u2","name":"Leonie","attendedCount":0},
                "motivations":{"you":null,"them":"casual"},"sharedVibes":[],"sharedInterests":[],
-               "unread":null,"checkedIn":false,"arrival":null,"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}""",
+               "unread":null,"imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}""",
         )
         val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertNull(date.place)
@@ -132,6 +137,52 @@ class DateRepositoryTest {
         json(full.replace("\"reason\":\"running_late\"", "\"reason\":null"))
         val date = ((repo.active("UTC") as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals(DateUnread(2, null, "Ten minutes late!", Instant.parse("2026-11-03T17:10:00Z")), date.unread)
+    }
+
+    @Test
+    fun `the imHere block maps whole, and the old readers' fields follow it`() = runTest {
+        json(
+            full.replace("\"state\":\"none\",\"met\":false", "\"state\":\"both\",\"met\":true")
+                .replace("\"iceBreakerId\":null", "\"iceBreakerId\":\"ib_007\""),
+        )
+        val date = ((repo.active("UTC") as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(
+            ImHere(
+                state = ImHereState.Both,
+                met = true,
+                window = ImHereWindow.Open,
+                opensAt = Instant.parse("2026-11-03T17:50:00Z"),
+                closesAt = Instant.parse("2026-11-03T18:30:00Z"),
+                partnerHere = true,
+                partnerHereAt = Instant.parse("2026-11-03T17:50:00Z"),
+                iceBreakerId = "ib_007",
+            ),
+            date.imHere,
+        )
+        // Until Task 4 moves its readers: checked in = your own I'm here is stored; the arrival card = theirs.
+        assertEquals(true, date.checkedIn)
+        assertEquals(DateArrival(Instant.parse("2026-11-03T17:50:00Z")), date.arrival)
+    }
+
+    @Test
+    fun `your own I'm here alone is checked in, with no arrival card`() = runTest {
+        json(
+            full.replace("\"state\":\"none\"", "\"state\":\"you\"")
+                .replace("\"partnerHere\":true,\"partnerHereAt\":\"2026-11-03T17:50:00.000Z\"", "\"partnerHere\":false,\"partnerHereAt\":null"),
+        )
+        val date = ((repo.active("UTC") as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(ImHereState.You, date.imHere.state)
+        assertEquals(true, date.checkedIn)
+        assertNull(date.arrival)
+    }
+
+    @Test
+    fun `the dev partner I'm here posts to the server's im-here route`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.partnerChecksIn().getOrThrow())
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/dev/date/im-here", request.path)
     }
 
     @Test

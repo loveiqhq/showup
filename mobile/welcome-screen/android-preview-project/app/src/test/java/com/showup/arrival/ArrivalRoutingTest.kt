@@ -15,6 +15,7 @@ import com.showup.date.DateMatch
 import com.showup.date.DatePlace
 import com.showup.date.DateRead
 import com.showup.date.FakeDateStore
+import com.showup.imhere.LocationFix
 import com.showup.chat.FakeChatStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi

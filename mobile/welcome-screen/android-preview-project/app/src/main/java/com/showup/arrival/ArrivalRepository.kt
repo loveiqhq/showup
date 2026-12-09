@@ -1,23 +1,17 @@
 /*
  * ArrivalRepository.kt
- * ShowUp · what the arrival check-in asks the backend (SHOWUP-195)
+ * ShowUp · what the arrival check-in asked the backend (SHOWUP-195) -- RETIRED by I'm here (SHOWUP-211)
  *
- * Every call goes through the GENERATED client. The dev partner check-in stays with the Date screen's
- * dev routes on [com.showup.date.DateStore].
+ * The create / undo / commit routes are gone from the contract (Date 03 I'm here, R2), so the generated client no
+ * longer has them and `ApiArrivalStore` went with them. What is left is the interface the old gate and the dev demo
+ * still compile against, and [RetiredArrivalStore], which the app uses until Task 4 swaps the footer to `ImHereBar`
+ * and removes this package with its call sites. I'm here's own calls are `com.showup.imhere.ImHereStore`.
  */
 package com.showup.arrival
 
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
-import com.showup.api.ShowUpApi
-import com.showup.api.generated.model.CreateArrivalCheckInDto
-import com.showup.date.refusalCode
-import kotlinx.coroutines.CancellationException
-import retrofit2.Response
-import java.io.IOException
-import java.math.BigDecimal
-import java.util.UUID
-import com.showup.api.generated.model.ArrivalEntry as WireEntry
+import com.showup.imhere.LocationFix
 
 /** What a check-in came back with. */
 sealed interface CheckInResult {
@@ -51,55 +45,16 @@ interface ArrivalStore {
     suspend fun commit(dateId: String): Outcome<Settled>
 }
 
-class ApiArrivalStore(private val api: ShowUpApi) : ArrivalStore {
-
-    override suspend fun checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String): CheckInResult = try {
-        // By wire value, not constant name: a regenerated enum constant must not change what is sent.
-        val wire = WireEntry.entries.first { it.value == entry.wire }
-        val dto = CreateArrivalCheckInDto(
-            latitude = BigDecimal.valueOf(fix.latitude),
-            longitude = BigDecimal.valueOf(fix.longitude),
-            entry = wire,
-            clientId = UUID.fromString(clientId),
-            accuracyM = fix.accuracyM?.let(BigDecimal::valueOf),
-        )
-        val response = api.dates.createArrivalCheckIn(dateId, dto)
-        when {
-            response.isSuccessful -> CheckInResult.Stored
-            response.code() == 409 -> CheckInResult.AlreadyCheckedIn
-            else -> CheckInResult.Failed(CallFailure.Server)
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IOException) {
-        CheckInResult.Failed(CallFailure.Network)
-    } catch (e: Exception) {
+/**
+ * SHOWUP-211 interim, until Task 4 removes the old Check-in bar: the server has no arrival routes any more, so a
+ * check-in can store nothing. It answers what the gate already shows for a store that did not land (C2, the error
+ * box and Try again) rather than pretending to succeed; undo and commit have nothing to settle.
+ */
+object RetiredArrivalStore : ArrivalStore {
+    override suspend fun checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String): CheckInResult =
         CheckInResult.Failed(CallFailure.Server)
-    }
 
-    override suspend fun undo(dateId: String): Outcome<Settled> = settled { api.dates.undoArrivalCheckIn(dateId) }
+    override suspend fun undo(dateId: String): Outcome<Settled> = Outcome.Ok(Settled.Done)
 
-    override suspend fun commit(dateId: String): Outcome<Settled> = settled { api.dates.commitArrivalCheckIn(dateId) }
-
-    /**
-     * Success or ANY 4xx is done: a refused request answers the same again (409 already committed, 404 nothing
-     * to commit, 400/401/403/429 no retry will fix), so retrying it forever helps nobody. No answer is Network,
-     * a 5xx Server: those are retried. A 409 whose code is `date_not_active` says so ([Settled.DateNotActive]).
-     */
-    private inline fun settled(call: () -> Response<*>): Outcome<Settled> = try {
-        val response = call()
-        when {
-            response.code() == 409 && refusalCode(response) == DATE_NOT_ACTIVE -> Outcome.Ok(Settled.DateNotActive)
-            response.isSuccessful || response.code() in 400..499 -> Outcome.Ok(Settled.Done)
-            else -> Outcome.Failed(CallFailure.Server)
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IOException) {
-        Outcome.Failed(CallFailure.Network)
-    } catch (e: Exception) {
-        Outcome.Failed(CallFailure.Server)
-    }
+    override suspend fun commit(dateId: String): Outcome<Settled> = Outcome.Ok(Settled.Done)
 }
-
-private const val DATE_NOT_ACTIVE = "date_not_active"

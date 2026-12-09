@@ -58,7 +58,7 @@ import com.showup.arrival.ArrivalGateViewModel
 import com.showup.arrival.CheckInResult
 import com.showup.arrival.FakeArrivalStore
 import com.showup.arrival.GatePhase
-import com.showup.arrival.LocationFix
+import com.showup.imhere.LocationFix
 import com.showup.arrival.Settled
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json

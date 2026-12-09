@@ -13,6 +13,7 @@ import com.showup.api.Outcome
 import com.showup.date.ActiveDate
 import com.showup.date.DateMatch
 import com.showup.date.DatePlace
+import com.showup.imhere.LocationFix
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore

@@ -23,8 +23,8 @@ import com.showup.arrival.ArrivalEntry
 import com.showup.arrival.ArrivalStore
 import com.showup.arrival.Settled
 import com.showup.arrival.CheckInResult
-import com.showup.arrival.LocationFix
-import com.showup.arrival.LocationFixReader
+import com.showup.imhere.LocationFix
+import com.showup.imhere.LocationFixReader
 import com.showup.change.AgreeResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeKind

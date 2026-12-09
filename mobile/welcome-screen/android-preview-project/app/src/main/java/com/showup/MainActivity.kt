@@ -118,8 +118,8 @@ import com.showup.chat.ChatHostEvents
 import com.showup.chat.ChatSamples
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
-import com.showup.arrival.AndroidLocationFixReader
-import com.showup.arrival.ApiArrivalStore
+import com.showup.imhere.AndroidLocationFixReader
+import com.showup.arrival.RetiredArrivalStore
 import com.showup.arrival.ArrivalEntry
 import com.showup.arrival.ArrivalCopy
 import com.showup.arrival.ArrivalGateViewModel
@@ -979,7 +979,7 @@ class MainActivity : ComponentActivity() {
             // One gate model per account and date, beside the chat's, shared by the Date screen and the
             // chat. Commit and undo run on the process-wide scope and the store holds only the
             // application-scoped `api`, so a retry outlives this Activity.
-            val arrivalStore: ArrivalStore = remember(api, dateDemo) { dateDemo ?: ApiArrivalStore(api) }
+            val arrivalStore: ArrivalStore = remember(dateDemo) { dateDemo ?: RetiredArrivalStore }
             val arrivalGate: ArrivalGateViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
                     key = "arrival-$account-$id",

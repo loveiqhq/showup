@@ -10,6 +10,7 @@ package com.showup.date
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
 import com.showup.chat.ChatReason
+import com.showup.imhere.ImHere
 import java.time.Instant
 
 /** The agreed meeting place. [address] is null for a venue stored without one. */
@@ -34,7 +35,10 @@ data class DateMatch(
 /** The newest unread message from the match. [reason] is its chip, null for a message sent with none. */
 data class DateUnread(val count: Int, val reason: ChatReason?, val body: String?, val sentAt: Instant)
 
-/** The match's committed arrival (SHOWUP-195): shown until the viewer opens the chat or taps the card. */
+/**
+ * The match's arrival card (SHOWUP-195), shown until the viewer opens the chat or taps the card. Since SHOWUP-211 it
+ * is read from `imHere.partnerHereAt` (the other person's stored I'm here); Task 4 replaces the card with frame N.
+ */
 data class DateArrival(val checkedInAt: Instant)
 
 /** Everything the Date screen renders. Time and place are the latest AGREED values. */
@@ -54,7 +58,10 @@ data class ActiveDate(
     val sharedVibes: List<String>,
     val sharedInterests: List<String>,
     val unread: DateUnread?,
-    /** The viewer has a committed arrival check-in (Date 03). */
+    /**
+     * The viewer's own I'm here is stored (SHOWUP-211: `imHere.state` is not `none`; it was a committed arrival
+     * check-in). Its readers -- cancel, End date, the footer -- move onto [imHere] in Task 4.
+     */
     val checkedIn: Boolean,
     /** The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial. */
     val chatTutorialSeen: Boolean,
@@ -71,6 +78,11 @@ data class ActiveDate(
     val endsEnabled: Boolean = false,
     /** Date 07: the Show-up Rate points a cancel costs, as the server's rate config says; never a number written in the app. */
     val cancelPenaltyPoints: Int = 0,
+    /**
+     * Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here.
+     * A date built without one (samples, previews) has nobody here yet, its window taken from [meetAt].
+     */
+    val imHere: ImHere = ImHere.initial(meetAt),
 )
 
 /**

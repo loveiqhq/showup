@@ -1,14 +1,16 @@
 /*
  * LocationFixReader.kt
- * ShowUp · one fresh position for the arrival check-in (SHOWUP-195)
+ * ShowUp · one fresh position for I'm here (SHOWUP-211, R14; moved from the retired arrival check-in, SHOWUP-195)
  *
- * FRESH OR NOTHING. A check-in is evidence that flow 10 compares at 150 m, so there is no last-known
- * fallback here (unlike Find my date's): an old position would say the person was somewhere they were
- * not. The 10 s bound is the view model's `withTimeoutOrNull`, not this class's.
+ * ONE FIX, FRESH OR NOTHING. The server measures the fix against the meeting point at 50 m, so there is no
+ * last-known fallback here (unlike Find my date's): an old position would say the person was somewhere they were
+ * not, and a fix older than [MAX_FIX_AGE_MS] is refused. The 10 s bound ([LOCATION_FIX_TIMEOUT_MS]) is the view
+ * model's `withTimeoutOrNull`, not this class's. Permission is a precondition (the location gate blocks the Date
+ * screen); a denied or unavailable fix at tap time is null, which is frame E.
  *
  * Nothing here logs a coordinate, and [LocationFix.toString] must never reach a log.
  */
-package com.showup.arrival
+package com.showup.imhere
 
 import android.Manifest
 import android.content.Context
@@ -43,7 +45,7 @@ class AndroidLocationFixReader(context: Context) : LocationFixReader {
         if (!LocationManagerCompat.isLocationEnabled(manager)) return null
         val provider = provider(manager) ?: return null
         val location = current(manager, provider) ?: return null
-        // A cached answer is not where the person is now (frame C).
+        // A cached answer is not where the person is now: null, which is frame E.
         if (!isFresh(location.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos())) return null
         return LocationFix(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy.toDouble() else null)
     }

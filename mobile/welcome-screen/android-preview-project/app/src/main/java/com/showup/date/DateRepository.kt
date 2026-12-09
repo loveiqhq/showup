@@ -20,6 +20,8 @@ import com.showup.change.ChangeKind
 import com.showup.change.toChange
 import com.showup.change.toSuggestion
 import com.showup.chat.ChatReason
+import com.showup.imhere.ImHereState
+import com.showup.imhere.toImHere
 import com.showup.search.SearchProfile
 import com.showup.search.toProfile
 import com.showup.api.generated.model.ChangeKind as WireKind
@@ -57,7 +59,10 @@ interface DateStore {
      */
     suspend fun markArrivalSeen(dateId: String)
 
-    /** Debug only: the test match checks in and commits, sending the push. */
+    /**
+     * Debug only: the test match taps I'm here at the meeting point through the real tap (SHOWUP-211, `POST
+     * /dev/date/im-here`): window, 50 m, event and push are production's, so it is refused outside meet − 10 … + 30.
+     */
     suspend fun partnerChecksIn(): Result<Boolean>
 
     /** Debug only (Date 05): the test match suggests a later time or another place, so the request card shows. */
@@ -127,7 +132,7 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
     }
 
     override suspend fun partnerChecksIn(): Result<Boolean> = callCatching {
-        api.dev.devPartnerCheckIn().isSuccessful
+        api.dev.devPartnerImHere().isSuccessful
     }
 
     override suspend fun matchSuggests(kind: ChangeKind): Result<Boolean> = callCatching {
@@ -158,7 +163,7 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         api.dev.timeOutDevDate().isSuccessful
     }
 
-    private fun ActiveDateDto.toActiveDate() = ActiveDate(
+    private fun ActiveDateDto.toActiveDate(): ActiveDate = imHere.toImHere().let { here -> ActiveDate(
         id = id,
         meetAt = meetAt.toInstant(),
         meetDay = meetDay.value,
@@ -179,12 +184,14 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         sharedVibes = sharedVibes,
         sharedInterests = sharedInterests,
         unread = unread?.let { DateUnread(it.count, ChatReason.fromWire(it.reason?.value), it.body, it.sentAt.toInstant()) },
-        checkedIn = checkedIn,
+        // The old readers' two fields, until Task 4 moves them onto the block: your own I'm here, and theirs.
+        checkedIn = here.state != ImHereState.None,
         chatTutorialSeen = chatTutorialSeen,
-        arrival = arrival?.let { DateArrival(it.checkedInAt.toInstant()) },
+        arrival = here.partnerHereAt?.let(::DateArrival),
         change = change?.toChange(),
         changeRequest = changeRequest?.toSuggestion(),
         endsEnabled = endsEnabled,
         cancelPenaltyPoints = cancelPenaltyPoints,
-    )
+        imHere = here,
+    ) }
 }

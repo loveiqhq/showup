@@ -38,6 +38,7 @@ import androidx.lifecycle.viewModelScope
 import com.showup.analytics.AnalyticsTracker
 import com.showup.api.Outcome
 import com.showup.date.ActiveDate
+import com.showup.imhere.LocationFixReader
 import com.showup.profile.report
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
