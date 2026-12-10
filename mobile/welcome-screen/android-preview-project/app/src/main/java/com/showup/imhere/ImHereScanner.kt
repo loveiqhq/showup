@@ -18,6 +18,14 @@
  *
  * MOTION (R16): the scan line sweeps the viewfinder ([Motion.SCAN_SWEEP]); with reduced motion it stays where the
  * reference draws it, across the middle. P draws no line.
+ *
+ * THE VIEWFINDER IS THE FLEXIBLE ELEMENT (fix round 1, I1). The reference's 250 frame, P's box and `Try again` do not
+ * fit a 320 x 686 or 375 x 667 phone at the largest type: the type is never shrunk, so the artwork is -- the frame
+ * gives way from 250 down to [FRAME_MIN] ([ScannerMiddle]). Only past that does the middle scroll, so `Try again` is
+ * always reachable. At the default type every phone draws the reference's 250.
+ *
+ * THE SYSTEM BARS' ICONS ARE LIGHT while the scanner is up (fix round 1, M3): edge-to-edge's automatic style draws them
+ * dark on a light screen, which is nearly invisible on the scanner's plum. Restored as they were when it closes.
  */
 package com.showup.imhere
 
@@ -42,6 +50,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,7 +64,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -81,9 +92,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -96,10 +109,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -133,6 +149,12 @@ private const val CLOSE_LABEL = "Close"
 
 /** The viewfinder's side and corner radius, the corners' arm and stroke, the line's inset: the reference's. */
 private val FRAME = 250.dp
+
+/**
+ * The smallest the viewfinder gives way to before the middle scrolls instead: still a frame to aim a phone at, with
+ * room for its 34 corners and the sweep. Not the reference's: it draws one size, and this is the fit's answer.
+ */
+private val FRAME_MIN = 160.dp
 private val FRAME_RADIUS = 24.dp
 private val CORNER = 34.dp
 private val CORNER_RADIUS = 22.dp
@@ -160,6 +182,7 @@ fun ImHereScanner(
     preview: (@Composable () -> Unit)? = null,
 ) {
     BackHandler(onBack = onCancel)
+    LightSystemBarIcons()
     Box(
         modifier
             .fillMaxSize()
@@ -189,21 +212,26 @@ fun ImHereScanner(
                     color = Color.White, fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = (21 * 1.2).sp,
                 )
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Viewfinder(line = !error, preview = preview)
-                if (error) {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ScanError(ImHereCopy.named(ImHereCopy.SCAN_ERROR, name))
-                        SheetPrimaryButton(ImHereCopy.TRY_AGAIN, onRetry, Modifier.testTag(IM_HERE_SCAN_RETRY_TAG))
+            // The middle: flex 1, pad 0 28, its two blocks centred, gap 22 -- scrolling only once the frame is at its least.
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val room = maxHeight
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    ScannerMiddle(
+                        room = room,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp),
+                        viewfinder = { Viewfinder(line = !error, preview = preview) },
+                    ) {
+                        if (error) {
+                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                ScanError(ImHereCopy.named(ImHereCopy.SCAN_ERROR, name))
+                                SheetPrimaryButton(ImHereCopy.TRY_AGAIN, onRetry, Modifier.testTag(IM_HERE_SCAN_RETRY_TAG))
+                            }
+                        } else {
+                            val hint = AnnotatedString(ImHereCopy.named(ImHereCopy.SCANNER_HINT, name))
+                            val style = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = (15 * 1.5).sp, color = Color.White, textAlign = TextAlign.Center)
+                            Text(hint, Modifier.prettyWrap(hint, style, centered = true).cssLineBox(style.lineHeight), style = style)
+                        }
                     }
-                } else {
-                    val hint = AnnotatedString(ImHereCopy.named(ImHereCopy.SCANNER_HINT, name))
-                    val style = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = (15 * 1.5).sp, color = Color.White, textAlign = TextAlign.Center)
-                    Text(hint, Modifier.prettyWrap(hint, style, centered = true).cssLineBox(style.lineHeight), style = style)
                 }
             }
             // The reference's 40 under the content: the home indicator's room. A taller gesture or button bar wins.
@@ -230,10 +258,44 @@ private fun Modifier.scannerGround(): Modifier = drawBehind {
     }
 }
 
-/** The 250 frame: the camera (or the reference's 4 % fill) clipped to 24, the four corners, and O's line. */
+/**
+ * The viewfinder over what sits under it, centred in [room] with 22 between them. The block under it (O's hint, or P's
+ * box and `Try again`) is measured first and never squeezed; the frame takes what is left, from [FRAME] down to
+ * [FRAME_MIN]. Taller than [room] even then, the column grows past it and the scroll around it takes over.
+ */
+@Composable
+private fun ScannerMiddle(
+    room: Dp,
+    modifier: Modifier,
+    viewfinder: @Composable () -> Unit,
+    below: @Composable () -> Unit,
+) {
+    Layout(contents = listOf(viewfinder, below), modifier = modifier) { (frames, belows), constraints ->
+        val width = constraints.maxWidth
+        val gap = 22.dp.roundToPx()
+        val under = belows.first().measure(Constraints(maxWidth = width))
+        val side = scannerFrameSide(room.roundToPx(), under.height, gap, FRAME_MIN.roundToPx(), FRAME.roundToPx())
+            .coerceAtMost(width)
+        val frame = frames.first().measure(Constraints.fixed(side, side))
+        val total = side + gap + under.height
+        val height = maxOf(room.roundToPx(), total)
+        layout(width, height) {
+            val top = (height - total) / 2
+            frame.place((width - side) / 2, top)
+            under.place((width - under.width) / 2, top + side + gap)
+        }
+    }
+}
+
+/** The frame's side: what [room] leaves after the block [below] and the [gap], between [least] and [most]. */
+internal fun scannerFrameSide(room: Int, below: Int, gap: Int, least: Int, most: Int): Int =
+    (room - gap - below).coerceIn(least, most)
+
+/** The frame, at the side its parent gives it: the camera (or the reference's 4 % fill) clipped to 24, the corners, O's line. */
 @Composable
 private fun Viewfinder(line: Boolean, preview: (@Composable () -> Unit)?) {
-    Box(Modifier.size(FRAME).testTag(IM_HERE_VIEWFINDER_TAG).clearAndSetSemantics {}) {
+    BoxWithConstraints(Modifier.fillMaxSize().testTag(IM_HERE_VIEWFINDER_TAG).clearAndSetSemantics {}) {
+        val side = maxWidth
         Box(
             Modifier
                 .fillMaxSize()
@@ -241,7 +303,30 @@ private fun Viewfinder(line: Boolean, preview: (@Composable () -> Unit)?) {
                 .background(Color.White.copy(alpha = 0.04f)),
         ) { preview?.invoke() }
         Corners()
-        if (line) ScanLine()
+        if (line) ScanLine(side)
+    }
+}
+
+/**
+ * Light status- and navigation-bar icons while the scanner is composed, the window's own style back after. Nothing
+ * outside an Activity (a preview) has bars to change.
+ */
+@Composable
+private fun LightSystemBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var context = view.context
+        while (context is android.content.ContextWrapper && context !is android.app.Activity) context = context.baseContext
+        val window = (context as? android.app.Activity)?.window ?: return@DisposableEffect onDispose {}
+        val bars = WindowCompat.getInsetsController(window, view)
+        val status = bars.isAppearanceLightStatusBars
+        val navigation = bars.isAppearanceLightNavigationBars
+        bars.isAppearanceLightStatusBars = false
+        bars.isAppearanceLightNavigationBars = false
+        onDispose {
+            bars.isAppearanceLightStatusBars = status
+            bars.isAppearanceLightNavigationBars = navigation
+        }
     }
 }
 
@@ -283,9 +368,9 @@ private fun LineAt(offsetPx: () -> Float) {
 }
 
 @Composable
-private fun ScanLine() {
+private fun ScanLine(side: Dp) {
     val motion = rememberMotion()
-    val frame = with(LocalDensity.current) { FRAME.toPx() }
+    val frame = with(LocalDensity.current) { side.toPx() }
     val inset = with(LocalDensity.current) { LINE_INSET.toPx() }
     val thick = with(LocalDensity.current) { 2.dp.toPx() }
     // `top: 50%`: the line's top edge on the frame's middle.
@@ -396,12 +481,20 @@ private fun QrCameraPreview(scanning: () -> Boolean, onCode: (String) -> Unit) {
         )
         controller.setEnabledUseCases(CameraController.IMAGE_ANALYSIS)
         controller.imageAnalysisBackpressureStrategy = ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST
-        controller.cameraSelector = runCatching {
-            if (controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
-        }.getOrDefault(CameraSelector.DEFAULT_BACK_CAMERA)
+        // The back camera; a phone (an emulator) with only a front one switches to it once the controller knows what
+        // the phone has -- `hasCamera` throws until then, so asking at once always answered "back".
+        controller.cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+        var open = true
+        controller.initializationFuture.addListener({
+            val frontOnly = runCatching {
+                !controller.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA) && controller.hasCamera(CameraSelector.DEFAULT_FRONT_CAMERA)
+            }.getOrDefault(false)
+            if (open && frontOnly) controller.cameraSelector = CameraSelector.DEFAULT_FRONT_CAMERA
+        }, main)
         controller.setImageAnalysisAnalyzer(worker, QrAnalyzer(session))
         controller.bindToLifecycle(owner)
         onDispose {
+            open = false
             controller.clearImageAnalysisAnalyzer()
             controller.unbind()
             worker.shutdown()
