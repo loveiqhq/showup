@@ -149,13 +149,25 @@ final class ImHereQrTests: XCTestCase {
     }
 
     // MARK: - garbage reads as nothing
+    //
+    // Each case first reads a good code in the same run: a decoder that read nothing at all would pass every "is
+    // nothing" check here, and prove none of them.
+
+    /// The intact code at `size` px reads as the token.
+    private func assertTheDecoderReads(size: Int = 43 * 6, file: StaticString = #filePath, line: UInt = #line) throws {
+        let good = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
+        XCTAssertEqual(ImHereQr.decode(try image(good, size, size)), token, "the decoder reads a good code", file: file,
+                       line: line)
+    }
 
     func testAFrameWithNoCodeInItIsNothing() throws {
+        try assertTheDecoderReads()
         XCTAssertNil(ImHereQr.decode(try image([UInt32](repeating: qrWhite, count: 320 * 240), 320, 240)))
         XCTAssertNil(ImHereQr.decode(try image([UInt32](repeating: 0xFF8A_8580, count: 320 * 240), 320, 240)))
     }
 
     func testNoiseIsNothing() throws {
+        try assertTheDecoderReads()
         for seed in 1...10 {
             let die = SeededRandom(seed)
             let noise = (0..<(320 * 240)).map { _ in die.below(2) == 0 ? qrInk : qrWhite }
@@ -165,6 +177,7 @@ final class ImHereQrTests: XCTestCase {
 
     func testACodeCutInHalfIsNothing() throws {
         let size = 43 * 6
+        try assertTheDecoderReads(size: size)
         var code = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
         for i in ((size / 2) * size)..<(size * size) { code[i] = qrWhite }
         XCTAssertNil(ImHereQr.decode(try image(code, size, size)))
@@ -172,6 +185,7 @@ final class ImHereQrTests: XCTestCase {
 
     func testACodeWithItsDataSmudgedPastWhatLevelMRepairsIsNothingNeverAnotherText() throws {
         let size = 43 * 6
+        try assertTheDecoderReads(size: size)
         var code = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
         // Ink over the middle half (a quarter of the code): the finders and timing survive, more of the data is lost than
         // level M's 15 % can repair.

@@ -189,8 +189,9 @@ func footerFor(_ state: ImHereState) -> ImHereFooter {
 
 // MARK: - times and the analytics minute
 
-/// `18:50`: a window time on the phone's clock, 24-hour and zero-padded, in the POSIX locale so no device language
-/// turns it into `18.50` or adds `Uhr`. The ticket draws every `{meet − 10}` / `{meet + 30}` this way.
+/// `18:50`: a window time on the phone's clock, 24-hour and zero-padded, built from the hour and minute with no locale's
+/// formatter, so no device language turns it into `18.50` or adds `Uhr` (Android formats in `Locale.ROOT` for the same
+/// reason). The ticket draws every `{meet − 10}` / `{meet + 30}` this way.
 func imHereClock(_ at: Date, zone: TimeZone) -> String {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = zone
