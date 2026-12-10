@@ -44,10 +44,11 @@ class DevStatesTest {
         // 193: the sheet's A, B, C and D's end, plus the two states it adds (the read-only profile
         // and a first read that failed).
         // 194: the sheet's A to K (I, J and K, the three failures, 9 Nov 2026).
-        // 195 is retired (SHOWUP-211 R2): its nine frames are gone; Date 03's I'm here frames A to Q are Task 5's.
+        // 195 is retired (SHOWUP-211 R2): its nine frames are gone.
         // 196: A to N, the ticket's fourteen frames (L's thread variant is a preview and fit frame only).
         // 197: A to J (D is a problem route before your own I'm here). 198: A to F, H and I -- G is flow 10's and has no row. 199: A, B, C and the chat variant of A. 200: the Date screen when the switch lands, and the chat. 201: Match Mate, the seed, the longest question, a list of 3, and no list.
-        assertEquals(mapOf("178" to 2, "179" to 5, "180" to 3, "181" to 5, "182" to 3, "183" to 5, "184" to 10, "193" to 6, "194" to 11, "196" to 14, "197" to 10, "198" to 8, "199" to 4, "200" to 2, "201" to 4), perTicket)
+        // 211: the table's A to Q, `Tap I'm here first` inside and before the window (dev only, R15), and the date location gate.
+        assertEquals(mapOf("178" to 2, "179" to 5, "180" to 3, "181" to 5, "182" to 3, "183" to 5, "184" to 10, "193" to 6, "194" to 11, "196" to 14, "197" to 10, "198" to 8, "199" to 4, "200" to 2, "201" to 4, "211" to 20), perTicket)
     }
 
     @Test

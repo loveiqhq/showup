@@ -193,6 +193,9 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "201", "201-three" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.ALL.first().text)
         "201-long" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.LONGEST.text)
         "201-none" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(null)
+        // 211's frames: the ticket's kit props, still; back, a scrim and the scanner's ✕ leave.
+        in DEV_STATES.filter { it.id.startsWith("211") }.map { it.id } ->
+            com.showup.imhere.ImHereSamples.frame(state.removePrefix("211").removePrefix("-"), leave = leave)
         else -> Text("Unknown state $state")
     }
 }

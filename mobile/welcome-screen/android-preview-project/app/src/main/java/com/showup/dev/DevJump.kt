@@ -210,7 +210,7 @@ fun devJump(
  */
 data class DevState(val id: String, val ticket: String, val label: String)
 
-/** Every frame of SHOWUP-178 to 184's and 193's to 198's evidence (198 has no G: it is flow 10's), in ticket order -- plus the states between them. */
+/** Every frame of SHOWUP-178 to 184's, 193's to 201's and 211's evidence (198 has no G: it is flow 10's), in ticket order -- plus the states between them. */
 val DEV_STATES: List<DevState> = listOf(
     DevState("178A", "SHOWUP-178 Intro + gate", "A · Intro"),
     DevState("178B", "SHOWUP-178 Intro + gate", "B · Date search not available"),
@@ -304,6 +304,30 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("201-long", "SHOWUP-201 Match Mate", "201-long · The longest question (ib_024)"),
     DevState("201-three", "SHOWUP-201 Match Mate", "201-three · A list of 3, through the reshuffle"),
     DevState("201-none", "SHOWUP-201 Match Mate", "201-none · No list: no card"),
+    // Date 03's frames, the kit props of the ticket's table (ImHereSamples.frame): pictures, not a flow -- D's check and
+    // E to G's failures are moments a live walk on the demo date cannot hold still.
+    DevState("211A", "SHOWUP-211 I'm here", "A · I'm here bar"),
+    DevState("211B", "SHOWUP-211 I'm here", "B · Before the window"),
+    DevState("211C", "SHOWUP-211 I'm here", "C · Window closed"),
+    DevState("211D", "SHOWUP-211 I'm here", "D · Checking location"),
+    DevState("211E", "SHOWUP-211 I'm here", "E · No location fix"),
+    DevState("211F", "SHOWUP-211 I'm here", "F · Not saved"),
+    DevState("211G", "SHOWUP-211 I'm here", "G · Too far"),
+    DevState("211H", "SHOWUP-211 I'm here", "H · Your code — first to tap"),
+    DevState("211I", "SHOWUP-211 I'm here", "I · Show your code instead"),
+    DevState("211J", "SHOWUP-211 I'm here", "J · {name} is here — guard"),
+    DevState("211K", "SHOWUP-211 I'm here", "K · After your I'm here"),
+    DevState("211L", "SHOWUP-211 I'm here", "L · Let {name} scan your code"),
+    DevState("211M", "SHOWUP-211 I'm here", "M · {name} confirmed"),
+    DevState("211N", "SHOWUP-211 I'm here", "N · What the other person sees"),
+    DevState("211O", "SHOWUP-211 I'm here", "O · Scan {name}'s code"),
+    DevState("211P", "SHOWUP-211 I'm here", "P · Scan failed"),
+    DevState("211Q", "SHOWUP-211 I'm here", "Q · You're both here"),
+    // R15: built here, shown only in these frames until Date 06 wires it to Report.
+    DevState("211-first", "SHOWUP-211 I'm here", "Report · Tap I'm here first (dev only)"),
+    DevState("211-first-closed", "SHOWUP-211 I'm here", "Report · Tap I'm here first, before the window (dev only)"),
+    // Not this ticket's (Search 04 / Profile 12): what location off shows instead of every frame above.
+    DevState("211-gate", "SHOWUP-211 I'm here", "Location off · the date location gate"),
 )
 
 /** The developer menu's Date actions (SHOWUP-193), each a dev-server route. */
