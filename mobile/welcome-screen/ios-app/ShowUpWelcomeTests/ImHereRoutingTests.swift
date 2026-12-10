@@ -1,8 +1,7 @@
 // ImHereRoutingTests.swift
-// ShowUp · the host's decisions around I'm here (SHOWUP-211): the date as the screen shows it, K or M, the chat chip,
-// the bar's window, and Date 06's problem route waiting on I'm here. Android's `ImHereRoutingTest.kt`, case for case
-// where iOS has the reader already: the cancel link, N's card and the end model's restore move onto `imHere` with the
-// iOS screens, and their cases come with them.
+// ShowUp · the host's decisions around I'm here (SHOWUP-211): the date as the screen shows it (the footer, the cancel
+// link, the change tiles), K or M, the chat chip, the bar's window, N's visibility, and Date 06's problem route waiting
+// on I'm here -- through a process death. Android's `ImHereRoutingTest.kt`, case for case.
 
 import XCTest
 @testable import ShowUpWelcome
@@ -25,12 +24,15 @@ final class ImHereRoutingTests: XCTestCase {
 
     // MARK: - the date as the screen shows it
 
-    func testAStoredTapIsOnScreenAtOnceTheFooterSwapsTheChangeTilesClose() {
+    func testAStoredTapIsOnScreenAtOnceTheFooterSwapsTheCancelLinkGoesTheChangeTilesClose() {
         let read = date()
         XCTAssertEqual(footerFor(read.imHere.state), .bar)
+        XCTAssertTrue(cancelLinkShown(read))
         let shown = imHereView(read, ui(.you))
         XCTAssertEqual(shown.imHere.state, .you)
+        XCTAssertTrue(shown.youHere)
         XCTAssertEqual(footerFor(shown.imHere.state), .statusWaiting)
+        XCTAssertFalse(cancelLinkShown(shown), "the link goes with your own I'm here")
         XCTAssertEqual(shown.change?.allowed, false)
     }
 
@@ -51,7 +53,9 @@ final class ImHereRoutingTests: XCTestCase {
         let shown = imHereView(date(), ui(partnerAt: inside))
         XCTAssertEqual(shown.change?.allowed, false)
         XCTAssertEqual(shown.imHere.state, ImHereState.none, "not your own")
+        XCTAssertFalse(shown.youHere)
         XCTAssertTrue(shown.imHere.partnerHere)
+        XCTAssertTrue(cancelLinkShown(shown), "the link stays for the other's")
     }
 
     // MARK: - K or M
@@ -87,6 +91,17 @@ final class ImHereRoutingTests: XCTestCase {
         var closed = ui()
         closed.window = .closed
         XCTAssertEqual(barWindow(closed, d, now: inside), .closed)
+    }
+
+    // MARK: - N's visibility
+
+    func testNShowsFromTheOtherPersonsStoredImHereUntilThisPhoneClearsItAndALaterOneShowsAgain() {
+        XCTAssertNil(arrivalCard(date(), seenAt: nil))
+        let here = date(hereAt(meet, partnerAt: inside))
+        XCTAssertEqual(arrivalCard(here, seenAt: nil), inside)
+        XCTAssertNil(arrivalCard(here, seenAt: inside), "cleared")
+        XCTAssertNil(arrivalCard(here, seenAt: inside.addingTimeInterval(1)), "cleared later than it")
+        XCTAssertEqual(arrivalCard(here, seenAt: inside.addingTimeInterval(-1)), inside, "a newer one")
     }
 
     // MARK: - Date 06's problem route waiting on I'm here (routeReportGate)
@@ -200,5 +215,43 @@ final class ImHereRoutingTests: XCTestCase {
         later.state = .you
         run(restored, later, sheetClosed: true)
         XCTAssertEqual(restored.calls, [])
+    }
+
+    @MainActor
+    func testAfterAProcessDeathTheRestoredStepSurvivesTheModelArrivingLateAndTheDateReadReopensIt() {
+        var saved = ""
+        let first = DateEndModel(store: FakeEndStore())
+        first.attach(stored: "") { saved = $0 }
+        first.bind(date(), now: inside)
+        first.openReport()
+        first.pick(.uncomfortable)
+        XCTAssertEqual(first.ui.gated, .uncomfortable)
+
+        // The process dies on I'm here's check: the end model comes back with its waiting step, no ask and no date yet.
+        let restored = DateEndModel(store: FakeEndStore())
+        restored.attach(stored: saved) { saved = $0 }
+        XCTAssertEqual(restored.ui.gated, .uncomfortable)
+        var awaiting = false
+        func host(_ model: ImHereUi?) {
+            routeReportGate(waiting: restored.ui.gated != nil, ask: restored.ui.openGate,
+                            consumeAsk: { restored.consumeGate() }, imHere: model, sheetClosed: false,
+                            awaiting: &awaiting, tap: { _ in true }, stored: { restored.gateCommitted() },
+                            notStored: { restored.gateNotYet() })
+        }
+        // The first frame: no model yet.
+        host(nil)
+        XCTAssertEqual(restored.ui.gated, .uncomfortable, "not cleared with no model")
+        // The model exists before the read reaches it: a fresh state, no sheet.
+        host(ImHereUi())
+        XCTAssertEqual(restored.ui.gated, .uncomfortable, "not cleared by a fresh model either")
+        // The read: the I'm here landed before the death, so the sheet reopens at the picked step.
+        restored.bind(date(hereAt(meet, you: true)), now: inside)
+        XCTAssertNil(restored.ui.gated)
+        XCTAssertEqual(restored.ui.route, .report)
+        XCTAssertEqual(restored.ui.step, .uncomfortable)
+        XCTAssertTrue(restored.ui.visible)
+        // The route runs again on the cleared step and changes nothing.
+        host(ui(.you))
+        XCTAssertEqual(restored.ui.step, .uncomfortable)
     }
 }

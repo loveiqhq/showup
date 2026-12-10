@@ -28,14 +28,13 @@ final class DateChangeTests: XCTestCase {
                          wasTime: meet, wasPlaceName: "Cafe Krone", deadline: deadline, createdAt: sent)
     }
 
-    private func date(request: ChangeSuggestion? = nil, pending: [ChangeSuggestion] = [], timeWas: Date? = nil,
-                      arrival: DateArrival? = nil) -> ActiveDate {
+    private func date(request: ChangeSuggestion? = nil, pending: [ChangeSuggestion] = [], timeWas: Date? = nil) -> ActiveDate {
         ActiveDate(id: "d1", meetAt: meet, meetDay: "today", unlockAt: unlock, coordinateOpen: false,
                    place: DatePlace(name: "Cafe Krone", address: "Oranienstrasse 42, Kreuzberg"),
                    match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: "Neukölln", distanceKm: 1,
                                     photoUrl: nil, attendedCount: 4),
                    motivationYou: "long_term", motivationThem: "long_term", sharedVibes: [], sharedInterests: [],
-                   unread: nil, checkedIn: false, chatTutorialSeen: true, arrival: arrival,
+                   unread: nil, chatTutorialSeen: true,
                    change: DateChange(cutoffAt: meet.addingTimeInterval(-1800), allowed: true, slots: [later],
                                       timeWas: timeWas, placeWas: nil, pending: pending),
                    changeRequest: request)
@@ -44,13 +43,13 @@ final class DateChangeTests: XCTestCase {
     // MARK: rules
 
     func testHoistingOrderIsTheArrivalThenTheRequestThenAnUnreadMessage() {
-        let arrival = DateArrival(checkedInAt: now)
+        let arrival = now
         XCTAssertTrue(hoisted(DateState.locked, nil, time(byYou: false)))
         XCTAssertTrue(hoisted(DateState.available, arrival, time(byYou: false)))
         XCTAssertTrue(hoisted(DateState.unread, nil, nil))
         XCTAssertFalse(hoisted(DateState.available, nil, nil))
-        XCTAssertFalse(requestShown(date(request: time(byYou: false), arrival: arrival)))
-        XCTAssertTrue(requestShown(date(request: time(byYou: false))))
+        XCTAssertFalse(requestShown(date(request: time(byYou: false)), arrival: arrival))
+        XCTAssertTrue(requestShown(date(request: time(byYou: false)), arrival: nil))
     }
 
     func testAnOwnPendingTimeGivesAWaitingTagTheMatchsGivesNoneAnAgreedOneGivesChangedWas() {
@@ -85,15 +84,16 @@ final class DateChangeTests: XCTestCase {
     }
 
     func testDateScreenViewedHasUnreadIsTrueWhileARequestShows() {
-        let with = DateAnalytics.dateScreenViewed(date(request: time(byYou: false)), state: DateState.locked, now: now).1
+        let with = DateAnalytics.dateScreenViewed(date(request: time(byYou: false)), state: DateState.locked, now: now,
+                                                  arrival: nil).1
         XCTAssertEqual(with["has_unread"] as? Bool, true)
-        let without = DateAnalytics.dateScreenViewed(date(), state: DateState.locked, now: now).1
+        let without = DateAnalytics.dateScreenViewed(date(), state: DateState.locked, now: now, arrival: nil).1
         XCTAssertEqual(without["has_unread"] as? Bool, false)
     }
 
     func testOpenChatOnTheRequestCardIsReadReplyAndSuggestAnotherOpensTheCounterCardPicker() {
-        XCTAssertEqual(chatEntryFor(date(request: time(byYou: false))), ChatEntry.readReply)
-        XCTAssertEqual(chatEntryFor(date(request: time(byYou: false), arrival: DateArrival(checkedInAt: now))), ChatEntry.openChat)
+        XCTAssertEqual(chatEntryFor(date(request: time(byYou: false)), arrival: nil), ChatEntry.readReply)
+        XCTAssertEqual(chatEntryFor(date(request: time(byYou: false)), arrival: now), ChatEntry.openChat)
         XCTAssertEqual(counterCardRoute(.place), AppRoute.changePicker(kind: .place, entry: .counterCard))
     }
 

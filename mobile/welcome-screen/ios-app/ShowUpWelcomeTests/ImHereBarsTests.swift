@@ -1,6 +1,7 @@
 // ImHereBarsTests.swift
 // ShowUp · I'm here's footer bars, A B C and K M (SHOWUP-211): the copy each draws, what it holds and where, laid out in
-// a 390 window. Android's `ImHereScreensTest.kt`, its bar cases. The taps' verbs are the host's (`ImHereWiringTests`).
+// a 390 window. Android's `ImHereScreensTest.kt`, its bar cases. The footer's swap and N are in `ImHereDateScreenTests`,
+// the host's decisions in `ImHereRoutingTests`.
 
 import SwiftUI
 import XCTest

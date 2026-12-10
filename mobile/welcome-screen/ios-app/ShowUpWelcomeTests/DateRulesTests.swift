@@ -23,7 +23,7 @@ final class DateRulesTests: XCTestCase {
                    match: DateMatch(userId: "u2", name: name, age: 28, district: "Neukölln", distanceKm: 1,
                                     photoUrl: nil, attendedCount: 4),
                    motivationYou: "long_term", motivationThem: "long_term",
-                   sharedVibes: [], sharedInterests: [], unread: nil, checkedIn: false, chatTutorialSeen: false)
+                   sharedVibes: [], sharedInterests: [], unread: nil, chatTutorialSeen: false)
     }
 
     // MARK: - the state

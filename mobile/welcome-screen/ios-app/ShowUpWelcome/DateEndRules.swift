@@ -74,10 +74,12 @@ func guideEnd(pastMeet: Bool, meetTime: String) -> GuideEnd {
 /// `Message {name}` is hidden while the chat is locked; the end button moves up.
 func messageShown(chatOpen: Bool) -> Bool { chatOpen }
 
-/// The entry the gate reports: `wrapup` from B's route, `report` from H's.
-func gateEntryFor(_ route: EndRoute) -> ArrivalEntry {
+/// The I'm here entry a problem route asks for before your own I'm here (SHOWUP-211, §41): `report` from H. B has none:
+/// `wrapup` is retired, because End date -- B's only way in -- is drawn only after your own I'm here; were B reached
+/// without one, its problem rows stay on the menu, as a `not_checked_in` refusal leaves them.
+func gateEntryFor(_ route: EndRoute) -> ImHereEntry? {
     switch route {
-    case .wrap: return .wrapup
+    case .wrap: return nil
     case .report: return .report
     }
 }

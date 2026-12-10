@@ -7,9 +7,8 @@
 // the window, the 60 s clock rule) live on the SERVER; the app only enables the bar on its own clock and sends what it
 // read.
 //
-// ONE MODULE, ONE NAME. Android keeps the retired check-in's copies of `isFresh`, `minutesVsStart` and the two fix
-// constants in its own package for one task; Swift has no packages inside the app module, so they moved here from
-// `ArrivalRules.swift` instead and the old gate reads them from here until SHOWUP-211's iOS retirement removes it.
+// ONE MODULE, ONE NAME. `isFresh`, `minutesVsStart` and the two fix constants moved here from the retired check-in's
+// `ArrivalRules.swift` (SHOWUP-211): Date 06's events and I'm here's read the same minutes.
 
 import Foundation
 

@@ -19,7 +19,7 @@ final class DateEndSheetsTests: XCTestCase {
         var d = DateSamples.date
         d.meetAt = meet
         d.coordinateOpen = chatOpen
-        d.checkedIn = true
+        d = ImHereSamples.here(d, .you)
         d.endsEnabled = true
         return d
     }
@@ -200,8 +200,9 @@ final class DateEndSheetsTests: XCTestCase {
         lay(DateScreen(ui: shown, zone: berlin, showReport: false))
     }
 
-    func testTheCheckInBarsEndLinkTakesItsHandlerFromTheHost() {
-        lay(CheckInBar(name: "Leonie", onCheckIn: {}, onEnd: {}))
-        lay(CheckInBar(name: "Leonie", onCheckIn: {}))
+    func testTheStatusBarsEndDateTakesItsHandlerFromTheHostAndWaitsForTheSwitch() {
+        lay(DateStatusBar(name: "Leonie", onEnd: {}))
+        lay(DateStatusBar(name: "Leonie", onEnd: {}, onPartnerHere: {}))
+        lay(DateStatusBar(name: "Leonie", onEnd: nil, onPartnerHere: {}))
     }
 }

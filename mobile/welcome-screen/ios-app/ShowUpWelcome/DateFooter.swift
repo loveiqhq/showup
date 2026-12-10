@@ -1,25 +1,23 @@
 // DateFooter.swift
 // ShowUp · the Date screen's sticky footer slot, over the TabBar (SHOWUP-193 ⑯ ⑰). Android's `DateFooter.kt`.
 //
-// ONE slot, swapped on `checkedIn`: the Check-in bar's place from the match until check-in, the End Date bar's
-// after. This ticket builds the slot and the swap only (9 Nov 2026: "Footer bars are not built here ... do not
-// take them from the reference file"): the Check-in bar arrives with Date 03 and its final strings, the End
-// Date bar with Date 06, and until then the slot draws nothing -- "a slot with nothing built ships empty, not
-// as a placeholder".
+// ONE slot, swapped on the viewer's own I'm here (SHOWUP-211 R15: `imHere.state != none`, never by Y): Date 03's
+// `ImHereBar` until it is stored, its `DateStatusBar` after (K while the other person is not confirmed, M once both
+// are). Date 01 built the slot and the swap; the bars are the host's.
 
 import SwiftUI
 
-/// ⑯ The slot for `checkedIn`: `checkInBar` before check-in, `endDateBar` after, in one container. Empty, it is
-/// a line of no height -- still there for the screen's measurements to find.
+/// ⑯ The slot: `imHereBar` until `youHere`, `statusBar` after, in one container. Empty, it is a line of no height --
+/// still there for the screen's measurements to find.
 struct FooterSlot: View {
-    let checkedIn: Bool
-    let checkInBar: () -> AnyView
-    let endDateBar: () -> AnyView
+    let youHere: Bool
+    let imHereBar: () -> AnyView
+    let statusBar: () -> AnyView
 
     var body: some View {
         VStack(spacing: 0) {
             Color.clear.frame(height: 0)
-            if checkedIn { endDateBar() } else { checkInBar() }
+            if youHere { statusBar() } else { imHereBar() }
         }
         .frame(maxWidth: .infinity)
         .fitAnchor("date:footer-bar")

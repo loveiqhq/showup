@@ -163,7 +163,7 @@ final class ImHereModel {
     /// The 5 s refresh's wait. Injected so a test steps it.
     @ObservationIgnored private let sleep: @Sendable (Int) async -> Void
     /// The host's date re-read (`GET /me/date`): its answer comes back through `bind`. Set by the host, which owns the
-    /// date model, as `ArrivalGateModel.reread` is.
+    /// date model, as `DateEndModel.reread` is.
     @ObservationIgnored var reread: () -> Void
 
     @ObservationIgnored private var dateId: String?
@@ -576,7 +576,7 @@ final class ImHereModel {
     private static let codeSheets: Set<ImHerePopup> = [.qrFirst, .qrFallback, .qrArrived]
 
     /// The reader's fix, or nil when none came within `ms`. The first of the two to finish wins; the other is cancelled
-    /// (`ArrivalGateModel.fixWithin`, the same race).
+    /// (the retired check-in's race, kept).
     private nonisolated static func fixWithin(_ reader: any LocationFixReading, ms: Int) async -> LocationFix? {
         await withTaskGroup(of: LocationFix?.self) { group in
             group.addTask { await reader.fix() }

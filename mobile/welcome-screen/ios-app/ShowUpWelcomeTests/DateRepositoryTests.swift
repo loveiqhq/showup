@@ -62,11 +62,11 @@ final class DateRepositoryTests: XCTestCase {
         XCTAssertEqual(date.unread?.count, 2)
         XCTAssertEqual(date.unread?.reason, .runningLate)
         XCTAssertEqual(date.unread?.body, "Ten minutes late!")
-        XCTAssertFalse(date.checkedIn)
+        XCTAssertFalse(date.youHere)
         XCTAssertEqual(date.imHere.state, ImHereState.none)
         XCTAssertTrue(date.imHere.partnerHere)
         XCTAssertTrue(date.chatTutorialSeen)
-        XCTAssertEqual(date.arrival, DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60)))
+        XCTAssertEqual(date.imHere.partnerHereAt, Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60))
     }
 
     /// The server's real dates carry milliseconds (`toISOString()`); every other case here stubs them without.
@@ -81,7 +81,7 @@ final class DateRepositoryTests: XCTestCase {
         }
         XCTAssertEqual(date.meetAt, Date(timeIntervalSince1970: 1_793_728_800))
         XCTAssertEqual(date.unlockAt, Date(timeIntervalSince1970: 1_793_728_800 - 90 * 60))
-        XCTAssertEqual(date.arrival, DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60)))
+        XCTAssertEqual(date.imHere.partnerHereAt, Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60))
     }
 
     func testNoDateIsNone() async {
@@ -137,9 +137,9 @@ final class DateRepositoryTests: XCTestCase {
                                            closesAt: meet.addingTimeInterval(30 * 60),
                                            partnerHere: true, partnerHereAt: meet.addingTimeInterval(-10 * 60),
                                            iceBreakerId: "ib_007"))
-        // Until the iOS screens move their readers: checked in = your own I'm here is stored; the arrival card = theirs.
-        XCTAssertTrue(date.checkedIn)
-        XCTAssertEqual(date.arrival, DateArrival(checkedInAt: meet.addingTimeInterval(-10 * 60)))
+        // Your own I'm here is stored; N's time is theirs.
+        XCTAssertTrue(date.youHere)
+        XCTAssertEqual(arrivalCard(date, seenAt: nil), meet.addingTimeInterval(-10 * 60))
     }
 
     func testYourOwnImHereAloneIsCheckedInWithNoArrivalCard() async {
@@ -151,8 +151,8 @@ final class DateRepositoryTests: XCTestCase {
             return XCTFail("expected an active date")
         }
         XCTAssertEqual(date.imHere.state, .you)
-        XCTAssertTrue(date.checkedIn)
-        XCTAssertNil(date.arrival)
+        XCTAssertTrue(date.youHere)
+        XCTAssertNil(arrivalCard(date, seenAt: nil), "no N")
     }
 
     func testTheDevPartnerImHerePostsToTheServersImHereRoute() async {

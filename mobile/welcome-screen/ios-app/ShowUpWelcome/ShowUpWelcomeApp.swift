@@ -351,18 +351,20 @@ private struct TutorialFlow: View {
     /// The tutorial, the chat or G / H, pushed over the Date screen; empty when none is up.
     @State private var chatPath: [AppRoute] = []
     @State private var chatEvents = ChatHostEvents(analytics: AppAnalytics.shared)
-    // ── the arrival check-in (SHOWUP-195) ─────────────────────────────────────
+    // ── I'm here (SHOWUP-211, Date 03) ─────────────────────────────────────────
     //
-    // One gate model per account, shared by the Date screen and the chat and held for the session like the chat's.
-    // Android keys one per date; here `bind` to another date resets it, which is the same rule. Commit and undo
-    // retries hold the store and the date id, never the model, so they outlive the screen.
-    // SHOWUP-211's interim: the check-in's routes are gone from the contract, so the old bar's Yes is C2
-    // (`RetiredArrivalStore`) until the Date screen runs on I'm here.
-    @State private var arrivalGate = ArrivalGateModel(store: RetiredArrivalStore(),
-                                                      reader: CLLocationFixReader(), analytics: AppAnalytics.shared)
+    // `useImHere`, the ONE state, per account and date (Android keys a ViewModel on both): the Date screen's footer and
+    // the other person's card (N), the chat's I arrived chip and Date 06's problem routes all read and drive it. Every
+    // date read goes through `bind` (the chat's own reads too, while it is up), the screen's clock through `tick`.
+    @State private var imHereModel: ImHereModel?
+    @State private var imHereDateId: String?
+    /// Date 06's problem route is waiting on a sheet of I'm here's it started, or found up (`routeReportGate`).
+    @State private var imHereGateAwaiting = false
+    /// The Date screen is on screen (between its appear and disappear): with a sheet or the scanner up, the 5 s re-read.
+    @State private var dateScreenLive = false
     // ── end the date and report a problem (SHOWUP-197) ────────────────────────
     //
-    // One model per account, beside the gate's: it owns the open sheet, its step, the step a gated route is heading
+    // One model per account, beside I'm here's: it owns the open sheet, its step, the step a gated route is heading
     // for and the end in flight. A 409 reads the date again; Stay for now's flag holds the store, not the model.
     private let apiDateEndStore = DateEndRepository(api: APIAccess.client)
     private var dateEndStore: any DateEndStoring {
@@ -859,9 +861,8 @@ private struct TutorialFlow: View {
                                       changes: ChangeRepository(api: APIAccess.client))
         dateProfileModel = DateProfileModel(store: DateRepository(api: APIAccess.client),
                                             analytics: AppAnalytics.shared, players: sharedMediaPlayer)
-        arrivalGate = ArrivalGateModel(store: RetiredArrivalStore(),
-                                       reader: CLLocationFixReader(), analytics: AppAnalytics.shared,
-                                       reread: { dateModel.foreground() })
+        // I'm here is per account and date: the next date read makes the new account's.
+        dropImHere()
         // The kept ice-breaker deck is per person: it does not outlive the account (SHOWUP-201, R3).
         matchMateModel?.dateGone()
         matchMateModel = nil
@@ -1138,8 +1139,14 @@ private struct TutorialFlow: View {
         .onChange(of: dateModel.state.date?.id) { _, _ in loadMatchMate() }
         // THE MATCH'S END REACHES THIS PHONE (SHOWUP-194): the date is read again every 15 s while the screen
         // is up, and an outcome not yet seen is shown before anything else.
-        .onAppear { dateModel.onScreen(true) }
-        .onDisappear { dateModel.onScreen(false) }
+        .onAppear {
+            dateModel.onScreen(true)
+            dateScreenLive = true
+        }
+        .onDisappear {
+            dateModel.onScreen(false)
+            dateScreenLive = false
+        }
         .onChange(of: dateModel.state.ended, initial: true) { _, ended in
             // `initial: true`: this view is new each time the flow returns to the Date screen (`.id(screen.rawValue)`), and a
             // Settings read may have stored the end meanwhile -- nobody was listening, so it is routed on appear. A second
@@ -1177,17 +1184,15 @@ private struct TutorialFlow: View {
                 landAfterEnd(outcome)
             }
         }
-        // A gated route asks for Date 03's gate with the note. Already checked in by the gate's word: continue.
-        .onChange(of: dateEnd.ui.openGate) { _, entry in
-            guard let entry else { return }
-            dateEnd.consumeGate()
-            if !arrivalGate.open(entry, note: ArrivalCopy.reportNote) {
-                if arrivalGate.checkedIn() { dateEnd.gateCommitted() } else { dateEnd.gateNotYet() }
-            }
-        }
-        // Close on the done sheet, its scrim, or the app leaving it: the commit reopens the sheet at its step.
-        .onChange(of: arrivalGate.ui.committed) { _, committed in
-            if committed { dateEnd.gateCommitted() }
+        // A problem route before this person's own I'm here (Date 06 R9): `routeReportGate` starts I'm here with entry
+        // `report` and reopens the sheet at the picked step once its sheets close, or its menu. Run when the ask or the
+        // waiting step changes, when the date's model is made, and when one of I'm here's sheets goes away -- and a model
+        // that does not exist yet (the first frame after a process death) waits instead of answering.
+        .onChange(of: dateEnd.ui.openGate) { _, _ in routeImHereGate(sheetClosed: false) }
+        .onChange(of: dateEnd.ui.gated) { _, _ in routeImHereGate(sheetClosed: false) }
+        .onChange(of: imHereDateId) { _, _ in routeImHereGate(sheetClosed: false) }
+        .onChange(of: imHereModel?.ui.popup) { old, new in
+            if old != nil && new == nil { routeImHereGate(sheetClosed: true) }
         }
         .onChange(of: dateEnd.ui.openChat) { _, asked in
             if asked {
@@ -1206,6 +1211,8 @@ private struct TutorialFlow: View {
         .task {
             while !Task.isCancelled {
                 dateModel.tick()
+                // I'm here's bar follows the same clock: B becomes A at meet − 10, A becomes C after meet + 30.
+                imHereModel?.tick()
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
             }
         }
@@ -1225,19 +1232,96 @@ private struct TutorialFlow: View {
                 CalendarSheet(event: event, onDone: { calendarSheetEvent = nil })
             }
         }
-        // An undo from the Date screen: nothing to leave, the bar is back already. With the chat up, the chat's own
-        // handler leaves and consumes.
-        .onChange(of: arrivalGate.ui.undone, initial: true) { _, _ in routeArrivalUndoOnDate() }
-        .onChange(of: chatPath.isEmpty) { _, _ in routeArrivalUndoOnDate() }
     }
 
-    /// Checked in is the server's word or this session's commit: the footer swaps the moment Close is tapped, and
-    /// a read that has not caught up cannot bring the bar back.
+    /// Your own I'm here is the one state's word or the server's, merged forward (`imHereView`): the footer swaps the
+    /// moment it is stored, and a read that has not caught up cannot bring the bar back. An I'm here never opens the chat
+    /// (R4): it opens at meet − 1:30 and only then.
     private var shownDate: DateUi {
         var shown = dateModel.state
-        // The first committed check-in also opens the chat, for both people (16 Nov).
-        shown.date = shown.date.map { committedView($0, committed: arrivalGate.ui.committed) }
+        if let ui = imHereModel?.ui { shown.date = shown.date.map { imHereView($0, ui) } }
         return shown
+    }
+
+    // ── I'm here (SHOWUP-211) ─────────────────────────────────────────────────────────────
+
+    /// The one state for the held date. Built here so a debug frame's demo server (and its in-memory Q slot) stands in:
+    /// a frame never writes the phone's real `su.imhere.q.<dateId>` slot.
+    private func makeImHere() -> ImHereModel {
+        #if DEBUG
+        if let devDate {
+            return ImHereModel(store: devDate, reader: devDate, ledger: InMemoryBothHereLedger(),
+                               analytics: AppAnalytics.shared, reread: { dateModel.foreground() })
+        }
+        #endif
+        return ImHereModel(store: ImHereRepository(api: APIAccess.client), reader: CLLocationFixReader(),
+                           ledger: UserDefaultsBothHereLedger(), analytics: AppAnalytics.shared,
+                           reread: { dateModel.foreground() })
+    }
+
+    /// The model for the held date: another date than the model's own tells the old model it is gone (every sheet
+    /// closes, nothing more is sent) and makes the new one.
+    @discardableResult
+    private func syncImHere() -> ImHereModel? {
+        let held = dateModel.state.date?.id
+        if held != imHereDateId {
+            imHereModel?.onScreen(false)
+            imHereModel?.dateGone()
+            imHereDateId = held
+            imHereModel = held == nil ? nil : makeImHere()
+            imHereGateAwaiting = false
+            applyImHereLive()
+        }
+        return imHereModel
+    }
+
+    /// The account changed, or a debug frame swapped the server: the model goes, and the next read makes the right one.
+    private func dropImHere() {
+        imHereModel?.onScreen(false)
+        imHereModel?.dateGone()
+        imHereModel = nil
+        imHereDateId = nil
+        imHereGateAwaiting = false
+    }
+
+    /// Every date read goes through `bind`, unless the date has ended or gone (an ended date stays held until its
+    /// outcome is seen: nothing more is bound to it).
+    private func bindImHere(_ read: ActiveDate?) {
+        guard let model = syncImHere(), let read, !dateModel.state.left, dateModel.state.ended == nil else { return }
+        model.bind(read)
+    }
+
+    /// THE 5 s RE-READ (D1): while the app is in front, and the Date screen is on screen or one of I'm here's sheets or
+    /// the scanner is up (over the Date screen or the chat).
+    private var imHereLive: Bool {
+        isForeground(scenePhase) && (dateScreenLive || imHereModel?.ui.popup != nil)
+    }
+
+    private func applyImHereLive() {
+        imHereModel?.onScreen(imHereLive)
+    }
+
+    /// Date 06's problem route waiting on your own I'm here, decided by `routeReportGate`.
+    private func routeImHereGate(sheetClosed: Bool) {
+        let model = imHereModel
+        routeReportGate(waiting: dateEnd.ui.gated != nil, ask: dateEnd.ui.openGate, consumeAsk: { dateEnd.consumeGate() },
+                        imHere: model?.ui, sheetClosed: sheetClosed, awaiting: &imHereGateAwaiting,
+                        tap: { model?.tap($0) == true }, stored: { dateEnd.gateCommitted() },
+                        notStored: { dateEnd.gateNotYet() })
+    }
+
+    /// Q's question: the viewer's id in Date 10's cached list; nil (no list, or no id yet) draws Q without the card.
+    private var imHereQuestion: String? {
+        matchMateModel?.iceBreakerText(imHereModel?.ui.iceBreakerId)
+    }
+
+    /// The scanner with the camera, wired to the one state: it reads while the model takes a code, and hands it over.
+    private func imHereScanner(name: String) -> some View {
+        let model = imHereModel
+        return ImHereCameraScanner(name: name, failed: model?.ui.popup == .scanFailed,
+                                   scanning: { model?.ui.scanning == true },
+                                   onCode: { code in _ = model?.scan(code) },
+                                   onCancel: { model?.close() }, onRetry: { model?.retry() })
     }
 
     /// G (SHOWUP-195, R1): the location gate in place of the Date screen while location is unavailable. It lifts
@@ -1258,27 +1342,21 @@ private struct TutorialFlow: View {
             .onAppear { locationGate.dateMounted() }
             .onDisappear { locationGate.dateLeft() }
         } else {
-            ArrivalOver(
-                ui: arrivalGate.ui,
+            ImHereOver(
+                ui: imHereModel?.ui ?? ImHereUi(),
                 name: shown.date?.match.name ?? "",
-                onYes: { arrivalGate.yes() },
-                onNotYet: {
-                    // Not yet is inert while the location is read; the end model hears it only when it took effect.
-                    var busy = false
-                    if case .confirm(_, _, let reading, _) = arrivalGate.ui.phase { busy = reading }
-                    arrivalGate.notYet()
-                    if !busy { dateEnd.gateNotYet() }
+                place: shown.date?.place?.name ?? "",
+                question: imHereQuestion,
+                actions: imHereActions(imHereModel),
+                // The camera only while this screen is on top: with the chat over it, the chat draws the scanner.
+                scanner: {
+                    if chatPath.isEmpty { imHereScanner(name: shown.date?.match.name ?? "") }
                 },
-                onClose: { arrivalGate.close() },
-                onUndo: {
-                    arrivalGate.undo()
-                    dateEnd.gateUndone()
-                }
-            ) {
-                DateEndOver(visible: dateEnd.ui.visible || dateCancel.ui.open, name: shown.date?.match.name ?? "",
-                            zone: .current, ui: dateEnd.ui, actions: endActions,
-                            cancelUi: dateCancel.ui, cancelActions: cancelActions) { dateScreenContent(shown) }
-            }
+                content: {
+                    DateEndOver(visible: dateEnd.ui.visible || dateCancel.ui.open, name: shown.date?.match.name ?? "",
+                                zone: .current, ui: dateEnd.ui, actions: endActions,
+                                cancelUi: dateCancel.ui, cancelActions: cancelActions) { dateScreenContent(shown) }
+                })
         }
     }
 
@@ -1286,7 +1364,7 @@ private struct TutorialFlow: View {
         DateScreen(
             ui: shown,
             zone: .current,
-            onOpenChat: { openChat(clearingArrival: true) },
+            onOpenChat: { openChat(fromCard: true) },
             onReport: { dateEnd.openReport() },
             showReport: shown.date?.endsEnabled == true,
             onDirections: {
@@ -1314,21 +1392,14 @@ private struct TutorialFlow: View {
                 dateModel.leftFor(.searchProfile)
                 dateProfileModel.open()
             },
-            // A: this user's own check-in only; the match's does not hide it.
+            // A: this user's own I'm here only; the other person's does not hide it.
             onCancel: { dateCancel.open() },
             showCancel: shown.date.map(cancelLinkShown) ?? false,
-            // The link shows only while the end routes are on (R1).
-            checkInBar: {
-                AnyView(CheckInBar(name: shown.date?.match.name ?? "",
-                                   onCheckIn: { arrivalGate.open(.dateScreen) },
-                                   onEnd: shown.date?.endsEnabled == true ? { dateEnd.openWrap(.checkinBarLink) } : nil))
-            },
-            // The whole bar, button and all, waits for the switch.
-            endDateBar: {
-                shown.date?.endsEnabled == true
-                    ? AnyView(EndDateBar(name: shown.date?.match.name ?? "", onEnd: { dateEnd.openWrap(.endDateBar) }))
-                    : AnyView(EmptyView())
-            },
+            // A · B · C until this person's own I'm here (R15: swapped on the state, never by Y).
+            imHereBar: { imHereFooterBar(shown) },
+            // K, then M. End date waits for the switch (R1): K keeps `{name} is here` without it; M, which is only End
+            // date, is not drawn.
+            statusBar: { imHereStatusBar(shown) },
             // Locked tabs never call this: only Settings does, and it fires nothing -- `tab_switched`
             // needs a tab it switched from, and no tab is active here.
             onTab: { tab in if tab == .settings { go(to: .checkInSettings) } },
@@ -1341,10 +1412,36 @@ private struct TutorialFlow: View {
             onAgree: { dateModel.agreeRequest() },
             // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
             onSuggestAnother: { kind in openChangePicker(counterCardRoute(kind)) },
+            // N's two buttons: the one tap from the card, and the scanner.
+            onImHere: { _ = imHereModel?.tap(.coordinateCard) },
+            onScan: { _ = imHereModel?.openScanner() },
             // Nothing is emitted without a question, so the column closes up (`matchMateSlot`).
             matchMate: { matchMateSlot(question: matchMateModel?.question, onNext: { matchMateModel?.next() }) })
         // Match Mate's dev frames open scrolled to the card (Android's MATCH_MATE_FRAMES scroll); never in the app.
         .environment(\.dateScrollsToEnd, scrollsToMatchMate)
+    }
+
+    /// The I'm here bar, A · B · C: the window on the one state's clock once it has read the date.
+    private func imHereFooterBar(_ shown: DateUi) -> AnyView {
+        guard let d = shown.date else { return AnyView(EmptyView()) }
+        return AnyView(ImHereBar(name: d.match.name, window: barWindow(imHereModel?.ui ?? ImHereUi(), d, now: shown.now),
+                                 opens: imHereClock(d.imHere.opensAt, zone: .current),
+                                 closes: imHereClock(d.imHere.closesAt, zone: .current),
+                                 onTap: { _ = imHereModel?.tap(.dateScreen) },
+                                 onScan: { _ = imHereModel?.openScanner() }))
+    }
+
+    /// The date status bar: K while your own I'm here waits for {name}, M once both are confirmed; End date only while
+    /// the end routes are on, and M -- End date alone -- not drawn without them.
+    private func imHereStatusBar(_ shown: DateUi) -> AnyView {
+        guard let d = shown.date else { return AnyView(EmptyView()) }
+        let waiting = partnerButtonShown(d)
+        guard waiting || d.endsEnabled else { return AnyView(EmptyView()) }
+        var onEnd: (() -> Void)? = nil
+        if d.endsEnabled { onEnd = { dateEnd.openWrap(.endDateBar) } }
+        var onPartnerHere: (() -> Void)? = nil
+        if waiting { onPartnerHere = { _ = imHereModel?.partnerArrived() } }
+        return AnyView(DateStatusBar(name: d.match.name, onEnd: onEnd, onPartnerHere: onPartnerHere))
     }
 
     /// Match Mate's list and deck for the held date. Built here so a debug frame's demo server and its in-memory deck
@@ -1453,9 +1550,9 @@ private struct TutorialFlow: View {
 
     /// Date 08 -- and Date 09 (SHOWUP-200) -- over whatever is up (R6). The Date 06 sheet and Date 07's guard live in models, not in the routes the
     /// replaced path removes: left open they would be drawn again under the next Date screen, and their scene-stored
-    /// drafts would restore after a process death -- so each is discarded and its storage cleared. So is the arrival gate's done
-    /// sheet (it has no scene storage): the stack replaced, the model would stay on D, and a Close from there would tell a
-    /// match who no longer has a date. Nothing is sent. Date 05's picker is a route, but its draft outlives it in scene
+    /// drafts would restore after a process death -- so each is discarded and its storage cleared. So are I'm here's sheets
+    /// and scanner (it has no scene storage): the stack replaced, the model would stay on its sheet over a date that has
+    /// ended. Nothing is sent. Date 05's picker is a route, but its draft outlives it in scene
     /// storage, so it goes too. The chat model holds an unsent draft for the session; it is dropped with the date. The
     /// path becomes Date 08 alone, so back can reopen none of them.
     private func showPartnerEnded(_ outcome: EndedOutcome, screen: PartnerScreen, from: ProfileScreen?) {
@@ -1464,7 +1561,7 @@ private struct TutorialFlow: View {
         dateEndStored = ""
         dateCancel.discardForPartnerEnd()
         cancelStored = ""
-        arrivalGate.discardForPartnerEnd()
+        imHereModel?.dateGone()
         changeModel?.discardForPartnerEnd()
         changeStored = ""
         chatModel?.close()
@@ -1488,26 +1585,23 @@ private struct TutorialFlow: View {
         findNextDate()
     }
 
-    private func routeArrivalUndoOnDate() {
-        guard chatPath.isEmpty else { return }
-        routeUndo(undone: arrivalGate.ui.undone, chatOnTop: false, leaveChat: {}, consume: { arrivalGate.consumeUndone() })
-    }
-
     /// `Open chat` (B) or `Read & reply` (C): the tutorial until it has been seen, then the chat. The chat model
     /// is this date's for the session, made on the first open.
     ///
-    /// `clearingArrival`: the match's arrival card was the way in. The route is decided from the date as it was
-    /// BEFORE the card clears, so the card's `Open chat` stays `Open chat` whatever else waits (`chatEntryFor`).
-    private func openChat(clearingArrival: Bool = false) {
+    /// `fromCard`: a card's button was the way in. The entry is decided from the screen AS THE CARD SHOWED IT, before N
+    /// clears, so N's `Open chat` stays `Open chat` whatever else waits (`chatEntryFor`); N, if it was up, is cleared
+    /// for the session at the time the card showed (`DateModel.arrivalSeen`).
+    private func openChat(fromCard: Bool = false) {
         guard let date = dateModel.state.date else { return }
-        if clearingArrival { dateModel.arrivalSeen() }
+        let arrival = shownDate.arrival
+        if fromCard, let arrival { dateModel.arrivalSeen(shown: arrival) }
         if chatModel == nil || chatDateId != date.id {
             // `message_received` once per message across launches: what was reported is kept on the phone.
             chatModel = ChatModel(store: chatStore, dates: dateStore, analytics: AppAnalytics.shared,
                                   received: UserDefaultsReceivedLedger(), changes: changeStore)
             chatDateId = date.id
         }
-        chatPath = [chatRoute(date, entry: chatEntryFor(date))]
+        chatPath = [chatRoute(date, entry: chatEntryFor(date, arrival: arrival))]
     }
 
     /// G or H over whatever is up: back from it never reopens the chat.
@@ -1632,20 +1726,20 @@ private struct TutorialFlow: View {
     /// B to F: the chat over the Date screen, reached from `entry`.
     @ViewBuilder private func chatView(_ entry: ChatEntry) -> some View {
         if let model = chatModel, let date = dateModel.state.date {
-            ArrivalOver(
-                ui: arrivalGate.ui,
+            ImHereOver(
+                ui: imHereModel?.ui ?? ImHereUi(),
                 name: date.match.name,
-                onYes: { arrivalGate.yes() },
-                onNotYet: { arrivalGate.notYet() },
-                onClose: { arrivalGate.close() },
-                onUndo: { arrivalGate.undo() }
-            ) {
+                place: date.place?.name ?? "",
+                question: imHereQuestion,
+                actions: imHereActions(imHereModel),
+                scanner: { imHereScanner(name: date.match.name) },
+                content: {
             ChatScreen(
                 ui: model.ui,
                 zone: .current,
                 onBack: { leaveChat(model) },
-                // `I arrived at the spot` before check-in opens the gate instead: the chip's event first, then
-                // the confirm's.
+                // `I arrived` runs I'm here's one tap (entry `chat_chip`, R4) while the tap can run: the chip's event
+                // first, then the check's.
                 onPick: { reason, surface in
                     if let route = changePickerRoute(reason, surface: surface) {
                         // A change chip opens its picker (Date 05): the chip's event, then the route. Nothing is
@@ -1656,12 +1750,14 @@ private struct TutorialFlow: View {
                         openChangePicker(route)
                         return
                     }
-                    onChatChip(reason, surface, arrivalGate, pick: { model.pick($0, surface: $1, gated: $2) },
-                               // The guard opens over the composer: put the keyboard away first.
-                               beforeGate: {
-                                   UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                                                   to: nil, from: nil, for: nil)
-                               })
+                    let taps = imHereModel.map { chipTaps(reason, $0.ui) } ?? false
+                    model.pick(reason, surface: surface, gated: taps)
+                    if taps {
+                        // The check's sheet opens over the composer: put the keyboard away first.
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                        to: nil, from: nil, for: nil)
+                        _ = imHereModel?.tap(.chatChip)
+                    }
                 },
                 onEdit: { model.edit($0) },
                 onAckGuide: { model.ackGuide() },
@@ -1678,7 +1774,7 @@ private struct TutorialFlow: View {
                                                     to: nil, from: nil, for: nil)
                     openChangePicker(counterThreadRoute(kind))
                 })
-            }
+                })
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationBarBackButtonHidden(true)
                 // Once per showing: a second `onAppear` reported the visit twice and restarted it.
@@ -1691,12 +1787,7 @@ private struct TutorialFlow: View {
                 .onChange(of: scenePhase) { _, phase in model.onScreen(phase == .active) }
                 // The chat's reads are the freshest while it is up (the Date model does not poll then).
                 .onChange(of: model.ui.date, initial: true) { _, read in
-                    if let read { arrivalGate.bind(read) }
-                }
-                // An undo from the chat lands on the Date screen, the Check-in bar back.
-                .onChange(of: arrivalGate.ui.undone, initial: true) { _, undone in
-                    routeUndo(undone: undone, chatOnTop: true, leaveChat: { leaveChat(model) },
-                              consume: { arrivalGate.consumeUndone() })
+                    if let read { imHereModel?.bind(read) }
                 }
                 // Ended from anywhere -- this phone, the match, a second tap -- or gone some other way.
                 .onChange(of: model.ui.outcome) { _, outcome in
@@ -2295,7 +2386,8 @@ private struct TutorialFlow: View {
         matchMateDateId = nil
         dateModel = DateModel(store: demo, analytics: AppAnalytics.shared, changes: demo)
         dateProfileModel = DateProfileModel(store: demo, analytics: AppAnalytics.shared, players: sharedMediaPlayer)
-        arrivalGate = ArrivalGateModel(store: demo, reader: demo, analytics: AppAnalytics.shared, reread: { dateModel.foreground() })
+        // I'm here's model is made on the demo's first read (`syncImHere`), on the demo's server.
+        dropImHere()
         dateEnd.attach(stored: "") { _ in }
         dateEnd = DateEndModel(store: demo, analytics: AppAnalytics.shared)
         dateEndStored = ""
@@ -2824,15 +2916,15 @@ private struct TutorialFlow: View {
             locationGate.attach(locationHost)
             await locationGate.refresh()
         }
-        // EVERY DATE READ GOES THROUGH THE ARRIVAL GATE (the chat binds its own reads while it is up). Backgrounding,
-        // anywhere: with the done sheet up that is Close, so the match is told -- `.background` only, never
-        // `.inactive` (Control Center, a call banner).
-        .onChange(of: dateModel.state.date, initial: true) { _, read in
-            // A refused `Yes` reads the date again (SHOWUP-200): set here, ahead of the first bind, whichever model is current.
-            arrivalGate.reread = { dateModel.foreground() }
-            if let read { arrivalGate.bind(read) }
+        // EVERY DATE READ GOES THROUGH I'M HERE'S ONE STATE (the chat binds its own reads while it is up); another date
+        // held makes another model.
+        .onChange(of: dateModel.state.date, initial: true) { _, read in bindImHere(read) }
+        // The date ended or went away: every sheet closes and nothing more is sent.
+        .onChange(of: dateModel.state.left || dateModel.state.ended != nil, initial: true) { _, over in
+            if over { imHereModel?.dateGone() }
         }
-        .onChange(of: scenePhase) { _, phase in onScenePhase(phase, gate: arrivalGate) }
+        // THE 5 s RE-READ follows the app in front, the Date screen and I'm here's own sheets.
+        .onChange(of: imHereLive, initial: true) { _, _ in applyImHereLive() }
         // MATCH MATE: the clock follows the app in front; the date ended or went away takes its deck with it; another
         // date held makes another model.
         .onChange(of: scenePhase, initial: true) { _, phase in matchMateModel?.onForeground(isForeground(phase)) }

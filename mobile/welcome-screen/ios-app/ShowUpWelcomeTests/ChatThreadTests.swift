@@ -164,7 +164,7 @@ final class ChatThreadModelTests: XCTestCase {
                    match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: "Neukölln", distanceKm: 1,
                                     photoUrl: nil, attendedCount: 4),
                    motivationYou: "long_term", motivationThem: "long_term",
-                   sharedVibes: [], sharedInterests: [], unread: nil, checkedIn: false, chatTutorialSeen: true)
+                   sharedVibes: [], sharedInterests: [], unread: nil, chatTutorialSeen: true)
     }
 
     override func tearDown() async throws {

@@ -20,14 +20,25 @@ func dateState(now: Date, unlockAt: Date, unread: DateUnread?, coordinateOpen: B
     return unread != nil ? .unread : .available
 }
 
-/// Whether a card is hoisted under the hero: the match's arrival (Date 03), the match's change request (Date 05) or an
-/// unread message, in that order (R11, R8: the request has a deadline, a message does not). The slot holds one.
-func hoisted(_ state: DateState, _ arrival: DateArrival?, _ request: ChangeSuggestion? = nil) -> Bool {
+/// Whether a card is hoisted under the hero: the other person's "{name} is here" (Date 03 N), the match's change request
+/// (Date 05) or an unread message, in that order (R11, R8: the request has a deadline, a message does not). The slot
+/// holds one. `arrival` is `arrivalCard`'s answer.
+func hoisted(_ state: DateState, _ arrival: Date?, _ request: ChangeSuggestion? = nil) -> Bool {
     arrival != nil || request != nil || state == .unread
 }
 
-/// The request card shows: the server sent one and the match's arrival, which outranks it, is not in the slot.
-func requestShown(_ date: ActiveDate) -> Bool { date.arrival == nil && date.changeRequest != nil }
+/// The request card shows: the server sent one and N, which outranks it, is not in the slot.
+func requestShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.changeRequest != nil }
+
+/// Date 03 N, the other person's "{name} is here" card: when their I'm here was stored (`imHere.partnerHereAt`), unless
+/// this phone cleared it this session (`seenAt`: `Open chat` on the card) and no later one has come since. The server
+/// keeps the fact forever; whether the card still shows is this phone's (SHOWUP-211). Nil: no card. Android's
+/// `arrivalCard`.
+func arrivalCard(_ date: ActiveDate, seenAt: Date?) -> Date? {
+    guard date.imHere.partnerHere, let at = date.imHere.partnerHereAt else { return nil }
+    if let seenAt, at <= seenAt { return nil }
+    return at
+}
 
 /// Whole minutes from `now` to the latest agreed meet time, negative after it, rounded toward zero --
 /// the server's `minutesBeforeStart`, so the client's and the server's events agree.

@@ -73,7 +73,7 @@ func hereAt(_ meetAt: Date, you: Bool = false, partnerAt: Date? = nil, met: Bool
     return here
 }
 
-/// A date with Leonie at Cafe Krone carrying `imHere`; `checkedIn` follows it, as the payload's mapping does.
+/// A date with Leonie at Cafe Krone carrying `imHere`.
 func imHereDate(id: String = "d1", imHere: ImHere = imHereBlock(), meetAt: Date = imHereMeet,
                 change: DateChange? = nil, endsEnabled: Bool = false) -> ActiveDate {
     ActiveDate(id: id, meetAt: meetAt, meetDay: "today", unlockAt: meetAt.addingTimeInterval(-90 * 60), coordinateOpen: true,
@@ -81,7 +81,7 @@ func imHereDate(id: String = "d1", imHere: ImHere = imHereBlock(), meetAt: Date 
                match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: nil, distanceKm: 1, photoUrl: nil,
                                 attendedCount: 4),
                motivationYou: nil, motivationThem: nil, sharedVibes: [], sharedInterests: [], unread: nil,
-               checkedIn: imHere.state != ImHereState.none, chatTutorialSeen: true, arrival: nil, change: change,
+               chatTutorialSeen: true, change: change,
                endsEnabled: endsEnabled, imHereBlock: imHere)
 }
 

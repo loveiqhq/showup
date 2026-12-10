@@ -23,8 +23,9 @@ protocol DateStoring: Sendable {
     /// Debug only: the test match ends the date in the chat (SHOWUP-194), through the real path -- so it needs
     /// her "I can't make it today" message in the thread, and the viewer lands on H.
     func matchEndsInChat() async -> Bool
-    /// The viewer has seen the match's arrival card: the chat-read stamp, the same one the chat's open sets (Date 03
-    /// R3). A stamp: a failed one is not reported, the chat's open stamps the same field.
+    /// The viewer opened the chat from the other person's "{name} is here" card (Date 03 N): the chat-read stamp, the
+    /// same one the chat's open sets. A stamp: a failed one is not reported, the chat's open stamps the same field. The
+    /// card itself is cleared by this phone for the session (`DateModel.arrivalSeen`), not by the server.
     func markArrivalSeen(dateId: String) async
     /// Debug only: the test match taps I'm here at the meeting point through the real tap (SHOWUP-211, `POST
     /// /dev/date/im-here`): window, 50 m, event and push are production's, so it is refused outside meet − 10 … + 30.
@@ -192,10 +193,7 @@ extension ActiveDate {
                 DateUnread(count: $0.count, reason: ChatReason.fromWire($0.reason?.value1.rawValue), body: $0.body,
                            sentAt: $0.sentAt)
             },
-            // The old readers' two fields, until the iOS screens move them onto the block: your own I'm here, and theirs.
-            checkedIn: here.state != ImHereState.none,
             chatTutorialSeen: dto.chatTutorialSeen,
-            arrival: here.partnerHereAt.map { DateArrival(checkedInAt: $0) },
             change: dto.change.map { DateChange($0.value1) },
             changeRequest: dto.changeRequest.flatMap { ChangeSuggestion($0.value1) },
             endsEnabled: dto.endsEnabled,

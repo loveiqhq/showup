@@ -3,8 +3,7 @@
 //
 // Pure, so the wiring's rules are tested without a screen: the date as the screen shows it once the one state knows more
 // than the last read, which footer and which status-bar state, the chat chip, the bar's window, and Date 06's problem
-// route waiting on your own I'm here. Nothing here is wired yet: the iOS screens take it up when the Date screen moves
-// onto I'm here.
+// route waiting on your own I'm here. `ShowUpWelcomeApp` wires them.
 
 import Foundation
 
@@ -13,9 +12,6 @@ import Foundation
 /// once, before the next read (the footer swaps the moment H opens, not 5 s later), and a read that is behind never
 /// takes a fact back. Either person's stored I'm here also closes new change suggestions at once, as the server's change
 /// block does (R3: any confirmed row), so the tiles and chips do not outlive the moment.
-///
-/// The date's interim `checkedIn` / `arrival` (read from the block until the iOS screens move their readers) are left as
-/// read: their readers move onto `imHere`, and they go.
 func imHereView(_ date: ActiveDate, _ ui: ImHereUi) -> ActiveDate {
     let read = date.imHere
     let state = laterState(read.state, ui.state)

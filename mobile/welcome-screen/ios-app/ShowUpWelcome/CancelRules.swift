@@ -36,10 +36,10 @@ func sentLabel(kind: ChangeKind, slot: Date?, placeName: String?, zone: TimeZone
     }
 }
 
-/// The red link shows while the date is active (a date is only passed here while it is), THIS user has not checked in
-/// -- the match's check-in does not hide it -- and the end routes are on (R1: a cancel with nowhere to land stays
-/// hidden in production).
-func cancelLinkShown(_ date: ActiveDate) -> Bool { date.endsEnabled && !date.checkedIn }
+/// The red link shows while the date is active (a date is only passed here while it is), until THIS user's own I'm here
+/// is stored (SHOWUP-211: the cancel block reads `imHere`, R3) -- the other person's does not hide it -- and the end
+/// routes are on (R1: a cancel with nowhere to land stays hidden in production).
+func cancelLinkShown(_ date: ActiveDate) -> Bool { date.endsEnabled && !date.youHere }
 
 /// The portrait's pill: the chat header's line, `Today · 19:00 · Cafe Krone`, from the binding values (R10).
 func guardPill(_ date: ActiveDate, zone: TimeZone) -> String { headerLine(date, zone: zone) }

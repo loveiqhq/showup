@@ -23,7 +23,7 @@ final class CancelDateConfirmSheetTests: XCTestCase {
         d.meetAt = meet
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = chatOpen
-        d.checkedIn = checkedIn
+        d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = true
         d.cancelPenaltyPoints = penalty
         d.change = DateChange(cutoffAt: meet.addingTimeInterval(-30 * 60), allowed: true,

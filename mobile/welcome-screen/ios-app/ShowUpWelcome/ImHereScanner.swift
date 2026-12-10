@@ -373,17 +373,17 @@ final class QrCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     private let output = AVCaptureMetadataOutput()
     private var configured = false
     /// Between `begin` and `close`: a permission answered after the scanner closed starts nothing.
-    private var open = false
+    private var isOpen = false
     private var reads: QrScanSession?
 
     /// The scanner is on screen.
     func begin() {
-        open = true
+        isOpen = true
     }
 
     /// The permission is held: configure once, start, and send each read to `reads`.
     func start(_ reads: QrScanSession) {
-        guard open else { return }
+        guard isOpen else { return }
         self.reads = reads
         if !configured { configure() }
         guard !session.isRunning else { return }
@@ -394,7 +394,7 @@ final class QrCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
 
     /// The scanner left: nothing more is read, and the camera stops.
     func close() {
-        open = false
+        isOpen = false
         reads = nil
         guard session.isRunning else { return }
         let session = self.session
