@@ -127,7 +127,6 @@ import com.showup.imhere.ImHereCameraScanner
 import com.showup.imhere.ImHereEntry
 import com.showup.imhere.ImHereOver
 import com.showup.imhere.ImHerePopup
-import com.showup.imhere.ImHereState
 import com.showup.imhere.ImHereStore
 import com.showup.imhere.ImHereUi
 import com.showup.imhere.ImHereViewModel
@@ -139,6 +138,7 @@ import com.showup.imhere.chipTaps
 import com.showup.imhere.imHereClock
 import com.showup.imhere.imHereView
 import com.showup.imhere.partnerButtonShown
+import com.showup.imhere.routeReportGate
 import com.showup.chat.ChatViewModel
 import com.showup.change.ApiChangeStore
 import com.showup.change.ChangeEntry
@@ -2893,22 +2893,21 @@ class MainActivity : ComponentActivity() {
                         val shown = heldWhileLeaving(dateView, onTop)
                         // THE END SHEETS follow every read and the 1 s tick: pastMeet and the chat's lock are re-evaluated there.
                         LaunchedEffect(shown.date, shown.now) { shown.date?.let { dateEnd.bind(it, shown.now) } }
-                        // A problem route before this person's own I'm here (Date 06 R9): I'm here starts at once with entry
-                        // `report` -- `Tap I'm here first` in front of it is Date 06's to wire (SHOWUP-211 R15). When its
-                        // sheets have closed, the sheet reopens at the step the person picked if it was stored, at its menu
-                        // if not. Keyed on the gated step, not the ask, so consuming the ask does not end the wait.
+                        // A problem route before this person's own I'm here (Date 06 R9): `routeReportGate` starts I'm here
+                        // with entry `report` and reopens the sheet at the picked step, or its menu. Keyed on the waiting
+                        // step and the model, not the ask, so consuming the ask does not end the wait -- and a model that
+                        // does not exist yet (the first frame after a process death) waits instead of answering.
                         LaunchedEffect(imHere, endUi.gated) {
-                            if (endUi.gated == null) return@LaunchedEffect
-                            val vm = imHere ?: return@LaunchedEffect dateEnd.gateNotYet()
-                            dateEnd.ui.value.openGate?.let { entry ->
-                                dateEnd.consumeGate()
-                                if (vm.ui.value.state == ImHereState.None && !vm.tap(entry)) {
-                                    dateEnd.gateNotYet()
-                                    return@LaunchedEffect
-                                }
-                            }
-                            val settled = vm.ui.first { it.popup == null }
-                            if (settled.state != ImHereState.None) dateEnd.gateCommitted() else dateEnd.gateNotYet()
+                            val vm = imHere
+                            routeReportGate(
+                                waiting = dateEnd.ui.value.gated != null,
+                                ask = dateEnd.ui.value.openGate,
+                                consumeAsk = dateEnd::consumeGate,
+                                imHere = vm?.ui,
+                                tap = { vm?.tap(it) == true },
+                                stored = dateEnd::gateCommitted,
+                                notStored = dateEnd::gateNotYet,
+                            )
                         }
                         LaunchedEffect(endUi.openChat) {
                             if (endUi.openChat) {

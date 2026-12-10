@@ -9,6 +9,8 @@ package com.showup.imhere
 
 import com.showup.chat.ChatReason
 import com.showup.date.ActiveDate
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 
 /**
@@ -47,3 +49,43 @@ fun chipTaps(reason: ChatReason, ui: ImHereUi): Boolean = reason == ChatReason.A
 /** The bar's B · A · C: the one state's window once it has read the date, the payload's times on [now] before that. */
 fun barWindow(ui: ImHereUi, date: ActiveDate, now: Instant): ImHereWindow =
     if (ui.opensAt != null) ui.window else windowAt(date.imHere.opensAt, date.imHere.closesAt, now)
+
+/**
+ * Date 06's problem route waiting on your own I'm here (its R9 gate, SHOWUP-211's interim: entry `report`, straight to
+ * the check -- `Tap I'm here first` in front of it is Date 06's to wire), as the host runs it on every change of the
+ * waiting step or of the model. [waiting] is `DateEndUi.gated != null`; [ask] its `openGate`, not yet started; [imHere]
+ * the one state, null until the date's model exists.
+ *
+ * - No model yet: nothing. The host runs this again when it exists. Above all it does not answer "not yet": after a
+ *   process death the end model restores its waiting step before the first read, and resolving it here, with no model
+ *   and no read, threw away the step the person had picked (fix round 1, I2). The end model's own validation decides
+ *   that case once the date is read.
+ * - An ask: taken ([consumeAsk]); already here is [stored]; a tap that cannot run (outside the window) is [notStored];
+ *   otherwise wait for I'm here's sheets to close.
+ * - No ask and no sheet up: nothing of this session's to wait for (a restore) -- the end model decides, as above.
+ * - No ask and a sheet up (the Activity rebuilt mid-check): wait for it to close.
+ *
+ * Closed with your I'm here stored is [stored] (the sheet reopens at the picked step); closed without it is [notStored]
+ * (back to the menu).
+ */
+suspend fun routeReportGate(
+    waiting: Boolean,
+    ask: ImHereEntry?,
+    consumeAsk: () -> Unit,
+    imHere: StateFlow<ImHereUi>?,
+    tap: (ImHereEntry) -> Boolean,
+    stored: () -> Unit,
+    notStored: () -> Unit,
+) {
+    if (!waiting) return
+    val ui = imHere ?: return
+    if (ask != null) {
+        consumeAsk()
+        if (ui.value.state != ImHereState.None) return stored()
+        if (!tap(ask)) return notStored()
+    } else if (ui.value.popup == null) {
+        return
+    }
+    val settled = ui.first { it.popup == null }
+    if (settled.state != ImHereState.None) stored() else notStored()
+}
