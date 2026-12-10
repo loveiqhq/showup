@@ -751,6 +751,10 @@ class MainActivity : ComponentActivity() {
             }
 
             DisposableEffect(captureLifecycle, cameraGranted) {
+                // What THIS effect did, read at bind time: the grant flipping false -> true (now possibly from I'm here's
+                // scanner, which asks for the camera too) disposes an effect that never bound, and `unbind()` is
+                // `unbindAll()` for the whole process -- it would take the scanner's camera with it.
+                val bound = cameraGranted
                 // VIDEO_CAPTURE IS ENABLED HERE, AT BIND TIME, AND NOWHERE ELSE.
                 //
                 // `CameraController`'s default is IMAGE_CAPTURE | IMAGE_ANALYSIS -- video is NOT
@@ -812,7 +816,7 @@ class MainActivity : ComponentActivity() {
                     }.getOrDefault(CameraSelector.DEFAULT_FRONT_CAMERA)
                     cameraController.bindToLifecycle(captureLifecycle)
                 }
-                onDispose { if (cameraGranted) cameraController.unbind() }
+                onDispose { if (bound) cameraController.unbind() }
             }
 
             // ── the notification ask (SHOWUP-162) ────────────────────────────────────

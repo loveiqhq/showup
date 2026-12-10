@@ -102,8 +102,9 @@ object ImHereCopy {
     const val FIRST_BODY_CLOSED = "I’m here opens at {meet − 10}."
 
     /**
-     * The italic run of each headline the reference wraps in `<em>` (the orange wash): always the headline's end,
-     * so a screen styles it without re-typing a word. `ImHereCopyTest` checks each is the suffix of its title.
+     * The italic run of each headline the reference wraps in `<em>` -- a plain `<em>` in an `h3`, so italic and no
+     * orange wash (the h3s are not `.su-underlined`): always the headline's end, so a screen styles it without
+     * re-typing a word. `ImHereCopyTest` checks each is the suffix of its title.
      */
     val EMPHASIS: Map<String, String> = mapOf(
         QR_FIRST_TITLE to "here",

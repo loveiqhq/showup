@@ -855,7 +855,11 @@ private fun ImHereCoordinate(
     }
 }
 
-/** N's two buttons, the main action on top. Each grows with its label at the largest type, never cut. */
+/**
+ * N's two buttons, the main action on top. Each grows with its label at the largest type, never cut. No padding of
+ * their own: the reference gives these buttons only a min-height, centring and the gap (Chrome's default 1 x 6 button
+ * padding is not reproduced, as on every button ported from the kit).
+ */
 @Composable
 private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Unit, onScan: () -> Unit) {
     val pill = RoundedCornerShape(50)
@@ -866,8 +870,7 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
                 .heightIn(min = 48.dp)
                 .testTag(DATE_IM_HERE_TAP_TAG)
                 .pressable(Role.Button, onClick = onImHere)
-                .pillShadows(SolidColor(tone.fg), ShadowCta)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .pillShadows(SolidColor(tone.fg), ShadowCta),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -881,8 +884,7 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
                 .testTag(DATE_IM_HERE_SCAN_TAG)
                 .pressable(Role.Button, onClick = onScan)
                 .background(Color.White, pill)
-                .border(1.5.dp, tone.chipBorder, pill)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .border(1.5.dp, tone.chipBorder, pill),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
