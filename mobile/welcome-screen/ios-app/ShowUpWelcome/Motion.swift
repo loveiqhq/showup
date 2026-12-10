@@ -76,6 +76,9 @@ enum Motion {
     /// The unread count's `su-pulse-ring`: one ring every 1.8 s, the kit's keyframes (SHOWUP-193 ⑧).
     /// Android's `Motion.PULSE_RING`.
     static let pulseRing: TimeInterval = 1.8
+    /// I'm here's scan line sweeping the viewfinder, one way (SHOWUP-211, R16). The reference names the sweep and
+    /// draws the line still at 50 %; the speed is the pulse ring's beat. Android's `Motion.SCAN_SWEEP`.
+    static let scanSweep: TimeInterval = 1.8
 
     /// `su-checkin-pop` — the No hours today? card arriving: 260 ms, up 10, from .97 (SHOWUP-179).
     static let pop: TimeInterval = 0.26

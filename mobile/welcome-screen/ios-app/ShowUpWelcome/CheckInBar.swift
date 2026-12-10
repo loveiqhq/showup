@@ -101,22 +101,6 @@ struct CheckInBar: View {
     }
 }
 
-/// A shape filled with the reference's `--su-grad-sunset` at CSS's 135deg for ITS box (not the corner to corner
-/// of `Gradients.sunset`), under `shadows`. Shared by the bar's pill and the sheets' buttons (SHOWUP-195).
-struct SunsetFill<S: Shape>: View {
-    let shape: S
-    let shadows: [ShadowLayer]
-
-    var body: some View {
-        ZStack {
-            ShadowedShape(shape: shape, fill: Color.liqPurple, shadows: shadows)
-            CSSLinearGradient(angle: 135, colors: Color.suGradSunsetStops.map(\.color),
-                              stops: Color.suGradSunsetStops.map(\.location))
-                .clipShape(shape)
-        }
-    }
-}
-
 /// The pin, the text and the button in one row (gap 14, centred) where the text keeps at least its longest word;
 /// otherwise the pin and the text share the first row and the button runs full width under them, 10 below (R12).
 /// Three subviews, in that order.

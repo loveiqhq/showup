@@ -173,6 +173,39 @@ enum FitAnchorID {
     /// The gate headline's widest word as drawn, published by `FitWords`.
     static let dateGateHeadlineWord = "date-gate:headline-word"
 
+    // I'm here (SHOWUP-211): the bar, the status bar's K button, the sheets' parts and the scanner's, for the screens'
+    // tests and the fit sweep. Android's `IM_HERE_*` test tags.
+    static let imHereBar = "imhere:bar"
+    static let imHereBarText = "imhere:bar-text"
+    /// A's `I'm here`, and B's disabled `From {meet − 10}` in the same place.
+    static let imHereBarButton = "imhere:bar-button"
+    /// C's `Scan {name}'s code`.
+    static let imHereBarScan = "imhere:bar-scan"
+    /// K's `{name} is here`. The bar, its tile and End date keep Date 06's anchors: one bar, one set of names.
+    static let statusBarPartner = "end:bar-partner"
+    static let imHereSheet = "imhere:sheet"
+    static let imHereCircle = "imhere:circle"
+    static let imHereTitle = "imhere:title"
+    static let imHereBody = "imhere:body"
+    static let imHerePrimary = "imhere:primary"
+    static let imHereSecondary = "imhere:secondary"
+    static let imHereQuiet = "imhere:quiet"
+    static let imHereConfirmed = "imhere:confirmed"
+    static let imHereCodeCard = "imhere:code-card"
+    static let imHereCode = "imhere:code"
+    static let imHereCodePending = "imhere:code-pending"
+    static let imHereIceBreaker = "imhere:ice-breaker"
+    static let imHereScanner = "imhere:scanner"
+    static let imHereScannerClose = "imhere:scanner-close"
+    static let imHereViewfinder = "imhere:viewfinder"
+    static let imHereScanLine = "imhere:scan-line"
+    static let imHereScanHint = "imhere:scan-hint"
+    static let imHereScanError = "imhere:scan-error"
+    static let imHereScanRetry = "imhere:scan-retry"
+    /// N's two buttons on the Date screen's hoisted card.
+    static let imHereCardTap = "date:im-here-tap"
+    static let imHereCardScan = "date:im-here-scan"
+
     // Match Mate's card on the Date screen (SHOWUP-201): the parts the fit tests hold inside the panel.
     static let matchMate = "date:match-mate"
     static let matchMateEyebrow = "match-mate:eyebrow"

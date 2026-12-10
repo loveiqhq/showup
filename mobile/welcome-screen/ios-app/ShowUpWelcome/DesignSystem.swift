@@ -133,6 +133,12 @@ extension Color {
     /// rgba(245,243,240,.85), the muted pin's centre dot. Android's `RadarSlateDot`.
     static let liqRadarSlateDot = Color(hex: 0xF5F3F0).opacity(0.85)
 
+    // I'm here's scanner (SHOWUP-211): `radial-gradient(120% 80% at 50% 40%, #3b3346 0%, #1a1420 70%)`.
+    /// #3B3346, the scanner ground's glow at its centre. Android's `ScannerGlow`.
+    static let liqScannerGlow = Color(hex: 0x3B3346)
+    /// #1A1420, the scanner ground from 70 % out. Android's `ScannerGround`.
+    static let liqScannerGround = Color(hex: 0x1A1420)
+
     /// `--su-grad-lilac`, 180°. The fill of every "this is ours, and it is a question" card:
     /// the age-confirmation card on screen 04 and the saved prompt cards on screen 07.
     ///
@@ -357,4 +363,14 @@ enum Gradients {
         LinearGradient(stops: Color.suGradSunsetStops,
                        startPoint: .topLeading, endPoint: .bottomTrailing)
     }
+}
+
+/// Colours as ARGB words (`0xAARRGGBB`), for the code `ImHereQr.image` draws pixel by pixel (SHOWUP-211): a SwiftUI
+/// `Color` gives no components without going through UIKit. Each is the value of the `Color` token it is named after.
+/// Android passes `Fg.toArgb()` and `Elevated.toArgb()`.
+enum ArgbToken {
+    /// `liqFg`, the ink: the code's modules.
+    static let fg: UInt32 = 0xFF1D_1129
+    /// `liqElevated`, the white card: the light between them.
+    static let elevated: UInt32 = 0xFFFF_FFFF
 }

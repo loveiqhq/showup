@@ -22,7 +22,9 @@ final class MatchMateModel {
     @ObservationIgnored private let clock: ShownClock
     @ObservationIgnored private let random: DeckRandom
 
-    @ObservationIgnored private var list: [IceBreaker] = []
+    /// The cached `GET /ice-breakers`. Observed (unlike the rest) because Date 03's Q reads a question from it
+    /// (`iceBreakerText`) and must redraw when it lands.
+    private var list: [IceBreaker] = []
     @ObservationIgnored private var deck: Deck?
     @ObservationIgnored private var dateId: String?
     /// Dates this model was told are over. A load for one is refused, so the model is right even when a caller's
@@ -87,6 +89,14 @@ final class MatchMateModel {
         deck = advanced
         clock.restart()
         show(IceBreakerDeck.current(advanced, in: list)?.text)
+    }
+
+    /// Date 03's Q (SHOWUP-211): the text of question `id` in the list this model holds -- the cached `GET
+    /// /ice-breakers`, one list for both stories. Nil with no list or an id it does not have: Q then shows without its
+    /// card, as this card is not drawn with no list. Android's `MatchMateViewModel.iceBreakerText`.
+    func iceBreakerText(_ id: String?) -> String? {
+        guard let id else { return nil }
+        return list.first { $0.id == id }?.text
     }
 
     /// The app left or came back to the front: the clock follows.
