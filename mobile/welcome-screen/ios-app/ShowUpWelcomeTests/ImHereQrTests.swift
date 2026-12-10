@@ -94,6 +94,11 @@ final class ImHereQrTests: XCTestCase {
     }
 
     func testGeneratedDrawnAndReadBackTheCodeIsTheTokenExactly() throws {
+        try requireQrDecoder()
+        // The sheet's own drawing (`ImHereQr.image`) reads back too.
+        let drawn = try ImHereQr.image(try ImHereQr.encode(token), sizePx: 43 * 5, quietModules: 3, dark: qrInk,
+                                       light: qrWhite)
+        XCTAssertEqual(ImHereQr.decode(drawn), token)
         for seed in 1...20 {
             let t = sampleToken(seed)
             let size = (37 + 2 * 3) * 6
@@ -103,6 +108,7 @@ final class ImHereQrTests: XCTestCase {
     }
 
     func testReadTheWayACameraSeesItSmallOffCentreOnAGreyTableRowsPaddedToAStride() throws {
+        try requireQrDecoder()
         let code = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: 220, quietModules: 3, dark: qrInk, light: qrWhite)
         let frame = placedCode(code, size: 220, width: 640, height: 480, left: 301, top: 117, background: 0xFF8A_8580)
         let picture = try XCTUnwrap(paddedImage(frame, width: 640, height: 480, rowPixels: 704))
@@ -134,7 +140,6 @@ final class ImHereQrTests: XCTestCase {
         XCTAssertEqual(gray.count, px.count)
         let mismatches = zip(gray, px).filter { ($0.0 < 128) != ($0.1 == qrInk) }.count
         XCTAssertEqual(mismatches, 0, "every pixel dark exactly where a module is")
-        XCTAssertEqual(ImHereQr.decode(drawn), token)
     }
 
     func testAnEmptyTokenIsRefused() {
@@ -150,24 +155,17 @@ final class ImHereQrTests: XCTestCase {
 
     // MARK: - garbage reads as nothing
     //
-    // Each case first reads a good code in the same run: a decoder that read nothing at all would pass every "is
-    // nothing" check here, and prove none of them.
-
-    /// The intact code at `size` px reads as the token.
-    private func assertTheDecoderReads(size: Int = 43 * 6, file: StaticString = #filePath, line: UInt = #line) throws {
-        let good = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
-        XCTAssertEqual(ImHereQr.decode(try image(good, size, size)), token, "the decoder reads a good code", file: file,
-                       line: line)
-    }
+    // Each case first reads a good code in the same run (`requireQrDecoder`): a decoder that read nothing at all would
+    // pass every "is nothing" check here, and prove none of them. Where the simulator reads no code at all, they skip.
 
     func testAFrameWithNoCodeInItIsNothing() throws {
-        try assertTheDecoderReads()
+        try requireQrDecoder(token: token)
         XCTAssertNil(ImHereQr.decode(try image([UInt32](repeating: qrWhite, count: 320 * 240), 320, 240)))
         XCTAssertNil(ImHereQr.decode(try image([UInt32](repeating: 0xFF8A_8580, count: 320 * 240), 320, 240)))
     }
 
     func testNoiseIsNothing() throws {
-        try assertTheDecoderReads()
+        try requireQrDecoder(token: token)
         for seed in 1...10 {
             let die = SeededRandom(seed)
             let noise = (0..<(320 * 240)).map { _ in die.below(2) == 0 ? qrInk : qrWhite }
@@ -177,7 +175,7 @@ final class ImHereQrTests: XCTestCase {
 
     func testACodeCutInHalfIsNothing() throws {
         let size = 43 * 6
-        try assertTheDecoderReads(size: size)
+        try requireQrDecoder(token: token, size: size)
         var code = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
         for i in ((size / 2) * size)..<(size * size) { code[i] = qrWhite }
         XCTAssertNil(ImHereQr.decode(try image(code, size, size)))
@@ -185,7 +183,7 @@ final class ImHereQrTests: XCTestCase {
 
     func testACodeWithItsDataSmudgedPastWhatLevelMRepairsIsNothingNeverAnotherText() throws {
         let size = 43 * 6
-        try assertTheDecoderReads(size: size)
+        try requireQrDecoder(token: token, size: size)
         var code = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
         // Ink over the middle half (a quarter of the code): the finders and timing survive, more of the data is lost than
         // level M's 15 % can repair.

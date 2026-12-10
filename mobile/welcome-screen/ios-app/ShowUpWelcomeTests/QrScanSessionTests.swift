@@ -92,19 +92,18 @@ final class QrScanSessionTests: XCTestCase {
         XCTAssertEqual(delivered, ["code", "code"])
     }
 
-    func testTheSessionDeliversToTheModelWhichTakesOneCodeAndGoesBusy() throws {
+    func testTheSessionDeliversToTheModelWhichTakesOneCodeAndGoesBusy() {
         var calls: [String] = []
         var scanning = true
         let s = QrScanSession(now: { [unowned self] in self.now }, accepting: { scanning }, deliver: {
             calls.append($0)
             scanning = false
         })
+        // The text as the metadata output hands it over: the gating is under test here, the decoding in `ImHereQrTests`.
         let token = sampleToken(3)
-        let size = 43 * 5
-        let code = try ImHereQr.image(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
-        XCTAssertTrue(s.onFrame { ImHereQr.decode(code) })
+        XCTAssertTrue(s.onFrame { token })
         now += scanDecodeIntervalMs
-        XCTAssertFalse(s.onFrame { ImHereQr.decode(code) })
+        XCTAssertFalse(s.onFrame { token })
         XCTAssertEqual(calls, [token])
     }
 

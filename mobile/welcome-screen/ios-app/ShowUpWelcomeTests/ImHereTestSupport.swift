@@ -46,7 +46,8 @@ func regexFinds(_ pattern: String, in text: String) -> Bool { !regexMatches(patt
 /// 2026-12-08T18:00:00Z: a 19:00 Berlin date, its window 18:50–19:30.
 let imHereMeet = Date(timeIntervalSince1970: 1_796_752_800)
 
-/// A token shaped like the server's (71 characters), as the fake store issues it.
+/// A token in the server's alphabet, as the fake store issues it: 69 characters, Android's `TOKEN` literal (the
+/// server's own are 71, `sampleToken`; no test here reads the length of this one).
 let imHereTestToken = "AQ8xYz-0123456789_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXY"
 
 /// The fix every I'm here test reads, at file scope so the fake reader's closures can reach it.
@@ -150,6 +151,28 @@ actor FakeImHereFixReader: LocationFixReading {
         reads += 1
         return await answer()
     }
+}
+
+// MARK: - the QR decoder on this runtime
+
+/// The decoder reads a known-good code exactly -- or, on a simulator whose runtime reads none, the case is SKIPPED,
+/// visibly in the result, rather than failed. CIDetector and Vision have both been reported to read nothing on some
+/// simulator runtimes (Apple's forums: CIDetector QR on a simulator; Vision's "Could not create inference context"),
+/// and the app never decodes an image -- its scanner is handed the text by `AVCaptureMetadataOutput` -- so a simulator
+/// with no decoder says nothing about the app. On a device, or a simulator whose decoder works, every case runs and
+/// this must read the token. Each decoding case calls it first; the drawing's own checks (the finder corners, the
+/// format bits, the pixels) never depend on it.
+func requireQrDecoder(token: String = sampleToken(11), size: Int = 43 * 6, file: StaticString = #filePath,
+                      line: UInt = #line) throws {
+    let pixels = try ImHereQr.pixels(try ImHereQr.encode(token), sizePx: size, quietModules: 3, dark: qrInk, light: qrWhite)
+    let image = try XCTUnwrap(ImHereQr.cgImage(argb: pixels, width: size, height: size), file: file, line: line)
+    let read = ImHereQr.decode(image)
+    #if targetEnvironment(simulator)
+    if read == nil {
+        throw XCTSkip("CIDetector and Vision read no QR on this simulator runtime", file: file, line: line)
+    }
+    #endif
+    XCTAssertEqual(read, token, "the decoder reads a good code", file: file, line: line)
 }
 
 // MARK: - the events
