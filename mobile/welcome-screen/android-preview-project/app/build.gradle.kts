@@ -174,9 +174,12 @@ android {
                 it.filter.includeTestsMatching("com.showup.fit.EvidenceScreenshots")
                 // The Match Mate pixel probe (SHOWUP-201, audit/pixel-201) draws real Views like the harness above.
                 it.filter.includeTestsMatching("com.showup.fit.MatchMatePixelProbe")
+                // The I'm here pixel probe (SHOWUP-211, audit/pixel-211), likewise.
+                it.filter.includeTestsMatching("com.showup.fit.ImHerePixelProbe")
             } else {
                 it.filter.excludeTestsMatching("com.showup.fit.EvidenceScreenshots")
                 it.filter.excludeTestsMatching("com.showup.fit.MatchMatePixelProbe")
+                it.filter.excludeTestsMatching("com.showup.fit.ImHerePixelProbe")
             }
         }
     }
