@@ -1,11 +1,12 @@
 // ArrivalRepository.swift
-// ShowUp · what the arrival check-in asks the backend (SHOWUP-195). Android's `ArrivalRepository.kt`.
+// ShowUp · the retired arrival check-in's store (SHOWUP-195, retired by SHOWUP-211). Android's `ArrivalRepository.kt`.
 //
-// Every call goes through the GENERATED client. The dev partner check-in stays with the Date screen's dev
-// routes on `DateStoring`.
+// The contract lost the check-in's three routes (`POST /dates/:id/arrival`, its `DELETE` and `/commit`) when I'm here
+// replaced it, so the generated client no longer has the calls `ArrivalRepository` made, and it is gone with its tests.
+// The old gate and its sheets stay compiled until the iOS screens move onto I'm here; until then the Check-in bar's Yes
+// is answered by `RetiredArrivalStore`. I'm here's own calls are `ImHereRepository`.
 
 import Foundation
-import ShowUpAPI
 
 /// What a check-in came back with.
 enum CheckInResult: Equatable, Sendable {
@@ -34,91 +35,15 @@ protocol ArrivalStoring: Sendable {
     func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure>
 }
 
-struct ArrivalRepository: ArrivalStoring {
-    let api: ShowUpAPI
-
+/// The old bar's store while it is still compiled (SHOWUP-211's interim, Android's `RetiredArrivalStore`): a Yes is C2
+/// -- the location was read and the check-in did not save, which is true, as there is nowhere left to save it -- and an
+/// undo or a commit has nothing left to do. Nothing ships between this and the iOS retirement of the old bar.
+struct RetiredArrivalStore: ArrivalStoring {
     func checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String) async -> CheckInResult {
-        // By wire value, not case name: a regenerated enum case must not change what is sent.
-        guard let wire = Components.Schemas.ArrivalEntry(rawValue: entry.wire), let uuid = UUID(uuidString: clientId) else {
-            return .failed(.server)
-        }
-        let dto = Components.Schemas.CreateArrivalCheckInDto(
-            accuracyM: fix.accuracyM,
-            clientId: Self.wire(clientId, uuid),
-            entry: Components.Schemas.CreateArrivalCheckInDto.entryPayload(value1: wire),
-            latitude: fix.latitude,
-            longitude: fix.longitude)
-        do {
-            switch try await api.client.createArrivalCheckIn(path: .init(id: dateId), body: .json(dto)) {
-            case .created:
-                return .stored
-            case let .undocumented(statusCode, _) where statusCode == 409:
-                return .alreadyCheckedIn
-            default:
-                return .failed(.server)
-            }
-        } catch {
-            return .failed(Self.failure(error))
-        }
+        .failed(.server)
     }
 
-    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
-        do {
-            switch try await api.client.undoArrivalCheckIn(path: .init(id: dateId)) {
-            case .noContent, .badRequest, .unauthorized:
-                return .success(.done)
-            case let .undocumented(statusCode, payload):
-                var text = ""
-                if statusCode == 409, let body = payload.body { text = (try? await String(collecting: body, upTo: 8 * 1024)) ?? "" }
-                return Self.settled(statusCode, text: text)
-            default:
-                return .failure(.server)
-            }
-        } catch {
-            return Self.thrown(error)
-        }
-    }
+    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> { .success(.done) }
 
-    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
-        do {
-            switch try await api.client.commitArrivalCheckIn(path: .init(id: dateId)) {
-            case .noContent, .badRequest, .unauthorized:
-                return .success(.done)
-            case let .undocumented(statusCode, payload):
-                var text = ""
-                if statusCode == 409, let body = payload.body { text = (try? await String(collecting: body, upTo: 8 * 1024)) ?? "" }
-                return Self.settled(statusCode, text: text)
-            default:
-                return .failure(.server)
-            }
-        } catch {
-            return Self.thrown(error)
-        }
-    }
-
-    /// A call that threw. A 4xx the client could not decode (a malformed body) is still a 4xx: settled, never
-    /// retried. No response is `network`; anything else, a 5xx included, is the server's.
-    private static func thrown(_ error: any Error) -> Result<ArrivalSettled, CallFailure> {
-        if let status = ShowUpAPI.responseStatus(error) { return settled(status, text: "") }
-        return .failure(failure(error))
-    }
-
-    /// Success or ANY 4xx is done: a refused request answers the same again (409 already committed, 404 nothing to
-    /// commit, 400/401/403/429 no retry will fix), so retrying it forever helps nobody. A 5xx is retried. A 409 whose
-    /// body says `date_not_active` is said so.
-    static func settled(_ statusCode: Int, text: String) -> Result<ArrivalSettled, CallFailure> {
-        guard (400...499).contains(statusCode) else { return .failure(.server) }
-        if statusCode == 409, refusalCode(statusCode, text: text) == "date_not_active" { return .success(.dateNotActive) }
-        return .success(.done)
-    }
-
-    /// No response is `network`; a response that could not be read is the server's.
-    private static func failure(_ error: any Error) -> CallFailure {
-        ShowUpAPI.isNoResponse(error) ? .network : .server
-    }
-
-    /// `clientId` as the generated request types it: the contract says `format: uuid`, which this generator reads
-    /// as a string and a later one may read as `UUID` (`ChatRepository.wire`).
-    private static func wire(_ text: String, _ uuid: UUID) -> String { text }
-    private static func wire(_ text: String, _ uuid: UUID) -> UUID { uuid }
+    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> { .success(.done) }
 }

@@ -14,21 +14,8 @@ enum ArrivalEntry: String, CaseIterable, Sendable {
     var wire: String { rawValue }
 }
 
-/// How long one location read may take before the person is told, in ms.
-let locationFixTimeoutMs = 10_000
-
-/// How old a position may be and still be where the person is now: evidence for the 150 m comparison.
-let maxFixAge: TimeInterval = 30
-
-/// Whether a position stamped `timestamp` is fresh enough to send. A cached fix is refused, not used.
-func isFresh(_ timestamp: Date, now: Date) -> Bool { now.timeIntervalSince(timestamp) <= maxFixAge }
-
-/// Whole minutes from the latest agreed meet time to `now`: negative before, truncated toward zero -- the
-/// server's `minutes_vs_start`, so both sides' events agree.
-func minutesVsStart(_ meetAt: Date, _ now: Date) -> Int {
-    let seconds = Int(now.timeIntervalSince1970.rounded(.down)) - Int(meetAt.timeIntervalSince1970.rounded(.down))
-    return seconds / 60
-}
+// `locationFixTimeoutMs`, `maxFixAge`, `isFresh` and `minutesVsStart` moved to `ImHereRules.swift` (SHOWUP-211): one
+// module has one name for each, and I'm here owns them now.
 
 /// The wait before retry number `attempt` (0-based) of an undo or commit: 2 s, doubling, held at 30 s.
 func retryDelayMs(_ attempt: Int) -> Int {

@@ -36,7 +36,9 @@ final class DateRepositoryTests: XCTestCase {
     "photoUrl":"/uploads/leonie.jpg","attendedCount":4},"motivations":{"you":"long_term","them":"long_term"},\
     "sharedVibes":["coffee_chat","playful"],"sharedInterests":["reading"],\
     "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00Z"},\
-    "checkedIn":false,"arrival":{"checkedInAt":"2026-11-03T17:50:00Z"},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
+    "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00Z","closesAt":"2026-11-03T18:30:00Z",\
+    "partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00Z","iceBreakerId":null},\
+    "chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
     """
 
     func testADateMapsFieldForField() async {
@@ -61,6 +63,8 @@ final class DateRepositoryTests: XCTestCase {
         XCTAssertEqual(date.unread?.reason, .runningLate)
         XCTAssertEqual(date.unread?.body, "Ten minutes late!")
         XCTAssertFalse(date.checkedIn)
+        XCTAssertEqual(date.imHere.state, ImHereState.none)
+        XCTAssertTrue(date.imHere.partnerHere)
         XCTAssertTrue(date.chatTutorialSeen)
         XCTAssertEqual(date.arrival, DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60)))
     }
@@ -115,6 +119,68 @@ final class DateRepositoryTests: XCTestCase {
         let body = #"{"statusCode":500,"message":"Internal server error","error":"Internal Server Error"}"#
         guard case .failure(.server) = await repo(status: 500, body: body).active(zone: "Europe/Berlin") else {
             return XCTFail("expected a server failure")
+        }
+    }
+
+    // MARK: - the imHere block (SHOWUP-211)
+
+    func testTheImHereBlockMapsWholeAndTheOldReadersFieldsFollowIt() async {
+        let both = full
+            .replacingOccurrences(of: #""state":"none","met":false"#, with: #""state":"both","met":true"#)
+            .replacingOccurrences(of: #""iceBreakerId":null"#, with: #""iceBreakerId":"ib_007""#)
+        guard case .success(.active(let date)) = await repo(status: 200, body: both).active(zone: "UTC") else {
+            return XCTFail("expected an active date")
+        }
+        let meet = Date(timeIntervalSince1970: 1_793_728_800)
+        XCTAssertEqual(date.imHere, ImHere(state: .both, met: true, window: .open,
+                                           opensAt: meet.addingTimeInterval(-10 * 60),
+                                           closesAt: meet.addingTimeInterval(30 * 60),
+                                           partnerHere: true, partnerHereAt: meet.addingTimeInterval(-10 * 60),
+                                           iceBreakerId: "ib_007"))
+        // Until the iOS screens move their readers: checked in = your own I'm here is stored; the arrival card = theirs.
+        XCTAssertTrue(date.checkedIn)
+        XCTAssertEqual(date.arrival, DateArrival(checkedInAt: meet.addingTimeInterval(-10 * 60)))
+    }
+
+    func testYourOwnImHereAloneIsCheckedInWithNoArrivalCard() async {
+        let you = full
+            .replacingOccurrences(of: #""state":"none""#, with: #""state":"you""#)
+            .replacingOccurrences(of: #""partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00Z""#,
+                                  with: #""partnerHere":false,"partnerHereAt":null"#)
+        guard case .success(.active(let date)) = await repo(status: 200, body: you).active(zone: "UTC") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertEqual(date.imHere.state, .you)
+        XCTAssertTrue(date.checkedIn)
+        XCTAssertNil(date.arrival)
+    }
+
+    func testTheDevPartnerImHerePostsToTheServersImHereRoute() async {
+        let seen = Paths()
+        let repo = DateRepository(api: ShowUpAPI(tokens: InMemoryTokenStore(accessToken: "t"),
+                                                 transport: PathRecorder(paths: seen)))
+        let ok = await repo.partnerChecksIn()
+        XCTAssertTrue(ok)
+        let requests = await seen.all
+        XCTAssertEqual(requests.map(\.method), [.post])
+        XCTAssertEqual(requests.map(\.path), ["/dev/date/im-here"])
+    }
+
+    /// The requests a transport saw.
+    private actor Paths {
+        struct Request { let method: HTTPRequest.Method; let path: String? }
+        private(set) var all: [Request] = []
+        func add(_ request: Request) { all.append(request) }
+    }
+
+    /// Answers every request 204 and records its method and path.
+    private struct PathRecorder: ClientTransport {
+        let paths: Paths
+
+        func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL,
+                  operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            await paths.add(Paths.Request(method: request.method, path: request.path))
+            return (HTTPResponse(status: .init(code: 204)), nil)
         }
     }
 

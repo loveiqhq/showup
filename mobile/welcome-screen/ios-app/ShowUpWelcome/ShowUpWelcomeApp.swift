@@ -356,7 +356,9 @@ private struct TutorialFlow: View {
     // One gate model per account, shared by the Date screen and the chat and held for the session like the chat's.
     // Android keys one per date; here `bind` to another date resets it, which is the same rule. Commit and undo
     // retries hold the store and the date id, never the model, so they outlive the screen.
-    @State private var arrivalGate = ArrivalGateModel(store: ArrivalRepository(api: APIAccess.client),
+    // SHOWUP-211's interim: the check-in's routes are gone from the contract, so the old bar's Yes is C2
+    // (`RetiredArrivalStore`) until the Date screen runs on I'm here.
+    @State private var arrivalGate = ArrivalGateModel(store: RetiredArrivalStore(),
                                                       reader: CLLocationFixReader(), analytics: AppAnalytics.shared)
     // ── end the date and report a problem (SHOWUP-197) ────────────────────────
     //
@@ -857,7 +859,7 @@ private struct TutorialFlow: View {
                                       changes: ChangeRepository(api: APIAccess.client))
         dateProfileModel = DateProfileModel(store: DateRepository(api: APIAccess.client),
                                             analytics: AppAnalytics.shared, players: sharedMediaPlayer)
-        arrivalGate = ArrivalGateModel(store: ArrivalRepository(api: APIAccess.client),
+        arrivalGate = ArrivalGateModel(store: RetiredArrivalStore(),
                                        reader: CLLocationFixReader(), analytics: AppAnalytics.shared,
                                        reread: { dateModel.foreground() })
         // The kept ice-breaker deck is per person: it does not outlive the account (SHOWUP-201, R3).
