@@ -42,12 +42,23 @@ enum ImHereResult: Equatable, Sendable {
 }
 
 /// What asking for the viewer's own code came back with. Android's `CodeResult`; named apart here because the module
-/// already has a `CodeResult` (the OTP's, in `ProfileAnalytics.swift`).
-enum ImHereCodeResult: Equatable, Sendable {
+/// already has a `CodeResult` (the OTP's, in `ProfileAnalytics.swift`). Neither description prints the code, as
+/// `QrCode`'s do not.
+enum ImHereCodeResult: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
     /// The signed token to draw as a QR (71 characters), valid for the other person until `expiresAt`.
     case issued(code: String, expiresAt: Date)
     case refused(ImHereRefusal)
     case failed(CallFailure)
+
+    var description: String {
+        switch self {
+        case .issued(_, let expiresAt): return "issued(<code>, expiresAt: \(expiresAt))"
+        case .refused(let refusal): return "refused(\(refusal.wire))"
+        case .failed(let failure): return "failed(\(failure))"
+        }
+    }
+
+    var debugDescription: String { description }
 }
 
 /// I'm here's calls, behind a protocol so the model is tested with no network. Android's `ImHereStore`.

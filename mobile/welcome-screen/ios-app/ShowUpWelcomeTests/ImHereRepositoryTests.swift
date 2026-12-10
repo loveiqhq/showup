@@ -192,6 +192,13 @@ final class ImHereRepositoryTests: XCTestCase {
         let early = await store.confirmPartner(dateId: "d1")
         XCTAssertEqual(early, .refused(.notYetHere))
     }
+
+    func testAnIssuedCodeNeverPrintsTheToken() {
+        let issued = ImHereCodeResult.issued(code: imHereTestToken, expiresAt: imHereMeet)
+        XCTAssertFalse(String(describing: issued).contains(imHereTestToken))
+        XCTAssertFalse(String(reflecting: issued).contains(imHereTestToken))
+        XCTAssertTrue(String(describing: issued).contains("<code>"))
+    }
 }
 
 /// A wait the test releases one period at a time, so a 5 s loop is stepped with no clock. Not cancellable on purpose:

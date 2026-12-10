@@ -120,16 +120,35 @@ struct ImHereUi: Equatable, Sendable {
 final class ImHereModel {
     private(set) var ui = ImHereUi()
 
-    /// A request with no location read: sent with the sheet's buttons inert.
-    private enum Request: Equatable, Sendable {
+    /// A request with no location read: sent with the sheet's buttons inert. Neither description prints the scanned
+    /// code (Android's `Scan.toString()`): it is the other person's.
+    private enum Request: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
         case scan(String)
         case confirm
+
+        var description: String {
+            switch self {
+            case .scan: return "scan(<code>)"
+            case .confirm: return "confirm"
+            }
+        }
+
+        var debugDescription: String { description }
     }
 
-    /// What the last request was, so F's Try again resends exactly it.
-    private enum Attempt: Equatable, Sendable {
+    /// What the last request was, so F's Try again resends exactly it. Described without the code it may hold.
+    private enum Attempt: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
         case tap(entry: ImHereEntry, clientId: String)
         case request(Request)
+
+        var description: String {
+            switch self {
+            case .tap(let entry, _): return "tap(\(entry.wire))"
+            case .request(let request): return "request(\(request.description))"
+            }
+        }
+
+        var debugDescription: String { description }
     }
 
     @ObservationIgnored private let store: any ImHereStoring
