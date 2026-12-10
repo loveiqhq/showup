@@ -1,8 +1,8 @@
 // DateEndRules.swift
 // ShowUp · Date 06's plain rules (SHOWUP-197, R9, R11). Android's `DateEndRules.kt`.
 //
-// `minutesVsStart` is the arrival gate's (`ArrivalRules.swift`): the same whole minutes from the agreed meet time,
-// negative before, so the end events and the gate's agree and the server's `date_ended` matches.
+// `minutesVsStart` is I'm here's (`ImHereRules.swift`, SHOWUP-211): the same whole minutes from the agreed meet time,
+// negative before, so the end events and I'm here's agree and the server's `date_ended` matches.
 
 import Foundation
 

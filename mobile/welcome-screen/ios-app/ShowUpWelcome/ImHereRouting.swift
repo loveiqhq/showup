@@ -47,28 +47,48 @@ func barWindow(_ ui: ImHereUi, _ date: ActiveDate, now: Date) -> ImHereWindow {
 }
 
 /// Date 06's problem route waiting on your own I'm here (its R9 gate, SHOWUP-211's interim: entry `report`, straight to
-/// the check -- `Tap I'm here first` in front of it is Date 06's to wire), as the host runs it from `onChange`: when the
-/// waiting step or its ask changes, when the model is made, and when I'm here's sheet changes. `waiting` is
-/// `DateEndUi.gated != nil`; `ask` its `openGate`, not yet started; `imHere` the one state, nil until the date's model
-/// exists; `sheetClosed` is true only for the change that took a sheet away (a popup before, none now).
+/// the check -- `Tap I'm here first` in front of it is Date 06's to wire), as the host runs it from `onChange`. `waiting`
+/// is `DateEndUi.gated != nil`; `ask` its `openGate`, not yet started; `imHere` the one state, nil until the date's model
+/// exists. The host calls it when the waiting step or its ask changes and when the model is made (`sheetClosed` false: a
+/// START), and when one of I'm here's sheets goes away (`sheetClosed` true). `awaiting` is the host's: whether a sheet
+/// this route is waiting on is up -- one it started, or one already up when it started.
 ///
-/// Android's `routeReportGate` suspends until the sheets close; SwiftUI hands the host each change instead, so the wait is
-/// the `sheetClosed` call. The decisions are Android's:
+/// Android's `routeReportGate` suspends until the sheets close; SwiftUI hands the host each change instead, so the wait
+/// is `awaiting` plus the `sheetClosed` call. The decisions are Android's:
+/// - Not waiting: nothing, and nothing awaited.
 /// - No model yet: nothing. Above all it does not answer "not yet": a waiting step restored before the first read would
 ///   be thrown away (Android's fix round 1, I2). The end model's own validation decides that case once the date is read.
 /// - An ask: taken (`consumeAsk`); already here is `stored`; a tap that cannot run (outside the window) is `notStored`;
-///   otherwise the tap's sheets are up, and their closing decides.
-/// - No ask: only a sheet that just closed decides -- your I'm here stored is `stored` (the sheet reopens at the picked
-///   step), none is `notStored` (back to the menu). No sheet closing is a restore, or nothing of I'm here's: nothing.
+///   otherwise the tap's sheets are up, awaited, and their closing decides.
+/// - A start with no ask: a sheet already up is awaited (the host built again mid-check); none is a restore, left to the
+///   end model -- and a sheet the person opens LATER is not this route's (Android's effect does not run again for it).
+/// - A sheet that went away decides only when it was awaited: your I'm here stored is `stored` (the sheet reopens at
+///   the picked step), none is `notStored` (back to the menu).
 func routeReportGate(waiting: Bool, ask: ImHereEntry?, consumeAsk: () -> Void, imHere: ImHereUi?, sheetClosed: Bool,
-                     tap: (ImHereEntry) -> Bool, stored: () -> Void, notStored: () -> Void) {
-    guard waiting, let ui = imHere else { return }
-    if let ask {
-        consumeAsk()
-        if ui.state != ImHereState.none { return stored() }
-        if !tap(ask) { return notStored() }
+                     awaiting: inout Bool, tap: (ImHereEntry) -> Bool, stored: () -> Void, notStored: () -> Void) {
+    guard waiting else {
+        awaiting = false
         return
     }
-    guard sheetClosed, ui.popup == nil else { return }
-    if ui.state != ImHereState.none { stored() } else { notStored() }
+    guard let ui = imHere else { return }
+    if let ask {
+        consumeAsk()
+        if ui.state != ImHereState.none {
+            awaiting = false
+            return stored()
+        }
+        if !tap(ask) {
+            awaiting = false
+            return notStored()
+        }
+        awaiting = true
+        return
+    }
+    if sheetClosed {
+        guard awaiting, ui.popup == nil else { return }
+        awaiting = false
+        if ui.state != ImHereState.none { stored() } else { notStored() }
+        return
+    }
+    awaiting = ui.popup != nil
 }

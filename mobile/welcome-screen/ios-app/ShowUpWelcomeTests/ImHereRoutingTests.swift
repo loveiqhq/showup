@@ -91,10 +91,11 @@ final class ImHereRoutingTests: XCTestCase {
 
     // MARK: - Date 06's problem route waiting on I'm here (routeReportGate)
 
-    /// What the route did, in order.
+    /// What the route did, in order, and the host's `awaiting`.
     private final class Gate {
         var ask: ImHereEntry?
         var calls: [String] = []
+        var awaiting = false
         init(ask: ImHereEntry? = .report) { self.ask = ask }
     }
 
@@ -111,7 +112,7 @@ final class ImHereRoutingTests: XCTestCase {
                 gate.calls.append("consume")
                 gate.ask = nil
             },
-            imHere: model, sheetClosed: sheetClosed,
+            imHere: model, sheetClosed: sheetClosed, awaiting: &gate.awaiting,
             tap: tap ?? starts,
             stored: { gate.calls.append("stored") },
             notStored: { gate.calls.append("notStored") })
@@ -184,6 +185,20 @@ final class ImHereRoutingTests: XCTestCase {
         // A step restored after a process death, no sheet up and none closing: the end model decides once it reads.
         let restored = Gate(ask: nil)
         run(restored, ImHereUi())
+        XCTAssertEqual(restored.calls, [])
+        XCTAssertFalse(restored.awaiting)
+    }
+
+    func testAfterARestoreASheetThePersonOpensLaterIsNotTheRoutesAndItsClosingDecidesNothing() {
+        // Review M1: Android's effect returns for good on a restore with no sheet; it never waits on a later sheet.
+        let restored = Gate(ask: nil)
+        run(restored, ImHereUi())
+        var later = ui()
+        later.popup = .scanner
+        later.popup = nil
+        run(restored, later, sheetClosed: true)
+        later.state = .you
+        run(restored, later, sheetClosed: true)
         XCTAssertEqual(restored.calls, [])
     }
 }
