@@ -128,6 +128,7 @@ import androidx.compose.ui.semantics.role
 import com.showup.designsystem.SuccessFg
 import com.showup.designsystem.cssBlurToShadowRadius
 import com.showup.designsystem.BaselineWrap
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.fitWords
 import com.showup.designsystem.fitWordsOf
@@ -850,14 +851,15 @@ private fun ImHereCoordinate(
                 lineHeight = (14 * 1.4).sp,
             )
             val text = AnnotatedString(ImHereCopy.named(ImHereCopy.CARD_BODY, match.name))
-            Text(text, Modifier.weight(1f).prettyWrap(text, style).cssLineBox(style.lineHeight), style = style)
+            // Blink's line box: the pixel audit holds N's own copy to Chrome's (audit/pixel-211).
+            Text(text, Modifier.weight(1f).prettyWrap(text, style).blinkLineBox(style), style = style)
         }
     }
 }
 
 /**
- * N's two buttons, the main action on top. Each grows with its label at the largest type, never cut. No padding of
- * their own: the reference gives these buttons only a min-height, centring and the gap (Chrome's default 1 x 6 button
+ * N's two buttons, the main action on top, their labels in Blink's line box (the pixel audit's). Each grows with its
+ * label at the largest type, never cut. No padding of their own: the reference gives these buttons only a min-height, centring and the gap (Chrome's default 1 x 6 button
  * padding is not reproduced, as on every button ported from the kit).
  */
 @Composable
@@ -875,7 +877,8 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(BrandIcon.MapPin, 18.dp, tint = Color.White, strokeWidth = 2.2f)
-            Text(ImHereCopy.IM_HERE, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            val label = TextStyle(color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text(ImHereCopy.IM_HERE, Modifier.blinkLineBox(label), style = label)
         }
         Row(
             Modifier
@@ -889,10 +892,8 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(BrandIcon.Camera, 17.dp, tint = tone.fg, strokeWidth = 2.2f)
-            Text(
-                ImHereCopy.named(ImHereCopy.SCAN_CODE, name),
-                color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, textAlign = TextAlign.Center,
-            )
+            val label = TextStyle(color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, textAlign = TextAlign.Center)
+            Text(ImHereCopy.named(ImHereCopy.SCAN_CODE, name), Modifier.blinkLineBox(label), style = label)
         }
     }
 }

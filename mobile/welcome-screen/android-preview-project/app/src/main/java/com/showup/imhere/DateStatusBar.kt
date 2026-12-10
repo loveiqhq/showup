@@ -43,14 +43,15 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.sp
 import com.showup.date.DrawnSmall
 import com.showup.date.end.END_BAR_BUTTON_TAG
 import com.showup.date.end.END_BAR_TAG
 import com.showup.date.end.END_BAR_TILE_TAG
 import com.showup.designsystem.BorderSoft
-import com.showup.designsystem.ButtonPair
 import com.showup.designsystem.Cream
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
@@ -58,7 +59,7 @@ import com.showup.designsystem.Manrope
 import com.showup.designsystem.Muted
 import com.showup.designsystem.Purple
 import com.showup.designsystem.ShadowViolet
-import com.showup.designsystem.cssLineBox
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.pillShadows
 import com.showup.designsystem.prettyWrap
 import com.showup.welcome.BrandIcon
@@ -109,8 +110,10 @@ fun DateStatusBar(
         Column(bar, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Info(name, line, Modifier.fillMaxWidth())
             if (onEnd != null) {
-                ButtonPair(
+                FlexPair(
                     gap = 8.dp,
+                    firstBase = PARTNER_PAD * 2,
+                    secondBase = END_PAD * 2,
                     first = { PartnerButton(name, onPartnerHere) },
                     second = { EndButton(onEnd) },
                 )
@@ -156,6 +159,47 @@ private fun InfoBesideEnd(modifier: Modifier, info: @Composable () -> Unit, end:
     }
 }
 
+/**
+ * K's two buttons as CSS lays out two `flex: 1` siblings (`flex-basis: 0%`, border-box): each starts from its own padding
+ * and border -- [firstBase] for `{name} is here`, [secondBase] for End date -- and they share the rest of the row
+ * equally, so End date is the wider by the difference. Chrome draws them 166.5 and 172.5 wide at 375; equal halves put
+ * End date's edge 2.5 dp off (the Task 5 pixel audit). A pair whose label does not fit its share stacks, full width, in
+ * the same order, [gap] apart, as [com.showup.designsystem.ButtonPair] does.
+ */
+@Composable
+private fun FlexPair(gap: Dp, firstBase: Dp, secondBase: Dp, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+    Layout(contents = listOf(first, second)) { (a, b), constraints ->
+        val w = constraints.maxWidth
+        val space = gap.roundToPx()
+        val share = (w - space - firstBase.toPx() - secondBase.toPx()) / 2f
+        val wa = (firstBase.toPx() + share).roundToInt().coerceAtLeast(0)
+        val wb = (w - space - wa).coerceAtLeast(0)
+        val first0 = a.first()
+        val second0 = b.first()
+        // A label "fits" when its button's single-line width does: the button's own intrinsic.
+        if (first0.maxIntrinsicWidth(Constraints.Infinity) <= wa && second0.maxIntrinsicWidth(Constraints.Infinity) <= wb) {
+            val pa = first0.measure(Constraints.fixedWidth(wa))
+            val pb = second0.measure(Constraints.fixedWidth(wb))
+            val h = maxOf(pa.height, pb.height)
+            layout(w, h) {
+                pa.placeRelative(0, (h - pa.height) / 2)
+                pb.placeRelative(w - wb, (h - pb.height) / 2)
+            }
+        } else {
+            val pa = first0.measure(Constraints.fixedWidth(w))
+            val pb = second0.measure(Constraints.fixedWidth(w))
+            layout(w, pa.height + space + pb.height) {
+                pa.placeRelative(0, 0)
+                pb.placeRelative(0, pa.height + space)
+            }
+        }
+    }
+}
+
+/** `{name} is here`'s side padding (`0 14px`, no border) and End date's (`0 16px` inside the 1.5 border). */
+private val PARTNER_PAD = 14.dp
+private val END_PAD = 17.5.dp
+
 /** The tile and the two lines, gap 12, centred. */
 @Composable
 private fun Info(name: String, line: String, modifier: Modifier) {
@@ -169,9 +213,9 @@ private fun Info(name: String, line: String, modifier: Modifier) {
             contentAlignment = Alignment.Center,
         ) { Icon(BrandIcon.Calendar, 19.dp, tint = Purple, strokeWidth = 2.1f) }
         Column(Modifier.weight(1f)) {
-            Text(ImHereCopy.named(ImHereCopy.BAR_TITLE, name), style = BarTitle)
+            Text(ImHereCopy.named(ImHereCopy.BAR_TITLE, name), Modifier.blinkLineBox(BarTitle), style = BarTitle)
             val text = AnnotatedString(line)
-            Text(text, Modifier.prettyWrap(text, BarLine).cssLineBox(BarLine.lineHeight), style = BarLine)
+            Text(text, Modifier.prettyWrap(text, BarLine).blinkLineBox(BarLine), style = BarLine)
         }
     }
 }
@@ -195,7 +239,7 @@ private fun EndButton(onEnd: () -> Unit) {
                 .background(Elevated, RoundedCornerShape(50))
                 .border(1.5.dp, Purple, RoundedCornerShape(50))
                 // Pad 0 16 plus the 1.5 border CSS counts in the width.
-                .padding(horizontal = 17.5.dp),
+                .padding(horizontal = END_PAD),
             contentAlignment = Alignment.Center,
         ) { Text(ImHereCopy.END_DATE, style = ButtonLabel.copy(color = Purple), maxLines = 1, softWrap = false) }
     }
@@ -216,7 +260,7 @@ private fun PartnerButton(name: String, onPartnerHere: () -> Unit) {
                 .fillMaxWidth()
                 .heightIn(min = 40.dp)
                 .pillShadows(SolidColor(Purple), ShadowViolet)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = PARTNER_PAD),
             horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {

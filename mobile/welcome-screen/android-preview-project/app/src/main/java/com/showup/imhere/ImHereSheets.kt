@@ -97,8 +97,8 @@ import com.showup.designsystem.SheetSecondaryButton
 import com.showup.designsystem.ShowUpEasing
 import com.showup.designsystem.Success
 import com.showup.designsystem.SuccessFg
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.blurBehindModalShell
-import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.rememberMotion
 import com.showup.designsystem.roundedShadows
@@ -115,6 +115,10 @@ const val IM_HERE_CODE_TAG = "imhere:code"
 const val IM_HERE_CODE_PENDING_TAG = "imhere:code-pending"
 const val IM_HERE_CONFIRMED_TAG = "imhere:confirmed"
 const val IM_HERE_ICE_BREAKER_TAG = "imhere:ice-breaker"
+
+/** The hero's circle and the code's white card: measured by the pixel audit (audit/pixel-211) against the reference. */
+const val IM_HERE_CIRCLE_TAG = "imhere:circle"
+const val IM_HERE_CODE_CARD_TAG = "imhere:code-card"
 
 /**
  * The code's spoken name: the reference's `aria-label="Your I'm here code"` on `ImHereCode`, with the typographic
@@ -163,6 +167,10 @@ private val HeroTitle = TextStyle(
 )
 private val HeroBody = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = (15 * 1.5).sp, color = Muted, textAlign = TextAlign.Center)
 private val QrBody = HeroBody.copy(fontSize = 14.5.sp, lineHeight = (14.5 * 1.5).sp)
+
+/** `PROOF_BTN.quiet`'s label and the code's note: `normal` line height, so Blink's rounded line box ([blinkLineBox]). */
+private val QuietLabel = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
+private val QrNote = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = FgSubtle, textAlign = TextAlign.Center)
 
 /** `ProofSheetHero`'s and the QR sheet's `max-width: 310` on the title and the body. */
 private val TEXT_MAX = 310.dp
@@ -268,7 +276,7 @@ private fun Title(text: AnnotatedString, style: TextStyle = HeroTitle, maxWidth:
             .semantics { heading() }
             .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
             .prettyWrap(text, style, centered = true)
-            .cssLineBox(style.lineHeight),
+            .blinkLineBox(style),
         style = style,
     )
 }
@@ -276,7 +284,7 @@ private fun Title(text: AnnotatedString, style: TextStyle = HeroTitle, maxWidth:
 @Composable
 private fun Body(text: String, style: TextStyle = HeroBody) {
     val t = AnnotatedString(text)
-    Text(t, Modifier.widthIn(max = TEXT_MAX).prettyWrap(t, style, centered = true).cssLineBox(style.lineHeight), style = style)
+    Text(t, Modifier.widthIn(max = TEXT_MAX).prettyWrap(t, style, centered = true).blinkLineBox(style), style = style)
 }
 
 /**
@@ -299,7 +307,7 @@ private fun ProofSheetHero(
     val motion = rememberMotion()
     Column(Modifier.fillMaxWidth().testTag(IM_HERE_HERO_TAG), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.padding(top = 8.dp).size(80.dp).zIndex(1f).clearAndSetSemantics {},
+            Modifier.padding(top = 8.dp).size(80.dp).zIndex(1f).testTag(IM_HERE_CIRCLE_TAG).clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.fillMaxSize().background(tint, CircleShape))
@@ -372,7 +380,7 @@ private fun Quiet(label: String, onClick: () -> Unit, modifier: Modifier = Modif
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, color = Muted, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text(label, Modifier.blinkLineBox(QuietLabel), style = QuietLabel)
     }
 }
 
@@ -454,11 +462,11 @@ fun ImHereQrSheet(kind: QrKind, name: String, code: QrCode, actions: ImHereActio
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(BrandIcon.Check, 13.dp, tint = SuccessFg, strokeWidth = 3f)
-            Text(
-                ImHereCopy.CONFIRMED.uppercase(java.util.Locale.ROOT),
+            val eyebrow = TextStyle(
                 color = SuccessFg, fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp,
                 letterSpacing = with(LocalDensity.current) { 0.05.dp.toSp() },
             )
+            Text(ImHereCopy.CONFIRMED.uppercase(java.util.Locale.ROOT), Modifier.blinkLineBox(eyebrow), style = eyebrow)
         }
     }
     Spacer(Modifier.height(12.dp))
@@ -473,10 +481,7 @@ fun ImHereQrSheet(kind: QrKind, name: String, code: QrCode, actions: ImHereActio
     Spacer(Modifier.height(16.dp))
     CodeCard(code)
     Spacer(Modifier.height(10.dp))
-    Text(
-        ImHereCopy.QR_NOTE, color = FgSubtle, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
-        textAlign = TextAlign.Center,
-    )
+    Text(ImHereCopy.QR_NOTE, Modifier.blinkLineBox(QrNote), style = QrNote)
     Spacer(Modifier.height(18.dp))
     Primary(ImHereCopy.DONE, actions.onClose)
     if (kind != QrKind.Fallback) {
@@ -489,6 +494,14 @@ fun ImHereQrSheet(kind: QrKind, name: String, code: QrCode, actions: ImHereActio
 private val CODE_SIZE = 196.dp
 
 /**
+ * Under the code, inside the card: the reference's `<svg>` is inline, so it stands on the baseline of a line in the
+ * sheet's inherited 16 px Manrope and that line's descent hangs below it -- round(0.300 x 16) = 5 px. The rendered
+ * reference (and the spec sheet drawn from it) has the card 230 x 235, not square, and everything under it 5 lower;
+ * the Task 5 pixel audit found the app's card 5 short.
+ */
+private val CODE_LINE_DESCENT = 5.dp
+
+/**
  * The white card (pad 16, radius 22, 1 px soft border, `--liq-shadow-sm`) around the code at 196. CSS draws the
  * border inside the box, so the padding here is 17 and the code keeps its 196. The card's 16 is the quiet zone: the
  * code is drawn with none of its own, modules in the ink and whole pixels each (never blurred).
@@ -498,9 +511,10 @@ private fun CodeCard(code: QrCode) {
     val shape = RoundedCornerShape(22.dp)
     Box(
         Modifier
+            .testTag(IM_HERE_CODE_CARD_TAG)
             .roundedShadows(SolidColor(Elevated), 22.dp, ShadowSm)
             .border(1.dp, BorderSoft, shape)
-            .padding(17.dp),
+            .padding(start = 17.dp, top = 17.dp, end = 17.dp, bottom = 17.dp + CODE_LINE_DESCENT),
     ) {
         val px = with(LocalDensity.current) { CODE_SIZE.roundToPx() }
         val token = (code as? QrCode.Ready)?.token
@@ -574,18 +588,19 @@ fun BothHereSheet(name: String, question: String?, onClose: () -> Unit) = SheetB
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(BrandIcon.Sparkles, 14.dp, tint = Purple, strokeWidth = 2.4f)
-                Text(
-                    ImHereCopy.ICE_BREAKER.uppercase(java.util.Locale.ROOT),
+                val eyebrow = TextStyle(
                     color = Purple, fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp,
                     letterSpacing = with(LocalDensity.current) { 0.08.dp.toSp() },
                 )
+                Text(ImHereCopy.ICE_BREAKER.uppercase(java.util.Locale.ROOT), Modifier.blinkLineBox(eyebrow), style = eyebrow)
             }
             Spacer(Modifier.height(8.dp))
             val q = AnnotatedString(question)
             val style = TextStyle(fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = (20 * 1.3).sp, color = Fg)
-            Text(q, Modifier.prettyWrap(q, style).cssLineBox(style.lineHeight), style = style)
+            Text(q, Modifier.prettyWrap(q, style).blinkLineBox(style), style = style)
             Spacer(Modifier.height(8.dp))
-            Text(ImHereCopy.named(ImHereCopy.ICE_BREAKER_OTHER, name), color = Muted, fontFamily = Manrope, fontSize = 12.5.sp)
+            val other = TextStyle(color = Muted, fontFamily = Manrope, fontSize = 12.5.sp)
+            Text(ImHereCopy.named(ImHereCopy.ICE_BREAKER_OTHER, name), Modifier.blinkLineBox(other), style = other)
         }
         Spacer(Modifier.height(18.dp))
     }

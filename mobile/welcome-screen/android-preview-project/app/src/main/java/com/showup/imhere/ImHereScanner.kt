@@ -130,7 +130,7 @@ import com.showup.designsystem.ScannerGlow
 import com.showup.designsystem.ScannerGround
 import com.showup.designsystem.SheetPrimaryButton
 import com.showup.designsystem.boxShadow
-import com.showup.designsystem.cssLineBox
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.rememberMotion
 import com.showup.welcome.BrandIcon
@@ -143,6 +143,9 @@ const val IM_HERE_VIEWFINDER_TAG = "imhere:viewfinder"
 const val IM_HERE_SCAN_LINE_TAG = "imhere:scan-line"
 const val IM_HERE_SCAN_ERROR_TAG = "imhere:scan-error"
 const val IM_HERE_SCAN_RETRY_TAG = "imhere:scan-retry"
+
+/** The title: Lora 700 21 / 1.2, white. */
+private val ScannerTitle = TextStyle(color = Color.White, fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = (21 * 1.2).sp)
 
 /** The ✕'s spoken name, the reference's `aria-label="Close"`: not on screen, so not in [ImHereCopy]. */
 private const val CLOSE_LABEL = "Close"
@@ -208,8 +211,8 @@ fun ImHereScanner(
                 ) { Icon(BrandIcon.Close, 20.dp, tint = Color.White, strokeWidth = 2.4f) }
                 Text(
                     ImHereCopy.named(ImHereCopy.SCAN_CODE, name),
-                    Modifier.weight(1f).semantics { heading() },
-                    color = Color.White, fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = (21 * 1.2).sp,
+                    Modifier.weight(1f).semantics { heading() }.blinkLineBox(ScannerTitle),
+                    style = ScannerTitle,
                 )
             }
             // The middle: flex 1, pad 0 28, its two blocks centred, gap 22 -- scrolling only once the frame is at its least.
@@ -229,7 +232,7 @@ fun ImHereScanner(
                         } else {
                             val hint = AnnotatedString(ImHereCopy.named(ImHereCopy.SCANNER_HINT, name))
                             val style = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = (15 * 1.5).sp, color = Color.White, textAlign = TextAlign.Center)
-                            Text(hint, Modifier.prettyWrap(hint, style, centered = true).cssLineBox(style.lineHeight), style = style)
+                            Text(hint, Modifier.prettyWrap(hint, style, centered = true).blinkLineBox(style), style = style)
                         }
                     }
                 }
@@ -408,7 +411,7 @@ private fun ScanError(text: String) {
         Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.AlertCircle, 17.dp, tint = Color.White, strokeWidth = 2.2f) }
         val t = AnnotatedString(text)
         val style = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = (14 * 1.4).sp, color = Color.White)
-        Text(t, Modifier.weight(1f).prettyWrap(t, style).cssLineBox(style.lineHeight), style = style)
+        Text(t, Modifier.weight(1f).prettyWrap(t, style).blinkLineBox(style), style = style)
     }
 }
 

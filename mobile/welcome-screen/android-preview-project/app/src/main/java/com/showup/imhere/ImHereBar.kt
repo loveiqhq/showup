@@ -59,7 +59,7 @@ import com.showup.designsystem.Lora
 import com.showup.designsystem.Manrope
 import com.showup.designsystem.ShadowCta
 import com.showup.designsystem.SunsetStops
-import com.showup.designsystem.cssLineBox
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.pillShadows
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.roundedShadows
@@ -133,11 +133,11 @@ fun ImHereBar(
         val text: @Composable () -> Unit = {
             Column {
                 val title = AnnotatedString(ImHereCopy.named(ImHereCopy.BAR_TITLE, name))
-                Text(title, Modifier.cssLineBox(BarTitle.lineHeight), style = BarTitle)
+                Text(title, Modifier.blinkLineBox(BarTitle), style = BarTitle)
                 val line = AnnotatedString(
                     if (closed) ImHereCopy.named(ImHereCopy.BAR_CLOSED, name) else ImHereCopy.barLine(opens, closes),
                 )
-                Text(line, Modifier.padding(top = 3.dp).prettyWrap(line, BarLine).cssLineBox(BarLine.lineHeight), style = BarLine)
+                Text(line, Modifier.padding(top = 3.dp).prettyWrap(line, BarLine).blinkLineBox(BarLine), style = BarLine)
             }
         }
         if (closed) {
