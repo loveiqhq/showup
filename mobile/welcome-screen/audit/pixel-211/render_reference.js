@@ -195,7 +195,14 @@ const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
     }
     const first = nodes.find((x) => x.textContent.trim());
     const block = cs.display === 'block' && el.tagName !== 'BUTTON' && [...el.children].every((c) => getComputedStyle(c).display === 'inline');
-    texts.push({text, glyph: {x: x0 - o.x, y: y0 - o.y, w: x1 - x0, h: y1 - y0}, box: rel(el.getBoundingClientRect()), block, baseline: baseline(first)});
+    // Anchored: the run's left edge does not depend on its width. Widened by 1 px a glyph, a left-aligned run keeps its
+    // left; a centred one, a right-aligned one, or one in a box centred on its content moves.
+    const left = () => Math.min(...nodes.flatMap((t) => { const r = document.createRange(); r.selectNodeContents(t); return [...r.getClientRects()].filter((c) => c.width).map((c) => c.left); }));
+    const before = left(), spacing = el.style.letterSpacing;
+    el.style.letterSpacing = (parseFloat(cs.letterSpacing) || 0) + 1 + 'px';
+    const anchored = Math.abs(left() - before) < 0.01;
+    el.style.letterSpacing = spacing;
+    texts.push({text, glyph: {x: x0 - o.x, y: y0 - o.y, w: x1 - x0, h: y1 - y0}, box: rel(el.getBoundingClientRect()), block, anchored, baseline: baseline(first)});
   }
   return {stage: {w: s.width, h: s.height}, origin: {x: o.x - s.x, y: o.y - s.y, w: o.width, h: o.height}, ground, parts, texts};
 }`;

@@ -14,8 +14,9 @@
  *  1. every touch area 44 dp both ways, none partly on another (with a sheet or the scanner up, only its own controls
  *     are compared: nothing under it answers);
  *  2. no word broken between two letters;
- *  3. the footer bar (A, B, C; K, M) inside the screen, its buttons inside it, on the TabBar -- or, past 60 % of the
- *     screen, at the end of the scroll above it (Date 01's rule);
+ *  3. the footer bar (A, B, C; K, M) inside the screen, its buttons inside it, on the TabBar -- ALWAYS on the three
+ *     evidence phones at every type size (the ticket: "the footer grows and the scroll above absorbs it"), elsewhere
+ *     unless bar + TabBar pass 70 % of the screen, where it ends the column instead (DateScreen's FOOTER_MAX_SHARE);
  *  4. the Date screen scrolled to its end rests its last item above the footer; the cards in the 16 gutters, none on
  *     the next (N's card included);
  *  5. the frame's primary action is drawn -- and, the ticket's evidence line, at 375 x 667, 390 x 844 and 430 x 932 at
@@ -87,6 +88,9 @@ internal object ImHereFit {
 
     /** The sheet's `max-height: 88%`, past which it scrolls ([com.showup.designsystem.ModalShell]). */
     private const val SHEET_CAP = 0.88f
+
+    /** DateScreen's FOOTER_MAX_SHARE: past it the bar ends the column rather than staying on the TabBar. */
+    private const val FOOTER_SHARE = 0.7f
 
     /** The viewfinder's floor and the reference's size (ImHereScanner's FRAME_MIN and FRAME). */
     private const val FRAME_MIN = 160f
@@ -219,7 +223,8 @@ internal object ImHereFit {
                 }
         }
 
-        // 3. The footer bar: inside the screen, its buttons inside it, on the TabBar unless the two pass 60 %.
+        // 3. The footer bar: inside the screen, its buttons inside it, on the TabBar -- always on the evidence phones,
+        // elsewhere unless the two pass 70 % (DateScreen's FOOTER_MAX_SHARE).
         val footer = f.tagged(DATE_FOOTER_BAR_TAG)
         val bar = f.tagged(IM_HERE_BAR_TAG) ?: f.tagged(END_BAR_TAG)
         val barPinned = tab != null && footer != null && kotlin.math.abs(footer.bottom - tab.top) < SLACK
@@ -229,9 +234,9 @@ internal object ImHereFit {
                 f.tagged(t)?.let { b -> if (!contains(bar, b)) fail(t, "OUTSIDE THE BAR", "button $b, bar $bar") }
             }
             if (tab != null) {
-                val shouldPin = bar.height + tab.height <= f.height * 0.6f + SLACK
-                if (shouldPin && !barPinned) fail("the bar", "NOT ON THE TABBAR", "bar bottom %.1f, TabBar top %.1f".format(bar.bottom, tab.top))
-                if (!shouldPin && barPinned) fail("the bar", "PINNED THOUGH IT TAKES OVER 60 %", "%.1f + %.1f of %.1f".format(bar.height, tab.height, f.height))
+                val shouldPin = f.device.inAcceptanceCriteria || bar.height + tab.height <= f.height * FOOTER_SHARE + SLACK
+                if (shouldPin && !barPinned) fail("the bar", "NOT ON THE TABBAR", "bar bottom %.1f, TabBar top %.1f, %.1f + %.1f of %.1f".format(bar.bottom, tab.top, bar.height, tab.height, f.height))
+                if (!shouldPin && barPinned) fail("the bar", "PINNED THOUGH IT TAKES OVER 70 %", "%.1f + %.1f of %.1f".format(bar.height, tab.height, f.height))
             }
         }
         val footerTop = when {

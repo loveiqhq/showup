@@ -120,8 +120,13 @@ private val WASH_BOX = 320.dp
 private val WASH_FADE_FROM = 240.dp
 private val WASH_FADE_TO = 400.dp
 
-/** The most of the screen the sticky footer may cover before the bar moves into the scroll. */
-private const val FOOTER_MAX_SHARE = 0.6f
+/**
+ * The most of the screen the sticky footer may cover before the bar moves into the scroll. 70 %, not the 60 % Date 01
+ * chose: the slot holds only Date 03's bars, and Date 03's ticket says that at the largest text size "the footer grows
+ * and the scroll above absorbs it" -- on its own evidence phone, 375 x 667 at 200 %, the I'm here bar and the TabBar
+ * take 66 %, which 60 % moved into the column (SHOWUP-211 fix round 1).
+ */
+private const val FOOTER_MAX_SHARE = 0.7f
 
 /** What paints ABOVE the wash, as a positioned element after it in the kit's DOM: see the header. */
 internal class WashHoles {

@@ -17,6 +17,9 @@ is its line count times its line height, so a different line break fails it). It
 to 1 dp or 2 % of the run, whichever is larger: Robolectric draws text with HINTED advances (the debug gallery's header
 says so), and the same strings in Chrome with the app's own font files measure exactly as with Google's (fontdiag, in
 PIXEL-211.md), so a long run's width says how Robolectric rounds glyph advances, not where the layout put the text.
+The 2 % is for the width, and for the x of a run whose left edge moves with its width (centred, right-aligned, or in a
+box centred on its content). A run ANCHORED at its left -- the reference measures that per text, by widening it in Chrome
+and seeing whether its left moves -- keeps x at the strict 1 dp: hinted advances cannot move its start.
 SHELL texts are another ticket's component around this one's (Date 01's card shell around N): drawn on both sides and
 printed, not gated.
 Exit code: 0 when every check holds, 1 on any breach (this is the gate). Needs Pillow.
@@ -210,12 +213,13 @@ def main(out):
             at = min(cands, key=lambda x: abs(x["baseline"] - t["baseline"]))
             atexts.remove(at)
             run = max(BOX_DP, RUN_SHARE * t["glyph"]["w"])
-            checks = [("x", t["glyph"]["x"], at["glyph"]["x"], run), ("w", t["glyph"]["w"], at["glyph"]["w"], run),
+            x_tol = BOX_DP if t.get("anchored") else run
+            checks = [("x", t["glyph"]["x"], at["glyph"]["x"], x_tol), ("w", t["glyph"]["w"], at["glyph"]["w"], run),
                       ("base", t["baseline"], at["baseline"], BASELINE_DP)]
             if t["block"]:
                 checks += [("top", t["box"]["y"], at["box"]["y"], BOX_DP), ("h", t["box"]["h"], at["box"]["h"], BOX_DP)]
             bad = [c for c in checks if abs(c[2] - c[1]) > c[3]]
-            detail = "  ".join(f"{n} {rv:.2f}/{av:.2f}" for n, rv, av, _ in checks)
+            detail = ("anchored  " if t.get("anchored") else "") + "  ".join(f"{n} {rv:.2f}/{av:.2f}" for n, rv, av, _ in checks)
             if s in SHELL.get(case, ()):
                 p(f"  {s[:44]!r:<48} {detail}  shell, not gated{' (' + ','.join(c[0] for c in bad) + ' over)' if bad else ''}")
                 continue

@@ -88,12 +88,20 @@ broke `finished.` in two at 200 % on the 320-wide phones (End date now goes unde
   the Date screen's cream behind every surface. `ModalShell` (Search's), `CHAT_REASONS`, `reasonFor` and `REASON_TONES`
   (Date 02's) are lifted verbatim from their references so their top-level names cannot collide with `shared.jsx`'s.
   The reference's straight apostrophes are made typographic (’) before measuring, as the ticket's copy rule has them.
-- **Glyph runs are held to 1 dp or 2 % of the run, not 1 dp.** Robolectric draws text with hinted advances (the debug
-  gallery's header documents it): Manrope runs about 1.2 % wider than Chrome's, Lora about 1 % narrower. Rendered in
-  Chrome with the app's own TTFs (`fontdiag`, served locally), the same strings measure exactly as with Google's to the
-  hundredth -- so the run width says how Robolectric rounds advances, not where the layout put the text. Position
-  (first baseline, line box top) and line count (line box height) stay at the strict thresholds. A wrong size or weight
-  is well over 2 %.
+- **A glyph run's WIDTH is held to 1 dp or 2 % of the run, not 1 dp.** Robolectric draws text with hinted advances
+  (the debug gallery's header documents it): Manrope runs about 1.2 % wider than Chrome's, Lora about 1 % narrower.
+  Rendered in Chrome with the app's own TTFs (`fontdiag`, served locally), the same strings measure exactly as with
+  Google's to the hundredth -- so the run width says how Robolectric rounds advances, not where the layout put the text.
+  A wrong size or weight is well over 2 %. Position (first baseline, line box top) and line count (line box height) stay
+  at the strict thresholds.
+- **A run's x is held to 1 dp wherever its left edge is ANCHORED** (fix round 1): the reference measures, per text,
+  whether the run's left moves when it is widened by 1 px a glyph in Chrome. 20 runs are anchored -- the bar's and the
+  status bar's title and line, Q's eyebrow, question and line, the scanner's title and P's error, N's copy -- and every
+  gated one matches to 0.00 dp except N's copy line at 0.50 (the card's inner offset). Only a run whose left moves with
+  its width -- centred, right-aligned, or in a box centred on its content (the sheet headlines, every button label) --
+  takes the width's 2 % on x, since its start moves by half the advance error. Known gap: on those, a genuine
+  horizontal offset of up to 2 % of the run (6.1 dp on the longest, L's 306.5 dp headline) would pass; their boxes (buttons, panel) and
+  baselines are still held strictly.
 - **K's and M's buttons are read off their pixels.** Their drawn pills sit inside `DrawnSmall`'s cleared subtree, under a
   44 touch area, so no tag reaches them. Both sides use the same rule: the bounding box of the solid-violet pixels
   (#812AEC within 12 per channel), so a glow or an anti-aliased edge never counts. Their labels are compared as text
@@ -116,6 +124,14 @@ broke `finished.` in two at 200 % on the 320-wide phones (End date now goes unde
 - **Not compared:** the sheet's grabber (Search's `ModalShell`, no semantics), N's rail and preview panel boxes (Date
   01's shell; the rail and the preview tint are sampled for colour), shadows (rasteriser), glyph shapes (Chromium against
   Skia).
+
+## The fit sweep's scope (for the record)
+
+`ImHereFitTest` runs every frame on all 35 phones at all seven font steps on Android 14 (sdk 34). `ImHereSdkFitTest`
+repeats them on Android 11, 12, 12L, 13 and 15 at **1x and 2x only**, not the seven steps -- as every other ticket's SDK
+sweep does (DateFitTest, DateEndFitTest): text and drawing differ between Android versions, layout does not, and the
+extremes are where it would show. Since fix round 1 the footer cap is 70 % (`DateScreen.kt` `FOOTER_MAX_SHARE`, was
+60 %) and the sweep requires the bar on the TabBar on the three evidence phones at every type size.
 
 ## Mutation proof
 

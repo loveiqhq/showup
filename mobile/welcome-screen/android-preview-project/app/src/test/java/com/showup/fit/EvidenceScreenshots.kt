@@ -1428,7 +1428,7 @@ class EvidenceScreenshots {
     /**
      * SHOWUP-211's evidence: Date 03, I'm here -- the frames the ticket names, A, E, H, J, K, N, O and Q, at the three
      * frames its acceptance criteria name (24 images), and A and K at the largest system text size (Android's 200 %) on
-     * 390 x 844 and 375 x 667, where the copy wraps and the footer grows most, with A's end of the column there (5 more). The frames are
+     * 390 x 844 and 375 x 667, where the copy wraps and the footer grows most, with A's column end there (5 more). The frames are
      * `ImHereSamples.frame`, the ticket's kit props -- the same picture the States page opens and ImHereFitTest measures.
      * The pictures show each frame at rest: ImHereFitTest asserts that on these three phones every line of the sheet's,
      * the scanner's, the bar's and N's card's copy and the primary action lie wholly inside what is visible.
@@ -1441,9 +1441,9 @@ class EvidenceScreenshots {
         )
         val before = written.size
         for ((letter, name) in names) shoot("SHOWUP-211", "$letter-$name") { com.showup.imhere.ImHereSamples.frame(letter) }
-        // A and K at the largest type on 390 x 844 and 375 x 667. On 375 x 667 A's bar and the TabBar together pass
-        // 60 % of the screen, so Date 01's footer rule ends the column with the bar instead of pinning it: A is also
-        // photographed scrolled to its end there, where the bar is (the ticket says the footer grows -- Esma's call).
+        // A and K at the largest type on 390 x 844 and 375 x 667, the footer pinned on both (the ticket: it grows and the
+        // scroll above absorbs it). A is also photographed scrolled to its end on 375 x 667: the column's last item clears
+        // the grown footer.
         val largest = DEVICES.filter { (it.width == 390 && it.height == 844) || (it.width == 375 && it.height == 667) }
         for ((letter, name) in names.filter { it.first in setOf("A", "K") }) {
             shoot("SHOWUP-211", "$letter-$name-largest-text", fontScale = 2f, devices = largest) { com.showup.imhere.ImHereSamples.frame(letter) }
