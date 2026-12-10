@@ -36,11 +36,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.showup.date.DrawnSmall
@@ -75,7 +77,8 @@ private val ButtonLabel = TextStyle(fontFamily = Manrope, fontWeight = FontWeigh
 /**
  * Padding 10 14 under a 1 px `border-top` (the soft border). M: one row, centred, gap 12 -- the calendar tile (38,
  * radius 12, violet 10 %, `calendar` 19 / 2.1), the text (13.5 / 700 over 11.5 / 1.35 muted, pretty) and `End date`
- * (h 40, pad 0 16, pill, white, 1.5 violet border, 14 / 700, nowrap). K ([onPartnerHere] given): a column, gap 10,
+ * (h 40, pad 0 16, pill, white, 1.5 violet border, 14 / 700, nowrap); `End date` goes under the text, full width, only
+ * where the text would otherwise break a word ([InfoBesideEnd]). K ([onPartnerHere] given): a column, gap 10,
  * the tile and text on top, then the two buttons in a row, gap 8, each `flex: 1` -- `{name} is here` (h 40, pad 0
  * 14, violet, `--liq-shadow-violet`, `users` 16 / 2.3, gap 7, white 14 / 700) and `End date`. Every button is drawn
  * at 40 and answers at 44; a pair that no longer fits one row at the largest type stacks, in the same order.
@@ -97,9 +100,10 @@ fun DateStatusBar(
         .padding(start = 14.dp, top = 11.dp, end = 14.dp, bottom = 10.dp)
     val line = if (onPartnerHere != null) ImHereCopy.named(ImHereCopy.STATUS_WAITING_LINE, name) else ImHereCopy.STATUS_BOTH_LINE
     if (onPartnerHere == null) {
-        Row(bar, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Info(name, line, Modifier.weight(1f))
-            if (onEnd != null) EndButton(onEnd, fill = false)
+        if (onEnd != null) {
+            InfoBesideEnd(bar, info = { Info(name, line, Modifier.fillMaxWidth()) }, end = { EndButton(onEnd) })
+        } else {
+            Row(bar, verticalAlignment = Alignment.CenterVertically) { Info(name, line, Modifier.weight(1f)) }
         }
     } else {
         Column(bar, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -108,10 +112,45 @@ fun DateStatusBar(
                 ButtonPair(
                     gap = 8.dp,
                     first = { PartnerButton(name, onPartnerHere) },
-                    second = { EndButton(onEnd, fill = true) },
+                    second = { EndButton(onEnd) },
                 )
             } else {
                 PartnerButton(name, onPartnerHere)
+            }
+        }
+    }
+}
+
+/**
+ * M's one row: the tile and the line beside `End date` (gap 12, centred, the button at its own width on the right)
+ * while the line keeps its longest word whole. Past that -- 200 % type on a 320 phone, where `finished.` broke in two
+ * (the Task 5 fit sweep) -- `End date` goes under the text, full width, 10 below: K's own gap, and the I'm here bar's
+ * answer to the same squeeze (its button under the text). The type is never shrunk and no word is ever broken.
+ */
+@Composable
+private fun InfoBesideEnd(modifier: Modifier, info: @Composable () -> Unit, end: @Composable () -> Unit) {
+    Layout(contents = listOf(info, end), modifier = modifier) { (infos, ends), constraints ->
+        val width = constraints.maxWidth
+        val gap = 12.dp.roundToPx()
+        val info0 = infos.first()
+        val end0 = ends.first()
+        // Intrinsics, not a measure: a Measurable may be measured once, and which layout it gets depends on these.
+        val endW = end0.maxIntrinsicWidth(Constraints.Infinity)
+        if (info0.minIntrinsicWidth(Constraints.Infinity) + gap + endW <= width) {
+            val endP = end0.measure(Constraints.fixedWidth(endW))
+            val infoP = info0.measure(Constraints(maxWidth = (width - gap - endW).coerceAtLeast(0)))
+            val h = maxOf(infoP.height, endP.height)
+            layout(width, h) {
+                infoP.placeRelative(0, (h - infoP.height) / 2)
+                endP.placeRelative(width - endW, (h - endP.height) / 2)
+            }
+        } else {
+            val under = 10.dp.roundToPx()
+            val infoP = info0.measure(Constraints(maxWidth = width))
+            val endP = end0.measure(Constraints.fixedWidth(width))
+            layout(width, infoP.height + under + endP.height) {
+                infoP.placeRelative(0, 0)
+                endP.placeRelative(0, infoP.height + under)
             }
         }
     }
@@ -137,18 +176,21 @@ private fun Info(name: String, line: String, modifier: Modifier) {
     }
 }
 
-/** `End date`: white, the 1.5 violet border, violet 14 / 700. [fill] is K's `flex: 1`; M's is `flex: none`. */
+/**
+ * `End date`: white, the 1.5 violet border, violet 14 / 700. It fills the width its parent gives it: K's `flex: 1`
+ * half, M's own width (its intrinsic, [InfoBesideEnd]), or the full row once M stacks.
+ */
 @Composable
-private fun EndButton(onEnd: () -> Unit, fill: Boolean) {
+private fun EndButton(onEnd: () -> Unit) {
     DrawnSmall(
         label = ImHereCopy.END_DATE,
         onClick = onEnd,
         touch = Modifier.testTag(END_BAR_BUTTON_TAG),
-        modifier = if (fill) Modifier.fillMaxWidth() else Modifier,
+        modifier = Modifier.fillMaxWidth(),
     ) { press ->
         Box(
             press
-                .then(if (fill) Modifier.fillMaxWidth() else Modifier)
+                .fillMaxWidth()
                 .heightIn(min = 40.dp)
                 .background(Elevated, RoundedCornerShape(50))
                 .border(1.5.dp, Purple, RoundedCornerShape(50))
