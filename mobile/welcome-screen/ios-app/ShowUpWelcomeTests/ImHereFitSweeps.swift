@@ -107,7 +107,7 @@ final class ImHereFitScannerAndGateLargeTests: ImHereFitCase {
 @MainActor
 final class ImHereFitEvidencePhoneTests: ImHereFitCase {
 
-    private var evidencePhones: [FitDevice] { fitDevices.filter(ImHereFit.isEvidencePhone) }
+    private var evidencePhones: [FitDevice] { fitDevices.filter { ImHereFit.isEvidencePhone($0) } }
 
     /// Every A-Q letter, extra and variant is swept once, the dev frame `gate` as the gate's six states; the three bands
     /// are every type size once.
