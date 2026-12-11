@@ -81,6 +81,24 @@ final class ImHereRoutingTests: XCTestCase {
         XCTAssertFalse(chipTaps(.arrived, after), "after it")
     }
 
+    /// The chip as the host runs it, its calls in order.
+    private func chip(_ reason: ChatReason, _ model: ImHereUi?) -> [String] {
+        var calls: [String] = []
+        routeChatChip(reason, ui: model, pick: { gated in calls.append(gated ? "pick gated" : "pick") },
+                      hideKeyboard: { calls.append("keyboard away") }, tap: { calls.append("tap chat_chip") })
+        return calls
+    }
+
+    func testIArrivedWhileTheTapCanRunFiresTheChipsEventFirstThenTheKeyboardGoesThenImHere() {
+        XCTAssertEqual(chip(.arrived, ui()), ["pick gated", "keyboard away", "tap chat_chip"])
+    }
+
+    func testEveryOtherChipAndIArrivedWhenNoTapCanRunAreOrdinaryChips() {
+        XCTAssertEqual(chip(.runningLate, ui()), ["pick"])
+        XCTAssertEqual(chip(.arrived, ui(.you)), ["pick"], "already here")
+        XCTAssertEqual(chip(.arrived, nil), ["pick"], "no model yet")
+    }
+
     // MARK: - the bar's window
 
     func testTheBarFollowsTheOneStateOnceBoundThePayloadsTimesOnTheScreensClockBefore() {

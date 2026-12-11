@@ -37,6 +37,18 @@ func partnerButtonShown(_ date: ActiveDate) -> Bool { date.imHere.state == .you 
 /// and the window open on the phone's clock. Otherwise it is an ordinary chip (it selects its draft), as every chip is.
 func chipTaps(_ reason: ChatReason, _ ui: ImHereUi) -> Bool { reason == .arrived && ui.canTap }
 
+/// The chat's chip tap, as the host runs it (the 6b review's M6): the chip's event first (`pick`, gated when I'm here
+/// answers it, so nothing is selected or drafted), then -- only when the tap can run -- the keyboard away and I'm here's
+/// one tap with entry `chat_chip` (R4). `ui` is nil before the date's model exists: an ordinary chip.
+func routeChatChip(_ reason: ChatReason, ui: ImHereUi?, pick: (_ gated: Bool) -> Void, hideKeyboard: () -> Void,
+                   tap: () -> Void) {
+    let taps = ui.map { chipTaps(reason, $0) } ?? false
+    pick(taps)
+    guard taps else { return }
+    hideKeyboard()
+    tap()
+}
+
 /// The bar's B · A · C: the one state's window once it has read the date, the payload's times on `now` before that.
 func barWindow(_ ui: ImHereUi, _ date: ActiveDate, now: Date) -> ImHereWindow {
     ui.opensAt != nil ? ui.window : windowAt(date.imHere.opensAt, date.imHere.closesAt, now)

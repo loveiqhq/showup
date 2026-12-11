@@ -1343,15 +1343,14 @@ private struct TutorialFlow: View {
             .onDisappear { locationGate.dateLeft() }
         } else {
             ImHereOver(
-                ui: imHereModel?.ui ?? ImHereUi(),
+                // Only while this screen is on top: with the chat (or a picker) over it, the top screen draws the sheets
+                // and the scanner, so VoiceOver hears a sheet's title once and the camera has one session.
+                ui: chatPath.isEmpty ? (imHereModel?.ui ?? ImHereUi()) : ImHereUi(),
                 name: shown.date?.match.name ?? "",
                 place: shown.date?.place?.name ?? "",
                 question: imHereQuestion,
                 actions: imHereActions(imHereModel),
-                // The camera only while this screen is on top: with the chat over it, the chat draws the scanner.
-                scanner: {
-                    if chatPath.isEmpty { imHereScanner(name: shown.date?.match.name ?? "") }
-                },
+                scanner: { imHereScanner(name: shown.date?.match.name ?? "") },
                 content: {
                     DateEndOver(visible: dateEnd.ui.visible || dateCancel.ui.open, name: shown.date?.match.name ?? "",
                                 zone: .current, ui: dateEnd.ui, actions: endActions,
@@ -1750,14 +1749,14 @@ private struct TutorialFlow: View {
                         openChangePicker(route)
                         return
                     }
-                    let taps = imHereModel.map { chipTaps(reason, $0.ui) } ?? false
-                    model.pick(reason, surface: surface, gated: taps)
-                    if taps {
-                        // The check's sheet opens over the composer: put the keyboard away first.
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
-                                                        to: nil, from: nil, for: nil)
-                        _ = imHereModel?.tap(.chatChip)
-                    }
+                    // The check's sheet opens over the composer: the keyboard goes away first.
+                    routeChatChip(reason, ui: imHereModel?.ui,
+                                  pick: { gated in model.pick(reason, surface: surface, gated: gated) },
+                                  hideKeyboard: {
+                                      UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
+                                                                      to: nil, from: nil, for: nil)
+                                  },
+                                  tap: { _ = imHereModel?.tap(.chatChip) })
                 },
                 onEdit: { model.edit($0) },
                 onAckGuide: { model.ackGuide() },
