@@ -396,6 +396,82 @@ class ImHereViewModelTest {
         assertEquals(emptyList<String>(), analytics.names())
     }
 
+    // ── the tap's time (window edges, 8 Dec 2026) ────────────────────────────────────────────
+
+    @Test
+    fun `a slow fix across the window's close still sends the instant of the tap`() = runTest(dispatcher) {
+        val tappedAt = MEET.plusSeconds(30 * 60 - 5) // 19:29:55 Berlin
+        now = tappedAt
+        readAnswer = { delay(6_000); now = now.plusSeconds(6); fix } // the fix lands at 19:30:01
+        val vm = ready()
+        assertTrue(vm.tap(ImHereEntry.DateScreen))
+        runCurrent()
+        advanceTimeBy(6_001); runCurrent()
+        assertEquals(MEET.plusSeconds(30 * 60 + 1), now)
+        assertEquals(listOf(FakeImHereStore.Tap("d1", fix, ImHereEntry.DateScreen, tappedAt, "id-1")), store.taps)
+        assertEquals(ImHerePopup.QrFirst, vm.popup)
+    }
+
+    @Test
+    fun `Try again on F resends the tap's own time and id, after the window closed too`() = runTest(dispatcher) {
+        val tappedAt = MEET.plusSeconds(30 * 60 - 10) // 19:29:50 Berlin
+        now = tappedAt
+        store.tapAnswers += ImHereResult.Failed(CallFailure.Network)
+        val vm = ready()
+        vm.tap(ImHereEntry.ChatChip); runCurrent()
+        assertEquals(ImHerePopup.NotSaved, vm.popup)
+        now = MEET.plusSeconds(30 * 60 + 5) // 19:30:05: closed on the phone, 15 s from the tap
+        vm.tick()
+        assertEquals(ImHereWindow.Closed, vm.ui.value.window)
+        vm.retry(); runCurrent()
+        assertEquals(
+            listOf(Triple("id-1", tappedAt, ImHereEntry.ChatChip), Triple("id-1", tappedAt, ImHereEntry.ChatChip)),
+            store.taps.map { Triple(it.clientId, it.clientTime, it.entry) },
+        )
+        assertEquals(ImHereState.You, vm.state)
+        assertEquals(ImHerePopup.QrFirst, vm.popup)
+    }
+
+    @Test
+    fun `Try again on E or G is a new tap at a new time`() = runTest(dispatcher) {
+        val tappedAt = now
+        readAnswer = { null }
+        store.tapAnswers += ImHereResult.Refused(ImHereRefusal.TooFar)
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        readAnswer = { fix }
+        now = tappedAt.plusSeconds(20)
+        vm.retry(); runCurrent()
+        assertEquals(ImHerePopup.TooFar, vm.popup)
+        now = tappedAt.plusSeconds(40)
+        vm.retry(); runCurrent()
+        assertEquals(ImHerePopup.QrFirst, vm.popup)
+        assertEquals(
+            listOf("id-2" to tappedAt.plusSeconds(20), "id-3" to tappedAt.plusSeconds(40)),
+            store.taps.map { it.clientId to it.clientTime },
+        )
+    }
+
+    @Test
+    fun `the phone checks the window at the tap, not at F's resend - the server decides that`() = runTest(dispatcher) {
+        now = MEET.plusSeconds(30 * 60 - 10)
+        store.tapAnswers += ImHereResult.Failed(CallFailure.Network)
+        store.tapAnswers += ImHereResult.Refused(ImHereRefusal.OutsideWindow)
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        analytics.clear()
+        now = MEET.plusSeconds(32 * 60) // past the close, and more than 60 s from the tap
+        vm.retry()
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        runCurrent()
+        // The resend left the phone and the server's clock refused it: D closes quietly, the date is read again.
+        assertEquals(2, store.taps.size)
+        assertNull(vm.popup)
+        assertEquals(1, rereads)
+        assertEquals(listOf(submitted(minutes = 32)), analytics.all())
+    }
+
     @Test
     fun `Not now closes E, F or G and stores nothing`() = runTest(dispatcher) {
         readAnswer = { null }

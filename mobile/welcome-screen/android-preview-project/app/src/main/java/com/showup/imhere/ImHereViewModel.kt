@@ -16,11 +16,16 @@
  * (`outside_window`) shows NO error sheet: the sheet closes and the date is read again, which shows the bar the
  * server's way. `not_active` does the same (the date ended under the sheet; the read routes it).
  *
+ * A TAP'S TIME IS WHEN IT WAS TAPPED. The clock is read at the tap, before the location (up to
+ * [LOCATION_FIX_TIMEOUT_MS]), and that instant is the client time sent, so a tap at 19:29:55 with a slow fix is sent
+ * as 19:29:55 (window edges, 8 Dec 2026). The phone's window check is made on that instant, once; F's resend sends the
+ * same instant and is not checked again on the phone: the server's 60 s rule decides whether it still counts.
+ *
  * NOTHING IS STORED IN E, F, G OR P, AND A FAILURE KEEPS THE STATE. No fix inside [LOCATION_FIX_TIMEOUT_MS] is E and
  * the store is never called; more than 50 m is G; no answer is F; a wrong code is P. None of them changes `state`
- * or `met`. Try again repeats the check: E and G as a new tap, F as a RESEND of the same request (the tap's
- * `clientId` kept, the same scanned code, the same confirm), so a request whose answer was lost is answered with
- * the stored state.
+ * or `met`. Try again repeats the check: E and G as a new tap (a new id, a new time), F as a RESEND of the same
+ * request (the tap's `clientId` and time kept, the same scanned code, the same confirm), so a request whose answer
+ * was lost is answered with the stored state.
  *
  * A FACT STANDS. `state` only moves none → you → both and `met` only false → true: a read that started before a
  * write landed (the 5 s refresh racing a tap) never takes the footer back. Another date resets everything.
@@ -141,7 +146,8 @@ class ImHereViewModel(
 
     /** What the last request was, so F's Try again resends exactly it. */
     private sealed interface Attempt {
-        data class Tap(val entry: ImHereEntry, val clientId: String) : Attempt
+        /** A tap: where from, its id, and the instant it was tapped (the client time it is sent with, every time). */
+        data class Tap(val entry: ImHereEntry, val clientId: String, val at: Instant) : Attempt
 
         /** A request with no location read: sent with the sheet's buttons inert. */
         sealed interface Request : Attempt
@@ -206,7 +212,7 @@ class ImHereViewModel(
         val ui = _ui.value
         if (dateId == null || ui.state != ImHereState.None) return false
         if (ui.busy || ui.popup == ImHerePopup.Locating) return false
-        return check(Attempt.Tap(entry, newId()))
+        return check(newTap(entry))
     }
 
     /** Try again on E, F, G or P. */
@@ -214,14 +220,14 @@ class ImHereViewModel(
         val ui = _ui.value
         if (ui.busy) return
         when (ui.popup) {
-            // Nothing reached the server (E), or it refused the place (G): a new check, a new tap.
+            // Nothing reached the server (E), or it refused the place (G): a new check, a new tap at a new time.
             ImHerePopup.NoFix, ImHerePopup.TooFar -> {
                 val entry = (last as? Attempt.Tap)?.entry ?: ImHereEntry.DateScreen
-                check(Attempt.Tap(entry, newId()))
+                check(newTap(entry))
             }
-            // The server was not reached: the same request again.
+            // The server was not reached: the same request again, the tap's own time with it.
             ImHerePopup.NotSaved -> when (val attempt = last) {
-                is Attempt.Tap -> check(attempt)
+                is Attempt.Tap -> check(attempt, resend = true)
                 is Attempt.Request -> send(attempt)
                 null -> close()
             }
@@ -325,12 +331,20 @@ class ImHereViewModel(
 
     // ── inside ───────────────────────────────────────────────────────────────────────────────
 
-    /** D, then the location, then the store. False when the phone's clock is outside the window (the bar says so). */
-    private fun check(attempt: Attempt.Tap): Boolean {
+    /** A new tap from [entry]: a new id, and the clock read now, at the tap, before any location is asked for. */
+    private fun newTap(entry: ImHereEntry) = Attempt.Tap(entry, newId(), clock())
+
+    /**
+     * D, then the location, then the store, with the tap's own time. False when your own I'm here is already here, or
+     * a NEW tap's time is outside the window on the phone's clock (the bar says so). A [resend] (F's Try again) is not
+     * tested against the window again: it was tested when it was tapped, and the server's 60 s rule decides now.
+     */
+    private fun check(attempt: Attempt.Tap, resend: Boolean = false): Boolean {
         val id = dateId ?: return false
         val window = windowNow(_ui.value)
-        if (window != ImHereWindow.Open || _ui.value.state != ImHereState.None) {
-            // Try again after the window closed: the sheet goes and the bar shows C.
+        val inWindow = resend || windowFor(_ui.value, attempt.at) == ImHereWindow.Open
+        if (!inWindow || _ui.value.state != ImHereState.None) {
+            // Try again on E or G after the window closed: the sheet goes and the bar shows C.
             _ui.update { it.copy(window = window, popup = if (it.popup in ERROR_SHEETS) null else it.popup) }
             return false
         }
@@ -344,7 +358,7 @@ class ImHereViewModel(
                 failed(ImHerePopup.NoFix)
                 return@launch
             }
-            when (val answer = store.tap(id, fix, attempt.entry, clock(), attempt.clientId)) {
+            when (val answer = store.tap(id, fix, attempt.entry, attempt.at, attempt.clientId)) {
                 is ImHereResult.Stored -> {
                     merge(answer.imHere)
                     when (_ui.value.state) {
@@ -479,10 +493,12 @@ class ImHereViewModel(
         )
     }
 
-    private fun windowNow(ui: ImHereUi): ImHereWindow {
+    private fun windowNow(ui: ImHereUi): ImHereWindow = windowFor(ui, clock())
+
+    private fun windowFor(ui: ImHereUi, at: Instant): ImHereWindow {
         val opens = ui.opensAt ?: return ImHereWindow.Before
         val closes = ui.closesAt ?: return ImHereWindow.Before
-        return windowAt(opens, closes, clock())
+        return windowAt(opens, closes, at)
     }
 
     private fun minutes(): Int = meetAt?.let { minutesVsStart(it, clock()) } ?: 0

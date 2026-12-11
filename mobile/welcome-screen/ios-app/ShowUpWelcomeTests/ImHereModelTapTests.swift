@@ -242,6 +242,79 @@ final class ImHereModelTapTests: ImHereModelHarness {
         XCTAssertEqual(linesAfter(before), [])
     }
 
+    // MARK: the tap's time (window edges, 8 Dec 2026)
+
+    func testASlowFixAcrossTheWindowsCloseStillSendsTheInstantOfTheTap() async {
+        let tappedAt = imHereMeet.addingTimeInterval(30 * 60 - 5) // 19:29:55 Berlin
+        now = tappedAt
+        await holdTheRead()
+        let m = ready()
+        XCTAssertTrue(m.tap(.dateScreen))
+        await eventually("the location asked for") { await self.reads() == 1 }
+        now = imHereMeet.addingTimeInterval(30 * 60 + 1) // the fix lands at 19:30:01
+        await gate.open()
+        await eventually("H") { m.ui.popup == .qrFirst }
+        let sent = await taps()
+        XCTAssertEqual(sent, [FakeImHereStore.Tap(dateId: "d1", fix: imHereTestFix, entry: .dateScreen,
+                                                  clientTime: tappedAt, clientId: "id-1")])
+    }
+
+    func testTryAgainOnFResendsTheTapsOwnTimeAndIdAfterTheWindowClosedToo() async {
+        let tappedAt = imHereMeet.addingTimeInterval(30 * 60 - 10) // 19:29:50 Berlin
+        now = tappedAt
+        await store.queueTaps([.failed(.network)])
+        let m = ready()
+        m.tap(.chatChip)
+        await eventually("F") { m.ui.popup == .notSaved }
+        now = imHereMeet.addingTimeInterval(30 * 60 + 5) // 19:30:05: closed on the phone, 15 s from the tap
+        m.tick()
+        XCTAssertEqual(m.ui.window, .closed)
+        m.retry()
+        await eventually("H") { m.ui.popup == .qrFirst }
+        let sent = await taps()
+        XCTAssertEqual(sent.map(\.clientId), ["id-1", "id-1"])
+        XCTAssertEqual(sent.map(\.clientTime), [tappedAt, tappedAt])
+        XCTAssertEqual(sent.map(\.entry), [.chatChip, .chatChip])
+        XCTAssertEqual(m.ui.state, .you)
+    }
+
+    func testTryAgainOnEOrGIsANewTapAtANewTime() async {
+        let tappedAt = now
+        await reader.setAnswer { nil }
+        await store.queueTaps([.refused(.tooFar)])
+        let m = ready()
+        m.tap(.dateScreen)
+        await eventually("E") { m.ui.popup == .noFix }
+        await reader.setAnswer { imHereTestFix }
+        now = tappedAt.addingTimeInterval(20)
+        m.retry()
+        await eventually("G") { m.ui.popup == .tooFar }
+        now = tappedAt.addingTimeInterval(40)
+        m.retry()
+        await eventually("H") { m.ui.popup == .qrFirst }
+        let sent = await taps()
+        XCTAssertEqual(sent.map(\.clientId), ["id-2", "id-3"])
+        XCTAssertEqual(sent.map(\.clientTime), [tappedAt.addingTimeInterval(20), tappedAt.addingTimeInterval(40)])
+    }
+
+    func testThePhoneChecksTheWindowAtTheTapNotAtFsResendTheServerDecidesThat() async {
+        now = imHereMeet.addingTimeInterval(30 * 60 - 10)
+        await store.queueTaps([.failed(.network), .refused(.outsideWindow)])
+        let m = ready()
+        m.tap(.dateScreen)
+        await eventually("F") { m.ui.popup == .notSaved }
+        let before = analytics.entries.count
+        now = imHereMeet.addingTimeInterval(32 * 60) // past the close, and more than 60 s from the tap
+        m.retry()
+        XCTAssertEqual(m.ui.popup, .locating)
+        // The resend left the phone and the server's clock refused it: D closes quietly, the date is read again.
+        await eventually("the date read again") { self.rereads == 1 }
+        let sent = await taps()
+        XCTAssertEqual(sent.count, 2)
+        XCTAssertNil(m.ui.popup)
+        XCTAssertEqual(linesAfter(before), [submittedLine(minutes: 32)])
+    }
+
     func testNotNowClosesEFOrGAndStoresNothing() async {
         await reader.setAnswer { nil }
         let m = ready()

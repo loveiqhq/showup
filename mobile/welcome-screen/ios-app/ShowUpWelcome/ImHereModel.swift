@@ -16,10 +16,16 @@
 // shows NO error sheet: the sheet closes and the date is read again, which shows the bar the server's way.
 // `not_active` does the same (the date ended under the sheet; the read routes it).
 //
+// A TAP'S TIME IS WHEN IT WAS TAPPED. The clock is read at the tap, before the location (up to `locationFixTimeoutMs`),
+// and that instant is the client time sent, so a tap at 19:29:55 with a slow fix is sent as 19:29:55 (window edges,
+// 8 Dec 2026). The phone's window check is made on that instant, once; F's resend sends the same instant and is not
+// checked again on the phone: the server's 60 s rule decides whether it still counts.
+//
 // NOTHING IS STORED IN E, F, G OR P, AND A FAILURE KEEPS THE STATE. No fix inside `locationFixTimeoutMs` is E and the
 // store is never called; more than 50 m is G; no answer is F; a wrong code is P. None of them changes `state` or
-// `met`. Try again repeats the check: E and G as a new tap, F as a RESEND of the same request (the tap's `clientId`
-// kept, the same scanned code, the same confirm), so a request whose answer was lost is answered with the stored state.
+// `met`. Try again repeats the check: E and G as a new tap (a new id, a new time), F as a RESEND of the same request
+// (the tap's `clientId` and time kept, the same scanned code, the same confirm), so a request whose answer was lost is
+// answered with the stored state.
 //
 // A FACT STANDS. `state` only moves none → you → both and `met` only false → true: a read that started before a write
 // landed (the 5 s refresh racing a tap) never takes the footer back. Another date resets everything.
@@ -138,12 +144,13 @@ final class ImHereModel {
 
     /// What the last request was, so F's Try again resends exactly it. Described without the code it may hold.
     private enum Attempt: Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-        case tap(entry: ImHereEntry, clientId: String)
+        /// A tap: where from, its id, and the instant it was tapped (the client time it is sent with, every time).
+        case tap(entry: ImHereEntry, clientId: String, at: Date)
         case request(Request)
 
         var description: String {
             switch self {
-            case .tap(let entry, _): return "tap(\(entry.wire))"
+            case .tap(let entry, _, _): return "tap(\(entry.wire))"
             case .request(let request): return "request(\(request.description))"
             }
         }
@@ -251,7 +258,7 @@ final class ImHereModel {
     func tap(_ entry: ImHereEntry) -> Bool {
         if dateId == nil || ui.state != ImHereState.none { return false }
         if ui.busy || ui.popup == .locating { return false }
-        return check(entry: entry, clientId: newId())
+        return checkNewTap(entry)
     }
 
     /// Try again on E, F, G or P.
@@ -259,14 +266,15 @@ final class ImHereModel {
         if ui.busy { return }
         switch ui.popup {
         case .noFix?, .tooFar?:
-            // Nothing reached the server (E), or it refused the place (G): a new check, a new tap.
+            // Nothing reached the server (E), or it refused the place (G): a new check, a new tap at a new time.
             var entry = ImHereEntry.dateScreen
-            if case .tap(let previous, _)? = last { entry = previous }
-            check(entry: entry, clientId: newId())
+            if case .tap(let previous, _, _)? = last { entry = previous }
+            checkNewTap(entry)
         case .notSaved?:
-            // The server was not reached: the same request again.
+            // The server was not reached: the same request again, the tap's own time with it.
             switch last {
-            case .tap(let entry, let clientId)?: check(entry: entry, clientId: clientId)
+            case .tap(let entry, let clientId, let tapAt)?:
+                check(entry: entry, clientId: clientId, at: tapAt, resend: true)
             case .request(let request)?: send(request)
             case nil: close()
             }
@@ -367,19 +375,29 @@ final class ImHereModel {
 
     // MARK: - inside
 
-    /// D, then the location, then the store. False when the phone's clock is outside the window (the bar says so).
+    /// A new tap from `entry`: a new id, and the clock read now, at the tap, before any location is asked for.
     @discardableResult
-    private func check(entry: ImHereEntry, clientId: String) -> Bool {
+    private func checkNewTap(_ entry: ImHereEntry) -> Bool {
+        let clientId = newId()
+        return check(entry: entry, clientId: clientId, at: clock())
+    }
+
+    /// D, then the location, then the store, with the tap's own time. False when your own I'm here is already here, or
+    /// a NEW tap's time is outside the window on the phone's clock (the bar says so). A `resend` (F's Try again) is not
+    /// tested against the window again: it was tested when it was tapped, and the server's 60 s rule decides now.
+    @discardableResult
+    private func check(entry: ImHereEntry, clientId: String, at tapAt: Date, resend: Bool = false) -> Bool {
         guard let id = dateId else { return false }
         let window = windowNow()
-        if window != .open || ui.state != ImHereState.none {
-            // Try again after the window closed: the sheet goes and the bar shows C.
+        let inWindow = resend || windowFor(tapAt) == .open
+        if !inWindow || ui.state != ImHereState.none {
+            // Try again on E or G after the window closed: the sheet goes and the bar shows C.
             ui.window = window
             if let popup = ui.popup, Self.errorSheets.contains(popup) { ui.popup = nil }
             return false
         }
         analytics?.report(ImHereAnalytics.confirmSubmitted(dateId: id, entry: entry, minutesVsStart: minutes()))
-        last = .tap(entry: entry, clientId: clientId)
+        last = .tap(entry: entry, clientId: clientId, at: tapAt)
         work?.cancel()
         ui.popup = .locating
         ui.window = window
@@ -388,12 +406,12 @@ final class ImHereModel {
         let timeout = fixTimeoutMs
         work = Task { [weak self] in
             let fix = await Self.fixWithin(reader, ms: timeout)
-            guard !Task.isCancelled, let clientTime = self?.clock() else { return }
+            guard !Task.isCancelled, self != nil else { return }
             guard let fix else {
                 self?.failed(.noFix)
                 return
             }
-            let answer = await store.tap(dateId: id, fix: fix, entry: entry, clientTime: clientTime, clientId: clientId)
+            let answer = await store.tap(dateId: id, fix: fix, entry: entry, clientTime: tapAt, clientId: clientId)
             guard !Task.isCancelled, let self else { return }
             self.tapped(answer)
         }
@@ -556,9 +574,11 @@ final class ImHereModel {
         if held != ui { ui = held }
     }
 
-    private func windowNow() -> ImHereWindow {
+    private func windowNow() -> ImHereWindow { windowFor(clock()) }
+
+    private func windowFor(_ instant: Date) -> ImHereWindow {
         guard let opens = ui.opensAt, let closes = ui.closesAt else { return .before }
-        return windowAt(opens, closes, clock())
+        return windowAt(opens, closes, instant)
     }
 
     private func minutes() -> Int { meetAt.map { minutesVsStart($0, clock()) } ?? 0 }
