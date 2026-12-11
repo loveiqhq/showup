@@ -148,6 +148,7 @@ describe('readImHereCode', () => {
   it('refuses an unknown version even with a valid MAC over it', () => {
     const bytes = Buffer.from(code, 'base64url');
     bytes[0] = 2;
+    // nosemgrep: javascript.lang.security.audit.hardcoded-hmac-key.hardcoded-hmac-key -- a test vector, not a secret
     const mac = createHmac('sha256', SECRET)
       .update('showup.im-here.v1')
       .update(bytes.subarray(0, 37))
