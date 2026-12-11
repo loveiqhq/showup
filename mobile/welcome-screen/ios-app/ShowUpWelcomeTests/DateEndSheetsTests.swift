@@ -48,9 +48,10 @@ final class DateEndSheetsTests: XCTestCase {
     // MARK: A
 
     func testAReadsItsThreeStrings() {
-        XCTAssertEqual(DateEndCopy.barTitle("Leonie"), "Your date with Leonie")
-        XCTAssertEqual(DateEndCopy.barLine, "Tap End date when your date is finished.")
-        XCTAssertEqual(DateEndCopy.barButton, "End date")
+        // A is I'm here's M (SHOWUP-211): `EndDateBar` draws `DateStatusBar`, which reads `ImHereCopy`.
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.barTitle, "Leonie"), "Your date with Leonie")
+        XCTAssertEqual(ImHereCopy.statusBothLine, "Tap End date when your date is finished.")
+        XCTAssertEqual(ImHereCopy.endDate, "End date")
         lay(EndDateBar(name: "Leonie", onEnd: {}))
     }
 
