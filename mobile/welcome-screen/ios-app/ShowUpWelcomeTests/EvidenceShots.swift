@@ -368,4 +368,42 @@ final class EvidenceShots: XCTestCase {
             try shoot(PartnerEndedSamples.frame(.dateTimedOut, scrollToEnd: true), "timed-out-scrolled-end", on: device, into: dir)
         }
     }
+
+    /// SHOWUP-211's evidence, Date 03 I'm here, named as Android's with `ios-` for `android-`: A, E, H, J, K, N, O and Q at
+    /// the three frames the ticket names (24); A and K at the largest text on 375 x 667 and 390 x 844 -- at AX2, the size
+    /// nearest Android's 200 % and so the pair to compare, and at AX5, iOS's own largest (8); and A at both scrolled to
+    /// the end of the column on 375 x 667, where Cancel this date has to clear the grown footer (2). 34 in all. The frames
+    /// are the States page's (`ImHereSamples.frame`); O and P draw the scanner without a camera, its ground where the
+    /// picture would be.
+    func testImHereEvidence() throws {
+        let dir = try folder("211-im-here")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        let names: [(String, String)] = [
+            ("A", "im-here-bar"), ("E", "no-location-fix"), ("H", "your-code-first-to-tap"),
+            ("J", "partner-is-here-guard"), ("K", "after-your-im-here"), ("N", "what-the-other-person-sees"),
+            ("O", "scan-their-code"), ("Q", "you-are-both-here"),
+        ]
+        for device in frames {
+            for (letter, name) in names {
+                try shoot(ImHereSamples.frame(letter), "ios-\(letter)-\(name)", on: device, into: dir)
+            }
+        }
+        let largest: [(DynamicTypeSize, String)] = [(.accessibility2, "ax2"), (.accessibility5, "ax5")]
+        for device in frames where device.width < 430 {
+            for (type, size) in largest {
+                for (letter, name) in names where letter == "A" || letter == "K" {
+                    try shoot(ImHereSamples.frame(letter), "ios-\(letter)-\(name)-largest-text-\(size)", on: device,
+                              type: type, into: dir)
+                }
+            }
+        }
+        for device in frames where (device.width, device.height) == (375, 667) {
+            for (type, size) in largest {
+                try shoot(ImHereSamples.frame("A").environment(\.dateScrollsToEnd, true),
+                          "ios-A-im-here-bar-largest-text-scrolled-end-\(size)", on: device, type: type, into: dir)
+            }
+        }
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 34, "24 at the three frames, 8 at the largest text, 2 scrolled to the end")
+    }
 }
