@@ -242,13 +242,15 @@ final class ImHereCodeImages {
 /// `question` is Q's ice breaker, resolved by the host from Date 10's list (`imHere.iceBreakerId`); nil draws Q
 /// without the card, as Date 10 draws no card with no list. `scanner` is the camera's (`ImHereCameraScanner`), or the
 /// reference's viewfinder with no camera (previews, tests, the States page). Both closures are always passed by label.
+/// `scanner` is main-actor: it builds a view, which is main-actor, and a sample written outside any actor (the frames)
+/// would otherwise build it from a nonisolated closure -- an error under Swift 6.
 struct ImHereOver<Scanner: View, Content: View>: View {
     let ui: ImHereUi
     let name: String
     let place: String
     let question: String?
     let actions: ImHereActions
-    @ViewBuilder let scanner: () -> Scanner
+    @ViewBuilder let scanner: @MainActor () -> Scanner
     @ViewBuilder let content: () -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -1131,7 +1131,20 @@ private struct TutorialFlow: View {
         // A container, so the screen's reads, clock and sheets keep running under the location gate (G), which
         // replaces only what is drawn. A ZStack rather than a bare `if`: modifiers on a conditional would fire
         // again each time the branch swapped.
-        ZStack { dateOrGate }
+        //
+        // The modifiers are applied in the order they were always written, split into groups only so the type checker can
+        // take one group at a time: one chain of all of them was more than it could check in reasonable time.
+        let visited = dateScreenVisits(ZStack { dateOrGate })
+        let ended = dateScreenEndFollows(visited)
+        let cancelRouted = dateScreenCancelRoutes(ended)
+        let gateRouted = dateScreenImHereRoutes(cancelRouted)
+        let endRouted = dateScreenEndRoutes(gateRouted)
+        return dateScreenClockAndSheets(endRouted)
+    }
+
+    /// The Date screen's visits: the arrival, Date 10's questions, and the 15 s re-read while it is up.
+    private func dateScreenVisits(_ base: some View) -> some View {
+        base
         // One visit per arrival: launch, a match, or back from Settings or the profile.
         .onAppear { dateModel.arrived(referrer: profileScreen(of: cameFrom)) }
         // THE QUESTIONS: asked for whenever the Date screen comes up, so a failed list retries on the next visit.
@@ -1147,6 +1160,11 @@ private struct TutorialFlow: View {
             dateModel.onScreen(false)
             dateScreenLive = false
         }
+    }
+
+    /// The Date screen's end as it is read, and the end and guard sheets following every read and the clock.
+    private func dateScreenEndFollows(_ base: some View) -> some View {
+        base
         .onChange(of: dateModel.state.ended, initial: true) { _, ended in
             // `initial: true`: this view is new each time the flow returns to the Date screen (`.id(screen.rawValue)`), and a
             // Settings read may have stored the end meanwhile -- nobody was listening, so it is routed on appear. A second
@@ -1164,6 +1182,11 @@ private struct TutorialFlow: View {
         // THE GUARD SHEET follows the same reads and clock; a check-in closes it.
         .onChange(of: shownDate.date, initial: true) { _, _ in bindDateCancel() }
         .onChange(of: shownDate.now) { _, _ in bindDateCancel() }
+    }
+
+    /// Date 07's guard sheet asking for the picker, the chat, or the canceller's landing.
+    private func dateScreenCancelRoutes(_ base: some View) -> some View {
+        base
         // A tile: Date 05's picker over the sheet, entry `cancel_sheet`. No chip was tapped, so only the picker's own open fires.
         .onChange(of: dateCancel.ui.openPicker) { _, kind in
             guard let kind else { return }
@@ -1184,6 +1207,11 @@ private struct TutorialFlow: View {
                 landAfterEnd(outcome)
             }
         }
+    }
+
+    /// Date 06's problem routes waiting on this person's own I'm here.
+    private func dateScreenImHereRoutes(_ base: some View) -> some View {
+        base
         // A problem route before this person's own I'm here (Date 06 R9): `routeReportGate` starts I'm here with entry
         // `report` and reopens the sheet at the picked step once its sheets close, or its menu. Run when the ask or the
         // waiting step changes, when the date's model is made, and when one of I'm here's sheets goes away -- and a model
@@ -1194,6 +1222,11 @@ private struct TutorialFlow: View {
         .onChange(of: imHereModel?.ui.popup) { old, new in
             if old != nil && new == nil { routeImHereGate(sheetClosed: true) }
         }
+    }
+
+    /// Date 06's sheet asking for the chat, or the ender's landing.
+    private func dateScreenEndRoutes(_ base: some View) -> some View {
+        base
         .onChange(of: dateEnd.ui.openChat) { _, asked in
             if asked {
                 dateEnd.consumeOpenChat()
@@ -1206,6 +1239,11 @@ private struct TutorialFlow: View {
                 landAfterEnd(outcome)
             }
         }
+    }
+
+    /// The Date screen's clock, the date going away, and the share and calendar sheets.
+    private func dateScreenClockAndSheets(_ base: some View) -> some View {
+        base
         // THE CLOCK, while the screen is up: A becomes B at meet − 1:30 in place, and C's `now` becomes
         // the time it was sent.
         .task {
