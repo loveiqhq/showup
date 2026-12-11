@@ -190,6 +190,29 @@ let devStates: [DevState] = [
     DevState(id: "201-long", ticket: "SHOWUP-201 Match Mate", label: "201-long · The longest question (ib_024)"),
     DevState(id: "201-three", ticket: "SHOWUP-201 Match Mate", label: "201-three · A list of 3, through the reshuffle"),
     DevState(id: "201-none", ticket: "SHOWUP-201 Match Mate", label: "201-none · No list: no card"),
+    // SHOWUP-211's frames A to Q, the Report entry in and before the window (dev only, R15), and the date location gate
+    // (what stands before every frame when location is off). Pictures: D's check and E-G's failures cannot be held
+    // still live. Android's `DEV_STATES` rows under the same ticket.
+    DevState(id: "211A", ticket: "SHOWUP-211 I'm here", label: "A · I'm here bar"),
+    DevState(id: "211B", ticket: "SHOWUP-211 I'm here", label: "B · Before the window"),
+    DevState(id: "211C", ticket: "SHOWUP-211 I'm here", label: "C · Window closed"),
+    DevState(id: "211D", ticket: "SHOWUP-211 I'm here", label: "D · Checking location"),
+    DevState(id: "211E", ticket: "SHOWUP-211 I'm here", label: "E · No location fix"),
+    DevState(id: "211F", ticket: "SHOWUP-211 I'm here", label: "F · Not saved"),
+    DevState(id: "211G", ticket: "SHOWUP-211 I'm here", label: "G · Too far"),
+    DevState(id: "211H", ticket: "SHOWUP-211 I'm here", label: "H · Your code — first to tap"),
+    DevState(id: "211I", ticket: "SHOWUP-211 I'm here", label: "I · Show your code instead"),
+    DevState(id: "211J", ticket: "SHOWUP-211 I'm here", label: "J · {name} is here — guard"),
+    DevState(id: "211K", ticket: "SHOWUP-211 I'm here", label: "K · After your I'm here"),
+    DevState(id: "211L", ticket: "SHOWUP-211 I'm here", label: "L · Let {name} scan your code"),
+    DevState(id: "211M", ticket: "SHOWUP-211 I'm here", label: "M · {name} confirmed"),
+    DevState(id: "211N", ticket: "SHOWUP-211 I'm here", label: "N · What the other person sees"),
+    DevState(id: "211O", ticket: "SHOWUP-211 I'm here", label: "O · Scan {name}'s code"),
+    DevState(id: "211P", ticket: "SHOWUP-211 I'm here", label: "P · Scan failed"),
+    DevState(id: "211Q", ticket: "SHOWUP-211 I'm here", label: "Q · You're both here"),
+    DevState(id: "211-first", ticket: "SHOWUP-211 I'm here", label: "Report · Tap I'm here first (dev only)"),
+    DevState(id: "211-first-closed", ticket: "SHOWUP-211 I'm here", label: "Report · Tap I'm here first, before the window (dev only)"),
+    DevState(id: "211-gate", ticket: "SHOWUP-211 I'm here", label: "Location off · the date location gate"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -216,6 +239,8 @@ enum DevFrame: Equatable, CaseIterable {
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
     case timedOut, timedOutChat
     case matchMate, matchMateLong, matchMateThree, matchMateNone
+    case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
+    case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -305,6 +330,26 @@ enum DevFrame: Equatable, CaseIterable {
         case "201-long": return .matchMateLong
         case "201-three": return .matchMateThree
         case "201-none": return .matchMateNone
+        case "211A": return .imHereA
+        case "211B": return .imHereB
+        case "211C": return .imHereC
+        case "211D": return .imHereD
+        case "211E": return .imHereE
+        case "211F": return .imHereF
+        case "211G": return .imHereG
+        case "211H": return .imHereH
+        case "211I": return .imHereI
+        case "211J": return .imHereJ
+        case "211K": return .imHereK
+        case "211L": return .imHereL
+        case "211M": return .imHereM
+        case "211N": return .imHereN
+        case "211O": return .imHereO
+        case "211P": return .imHereP
+        case "211Q": return .imHereQ
+        case "211-first": return .imHereFirst
+        case "211-first-closed": return .imHereFirstClosed
+        case "211-gate": return .imHereGate
         default: return nil
         }
     }
@@ -412,6 +457,11 @@ struct CheckInGalleryFrame: View {
         case .matchMate?, .matchMateThree?: MatchMateSamples.dateFrame(question: MatchMateSamples.all[0].text)
         case .matchMateLong?: MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text)
         case .matchMateNone?: MatchMateSamples.dateFrame(question: nil)
+        // 211's rows are pictures of `ImHereSamples.frame`: the id after the ticket ("A" to "Q", "first", "gate").
+        case .imHereA?, .imHereB?, .imHereC?, .imHereD?, .imHereE?, .imHereF?, .imHereG?, .imHereH?, .imHereI?,
+             .imHereJ?, .imHereK?, .imHereL?, .imHereM?, .imHereN?, .imHereO?, .imHereP?, .imHereQ?, .imHereFirst?,
+             .imHereFirstClosed?, .imHereGate?:
+            ImHereSamples.frame(imHereFrameId(state), leave: leave)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")
@@ -419,6 +469,13 @@ struct CheckInGalleryFrame: View {
                 .foregroundColor(.liqDanger)
         }
     }
+}
+
+/// The `ImHereSamples.frame` id of a 211 States row: `211A` is `A`, `211-first` is `first`.
+func imHereFrameId(_ state: String) -> String {
+    var id = String(state.dropFirst(3))
+    if id.hasPrefix("-") { id.removeFirst() }
+    return id
 }
 
 /// A frame over the app, with a way back: the States page's full-screen cover.
