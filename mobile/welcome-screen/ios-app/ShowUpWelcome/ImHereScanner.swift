@@ -82,16 +82,19 @@ struct ImHereScanner: View {
                             below
                         }
                         .padding(.horizontal, 28)
+                        .fitAnchor(FitAnchorID.imHereScanContent)
                     }
                     .scrollBounceBehavior(.basedOnSize)
                 }
+                .fitAnchor(FitAnchorID.imHereScanMiddle)
                 // The reference's 40 under the content: the home indicator's room. A taller inset wins.
                 Color.clear.frame(height: max(0, 40 - outer.safeAreaInsets.bottom))
             }
         }
         .background(ScannerGround().ignoresSafeArea())
-        // Nothing under the scanner answers a touch: it is full screen.
+        // Nothing under the scanner answers a touch: it is full screen (and the fit tests compare only its controls).
         .contentShape(Rectangle())
+        .fitModal()
         .fitAnchor(FitAnchorID.imHereScanner)
         .preferredColorScheme(.dark)
     }

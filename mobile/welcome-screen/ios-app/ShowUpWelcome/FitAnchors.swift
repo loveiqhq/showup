@@ -167,6 +167,8 @@ enum FitAnchorID {
     static let imHereBarScan = "imhere:bar-scan"
     /// K's `{name} is here`. The bar, its tile and End date keep Date 06's anchors: one bar, one set of names.
     static let statusBarPartner = "end:bar-partner"
+    /// K's and M's two lines: the width their longest word has to fit.
+    static let statusBarText = "end:bar-text"
     static let imHereSheet = "imhere:sheet"
     static let imHereCircle = "imhere:circle"
     static let imHereTitle = "imhere:title"
@@ -186,6 +188,9 @@ enum FitAnchorID {
     static let imHereScanHint = "imhere:scan-hint"
     static let imHereScanError = "imhere:scan-error"
     static let imHereScanRetry = "imhere:scan-retry"
+    /// The scanner's middle (the room) and what is laid out in it: taller than the room, the middle scrolls.
+    static let imHereScanMiddle = "imhere:scan-middle"
+    static let imHereScanContent = "imhere:scan-content"
     /// N's two buttons on the Date screen's hoisted card.
     static let imHereCardTap = "date:im-here-tap"
     static let imHereCardScan = "date:im-here-scan"

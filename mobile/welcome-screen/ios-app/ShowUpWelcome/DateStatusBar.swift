@@ -113,6 +113,7 @@ struct DateStatusBar: View {
                            color: .liqMuted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .fitAnchor(FitAnchorID.statusBarText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
