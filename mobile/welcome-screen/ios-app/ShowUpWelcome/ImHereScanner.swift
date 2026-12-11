@@ -357,6 +357,8 @@ struct ImHereCameraScanner: View {
         }
     }
 
+    /// Safe twice (the permission alert's return to `.active` can land beside `request`'s answer): the camera starts once
+    /// per opening (`QrCameraLifecycle`).
     private func grant() {
         granted = true
         denied = false
@@ -364,41 +366,130 @@ struct ImHereCameraScanner: View {
     }
 }
 
+/// What the scanner's camera is asked to do, decided with no camera (the review of 6b, I1): one start per opening and only
+/// while the scanner is up -- a second grant, or one answered after the scanner left, starts nothing -- and a stop on
+/// every close, sent even when no start has finished, because `QrCameraRunner` runs them in the order they were sent.
+/// Android binds its controller to the scanner and unbinds it on dispose; this is that rule, testable.
+struct QrCameraLifecycle: Equatable, Sendable {
+    enum Run: Equatable, Sendable { case start, stop }
+
+    private(set) var isOpen = false
+    private(set) var started = false
+
+    /// The scanner is on screen.
+    mutating func begin() { isOpen = true }
+
+    /// The permission is held: `.start` once while the scanner is up, nil otherwise.
+    mutating func grant() -> Run? {
+        guard isOpen, !started else { return nil }
+        started = true
+        return .start
+    }
+
+    /// The scanner left: always `.stop`.
+    mutating func close() -> Run {
+        isOpen = false
+        started = false
+        return .stop
+    }
+}
+
+/// Runs the camera's starts and stops one after another, in the order sent, off the main actor -- Apple's one serial line
+/// for a capture session (AVCam), as the one consumer of one stream: a stop sent while `startRunning` is still blocking
+/// runs after it, never beside it, so a quick ✕ cannot leave the camera on. After `finish`, the next `send` opens a new
+/// line that waits for the last one to drain. No queue hop: the concurrency checker bans `DispatchQueue`.
+@MainActor
+final class QrCameraRunner {
+    private let start: @Sendable () -> Void
+    private let stop: @Sendable () -> Void
+    private var runs: AsyncStream<QrCameraLifecycle.Run>.Continuation?
+    private var worker: Task<Void, Never>?
+
+    init(start: @escaping @Sendable () -> Void, stop: @escaping @Sendable () -> Void) {
+        self.start = start
+        self.stop = stop
+    }
+
+    func send(_ run: QrCameraLifecycle.Run) {
+        if runs == nil {
+            let (stream, continuation) = AsyncStream.makeStream(of: QrCameraLifecycle.Run.self)
+            let start = self.start
+            let stop = self.stop
+            let previous = worker
+            worker = Task.detached(priority: .userInitiated) {
+                await previous?.value
+                for await run in stream {
+                    switch run {
+                    case .start: start()
+                    case .stop: stop()
+                    }
+                }
+            }
+            runs = continuation
+        }
+        runs?.yield(run)
+    }
+
+    /// No more runs on this line: what was sent still runs, then the line ends.
+    func finish() {
+        runs?.finish()
+        runs = nil
+    }
+
+    /// Every run sent so far has run (the line is finished first). For the tests.
+    func drained() async {
+        let last = worker
+        finish()
+        await last?.value
+    }
+}
+
 /// The back camera (or whichever exists), metadata only, QR only, started while the scanner is up and stopped with it,
 /// so the camera is never open behind the Date screen. Each read goes to the session made for this opening, on the main
-/// queue (`QrScanSession` is the main actor's).
+/// queue (`QrScanSession` is the main actor's). The delegate is set on each start and cleared on close, so the output
+/// never holds this object after the scanner left.
 @MainActor
 final class QrCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
     let session = AVCaptureSession()
     private let output = AVCaptureMetadataOutput()
     private var configured = false
-    /// Between `begin` and `close`: a permission answered after the scanner closed starts nothing.
-    private var isOpen = false
+    private var lifecycle = QrCameraLifecycle()
     private var reads: QrScanSession?
+    private var runner: QrCameraRunner?
 
     /// The scanner is on screen.
     func begin() {
-        isOpen = true
+        lifecycle.begin()
     }
 
-    /// The permission is held: configure once, start, and send each read to `reads`.
+    /// The permission is held: configure once, start once, and send each read to `reads`.
     func start(_ reads: QrScanSession) {
-        guard isOpen else { return }
+        guard lifecycle.grant() != nil else { return }
         self.reads = reads
         if !configured { configure() }
-        guard !session.isRunning else { return }
-        // `startRunning` blocks; the main actor is not made to wait for it (`CameraSession` does the same).
-        let session = self.session
-        Task.detached(priority: .userInitiated) { session.startRunning() }
+        output.setMetadataObjectsDelegate(self, queue: .main)
+        line().send(.start)
     }
 
-    /// The scanner left: nothing more is read, and the camera stops.
+    /// The scanner left: nothing more is read, the output lets go of this object, and the camera stops -- after any start
+    /// still in flight.
     func close() {
-        isOpen = false
+        let run = lifecycle.close()
         reads = nil
-        guard session.isRunning else { return }
+        output.setMetadataObjectsDelegate(nil, queue: nil)
+        guard configured else { return }
+        line().send(run)
+        runner?.finish()
+    }
+
+    /// The session's one line: `startRunning` only if it is not running, `stopRunning` always.
+    private func line() -> QrCameraRunner {
+        if let runner { return runner }
         let session = self.session
-        Task.detached(priority: .userInitiated) { session.stopRunning() }
+        let made = QrCameraRunner(start: { if !session.isRunning { session.startRunning() } },
+                                  stop: { session.stopRunning() })
+        runner = made
+        return made
     }
 
     private func configure() {
@@ -411,14 +502,13 @@ final class QrCamera: NSObject, AVCaptureMetadataOutputObjectsDelegate {
         }
         if session.canAddOutput(output) {
             session.addOutput(output)
-            output.setMetadataObjectsDelegate(self, queue: .main)
             // Asking for a type the output does not offer raises: it offers QR only once a camera is in.
             if output.availableMetadataObjectTypes.contains(.qr) { output.metadataObjectTypes = [.qr] }
         }
         session.commitConfiguration()
     }
 
-    /// The output's reads arrive on the main queue (set above), so the main actor is where they already are.
+    /// The output's reads arrive on the main queue (set in `start`), so the main actor is where they already are.
     nonisolated func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject],
                                     from connection: AVCaptureConnection) {
         let text = metadataObjects.lazy.compactMap { ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }.first
