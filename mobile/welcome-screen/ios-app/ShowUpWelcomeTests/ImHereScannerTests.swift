@@ -47,13 +47,17 @@ final class ImHereScannerTests: XCTestCase {
         XCTAssertEqual(scannerFrameSide(room: 300, below: 200), 160, "never under 160: the middle scrolls instead")
     }
 
-    func testOnAShortPhoneTryAgainIsStillInsideTheScreen() throws {
-        // 667 tall with no insets: the frame gives way and the middle scrolls only if it must.
-        let shot = scanner(error: true, height: 560)
+    func testOnAShortWindowTheViewfinderGivesWayAndTryAgainStaysOnScreen() throws {
+        // 480 tall with no insets: P's box and Try again keep their size, the frame takes what is left (under 250, at
+        // least 160), and Try again ends above the reference's 40 at the foot.
+        let height: CGFloat = 480
+        let shot = scanner(error: true, height: height)
         let frame = try XCTUnwrap(shot.frames[FitAnchorID.imHereViewfinder])
         XCTAssertGreaterThanOrEqual(frame.width, 159.5)
-        XCTAssertLessThanOrEqual(frame.width, 250.5)
-        XCTAssertTrue(shot.has(FitAnchorID.imHereScanRetry))
+        XCTAssertLessThan(frame.width, 249.5, "the frame gave way")
+        XCTAssertEqual(frame.width, frame.height, accuracy: 0.5)
+        let retry = try XCTUnwrap(shot.frames[FitAnchorID.imHereScanRetry])
+        XCTAssertLessThanOrEqual(retry.maxY, height - 40 + 0.5, "Try again on screen, above the foot")
     }
 
     func testTheScannerIsFullScreenOverTheScreenWithNoSheetAndTheScreenHidden() throws {
@@ -67,6 +71,16 @@ final class ImHereScannerTests: XCTestCase {
         XCTAssertEqual(whole.width, 390, accuracy: 0.5)
         XCTAssertFalse(shot.has(FitAnchorID.imHereSheet), "no sheet with it")
         XCTAssertEqual(imHereScannerPopups, [.scanner, .scanFailed])
+        // What is under it is hidden from VoiceOver (and not blurred: it is covered); a sheet blurs and hides nothing.
+        XCTAssertTrue(imHereCovers(.scanner))
+        XCTAssertTrue(imHereCovers(.scanFailed))
+        XCTAssertFalse(imHereBlurs(.scanner))
+        for popup in imHereSheetPopups {
+            XCTAssertFalse(imHereCovers(popup), "\(popup)")
+            XCTAssertTrue(imHereBlurs(popup), "\(popup)")
+        }
+        XCTAssertFalse(imHereCovers(nil))
+        XCTAssertFalse(imHereBlurs(nil))
     }
 
     func testWithNothingUpTheScreenAloneIsDrawn() {

@@ -323,14 +323,15 @@ final class DateEndModelTests: XCTestCase {
         XCTAssertTrue(m.ui.checkedIn)
     }
 
-    func testNotYetReopensTheMenuTheRouteCameFromBOrH() {
+    func testNotYetReopensTheMenuTheRouteCameFromAndBNeverGates() {
+        // B has no I'm here entry (wrapup is retired): its pick never gates, so there is nothing for Not yet to undo.
         let a = model(checkedIn: false)
         a.openWrap(.endDateBar)
         a.pick(.noShow)
-        a.gateNotYet()
+        XCTAssertNil(a.ui.openGate)
+        XCTAssertNil(a.ui.gated)
         XCTAssertEqual(a.ui.route, .wrap)
         XCTAssertEqual(a.ui.step, .menu)
-        XCTAssertTrue(a.ui.visible)
 
         let b = fresh()
         b.bind(date(checkedIn: false), now: before)

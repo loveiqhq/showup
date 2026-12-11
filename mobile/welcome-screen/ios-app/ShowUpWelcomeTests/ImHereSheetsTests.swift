@@ -137,6 +137,19 @@ final class ImHereSheetsTests: XCTestCase {
         }
     }
 
+    func testTheCodeIsDrawnOncePerTokenAndSizeNotOnEveryRedraw() {
+        // The host redraws every second while H, I or L is up (the 6b review's M2).
+        let images = ImHereCodeImages()
+        let first = images.image(imHereTestToken, scale: 3)
+        XCTAssertNotNil(first)
+        XCTAssertTrue(images.image(imHereTestToken, scale: 3) === first, "the same picture, not drawn again")
+        XCTAssertEqual(images.draws, 1)
+        _ = images.image(imHereTestToken, scale: 2)
+        XCTAssertEqual(images.draws, 2, "another size draws again")
+        _ = images.image(sampleToken(5), scale: 2)
+        XCTAssertEqual(images.draws, 3, "another token draws again")
+    }
+
     // MARK: J
 
     func testJNotYetFirstYesSecondBothInertWhileTheConfirmIsOnItsWay() {
@@ -147,6 +160,9 @@ final class ImHereSheetsTests: XCTestCase {
             imHereSpec(.primary, "Yes, Leonie is here", .confirmPartner),
         ])
         assertImHereTouchFloor(sheet(ui(.partnerGuard)), "J")
+        // On its way: neither takes a tap (Yes waits at .6, Not yet inert); before, both do.
+        XCTAssertEqual(imHereGuardButtons(name: name).map { imHereButtonTakesTap($0, busy: true) }, [false, false])
+        XCTAssertEqual(imHereGuardButtons(name: name).map { imHereButtonTakesTap($0, busy: false) }, [true, true])
         let busy = sheet(ui(.partnerGuard, busy: true))
         XCTAssertTrue(busy.has(FitAnchorID.imHerePrimary), "Yes stays, waiting")
         XCTAssertTrue(busy.has(FitAnchorID.imHereSecondary))

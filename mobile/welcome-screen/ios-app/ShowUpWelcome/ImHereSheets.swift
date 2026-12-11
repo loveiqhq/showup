@@ -146,6 +146,16 @@ let imHereSheetPopups: Set<ImHerePopup> = [
 /// O and P.
 let imHereScannerPopups: Set<ImHerePopup> = [.scanner, .scanFailed]
 
+/// The scanner covers the screen: nothing under it is blurred, touched or read out by VoiceOver.
+func imHereCovers(_ popup: ImHerePopup?) -> Bool { popup.map { imHereScannerPopups.contains($0) } ?? false }
+
+/// A sheet is up over the screen: the screen under it is blurred as `ModalShell`'s backdrop.
+func imHereBlurs(_ popup: ImHerePopup?) -> Bool { popup.map { imHereSheetPopups.contains($0) } ?? false }
+
+/// Whether a sheet's button takes a tap: J's two are inert while the confirm is on its way (`busy`); the quiet links are
+/// on sheets that are never busy.
+func imHereButtonTakesTap(_ spec: ImHereButtonSpec, busy: Bool) -> Bool { spec.kind == .quiet || !busy }
+
 /// The sheet's spoken title: its headline, named.
 func imHereSheetLabel(_ popup: ImHerePopup, name: String) -> String {
     let template: String
@@ -187,12 +197,40 @@ let imHereCodeLineDescent: CGFloat = 5
 /// apostrophe every I'm here string carries. Not on screen, so not in `ImHereCopy` (whose list is the ticket's).
 let imHereCodeLabel = "Your I’m here code"
 
+/// The code's side in pixels at `scale` pixels a point.
+func imHereCodePixels(side: CGFloat = imHereCodeSize, scale: CGFloat) -> Int { Int((side * max(scale, 1)).rounded()) }
+
 /// `token` as an image `side` points square at `scale` pixels a point: modules in the ink on the card's white, whole
 /// pixels each (never blurred), no quiet zone of its own -- the card's 16 is it. Nil when Core Image draws nothing.
 func imHereCodeImage(_ token: String, side: CGFloat = imHereCodeSize, scale: CGFloat) -> CGImage? {
-    let px = Int((side * max(scale, 1)).rounded())
+    let px = imHereCodePixels(side: side, scale: scale)
     guard let matrix = try? ImHereQr.encode(token) else { return nil }
     return try? ImHereQr.image(matrix, sizePx: px, quietModules: 0, dark: ArgbToken.fg, light: ArgbToken.elevated)
+}
+
+/// The last code drawn, by token and pixel size (the 6b review's M2): H, I and L ask for the same picture on every redraw
+/// -- the host redraws each second -- and Core Image is not asked again for it. Android's `remember(token, px)`. One
+/// entry: one code is on screen at a time, and a new token or size draws again.
+@MainActor
+final class ImHereCodeImages {
+    static let shared = ImHereCodeImages()
+
+    private var token: String?
+    private var px = 0
+    private var drawn: CGImage?
+    /// How many times Core Image was asked: the tests' count.
+    private(set) var draws = 0
+
+    func image(_ token: String, scale: CGFloat) -> CGImage? {
+        let px = imHereCodePixels(scale: scale)
+        if token == self.token, px == self.px, let drawn { return drawn }
+        draws += 1
+        let image = imHereCodeImage(token, scale: scale)
+        self.token = token
+        self.px = px
+        drawn = image
+        return image
+    }
 }
 
 // MARK: - the sheets over a screen
@@ -216,8 +254,8 @@ struct ImHereOver<Scanner: View, Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let sheet = ui.popup.map { imHereSheetPopups.contains($0) } ?? false
-        let covered = ui.popup.map { imHereScannerPopups.contains($0) } ?? false
+        let sheet = imHereBlurs(ui.popup)
+        let covered = imHereCovers(ui.popup)
         ZStack {
             content()
                 .blur(radius: sheet ? modalShellBlur : 0)
@@ -416,12 +454,13 @@ private struct ImHereButton: View {
     var busy = false
 
     var body: some View {
+        let inert = !imHereButtonTakesTap(spec, busy: busy)
         switch spec.kind {
         case .primary:
-            SheetPrimaryButton(label: spec.label, waiting: busy, anchor: FitAnchorID.imHerePrimary,
+            SheetPrimaryButton(label: spec.label, waiting: inert, anchor: FitAnchorID.imHerePrimary,
                                action: { actions.run(spec.verb) })
         case .secondary:
-            SheetSecondaryButton(label: spec.label, inert: busy, anchor: FitAnchorID.imHereSecondary,
+            SheetSecondaryButton(label: spec.label, inert: inert, anchor: FitAnchorID.imHereSecondary,
                                  textColor: spec.muted ? .liqMuted : .liqFg, leadingIcon: spec.icon, leadingIconSize: 17,
                                  leadingGap: 8, action: { actions.run(spec.verb) })
         case .quiet:
@@ -582,10 +621,10 @@ private struct ImHereCodeCard: View {
             .fitAnchor(FitAnchorID.imHereCodeCard)
     }
 
-    /// The code's picture once the token is here and drawn.
+    /// The code's picture once the token is here and drawn: drawn once per token and size (`ImHereCodeImages`).
     private var image: CGImage? {
         guard case .ready(let token) = code else { return nil }
-        return imHereCodeImage(token, scale: displayScale)
+        return ImHereCodeImages.shared.image(token, scale: displayScale)
     }
 
     @ViewBuilder private var drawn: some View {
