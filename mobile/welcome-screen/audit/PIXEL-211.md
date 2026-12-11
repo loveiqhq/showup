@@ -159,3 +159,76 @@ python -P audit/pixel-211/compare.py audit/pixel-211/out     # tables, sidebysid
 `out/` is gitignored. The probe runs only under `-Pevidence`. Python's playwright package is not installed on this
 machine, so the reference is rendered by the same tool from Node (pixel-201 used it from Python); the browser, the
 page and the measurements are the same.
+
+## iOS
+
+**Nothing on iOS was measured against Chrome.** There is no Mac here, so there is no iOS probe and no `compare.py`
+run for iOS; every number in the tables above is Android's. What this section records is which of the audit's
+findings the Swift code carries, which it does not, and what CI renders for a person to compare by eye. The iOS
+code was written from Android's and from the reference, by reading; CI (macos-15, the newest Xcode) is its first
+build. Task 7, 11 Dec 2026.
+
+### Carried over from this audit (in the Swift code, each held by a test that runs on CI)
+
+| Android's finding or fix | iOS | held by |
+|---|---|---|
+| The code card is 230 x 235: the inline code's 5 of line descent under the 196 code (fix 1) | `imHereCodeLineDescent` = 5 (`ImHereSheets.swift`) | `ImHereSheetsTests` H: card 230 x 235, code 196 x 196 |
+| K's two buttons by CSS flex: each starts from its own padding and 1.5 border, End date the wider (fix 2) | `flexPairWidths`, `statusPartnerPad` 14, `statusEndPad` 17.5 (`DateStatusBar.swift`) | `ImHereBarsTests`: 166 / 173 in 347, and K laid out at those widths |
+| M's End date goes under its line where the line would break a word (the fit sweep's finding) | `DateStatusBar.infoMinWidth` | `ImHereBarsTests` M, and the iOS fit sweep's word rule on the bars at every size |
+| The footer cap is 70 % (fix round 1) | `footerMaxShare` = 0.7, `dateBarInFlow` (`DateScreen.swift`) | `ImHereDateScreenTests` (347.5 + 79.5 of 647 stays pinned), the sweep's footer rule |
+| The viewfinder is the reference's 250 and never under 160 | `scannerFrameMax` / `scannerFrameMin` (`ImHereScanner.swift`) | `ImHereScannerTests`, the sweep's viewfinder rule |
+| The bar's ink at 86 % over the screen (the mutation's value) | `liqFg.opacity(0.86)` (`ImHereBar.swift`) | read only |
+| A sheet as tall as its content: 8 + 4 + 14 over it, 22 (D: 26) under it | `ModalShell`, `ImHereSheetHost` | `ImHereFitEvidencePhoneTests.testTheSheetsAreAsTallAsTheirContent` |
+
+### Not carried over, and not compared on iOS
+
+- **Blink's line box (fix 3).** Android opts I'm here's texts into `blinkLineBox`, the font table's rounded ascent and
+  descent with the half-leading floored, because Compose put first baselines 1 to 2 dp low. iOS draws the same texts
+  with `PrettyText` (TextKit, a UILabel) at the CSS line height through `CSSTextLayout`; where its first baselines sit
+  against Chrome's has never been measured. The same 1 to 2 pt class of error is possible and is the first thing to
+  look for in the pictures below (the sheet titles and bodies, the bar's title).
+- **Glyph runs** (x and width), **colour samples** (the bar's fill, the sunset ends, the hero tints, the scanner's
+  ground at five points, ✕, the error box, N's card), **K's and M's pills read off their pixels**, and **N's card
+  shell** (Date 01's): none measured on iOS.
+- **The 1.5 borders.** iOS declares 1.5 as Android does; Chrome draws 1. The same app-wide question for Esma.
+- **Motion** (the pulse ring, the scan line's sweep): by reading only, as on Android (R16).
+- **The code**: the real QR (Core Image) against the reference's placeholder pattern; its box is held by the test
+  above, its modules are not compared.
+
+### What CI produces for a person to compare
+
+`EvidenceShots.testImHereEvidence` writes 34 PNGs into the `ios-evidence` artifact, folder `211-im-here/`, at 3x, 8-bit
+sRGB, named as Android's with `ios-` for `android-` and `-<w>x<h>` for `_<w>x<h>` (a `-layers` suffix means the
+on-screen draw came back empty and the layer tree was drawn instead -- blend modes and capsule borders are then not the
+phone's). The test counts them.
+
+| iOS (CI) | Android (`Downloads\SHOWUP-211-evidence\`) |
+|---|---|
+| `ios-<frame>-<name>-375x667.png`, `-390x844`, `-430x932` for A, E, H, J, K, N, O, Q (24) | `android-<frame>-<name>_<w>x<h>.png` (24) |
+| `ios-A-im-here-bar-largest-text-ax2-375x667.png`, `-390x844`; the same for K (4) | `android-A-...-largest-text_<w>x<h>_fontScale2.0.png`; K (4) |
+| `ios-A-im-here-bar-largest-text-scrolled-end-ax2-375x667.png` (1) | `android-A-im-here-bar-largest-text-scrolled-end_375x667_fontScale2.0.png` (1) |
+| the same five at `ax5`, iOS's own largest (5) | none: Android stops at 200 % |
+
+AX2 is the iOS size nearest Android's 200 %, so it is the pair to put side by side; AX5 is what the ticket's "largest
+text size" means on an iPhone. Android's pictures are 2x (xhdpi): scale the iOS ones by 2/3 to overlay them.
+
+What to look at, in this order:
+
+1. **H at 375 x 667**: the code card 230 x 235 (690 x 705 px), Done and the link under it as on Android's.
+2. **K at all three**: the two buttons' widths, 166 and 173 at 375 (498 and 519 px), End date the wider.
+3. **Every sheet's headline and body, and the bar's title**: the first baseline against Android's picture of the same
+   frame -- the line-box question above.
+4. **A and K at AX2 on 375 x 667**: the bar on the TabBar, its copy wrapped, `I’m here` whole (Android's AC picture);
+   at AX5 the bar may end the column instead (past 70 %), and the scrolled-end pictures must show Cancel this date
+   whole above the footer.
+5. **O**: the scanner with no camera -- its ground where the picture would be, the 250 viewfinder, the hint, ✕.
+6. **N at 430 x 932**: the card's copy and both buttons above the footer.
+
+### The iOS fit sweep's scope
+
+`ImHereFitSweeps.swift`: the same 31 frames on the same 35 phones (`fitDevices` + `edgeFitDevices`) at all twelve
+Dynamic Type sizes, xSmall to AX5, in twelve classes of two tests (the runner cuts a test off at about ten minutes).
+Two rules are narrower than Android's, because iOS's sizes go past Android's 200 % to 310 %: the sheets' and the
+scanner's words are held whole up to AX2 (the bars' at every size), and the bar must be on the TabBar on the evidence
+phones up to AX2 (past it the 70 % rule decides, as on every other phone). iOS has no element tree to walk, so
+"nothing clipped" is held only where a fit anchor can say it. The results are in CI's xcresult; none has run yet.
