@@ -10,10 +10,11 @@ import XCTest
 
 @MainActor
 final class ImHereSheetsTests: XCTestCase {
-    private let name = "Leonie"
+    /// The other person's name. Not `name`: that is `XCTestCase.name`, which a stored property cannot override.
+    private let leonie = "Leonie"
 
     private func sheet(_ ui: ImHereUi, question: String? = "What was the best part of your week so far?") -> ImHereShot {
-        imHereShot(ImHereSheetHost(ui: ui, name: name, place: "Cafe Krone", question: question,
+        imHereShot(ImHereSheetHost(ui: ui, name: leonie, place: "Cafe Krone", question: question,
                                    actions: ImHereActions()), settle: 0.5)
     }
 
@@ -46,7 +47,7 @@ final class ImHereSheetsTests: XCTestCase {
     func testENoFixTryAgainShowYourCodeInsteadAndNotNowInThatOrder() {
         XCTAssertEqual(ImHereCopy.noFixTitle, "We couldn’t find your location")
         XCTAssertEqual(ImHereCopy.noFixBody, "Check your signal, then try again.")
-        XCTAssertEqual(imHereErrorButtons(.noFix, name: name, partnerHere: false), [
+        XCTAssertEqual(imHereErrorButtons(.noFix, name: leonie, partnerHere: false), [
             imHereSpec(.primary, "Try again", .retry),
             imHereSpec(.secondary, "Show your code instead", .alternative, icon: .users),
             imHereSpec(.quiet, "Not now", .close),
@@ -64,9 +65,9 @@ final class ImHereSheetsTests: XCTestCase {
         XCTAssertEqual(body, "Move closer to Cafe Krone and try again.")
         XCTAssertFalse(regexFinds("[0-9]|\\bm\\b|\\bkm\\b|metre", in: ImHereCopy.tooFarTitle + " " + body),
                        "no distance on G")
-        XCTAssertEqual(imHereErrorButtons(.far, name: name, partnerHere: false)[1],
+        XCTAssertEqual(imHereErrorButtons(.far, name: leonie, partnerHere: false)[1],
                        imHereSpec(.secondary, "Show your code instead", .alternative, icon: .users))
-        XCTAssertEqual(imHereErrorButtons(.far, name: name, partnerHere: true), [
+        XCTAssertEqual(imHereErrorButtons(.far, name: leonie, partnerHere: true), [
             imHereSpec(.primary, "Try again", .retry),
             imHereSpec(.secondary, "Scan Leonie’s code", .alternative, icon: .camera),
             imHereSpec(.quiet, "Not now", .close),
@@ -77,7 +78,7 @@ final class ImHereSheetsTests: XCTestCase {
     func testFNotSavedTryAgainAndNotNowOnly() {
         XCTAssertEqual(ImHereCopy.notSavedTitle, "Couldn’t save your I’m here")
         XCTAssertEqual(ImHereCopy.notSavedBody, "Check your connection and try again.")
-        XCTAssertEqual(imHereErrorButtons(.save, name: name, partnerHere: true), [
+        XCTAssertEqual(imHereErrorButtons(.save, name: leonie, partnerHere: true), [
             imHereSpec(.primary, "Try again", .retry),
             imHereSpec(.quiet, "Not now", .close),
         ])
@@ -90,7 +91,7 @@ final class ImHereSheetsTests: XCTestCase {
         XCTAssertEqual(ImHereCopy.confirmed.uppercased(), "CONFIRMED")
         XCTAssertEqual(ImHereCopy.qrFirstTitle, "You’re here")
         XCTAssertEqual(ImHereCopy.qrNote, "Only works for this date, tonight.")
-        XCTAssertEqual(imHereQrButtons(.confirmed, name: name), [
+        XCTAssertEqual(imHereQrButtons(.confirmed, name: leonie), [
             imHereSpec(.primary, "Done", .close),
             imHereSpec(.quiet, "Confirm Leonie is here instead", .partnerGuard),
         ])
@@ -107,17 +108,17 @@ final class ImHereSheetsTests: XCTestCase {
     }
 
     func testINotConfirmedNoEyebrowNoLink() {
-        XCTAssertEqual(ImHereCopy.named(ImHereCopy.qrFallbackTitle, name), "Show Leonie your code")
-        XCTAssertEqual(imHereQrButtons(.fallback, name: name), [imHereSpec(.primary, "Done", .close)])
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.qrFallbackTitle, leonie), "Show Leonie your code")
+        XCTAssertEqual(imHereQrButtons(.fallback, name: leonie), [imHereSpec(.primary, "Done", .close)])
         let shot = sheet(ui(.qrFallback))
         XCTAssertFalse(shot.has(FitAnchorID.imHereConfirmed))
         XCTAssertFalse(shot.has(FitAnchorID.imHereQuiet))
     }
 
     func testLFromTheBarNoEyebrowTheLinkToJ() {
-        XCTAssertEqual(imHereHeadline(ImHereCopy.qrArrivedTitle, name: name).map { $0.0 }, ["Let Leonie ", "scan your code"])
-        XCTAssertEqual(imHereHeadline(ImHereCopy.qrArrivedTitle, name: name).map { $0.1 }, [false, true])
-        XCTAssertEqual(imHereQrButtons(.arrived, name: name).map(\.verb), [.close, .partnerGuard])
+        XCTAssertEqual(imHereHeadline(ImHereCopy.qrArrivedTitle, name: leonie).map { $0.0 }, ["Let Leonie ", "scan your code"])
+        XCTAssertEqual(imHereHeadline(ImHereCopy.qrArrivedTitle, name: leonie).map { $0.1 }, [false, true])
+        XCTAssertEqual(imHereQrButtons(.arrived, name: leonie).map(\.verb), [.close, .partnerGuard])
         let shot = sheet(ui(.qrArrived))
         XCTAssertFalse(shot.has(FitAnchorID.imHereConfirmed))
         XCTAssertTrue(shot.has(FitAnchorID.imHereQuiet))
@@ -153,16 +154,16 @@ final class ImHereSheetsTests: XCTestCase {
     // MARK: J
 
     func testJNotYetFirstYesSecondBothInertWhileTheConfirmIsOnItsWay() {
-        XCTAssertEqual(ImHereCopy.named(ImHereCopy.guardTitle, name), "Confirm Leonie is here?")
-        XCTAssertEqual(ImHereCopy.named(ImHereCopy.guardBody, name), "This confirms Leonie came. It can’t be undone.")
-        XCTAssertEqual(imHereGuardButtons(name: name), [
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.guardTitle, leonie), "Confirm Leonie is here?")
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.guardBody, leonie), "This confirms Leonie came. It can’t be undone.")
+        XCTAssertEqual(imHereGuardButtons(name: leonie), [
             imHereSpec(.secondary, "Not yet", .notYet, muted: true),
             imHereSpec(.primary, "Yes, Leonie is here", .confirmPartner),
         ])
         assertImHereTouchFloor(sheet(ui(.partnerGuard)), "J")
         // On its way: neither takes a tap (Yes waits at .6, Not yet inert); before, both do.
-        XCTAssertEqual(imHereGuardButtons(name: name).map { imHereButtonTakesTap($0, busy: true) }, [false, false])
-        XCTAssertEqual(imHereGuardButtons(name: name).map { imHereButtonTakesTap($0, busy: false) }, [true, true])
+        XCTAssertEqual(imHereGuardButtons(name: leonie).map { imHereButtonTakesTap($0, busy: true) }, [false, false])
+        XCTAssertEqual(imHereGuardButtons(name: leonie).map { imHereButtonTakesTap($0, busy: false) }, [true, true])
         let busy = sheet(ui(.partnerGuard, busy: true))
         XCTAssertTrue(busy.has(FitAnchorID.imHerePrimary), "Yes stays, waiting")
         XCTAssertTrue(busy.has(FitAnchorID.imHereSecondary))
@@ -171,10 +172,10 @@ final class ImHereSheetsTests: XCTestCase {
     // MARK: Q
 
     func testQBothHereTheIceBreakerCardAndLetsGo() {
-        XCTAssertEqual(imHereHeadline(ImHereCopy.bothTitle, name: name).map { $0.0 }, ["You’re ", "both here"])
-        XCTAssertEqual(ImHereCopy.named(ImHereCopy.bothBody, name), "Enjoy your date with Leonie.")
+        XCTAssertEqual(imHereHeadline(ImHereCopy.bothTitle, name: leonie).map { $0.0 }, ["You’re ", "both here"])
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.bothBody, leonie), "Enjoy your date with Leonie.")
         XCTAssertEqual(ImHereCopy.iceBreaker.uppercased(), "YOUR ICE BREAKER")
-        XCTAssertEqual(ImHereCopy.named(ImHereCopy.iceBreakerOther, name), "Leonie gets a different one.")
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.iceBreakerOther, leonie), "Leonie gets a different one.")
         XCTAssertEqual(imHereBothButtons(), [imHereSpec(.primary, "Let’s go", .close)])
         let shot = sheet(ui(.bothHere))
         XCTAssertTrue(shot.has(FitAnchorID.imHereIceBreaker))
@@ -193,9 +194,9 @@ final class ImHereSheetsTests: XCTestCase {
         XCTAssertEqual(imHereSheetPopups.count, 9)
         XCTAssertTrue(imHereSheetPopups.isDisjoint(with: imHereScannerPopups))
         XCTAssertEqual(imHereScannerPopups, [.scanner, .scanFailed])
-        XCTAssertEqual(imHereSheetLabel(.qrArrived, name: name), "Let Leonie scan your code")
-        XCTAssertEqual(imHereSheetLabel(.partnerGuard, name: name), "Confirm Leonie is here?")
-        XCTAssertEqual(imHereSheetLabel(.scanFailed, name: name), "Scan Leonie’s code")
+        XCTAssertEqual(imHereSheetLabel(.qrArrived, name: leonie), "Let Leonie scan your code")
+        XCTAssertEqual(imHereSheetLabel(.partnerGuard, name: leonie), "Confirm Leonie is here?")
+        XCTAssertEqual(imHereSheetLabel(.scanFailed, name: leonie), "Scan Leonie’s code")
         XCTAssertFalse(sheet(ui(.scanner)).has(FitAnchorID.imHereSheet), "the scanner is not a sheet")
     }
 
@@ -212,10 +213,10 @@ final class ImHereSheetsTests: XCTestCase {
     }
 
     func testNoButtonOrSpokenLabelSaysCheckIn() {
-        let specs = imHereLocatingButtons() + imHereErrorButtons(.noFix, name: name, partnerHere: true)
-            + imHereErrorButtons(.far, name: name, partnerHere: false) + imHereQrButtons(.confirmed, name: name)
-            + imHereGuardButtons(name: name) + imHereBothButtons()
-        for text in specs.map(\.label) + [imHereCodeLabel] + imHereSheetPopups.map({ imHereSheetLabel($0, name: name) }) {
+        let specs = imHereLocatingButtons() + imHereErrorButtons(.noFix, name: leonie, partnerHere: true)
+            + imHereErrorButtons(.far, name: leonie, partnerHere: false) + imHereQrButtons(.confirmed, name: leonie)
+            + imHereGuardButtons(name: leonie) + imHereBothButtons()
+        for text in specs.map(\.label) + [imHereCodeLabel] + imHereSheetPopups.map({ imHereSheetLabel($0, name: leonie) }) {
             XCTAssertFalse(regexFinds("(?i)\\bcheck(ed)?[- ]?in\\b", in: text), text)
             XCTAssertFalse(text.contains("'"), "straight apostrophe in: \(text)")
         }
