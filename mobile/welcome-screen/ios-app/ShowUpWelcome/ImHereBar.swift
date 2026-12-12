@@ -40,6 +40,7 @@ struct ImHereBar: View {
 
     private var titleFont: UIFont { chatFont(PS.loraBold, 18, .bold) }
     private var lineFont: UIFont { chatFont(PS.manropeRegular, 12.5, .regular) }
+    private static let wrapSlack: CGFloat = 2
     private var closed: Bool { window == .closed }
     private var title: String { ImHereCopy.named(ImHereCopy.barTitle, name) }
     private var line: String {
@@ -93,6 +94,10 @@ struct ImHereBar: View {
             // Greedy wrapping, not pretty: the reference's title sets no `text-wrap` (only the line under it does), so it
             // breaks `Your date with` / `Leonie`, as Android's plain text does.
             titleText
+                // Two points of slack: CoreText and the Android text engine disagree by a fraction of a point, and
+                // the title is 187 of the 188 the row leaves it at 390, so a strict break put `Leonie` on a second
+                // line here and not on Android. The overflow lands in the 14 point gap and is never drawn.
+                .padding(.trailing, -Self.wrapSlack)
                 .accessibilityAddTraits(.isHeader)
             PrettyText(line, font: lineFont, lineHeight: 12.5 * 1.4, color: .white)
                 .padding(.top, 3)
