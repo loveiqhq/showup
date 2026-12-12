@@ -6,6 +6,8 @@
  */
 package com.showup.date.cancel
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.imhere.hereAt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -64,7 +66,7 @@ class CancelDateConfirmSheetTest {
     private fun date(chatOpen: Boolean = false, penalty: Int = 10, slots: Int = 1, checkedIn: Boolean = false) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
-        match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = checkedIn),
         change = DateChange(meet.minusSeconds(30 * 60), true, List(slots) { meet.plusSeconds(900L * (it + 1)) }, null, null, emptyList()),
@@ -258,7 +260,7 @@ class CancelDateConfirmSheetTest {
     @Test
     fun `A is the last item of the scroll, below Match Mate`() = runComposeUiTest {
         setContent {
-            DateScreen(dateUi(false), zone = berlin, showCancel = true, matchMate = {
+            DateScreen(dateUi(false), zone = berlin, matchMate = {
                 Box(Modifier.testTag(DATE_MATCH_MATE_TAG).size(1.dp))
             })
         }
@@ -271,7 +273,7 @@ class CancelDateConfirmSheetTest {
 
     @Test
     fun `A is gone after this user's check-in`() = runComposeUiTest {
-        setContent { DateScreen(dateUi(true), zone = berlin, showCancel = false) }
+        setContent { DateScreen(dateUi(true), zone = berlin) }
         onAllNodesWithTag(DATE_CANCEL_TAG, useUnmergedTree = true).assertCountEquals(0)
     }
 

@@ -77,7 +77,10 @@ class DateRepositoryTest {
         assertEquals("Neukölln", date.match.district)
         assertEquals(1, date.match.distanceKm)
         assertEquals(server.url("/uploads/p1.jpg").toString(), date.match.photoUrl)
-        assertEquals(4, date.match.attendedCount)
+        assertEquals(com.showup.designsystem.ShowUpRecord(4, 5), date.match.showUp)
+        assertEquals(false, date.changeAllowed)
+        assertNull(date.cancelLinkGone)
+        assertNull(date.callOff)
         assertEquals("long_term", date.motivationYou)
         assertEquals("long_term", date.motivationThem)
         assertEquals(listOf("coffee_chat", "playful"), date.sharedVibes)
@@ -88,6 +91,21 @@ class DateRepositoryTest {
         assertEquals(true, date.imHere.partnerHere)
         assertEquals(true, date.chatTutorialSeen)
         assertEquals("/me/date?tz=Europe%2FBerlin", server.takeRequest().path)
+    }
+
+    @Test
+    fun `the Date 01 update's fields map, the pill's gate and why the link is gone and the call-off request`() = runTest {
+        json(
+            full.replace(""""changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null""",
+                """"changeAllowed":true,"cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"sentAt":"2026-11-03T16:39:00.000Z","deadline":"2026-11-03T18:00:00.000Z"}"""),
+        )
+        val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(true, date.changeAllowed)
+        assertEquals(CancelLinkGone.SuggestedTime, date.cancelLinkGone)
+        assertEquals(CallOff(Instant.parse("2026-11-03T16:39:00Z"), Instant.parse("2026-11-03T18:00:00Z")), date.callOff)
+        json(full.replace(""""cancelLinkGone":false,"cancelLinkGoneCause":null""", """"cancelLinkGone":true,"cancelLinkGoneCause":"cant_make_it" """))
+        val other = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(CancelLinkGone.CantMakeIt, other.cancelLinkGone)
     }
 
     @Test

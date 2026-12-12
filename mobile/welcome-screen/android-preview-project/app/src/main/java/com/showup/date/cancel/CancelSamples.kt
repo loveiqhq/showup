@@ -52,14 +52,14 @@ object CancelSamples {
     ) = CancelUi(open = true, sent = sent, changeRequested = sent != null, failed = failed, date = date(chatOpen), now = now)
 
     @Composable
-    private fun dateScreen(date: ActiveDate, now: Instant, showCancel: Boolean, scroll: ScrollState? = null) {
+    private fun dateScreen(date: ActiveDate, now: Instant, scroll: ScrollState? = null) {
         val state = scroll ?: remember { ScrollState(0) }
         DateScreen(
             DateUi(date, now, loading = false), ZONE,
             // Date 03's I'm here bar before this person's own I'm here, its status bar after: F draws K.
             imHereBar = { ImHereSamples.bar(now) },
             statusBar = { ImHereSamples.statusBar() },
-            showCancel = showCancel, scroll = state,
+            scroll = state,
         )
     }
 
@@ -69,18 +69,18 @@ object CancelSamples {
             DateEndOver(
                 visible = true,
                 sheets = { CancelDateSheetHost(ui, ZONE, CancelActions()) },
-                content = { dateScreen(ui.date!!, ui.now, showCancel = true) },
+                content = { dateScreen(ui.date!!, ui.now) },
             )
         }
 
     /** A Date-screen frame scrolled to its end -- the harness's [scroll] or its own -- and kept there. */
     @Composable
-    private fun atEnd(date: ActiveDate, now: Instant, showCancel: Boolean, scroll: ScrollState?) {
+    private fun atEnd(date: ActiveDate, now: Instant, scroll: ScrollState?) {
         val state = scroll ?: remember { ScrollState(0) }
         // Follows maxValue: the pinned footer is measured after the first layout and its spacer then lengthens the
         // scroll, so a single scroll to the end stopped short of the red link.
         LaunchedEffect(state.maxValue) { state.scrollTo(state.maxValue) }
-        dateScreen(date, now, showCancel, state)
+        dateScreen(date, now, state)
     }
 
     /**
@@ -91,12 +91,12 @@ object CancelSamples {
     @Composable
     fun frame(id: String, scroll: ScrollState? = null) {
         when (id) {
-            "A" -> atEnd(date(chatOpen = false), DateSamples.A_NOW, showCancel = true, scroll)
+            "A" -> atEnd(date(chatOpen = false), DateSamples.A_NOW, scroll)
             "B" -> sheet(ui(DateSamples.A_NOW, chatOpen = false), scroll)
             "C" -> sheet(ui(DateSamples.B_NOW, chatOpen = true), scroll)
             "D" -> sheet(ui(DateSamples.B_NOW, chatOpen = true, sent = SentRequest(ChangeKind.Time, "20:00")), scroll)
             "E" -> sheet(ui(DateSamples.B_NOW, chatOpen = true, failed = true), scroll)
-            "F" -> atEnd(date(chatOpen = true, youHere = true), DateSamples.B_NOW, showCancel = false, scroll)
+            "F" -> atEnd(date(chatOpen = true, youHere = true), DateSamples.B_NOW, scroll)
             "H" -> DateEndedScreen(
                 EndedOutcome("sample-date", DateSamples.DATE.match.name, endedByYou = false, reason = OutcomeReason.Cancelled),
                 photoUrl = null, onFindNext = {},

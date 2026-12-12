@@ -8,6 +8,8 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
 import com.showup.welcome.FlowScreen
@@ -21,7 +23,7 @@ class DateRoutingTest {
     private val date = ActiveDate(
         id = "d1", meetAt = Instant.parse("2026-11-03T18:00:00Z"), meetDay = "today",
         unlockAt = Instant.parse("2026-11-03T16:30:00Z"), coordinateOpen = false,
-        place = null, match = DateMatch("u2", "Leonie", 28, null, null, null, 0),
+        place = null, match = DateMatch("u2", "Leonie", 28, null, null, null, ShowUpRecord(0, 0)),
         motivationYou = null, motivationThem = null,
         sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null, chatTutorialSeen = false,
     )

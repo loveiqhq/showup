@@ -118,7 +118,11 @@ import com.showup.designsystem.Purple
 import com.showup.designsystem.Raised
 import com.showup.designsystem.ShadowCta
 import com.showup.designsystem.ShadowViolet
+import com.showup.designsystem.PrimaryButton
+import com.showup.designsystem.PrimaryButtonVariant
 import com.showup.designsystem.ShowUpCount
+import com.showup.change.changeClock
+import androidx.compose.foundation.layout.widthIn
 import com.showup.designsystem.ShowUpCountSize
 import com.showup.designsystem.ShowUpEasing
 import com.showup.designsystem.Success
@@ -301,7 +305,7 @@ internal fun TimePlaceCard(
                 IconTile(40.dp, 13.dp, SolidColor(Elevated), BrandIcon.MapPin, 19.dp, Purple, 2.2f)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    BaselineWrap({ MeetLabel(DateCopy.MEETING_PLACE) }, { MeetValue(place.name) })
+                    BaselineWrap({ MeetLabel(DateCopy.MEETING_POINT) }, { MeetValue(place.name) })
                     val address = place.address
                     if (address != null) {
                         AddressRow(address, copied, onCopy, Modifier.padding(top = 3.dp))
@@ -464,9 +468,13 @@ internal fun CoordinateModule(
     zone: ZoneId,
     onOpenChat: () -> Unit,
     modifier: Modifier = Modifier,
-    /** The change tiles under the locked line: `changeTilesFor`, empty when the payload hides them. */
-    changeTiles: List<ChatReason> = emptyList(),
-    onChangeTile: (ChatReason) -> Unit = {},
+    /** The locked card's one `Change meet time` pill and the line over it ([changePillShown]); the host decides, this draws. */
+    changePill: Boolean = false,
+    /** The pill was tapped: Date 05's time picker opens (the host's route). */
+    onChangeMeetTime: () -> Unit = {},
+    /** The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. */
+    onKeepDate: () -> Unit = {},
+    onAgreeCallOff: () -> Unit = {},
     /** Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does. */
     agreeing: Boolean = false,
     agreeFailed: Boolean = false,
@@ -489,6 +497,11 @@ internal fun CoordinateModule(
     // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
     arrival?.let { at ->
         ImHereCoordinate(date.match, at, now, zone, youHere, onImHere, onScan, onOpenChat, modifier)
+        return
+    }
+    // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
+    date.callOff?.let { callOff ->
+        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, modifier)
         return
     }
     // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -524,7 +537,7 @@ internal fun CoordinateModule(
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
             )
-            if (changeTiles.isNotEmpty()) ChangeTiles(changeTiles, onChangeTile)
+            if (changePill) ChangePill(onChangeMeetTime)
         } else {
             Row(verticalAlignment = Alignment.Top) {
                 IconTile(48.dp, 14.dp, SolidColor(Purple), BrandIcon.MessageCircle, 22.dp, Color.White, 2.1f)
@@ -898,42 +911,130 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
     }
 }
 
+const val DATE_CHANGE_PILL_TAG = "date:change-pill"
+
 /**
- * The locked card's change line and tiles (5 Nov 2026): `Request to change the location or meet time.`
- * (13.5 / 1.4 muted, 4 below the locked line), then the tiles in two columns, gap 8, 14 below -- each white
- * with a 1 px soft border, radius 16, pad 14 8, the violet icon 18 / 2 over the label 13 / 600. The card is
- * still not tappable; only the tiles are, each opening the Date 05 picker. The two in a row are one height.
+ * The locked card's change line and its one pill (3 Dec 2026, replacing the two tiles): `Request to change the meet time.`
+ * (13.5 / 1.4 muted, 4 below the locked line), then, 14 below it, the kit's `Button variant="soft" size="md" fullWidth`
+ * with a 1.5 hairline of violet at .35 and the `clock` 18 / 2 leading: 48 tall, 15 / 700 violet on raised, gap 8, pill
+ * radius, press 0.98 -- all `PrimaryButton`'s. The card is still not tappable; only the pill is, and it opens the Date 05
+ * time picker. A label too wide at the largest type wraps and the pill grows: never cut.
  */
 @Composable
-private fun ChangeTiles(tiles: List<ChatReason>, onTap: (ChatReason) -> Unit) {
+private fun ChangePill(onTap: () -> Unit) {
     val line = TextStyle(fontFamily = Manrope, fontSize = 13.5.sp, lineHeight = (13.5 * 1.4).sp, color = Muted)
     val text = AnnotatedString(DateCopy.COORD_CHANGE_LINE)
     Text(text, Modifier.padding(top = 4.dp).prettyWrap(text, line).cssLineBox(line.lineHeight), style = line)
-    Row(
-        Modifier.padding(top = 14.dp).fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    PrimaryButton(
+        ChatReason.ChangeTime.label, onTap,
+        Modifier.padding(top = 14.dp).testTag(DATE_CHANGE_PILL_TAG),
+        variant = PrimaryButtonVariant.Soft, height = 48.dp, labelSize = 15.sp, horizontalPadding = 22.dp,
+        // The widest label at 200 % type on a 320 phone is three words; three lines, never an ellipsis.
+        labelMaxLines = 3,
+        border = BorderStroke(1.5.dp, Purple.copy(alpha = 0.35f)),
+        leading = { Icon(BrandIcon.Clock, 18.dp, tint = Purple, strokeWidth = 2f) },
+    )
+}
+
+const val DATE_CALLOFF_KEEP_TAG = "date:calloff-keep"
+const val DATE_CALLOFF_AGREE_TAG = "date:calloff-agree"
+
+/**
+ * Date 11 J (SHOWUP-212 R12, the reference's `calloff` branch): the other person asked to call the date off together. The
+ * hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
+ * the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
+ * deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
+ * fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215.
+ */
+@Composable
+private fun CallOffCoordinate(
+    match: DateMatch,
+    callOff: CallOff,
+    now: Instant,
+    zone: ZoneId,
+    onKeep: () -> Unit,
+    onAgree: () -> Unit,
+    modifier: Modifier,
+) {
+    val tone = ReasonTone.Orange
+    HoistedCoordinate(
+        match, 1, tone, DateCopy.CALLOFF_TAG,
+        ChangeCopy.NEEDS_ANSWER.format(unreadTime(callOff.sentAt, now, zone)),
+        modifier,
+        footer = {
+            Spacer(Modifier.height(10.dp))
+            CallOffDeadline(match.name, changeClock(callOff.deadline, zone))
+            Spacer(Modifier.height(14.dp))
+            CallOffButtons(tone, onKeep, onAgree)
+        },
     ) {
-        for (reason in tiles) {
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .pressable(Role.Button) { onTap(reason) }
-                    .background(Elevated, shape)
-                    .border(1.dp, BorderSoft, shape)
-                    // Pad 14 8, plus the 1 px border, which CSS counts in the box.
-                    .padding(vertical = 15.dp, horizontal = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            ) {
-                Icon(reason.icon, 18.dp, tint = Purple, strokeWidth = 2f)
-                val label = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Fg, textAlign = TextAlign.Center)
-                Text(reason.label, Modifier.fitWordsOf(reason.label, label), style = label)
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 1.dp).clearAndSetSemantics {}) { Icon(BrandIcon.Calendar, 17.dp, tint = tone.fg, strokeWidth = 2.2f) }
+            val style = TextStyle(
+                color = Fg, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = (14 * 1.4).sp,
+            )
+            val body = AnnotatedString(DateCopy.CALLOFF_BODY.format(match.name))
+            Text(body, Modifier.weight(1f).prettyWrap(body, style).blinkLineBox(style), style = style)
         }
-        if (tiles.size == 1) Spacer(Modifier.weight(1f))
     }
+}
+
+/** The amber row under the call-off panel: `No answer by {deadline} counts as {name}'s cancel.` (pad 9 11, radius 12, gap 9). */
+@Composable
+private fun CallOffDeadline(name: String, deadline: String) {
+    val body = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = (12.5 * 1.4).sp, color = AmberBody)
+    val text = buildAnnotatedString {
+        append(DateCopy.CALLOFF_DEADLINE_LEAD)
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AmberInk)) { append(deadline) }
+        append(DateCopy.CALLOFF_DEADLINE_TAIL.format(name))
+    }
+    Row(
+        Modifier.fillMaxWidth().background(Color(0xFFF59E0B).copy(alpha = 0.09f), RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(Modifier.padding(top = 1.dp).clearAndSetSemantics {}) { Icon(BrandIcon.Clock, 15.dp, tint = AmberIcon, strokeWidth = 2.4f) }
+        Text(text, Modifier.weight(1f).prettyWrap(text, body).cssLineBox(body.lineHeight), style = body)
+    }
+}
+
+/** `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit a half, stacked where not ([ButtonPair]). */
+@Composable
+private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    ButtonPair(
+        gap = 8.dp,
+        first = {
+            Row(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag(DATE_CALLOFF_KEEP_TAG)
+                    .pressable(Role.Button, onClick = onKeep)
+                    .background(Color.White, pill)
+                    .border(1.5.dp, tone.chipBorder, pill)
+                    .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(DateCopy.KEEP_THE_DATE, color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
+            }
+        },
+        second = {
+            Row(
+                Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag(DATE_CALLOFF_AGREE_TAG)
+                    .pressable(Role.Button, onClick = onAgree)
+                    .pillShadows(SolidColor(tone.fg), ShadowCta)
+                    .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(BrandIcon.Check, 17.dp, tint = Color.White, strokeWidth = 2.6f)
+                Text(DateCopy.AGREE_CALLOFF, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            }
+        },
+    )
 }
 
 /**
@@ -1225,7 +1326,7 @@ internal fun IntentCard(date: ActiveDate, modifier: Modifier = Modifier) {
             BesideOrUnder(
                 gap = 12.dp,
                 line = { IntentLine(shared, date) },
-                count = { ShowUpCount(date.match.attendedCount, size = ShowUpCountSize.Sm) },
+                count = { ShowUpCount(date.match.showUp, ShowUpCountSize.Sm) },
             )
             if (date.sharedVibes.isNotEmpty()) {
                 Box(Modifier.fillMaxWidth().height(1.dp).background(BorderSoft))
@@ -1324,7 +1425,7 @@ internal fun AboutCard(match: DateMatch, onSeeProfile: () -> Unit, modifier: Mod
                         fontSize = 12.sp,
                     )
                 }
-                ShowUpCount(match.attendedCount, size = ShowUpCountSize.Xs)
+                ShowUpCount(match.showUp, ShowUpCountSize.Xs)
             }
         }
         // Drawn 43 tall, as the reference's 12 / 12 around a 13 line under its 1 px `border-top`, which
@@ -1386,12 +1487,12 @@ internal fun CommonCard(date: ActiveDate, modifier: Modifier = Modifier) {
 
 // ── ⑭ How the date works ────────────────────────────────────────────────────
 
-/** ⑭ Rewritten 2 Nov 2026 to what the app does: no timer, no "halfway". Four rows, gap 14. */
+/** ⑭ Four rows, gap 14. Rows 1, 2 and 4 rewritten 8 Dec 2026 for the proof rework: a fixed meeting point, I'm here, an end without a review. */
 @Composable
 internal fun DateWorksCard(date: ActiveDate, zone: ZoneId, modifier: Modifier = Modifier) {
     val rows = listOf(
         Triple(BrandIcon.MapPin, worksMeetLine(date, zone), DateCopy.WORKS_MEET_SUB),
-        Triple(BrandIcon.Navigation, DateCopy.WORKS_CHECK_IN, DateCopy.WORKS_CHECK_IN_SUB.format(date.match.name)),
+        Triple(BrandIcon.Navigation, DateCopy.WORKS_IM_HERE, worksWindowLine(date, zone)),
         Triple(BrandIcon.Clock, DateCopy.WORKS_THIRTY, DateCopy.WORKS_THIRTY_SUB),
         Triple(BrandIcon.Check, DateCopy.WORKS_END, DateCopy.WORKS_END_SUB),
     )
@@ -1435,9 +1536,21 @@ internal fun DateWorksCard(date: ActiveDate, zone: ZoneId, modifier: Modifier = 
     }
 }
 
-// ── ⑱ Cancel this date ──────────────────────────────────────────────────────
+// ── ⑱ Cancel my date ────────────────────────────────────────────────────────
 
-/** ⑱ The link at the end of the scroll: danger 13 / 600, centred, padding 10 0. Date 07's sheet. */
+const val DATE_QUIET_LINE_TAG = "date:cancel-quiet-line"
+
+/** What sits at the end of the scroll where the red link was: the link, its quiet line once it is gone for good, or nothing ([cancelSlot]). */
+@Composable
+internal fun CancelSlotView(slot: CancelSlot, onCancel: () -> Unit) {
+    when (slot) {
+        CancelSlot.Link -> CancelLink(onCancel, Modifier.testTag(DATE_CANCEL_TAG))
+        is CancelSlot.QuietLine -> QuietLine(slot.text, Modifier.testTag(DATE_QUIET_LINE_TAG))
+        CancelSlot.None -> Unit
+    }
+}
+
+/** ⑦ The link: danger 13 / 600, centred, padding 10 0. Date 07's sheet (SHOWUP-214) gives its tap a meaning. */
 @Composable
 internal fun CancelLink(onCancel: () -> Unit, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -1451,5 +1564,22 @@ internal fun CancelLink(onCancel: () -> Unit, modifier: Modifier = Modifier) {
                 fontSize = 13.sp,
             )
         }
+    }
+}
+
+/**
+ * ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, centred, `max-width: 320` as a centred box, padding 10 28 0
+ * (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
+ */
+@Composable
+private fun QuietLine(text: String, modifier: Modifier = Modifier) {
+    val style = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = FgSubtle, textAlign = TextAlign.Center)
+    val annotated = AnnotatedString(text)
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Text(
+            annotated,
+            Modifier.widthIn(max = 320.dp).padding(start = 28.dp, end = 28.dp, top = 10.dp).prettyWrap(annotated, style).cssLineBox(style.lineHeight),
+            style = style,
+        )
     }
 }

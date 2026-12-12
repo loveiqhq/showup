@@ -7,6 +7,8 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.imhere.hereAt
 import com.showup.chat.ChatReason
 import com.showup.analytics.RecordingAnalytics
@@ -44,7 +46,7 @@ class DateViewModelTest {
     private fun date(unread: DateUnread? = null, checkedIn: Boolean = false, arrival: Instant? = null) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(), unread = unread, chatTutorialSeen = false,
         imHere = hereAt(meet, you = checkedIn, partnerAt = arrival),
@@ -77,6 +79,16 @@ class DateViewModelTest {
         assertEquals(false, state["checked_in"])
         assertEquals(180, state["minutes_before_start"])
         assertEquals(DateState.Locked, vm.state.value.state)
+    }
+
+    @Test
+    fun `being confirmed by the other person counts as checked in on date_screen_viewed`() = runTest(dispatcher) {
+        // "{name} is here" confirmation (the `partner` method) stores the viewer's own I'm here: `youHere` is true.
+        store.read = Outcome.Ok(DateRead.Active(date().copy(imHere = hereAt(meet, you = true, met = true))))
+        val vm = vm()
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        assertEquals(true, analytics.of("date_screen_viewed").single().properties["checked_in"])
     }
 
     @Test

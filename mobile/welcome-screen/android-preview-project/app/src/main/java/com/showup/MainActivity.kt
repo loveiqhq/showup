@@ -102,7 +102,6 @@ import com.showup.date.CancelStore
 import com.showup.date.cancel.CancelActions
 import com.showup.date.cancel.CancelDateSheetHost
 import com.showup.date.cancel.CancelViewModel
-import com.showup.date.cancel.cancelLinkShown
 import com.showup.date.cancel.EndedRoute
 import com.showup.date.cancel.endedRoute
 import com.showup.date.cancel.sentLabel
@@ -3064,9 +3063,9 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onReport = dateEnd::openReport,
                                     showReport = endsOn,
-                                    // A: this user's own I'm here only; the other person's does not hide it.
-                                    onCancel = dateCancel::open,
-                                    showCancel = shownDate != null && cancelLinkShown(shownDate),
+                                    // Date 01 update R6: the link's tap does nothing until Date 07's Cancel my date sheet ships (SHOWUP-214);
+                                    // the 198 guard sheet is no longer opened from it. Whether the link or its quiet line shows is `cancelSlot`'s.
+                                    onCancel = {},
                                     onOpenChat = ::openChatFromCard,
                                     onAgree = date::agreeRequest,
                                     // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
@@ -3074,9 +3073,10 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate(com.showup.change.counterCardRoute(kind)) { launchSingleTop = true }
                                     },
                                     // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`).
-                                    onChangeTile = { reason ->
-                                        date.changeTile(reason)
-                                        changePickerRoute(reason, com.showup.chat.ChipSurface.CoordinateCard)?.let {
+                                    // The call-off card's `Keep the date` / `Agree` stay unwired until Date 11 (SHOWUP-215).
+                                    onChangeMeetTime = {
+                                        date.changeTile(com.showup.chat.ChatReason.ChangeTime)
+                                        changePickerRoute(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChipSurface.CoordinateCard)?.let {
                                             navController.navigate(it) { launchSingleTop = true }
                                         }
                                     },

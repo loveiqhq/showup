@@ -16,10 +16,14 @@
  */
 package com.showup.fit
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.imhere.hereAt
 import com.showup.chat.ChatReason
 import androidx.compose.foundation.ScrollState
 import com.showup.date.ActiveDate
+import com.showup.date.CallOff
+import com.showup.date.CancelLinkGone
 import com.showup.date.DATE_ABOUT_TAG
 import com.showup.date.DATE_ACTIONS_TAG
 import com.showup.date.DATE_CANCEL_TAG
@@ -64,11 +68,12 @@ class DateFitTest {
     private val date = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = listOf("coffee_chat", "nature_walk", "playful", "deep_talk"),
         sharedInterests = listOf("reading", "hiking", "brunch"),
-        unread = null, chatTutorialSeen = false,
+        // The red link shows only while the end routes are on (the old `showCancel` defaulted on): the fit rules measure it.
+        unread = null, chatTutorialSeen = false, endsEnabled = true,
     )
     private val unread = DateUnread(
         2, ChatReason.RunningLate,
@@ -91,7 +96,7 @@ class DateFitTest {
         "sparse" to DateUi(
             date.copy(
                 place = null,
-                match = DateMatch("u2", "Leonie", null, null, null, null, 0),
+                match = DateMatch("u2", "Leonie", null, null, null, null, ShowUpRecord(0, 0)),
                 motivationThem = "casual", sharedVibes = emptyList(), sharedInterests = emptyList(),
             ),
             stateA,
@@ -99,8 +104,15 @@ class DateFitTest {
         ),
         "tomorrow" to DateUi(date.copy(meetDay = "tomorrow"), Instant.parse("2026-11-02T22:00:00Z"), loading = false),
         "your I'm here" to DateUi(date.copy(imHere = hereAt(meet, you = true)), unlock, loading = false),
-        // A with the change tiles switched on (5 Nov 2026), as they will be once Date 05 ships.
-        "A change tiles" to DateUi(date, stateA, loading = false),
+        // A with the one Change meet time pill on (SHOWUP-212), the line over it and the red link below.
+        "A change pill" to DateUi(date.copy(changeAllowed = true), stateA, loading = false),
+        // H, I and J of the Date 01 update: the quiet lines in the link's place, and the call-off card in the hoisted slot.
+        "H quiet line" to DateUi(date.copy(cancelLinkGone = CancelLinkGone.SuggestedTime), stateA, loading = false),
+        "I quiet line" to DateUi(date.copy(cancelLinkGone = CancelLinkGone.CantMakeIt), unlock, loading = false),
+        "J call-off" to DateUi(
+            date.copy(callOff = CallOff(Instant.parse("2026-11-03T16:39:00Z"), meet)),
+            unlock.plusSeconds(600), loading = false,
+        ),
         "failed first read" to DateUi(now = stateA, loading = false, failed = com.showup.api.CallFailure.Network),
         // Match Mate's card in its slot (SHOWUP-201), holding the longest question of the seed (ib_024).
         MATCH_MATE to DateUi(date, unlock, loading = false),
@@ -233,10 +245,9 @@ class DateFitTest {
 
     private fun date(ui: DateUi, device: Device, label: String, scale: Float): List<String> {
         val scroll = ScrollState(0)
-        val tiles = if (label == "A change tiles") listOf(ChatReason.ChangeTime, ChatReason.ChangePlace) else emptyList()
         return measureFit(device, "Date/$label @$scale", scale, 0, extra = dateRules(scroll, label = label, scale = scale)) {
             DateScreen(
-                ui, zone = berlin, scroll = scroll, changeTiles = tiles,
+                ui, zone = berlin, scroll = scroll,
                 matchMate = {
                     val question = when (label) {
                         MATCH_MATE -> com.showup.date.matchmate.MatchMateSamples.LONGEST.text

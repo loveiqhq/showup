@@ -14,7 +14,7 @@
  * height, which is the same thing: the last card clears the footer by the 80.
  *
  * ORDER IS FIXED (the ticket): hero → time + place → Coordinate → Report → intent → quick actions →
- * About → common → How the date works → Match Mate (slot) → Cancel this date. In C the SAME
+ * About → common → How the date works → Match Mate (slot) → Cancel my date (or its quiet line). In C the SAME
  * Coordinate card moves above time + place; nothing else moves.
  *
  * No header, no back: while a date is active this screen is the app's home.
@@ -33,8 +33,6 @@
  */
 package com.showup.date
 
-import com.showup.change.changeTilesFor
-import com.showup.chat.ChatReason
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -162,13 +160,8 @@ fun DateScreen(
     onCalendar: () -> Unit = {},
     onCopy: () -> Unit = {},
     onSeeProfile: () -> Unit = {},
+    /** The red `Cancel my date` link's tap: Date 07's sheet (SHOWUP-214). Whether the link or its quiet line shows is [cancelSlot]'s. */
     onCancel: () -> Unit = {},
-    /**
-     * The red link: Date 07's A. Shown while THIS user's own I'm here is not stored and the end routes are on
-     * (`cancelLinkShown`); the other person's does not hide it. Default on, so the screens that do not wire the sheet
-     * keep drawing it.
-     */
-    showCancel: Boolean = true,
     onTab: (Tab) -> Unit = {},
     /** ⑯ The footer until this user's own I'm here: Date 03's `ImHereBar` (A · B · C). */
     imHereBar: @Composable () -> Unit = {},
@@ -184,13 +177,11 @@ fun DateScreen(
     onRetry: () -> Unit = {},
     /** The scroll, hoisted only so the evidence harness can photograph frame D's end. */
     scroll: ScrollState = rememberScrollState(),
-    /**
-     * The locked card's change tiles. Null: the payload decides (`changeTilesFor`, the one gate shared with the
-     * chat's chips), evaluated with [DateUi.now] so they hide in place at the cutoff. The evidence passes both.
-     */
-    changeTiles: List<ChatReason>? = null,
-    /** A change tile was tapped: its Date 05 picker opens (the host's route). */
-    onChangeTile: (ChatReason) -> Unit = {},
+    /** The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by [changePillShown]. */
+    onChangeMeetTime: () -> Unit = {},
+    /** `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships. */
+    onKeepDate: () -> Unit = {},
+    onAgreeCallOff: () -> Unit = {},
     /** `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`. */
     onAgree: () -> Unit = {},
     /** `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`. */
@@ -229,7 +220,7 @@ fun DateScreen(
                 val holes = remember { WashHoles() }
                 Box(Modifier.onPlaced { holes.origin = it }) {
                     CompositionLocalProvider(LocalWashHoles provides holes) {
-                        DateContent(date, state, ui, zone, onOpenChat, onReport, showReport, onDirections, onShare, onCalendar, onCopy, onSeeProfile, onCancel, showCancel, matchMate, changeTiles ?: changeTilesFor(date.change, ui.now), onChangeTile, onAgree, onSuggestAnother, onImHere, onScan)
+                        DateContent(date, state, ui, zone, onOpenChat, onReport, showReport, onDirections, onShare, onCalendar, onCopy, onSeeProfile, onCancel, matchMate, onChangeMeetTime, onKeepDate, onAgreeCallOff, onAgree, onSuggestAnother, onImHere, onScan)
                     }
                     // ① The sunset wash: top 0, h 320, opacity .18, blur 40 -- scrolling with the content,
                     // drawn after it (see the header).
@@ -303,10 +294,10 @@ private fun DateContent(
     onCopy: () -> Unit,
     onSeeProfile: () -> Unit,
     onCancel: () -> Unit,
-    showCancel: Boolean,
     matchMate: @Composable () -> Unit,
-    changeTiles: List<ChatReason>,
-    onChangeTile: (ChatReason) -> Unit,
+    onChangeMeetTime: () -> Unit,
+    onKeepDate: () -> Unit,
+    onAgreeCallOff: () -> Unit,
     onAgree: () -> Unit,
     onSuggestAnother: (com.showup.change.ChangeKind) -> Unit,
     onImHere: () -> Unit,
@@ -325,9 +316,11 @@ private fun DateContent(
             CoordinateModule(
                 state, date, ui.now, zone, onOpenChat,
                 Modifier.testTag(if (ui.arrival != null) DATE_ARRIVAL_TAG else DATE_COORDINATE_TAG),
-                // Only in A: from B on, the chat's chips do the same job.
-                changeTiles = if (state == DateState.Locked && date.changeRequest == null) changeTiles else emptyList(),
-                onChangeTile = onChangeTile,
+                // Only in A: from B on, the chat's chip does the same job.
+                changePill = changePillShown(date, state, ui.now),
+                onChangeMeetTime = onChangeMeetTime,
+                onKeepDate = onKeepDate,
+                onAgreeCallOff = onAgreeCallOff,
                 agreeing = ui.agreeing,
                 agreeFailed = ui.agreeFailed,
                 onAgree = onAgree,
@@ -338,9 +331,9 @@ private fun DateContent(
                 onScan = onScan,
             )
         }
-        // The other person's I'm here, the match's change request and an unread message are hoisted under the hero, in
-        // that order (R11, R8).
-        val hoist = hoisted(state, ui.arrival, date.changeRequest)
+        // The other person's I'm here, their call-off request, the match's change request and an unread message are
+        // hoisted under the hero, in that order (R11, R12, R8).
+        val hoist = hoisted(state, ui.arrival, date.changeRequest, date.callOff)
         if (hoist) coordinate()
         TimePlaceCard(date, zone, ui.copied, onCopy, Modifier.testTag(DATE_TIME_CARD_TAG), ui.now)
         if (!hoist) coordinate()
@@ -352,9 +345,10 @@ private fun DateContent(
         CommonCard(date, Modifier.testTag(DATE_COMMON_TAG))
         DateWorksCard(date, zone, Modifier.testTag(DATE_WORKS_TAG))
         matchMate()
-        // The last item of the scroll: 24 above, 80 below (clears the footer and the TabBar). Gone with this user's own I'm here.
+        // The last item of the scroll: 24 above, 80 below (clears the footer and the TabBar). The link, its quiet line once
+        // it is gone for good, or nothing after this user's own I'm here -- swapped in place, no animation.
         Spacer(Modifier.height(24.dp))
-        if (showCancel) CancelLink(onCancel, Modifier.testTag(DATE_CANCEL_TAG))
+        CancelSlotView(cancelSlot(date, state, zone), onCancel)
         Spacer(Modifier.height(80.dp))
     }
 }

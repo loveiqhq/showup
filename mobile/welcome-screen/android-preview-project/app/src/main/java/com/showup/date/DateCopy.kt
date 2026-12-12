@@ -15,7 +15,7 @@ object DateCopy {
     // ── time + place ────────────────────────────────────────────────────────
     const val MEETING_LEAD = "You and %s are meeting "
     const val MEETING_TIME = "Meeting time:"
-    const val MEETING_PLACE = "Meeting place:"
+    const val MEETING_POINT = "Your meeting point:"
     const val COPY = "Copy"
     const val COPIED = "Copied"
 
@@ -25,8 +25,8 @@ object DateCopy {
     const val COORD_LOCKED_LINE = "Messaging available from %s"
     const val COORD_LOCKED_LINE_TOMORROW = "Messaging available tomorrow from %s"
 
-    /** The locked card's change line (5 Nov 2026), over the two tiles; shown with them, once Date 05 ships. */
-    const val COORD_CHANGE_LINE = "Request to change the location or meet time."
+    /** The locked card's change line, over the one Change meet time pill (8 Dec 2026: the place no longer changes). */
+    const val COORD_CHANGE_LINE = "Request to change the meet time."
     const val COORD_OPEN_SUB = "Running late / Can't find your date at the spot? Tell %s here!"
     const val OPEN_CHAT = "Open chat"
     const val UNREAD_ONE = "New message"
@@ -47,20 +47,33 @@ object DateCopy {
     const val NAME_AGE = "%s, %d"
     const val SEE_PROFILE = "See %s's full profile"
     const val IN_COMMON = "What you have in common"
-    const val CANCEL_DATE = "Cancel this date"
+    const val CANCEL_DATE = "Cancel my date"
+
+    /** The link's quiet lines (R8), in its place once it is gone for good. */
+    const val QUIET_CANT_MAKE_IT = "You told %s you can't make it today. To end the date, call it off together in the chat."
+    const val QUIET_SUGGESTED_OPEN = "You suggested another time. If you can't make it after all, call it off together in the chat."
+    const val QUIET_SUGGESTED_LOCKED = "You suggested another time. If you can't make it after all, call it off together in the chat once it opens at %s."
     const val TAB_HINT = "Available again once your date is finished."
 
     // ── How the date works ──────────────────────────────────────────────────
     const val WORKS_TITLE = "How the date works"
     const val WORKS_MEET = "Meet at %s at %s"
     const val WORKS_MEET_NO_PLACE = "Meet at %s"
-    const val WORKS_MEET_SUB = "A public place — a café, bar or restaurant."
-    const val WORKS_CHECK_IN = "Check in when you arrive"
-    const val WORKS_CHECK_IN_SUB = "Tap Check-in at the spot — we let %s know you're there."
+    const val WORKS_MEET_SUB = "Halfway between you."
+    const val WORKS_IM_HERE = "Tap I'm here at the meeting point"
+    const val WORKS_IM_HERE_SUB = "From %s to %s."
     const val WORKS_THIRTY = "30 minutes, no pressure"
     const val WORKS_THIRTY_SUB = "Stay if you're vibing, leave with a smile."
-    const val WORKS_END = "End the date in the app"
-    const val WORKS_END_SUB = "Tap End date when you’re done — then a short review."
+    const val WORKS_END = "End the date in the app when you’re done"
+    const val WORKS_END_SUB = "Tap End date when your date is over."
+
+    // ── the call-off slot (R12; Date 11 gives the buttons their meaning) ───────
+    const val CALLOFF_TAG = "Call it off?"
+    const val CALLOFF_BODY = "%1\$s can't make it today and asks to call the date off together. If you agree, it won't count for either of you, and your chat with %1\$s closes."
+    const val CALLOFF_DEADLINE_LEAD = "No answer by "
+    const val CALLOFF_DEADLINE_TAIL = " counts as %s's cancel."
+    const val KEEP_THE_DATE = "Keep the date"
+    const val AGREE_CALLOFF = "Agree"
 
     // ── the OS hand-offs ────────────────────────────────────────────────────
     const val SHARE_TEXT = "I'm meeting %s %s at %s at %s."

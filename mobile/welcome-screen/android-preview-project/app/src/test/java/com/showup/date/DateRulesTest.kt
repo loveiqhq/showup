@@ -4,7 +4,12 @@
  */
 package com.showup.date
 
+import com.showup.change.ChangeKind
+import com.showup.change.ChangeStatus
+import com.showup.change.ChangeSuggestion
 import com.showup.chat.ChatReason
+import com.showup.designsystem.ShowUpRecord
+import com.showup.imhere.hereAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,12 +29,21 @@ class DateRulesTest {
         place: DatePlace? = this.place,
         meetDay: String = "today",
         name: String = "Leonie",
+        changeAllowed: Boolean = false,
+        endsEnabled: Boolean = true,
+        youHere: Boolean = false,
+        met: Boolean = false,
+        gone: CancelLinkGone? = null,
+        callOff: CallOff? = null,
+        coordinateOpen: Boolean = false,
     ) = ActiveDate(
-        id = "d1", meetAt = meet, meetDay = meetDay, unlockAt = unlock, coordinateOpen = false,
+        id = "d1", meetAt = meet, meetDay = meetDay, unlockAt = unlock, coordinateOpen = coordinateOpen,
         place = place,
-        match = DateMatch("u2", name, 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", name, 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null, chatTutorialSeen = false,
+        endsEnabled = endsEnabled, imHere = hereAt(meet, you = youHere, met = met),
+        changeAllowed = changeAllowed, cancelLinkGone = gone, callOff = callOff,
     )
 
     // ── the state ───────────────────────────────────────────────────────────
@@ -183,5 +197,131 @@ class DateRulesTest {
         assertEquals(com.showup.welcome.BrandIcon.Flame, vibeIcon("playful"))
         assertNull(vibeIcon("deep_talk"))
         assertNull(vibeIcon("sunset"))
+    }
+
+    // ── Date 01 update (SHOWUP-212): the pill, the link or its quiet line, the call-off slot ──────
+
+    private val request = ChangeSuggestion(
+        id = "s1", kind = ChangeKind.Time, byYou = false,
+        time = meet.plusSeconds(1800), place = null, wasTime = meet, wasPlaceName = null,
+        deadline = meet.minusSeconds(45 * 60), createdAt = unlock, status = ChangeStatus.Pending,
+    )
+    private val callOff = CallOff(sentAt = Instant.parse("2026-11-03T16:39:00Z"), deadline = Instant.parse("2026-11-03T18:00:00Z"))
+
+    @Test
+    fun `the pill shows in A while the server allows it, up to but not at meet minus 45`() {
+        val d = date(changeAllowed = true)
+        assertEquals(45L, CHANGE_PILL_CLOSES_MIN)
+        assertTrue(changePillShown(d, DateState.Locked, meet.minusSeconds(45 * 60 + 1)))
+        assertFalse(changePillShown(d, DateState.Locked, meet.minusSeconds(45 * 60)))
+        assertFalse(changePillShown(d, DateState.Locked, meet))
+    }
+
+    @Test
+    fun `the pill is A's alone, and the server's word`() {
+        val now = meet.minusSeconds(3 * 3600)
+        assertFalse(changePillShown(date(changeAllowed = true), DateState.Available, now))
+        assertFalse(changePillShown(date(changeAllowed = true), DateState.Unread, now))
+        assertFalse(changePillShown(date(changeAllowed = false), DateState.Locked, now))
+    }
+
+    @Test
+    fun `a hoisted request or call-off takes the slot, and the pill with it`() {
+        val now = meet.minusSeconds(3 * 3600)
+        assertFalse(changePillShown(date(changeAllowed = true).copy(changeRequest = request), DateState.Locked, now))
+        assertFalse(changePillShown(date(changeAllowed = true, callOff = callOff), DateState.Locked, now))
+    }
+
+    @Test
+    fun `the link shows while the ends are on, nobody is yet here for you, and it is not gone`() {
+        assertEquals(CancelSlot.Link, cancelSlot(date(), DateState.Locked, berlin))
+        assertEquals(CancelSlot.Link, cancelSlot(date(), DateState.Available, berlin))
+    }
+
+    @Test
+    fun `no link and no line once your own I'm here is stored, by a tap, a scan or being confirmed`() {
+        for (d in listOf(date(youHere = true), date(youHere = true, met = true), date(youHere = true, gone = CancelLinkGone.CantMakeIt))) {
+            assertEquals(CancelSlot.None, cancelSlot(d, DateState.Available, berlin))
+        }
+    }
+
+    @Test
+    fun `no link and no line while the ends are off`() {
+        assertEquals(CancelSlot.None, cancelSlot(date(endsEnabled = false), DateState.Locked, berlin))
+        assertEquals(CancelSlot.None, cancelSlot(date(endsEnabled = false, gone = CancelLinkGone.SuggestedTime), DateState.Locked, berlin))
+    }
+
+    @Test
+    fun `I, you told the match you cannot make it`() {
+        assertEquals(
+            CancelSlot.QuietLine("You told Leonie you can't make it today. To end the date, call it off together in the chat."),
+            cancelSlot(date(gone = CancelLinkGone.CantMakeIt), DateState.Available, berlin),
+        )
+    }
+
+    @Test
+    fun `H, you suggested another time, before and after the chat opens`() {
+        assertEquals(
+            CancelSlot.QuietLine("You suggested another time. If you can't make it after all, call it off together in the chat once it opens at 17:30."),
+            cancelSlot(date(gone = CancelLinkGone.SuggestedTime), DateState.Locked, berlin),
+        )
+        val open = "You suggested another time. If you can't make it after all, call it off together in the chat."
+        assertEquals(CancelSlot.QuietLine(open), cancelSlot(date(gone = CancelLinkGone.SuggestedTime), DateState.Available, berlin))
+        assertEquals(CancelSlot.QuietLine(open), cancelSlot(date(gone = CancelLinkGone.SuggestedTime), DateState.Unread, berlin))
+    }
+
+    @Test
+    fun `the server's open chat gives the chat-open line even while the phone's clock is before the unlock`() {
+        val d = date(gone = CancelLinkGone.SuggestedTime, coordinateOpen = true)
+        val state = dateState(unlock.minusSeconds(60), unlock, null, d.coordinateOpen)
+        assertEquals(DateState.Available, state)
+        assertEquals(
+            CancelSlot.QuietLine("You suggested another time. If you can't make it after all, call it off together in the chat."),
+            cancelSlot(d, state, berlin),
+        )
+    }
+
+    @Test
+    fun `How the date works row 2 reads the I'm here window the bar reads`() {
+        assertEquals("From 18:50 to 19:30.", worksWindowLine(date(), berlin))
+    }
+
+    @Test
+    fun `the call-off ranks after the other person's I'm here and before the request`() {
+        assertTrue(hoisted(DateState.Available, null, null, callOff))
+        assertTrue(hoisted(DateState.Locked, Instant.EPOCH, null, callOff))
+        assertTrue(hoisted(DateState.Locked, null, request, callOff))
+        assertFalse(hoisted(DateState.Available, null, null, null))
+        assertTrue(callOffShown(date(callOff = callOff).copy(changeRequest = request), null))
+        assertFalse(callOffShown(date(callOff = callOff), Instant.EPOCH))
+        assertFalse(callOffShown(date(), null))
+        assertFalse(requestShown(date(callOff = callOff).copy(changeRequest = request), null))
+        assertTrue(requestShown(date().copy(changeRequest = request), null))
+    }
+
+    @Test
+    fun `every Date 01 string is the ticket's`() {
+        assertEquals("Your meeting point:", DateCopy.MEETING_POINT)
+        assertEquals("Request to change the meet time.", DateCopy.COORD_CHANGE_LINE)
+        assertEquals("Cancel my date", DateCopy.CANCEL_DATE)
+        assertEquals("Halfway between you.", DateCopy.WORKS_MEET_SUB)
+        assertEquals("Tap I'm here at the meeting point", DateCopy.WORKS_IM_HERE)
+        assertEquals("From %s to %s.", DateCopy.WORKS_IM_HERE_SUB)
+        assertEquals("30 minutes, no pressure", DateCopy.WORKS_THIRTY)
+        assertEquals("Stay if you're vibing, leave with a smile.", DateCopy.WORKS_THIRTY_SUB)
+        assertEquals("End the date in the app when you\u2019re done", DateCopy.WORKS_END)
+        assertEquals("Tap End date when your date is over.", DateCopy.WORKS_END_SUB)
+        assertEquals("Call it off?", DateCopy.CALLOFF_TAG)
+        assertEquals("Keep the date", DateCopy.KEEP_THE_DATE)
+        assertEquals("Agree", DateCopy.AGREE_CALLOFF)
+        assertEquals(
+            "Leonie can't make it today and asks to call the date off together. If you agree, it won't count for either of you, and your chat with Leonie closes.",
+            DateCopy.CALLOFF_BODY.format("Leonie"),
+        )
+        assertEquals(
+            "No answer by 19:00 counts as Leonie's cancel.",
+            DateCopy.CALLOFF_DEADLINE_LEAD + "19:00" + DateCopy.CALLOFF_DEADLINE_TAIL.format("Leonie"),
+        )
+        assertEquals("Change meet time", ChatReason.ChangeTime.label)
     }
 }

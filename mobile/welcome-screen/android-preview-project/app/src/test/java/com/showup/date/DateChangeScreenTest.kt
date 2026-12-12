@@ -8,6 +8,8 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -82,7 +84,7 @@ class DateChangeScreenTest {
     ) = ActiveDate(
         id = "d1", meetAt = meetAt, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace(placeName, "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = unread, chatTutorialSeen = true, imHere = hereAt(meetAt, partnerAt = arrival),
@@ -234,22 +236,22 @@ class DateChangeScreenTest {
         assertEquals(listOf(ChangeKind.Time), counters)
     }
 
-    // ── I · the locked card's tiles ─────────────────────────────────────────────────────────
+    // ── I · the locked card's pill ──────────────────────────────────────────────────────────
 
     @Test
-    fun `I the tiles show from the payload and each opens its picker`() = runComposeUiTest {
-        val tapped = mutableListOf<ChatReason>()
-        setContent { DateScreen(ui(date()), zone = berlin, onChangeTile = { tapped += it }) }
-        onNodeWithText("Request to change the location or meet time.").assertExists()
+    fun `I the pill shows from the payload and opens the time picker`() = runComposeUiTest {
+        var taps = 0
+        setContent { DateScreen(ui(date().copy(changeAllowed = true)), zone = berlin, onChangeMeetTime = { taps++ }) }
+        onNodeWithText("Request to change the meet time.").assertExists()
         onNodeWithText("Change meet time").performClick()
-        onNodeWithText("Change location").performClick()
-        assertEquals(listOf(ChatReason.ChangeTime, ChatReason.ChangePlace), tapped)
+        assertEquals(1, taps)
+        onAllNodesWithText("Change location").assertCountEquals(0)
     }
 
     @Test
-    fun `I the tiles are replaced by the request card while one is open`() = runComposeUiTest {
-        setContent { DateScreen(ui(date(request = placeSuggestion(false))), zone = berlin) }
-        onAllNodesWithText("Request to change the location or meet time.").assertCountEquals(0)
+    fun `I the pill is replaced by the request card while one is open`() = runComposeUiTest {
+        setContent { DateScreen(ui(date(request = placeSuggestion(false)).copy(changeAllowed = true)), zone = berlin) }
+        onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onNodeWithText("Suggest another").assertExists()
     }
 

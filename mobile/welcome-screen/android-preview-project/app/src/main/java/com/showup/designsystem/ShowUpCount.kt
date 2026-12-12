@@ -16,6 +16,9 @@ package com.showup.designsystem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -151,5 +154,80 @@ private fun ShowUpCountRow(
             // the icon (200 % type on a 320 or 360 phone), the type shrinks just enough.
             modifier = Modifier.fitWords(longestWord).cssLineBox(size.fontSize),
         )
+    }
+}
+
+// ── the show-up RECORD: the last five counted dates as dots (SHOWUP-212, R9) ──────────────────────
+
+/** The other person's last counted dates: how many were confirmed and how many counted (at most five, the server's cap). */
+data class ShowUpRecord(val confirmed: Int, val counted: Int)
+
+/**
+ * What the pill draws. [isNew]: no counted date yet. Otherwise [total] dots (the reference's `min(5, of)`), the first
+ * [filled] of them solid, never more than the total.
+ */
+data class ShowUpPill(val isNew: Boolean, val total: Int, val filled: Int)
+
+/** The reference's `ShowUpCount({count, of})` as a rule: `New` before the first counted date, else `min(5, counted)` dots. */
+fun showUpPill(r: ShowUpRecord): ShowUpPill {
+    if (r.counted <= 0 && r.confirmed <= 0) return ShowUpPill(isNew = true, total = 0, filled = 0)
+    val total = minOf(5, maxOf(r.counted, 0))
+    return ShowUpPill(isNew = false, total = total, filled = minOf(maxOf(r.confirmed, 0), total))
+}
+
+/** What a screen reader says: `{filled} of {total} dates confirmed`, `New` before the first counted date. */
+fun showUpPillDescription(p: ShowUpPill): String = if (p.isNew) "New" else "${p.filled} of ${p.total} dates confirmed"
+
+/**
+ * The reference's `ShowUpCount` of 8 Dec 2026: `●●●●○ 4/5 ⓘ`, or `New ⓘ`. A NEW composable beside the count one, which
+ * Search keeps as built (Esma: the record is on the Date screen only until Search 01 ships).
+ *
+ * Soft variant only. The pill is drawn exactly as the reference and is NOT a button: the ⓘ opens `ShowUpInfoSheet`, which
+ * is Search 01's and not built, so there is no role and no tap until it exists.
+ * Padding `7 11 7 12` at sm (the 12), `4 8 4 9` at xs (the 11); the dot is 7 (xs 6) with a gap of 3, filled at full
+ * ink, the rest at .25; the number at 800; the info glyph is fs + 2 at stroke 2.1, .7 opacity and 1 to its left.
+ * Line-height 1 and no wrap, as the kit: it grows only with the type.
+ */
+@Composable
+fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier = Modifier) {
+    val pill = showUpPill(record)
+    val ink = if (pill.isNew) Purple else SuccessFg
+    val fill = if (pill.isNew) NewFill else CountFill
+    val xs = size == ShowUpCountSize.Xs
+    val fs = size.fontSize
+    val density = LocalDensity.current
+    val iconSize = with(density) { (fs.value + 1).sp.toDp() }
+    val infoSize = with(density) { (fs.value + 2).sp.toDp() }
+    val dot = if (xs) 6.dp else 7.dp
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        modifier
+            .clip(shape)
+            .background(fill, shape)
+            .padding(start = if (xs) 9.dp else 12.dp, end = if (xs) 8.dp else 11.dp, top = size.vertical, bottom = size.vertical)
+            // One node for a screen reader: the sentence, not dots, an icon and two runs of text.
+            .clearAndSetSemantics { contentDescription = showUpPillDescription(pill) },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val text = TextStyle(color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fs, lineHeight = fs)
+        if (pill.isNew) {
+            Icon(BrandIcon.Sparkles, iconSize, tint = ink, strokeWidth = 2.2f)
+            Text("New", Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(pill.total) { i ->
+                    Box(Modifier.size(dot).background(ink.copy(alpha = if (i < pill.filled) 1f else 0.25f), CircleShape))
+                }
+            }
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(pill.filled.toString()) }
+                    append("/${pill.total}")
+                },
+                Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false,
+            )
+        }
+        Box(Modifier.padding(start = 1.dp).alpha(0.7f)) { Icon(BrandIcon.Info, infoSize, tint = ink, strokeWidth = 2.1f) }
     }
 }

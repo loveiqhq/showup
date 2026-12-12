@@ -815,7 +815,12 @@ enum class BrandIcon { Phone, Apple, Google, Facebook, Calendar, ChevronDown, Ch
     //
     // `smile` is the guard sheet's first reason, `user-x` the match's third row on H. From `components/shared.jsx`
     // as path data, VERBATIM -- see [KitPaths].
-    Smile, UserX }
+    Smile, UserX,
+
+    // ── added for the show-up record's pill (SHOWUP-212) ────────────────────
+    //
+    // `info` trails the 4/5 and `New` pills: the circle, the bar and the dot (`line 12,8 12.01,8` under a round cap).
+    Info }
 
 @Composable
 /**
@@ -1428,6 +1433,7 @@ fun Icon(
                 BrandIcon.ShieldAlert -> drawPath(KitPaths.shieldAlert, tint, style = stroke)
                 BrandIcon.Smile -> drawPath(KitPaths.smile, tint, style = stroke)
                 BrandIcon.UserX -> drawPath(KitPaths.userX, tint, style = stroke)
+                BrandIcon.Info -> drawPath(KitPaths.info, tint, style = stroke)
 
                 BrandIcon.Pencil -> {
                     drawPath(path(listOf(11f to 4f, 4f to 4f, 2f to 6f, 2f to 20f, 4f to 22f, 18f to 22f, 20f to 20f, 20f to 13f)), tint, style = stroke)
@@ -1572,6 +1578,9 @@ private object KitPaths {
 
     /** `user-x`: the shoulders, the head (`circle 9,7 r4`) and the cross. */
     val userX = parse("M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7ZM17 8L22 13M22 8L17 13")
+
+    /** `info`: `circle 12,12 r10`, `line 12,16 12,11`, `line 12,8 12.01,8`. */
+    val info = parse("M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 16L12 11M12 8L12.01 8")
 
     /** `hourglass`: four paths. */
     val hourglass = parse("M6 3h12M6 21h12M6 3c0 4 4 7 6 9 2-2 6-5 6-9M6 21c0-4 4-7 6-9 2 2 6 5 6 9")

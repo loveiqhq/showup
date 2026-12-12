@@ -49,7 +49,7 @@ fun copyAddress(context: Context, text: String) {
 }
 
 /** What the clipboard calls the copied place (the system shows it on Android 13+). */
-private const val CLIP_LABEL = "Meeting place"
+private const val CLIP_LABEL = "Your meeting point"
 
 /** Starts [intent]; false when no app answers it. From an Application context it needs a new task. */
 private fun start(context: Context, intent: Intent): Boolean = try {

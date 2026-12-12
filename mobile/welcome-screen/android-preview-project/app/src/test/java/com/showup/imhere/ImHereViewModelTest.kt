@@ -7,6 +7,8 @@
  */
 package com.showup.imhere
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
 import com.showup.date.ActiveDate
@@ -111,7 +113,7 @@ class ImHereViewModelTest {
     private fun date(id: String = "d1", imHere: ImHere = imHereBlock(), meetAt: Instant = MEET) = ActiveDate(
         id = id, meetAt = meetAt, meetDay = "today", unlockAt = meetAt.minusSeconds(90 * 60), coordinateOpen = true,
         place = DatePlace("Cafe Krone", null),
-        match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true,
         imHere = imHere,

@@ -10,6 +10,7 @@ package com.showup.date
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
 import com.showup.chat.ChatReason
+import com.showup.designsystem.ShowUpRecord
 import com.showup.imhere.ImHere
 import com.showup.imhere.ImHereState
 import java.time.Instant
@@ -30,11 +31,28 @@ data class DateMatch(
     val distanceKm: Int?,
     /** A loadable URL. */
     val photoUrl: String?,
-    val attendedCount: Int,
+    /** Their last 5 counted dates (proof rules §2): the intent card's and About's 4/5 pill. Replaces `attendedCount`. */
+    val showUp: ShowUpRecord = ShowUpRecord(0, 0),
 )
 
 /** The newest unread message from the match. [reason] is its chip, null for a message sent with none. */
 data class DateUnread(val count: Int, val reason: ChatReason?, val body: String?, val sentAt: Instant)
+
+/** Why Cancel my date is gone for good (R7): the quiet line says which. `cant_make_it` wins when both happened. */
+enum class CancelLinkGone(val wire: String) {
+    SuggestedTime("suggested_time"),
+    CantMakeIt("cant_make_it");
+
+    companion object {
+        fun fromWire(wire: String?): CancelLinkGone? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/**
+ * The other person asked to call the date off together (Date 11, SHOWUP-215): when they asked and the time after which no
+ * answer counts as their cancel. Until Date 11 ships the server never sends one.
+ */
+data class CallOff(val sentAt: Instant, val deadline: Instant)
 
 /** Everything the Date screen renders. Time and place are the latest AGREED values. */
 data class ActiveDate(
@@ -72,6 +90,12 @@ data class ActiveDate(
      * person's card). A date built without one (samples, previews) has nobody here yet, its window from [meetAt].
      */
     val imHere: ImHere = ImHere.initial(meetAt),
+    /** Date 01 update (SHOWUP-212): the Change meet time pill may show (the server's three conditions; false from a server with no `change` block). */
+    val changeAllowed: Boolean = false,
+    /** Date 01 update: Cancel my date is gone for good, and why. Null while the link is there. */
+    val cancelLinkGone: CancelLinkGone? = null,
+    /** Date 11: the other person's call-off request, hoisted above the time + place card. */
+    val callOff: CallOff? = null,
 ) {
     /** The viewer's own I'm here is stored (a tap, a scan, or being confirmed): `imHere.state` is not `none`. */
     val youHere: Boolean get() = imHere.state != ImHereState.None

@@ -56,6 +56,8 @@
  */
 package com.showup.fit
 
+import com.showup.designsystem.ShowUpRecord
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
@@ -1135,7 +1137,7 @@ class EvidenceScreenshots {
         val date = com.showup.date.ActiveDate(
             id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
             place = com.showup.date.DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-            match = com.showup.date.DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+            match = com.showup.date.DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
             motivationYou = "long_term", motivationThem = "long_term",
             sharedVibes = listOf("coffee_chat", "nature_walk", "playful", "deep_talk"),
             sharedInterests = listOf("reading", "brunch", "hiking"),
@@ -1149,10 +1151,9 @@ class EvidenceScreenshots {
             loading = false,
         )
         shoot("SHOWUP-193", "A-announced") { com.showup.date.DateScreen(a, zone) }
-        // Philipp's 5 Nov update: A once with the change tiles switched on, as Date 05 will show them.
-        shoot("SHOWUP-193", "A-change-tiles") {
-            com.showup.date.DateScreen(a, zone, changeTiles = listOf(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChatReason.ChangePlace))
-        }
+        // The Date 01 update (SHOWUP-212): A once with the one Change meet time pill on.
+        val aPill = com.showup.date.DateUi(date.copy(changeAllowed = true), java.time.Instant.parse("2026-11-03T14:55:00Z"), loading = false)
+        shoot("SHOWUP-193", "A-change-pill") { com.showup.date.DateScreen(aPill, zone) }
         shoot("SHOWUP-193", "B-available") { com.showup.date.DateScreen(b, zone) }
         shoot("SHOWUP-193", "C-unread") { com.showup.date.DateScreen(c, zone) }
         val end = androidx.compose.foundation.ScrollState(0)
@@ -1161,11 +1162,9 @@ class EvidenceScreenshots {
         // kit's `tall` phone takes the content's height; this frame is that height, so nothing scrolls.
         val tall = listOf(Device("full length", 390, 2350, 0, 0))
         shoot("SHOWUP-193", "D-full", devices = tall) { com.showup.date.DateScreen(a, zone) }
-        // The change tiles sit low in the locked card, under the pinned bar in the frames above: the full
-        // length shows them where they are.
-        shoot("SHOWUP-193", "A-change-tiles-full", devices = tall) {
-            com.showup.date.DateScreen(a, zone, changeTiles = listOf(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChatReason.ChangePlace))
-        }
+        // The pill sits low in the locked card, under the pinned bar in the frames above: the full
+        // length shows it where it is.
+        shoot("SHOWUP-193", "A-change-pill-full", devices = tall) { com.showup.date.DateScreen(aPill, zone) }
         // The match's profile, read-only (12), and the first read failing -- the two states this
         // ticket adds that the sheet does not draw.
         shoot("SHOWUP-193", "E-profile") {
