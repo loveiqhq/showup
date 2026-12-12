@@ -109,7 +109,8 @@ describe('The Date screen update (e2e)', () => {
 
   const imHereRow = (dateId: string, userId: string) =>
     db.query(
-      `INSERT INTO date_im_here (date_id, user_id, method) VALUES ($1, $2, 'gps')`,
+      `INSERT INTO date_im_here (date_id, user_id, method, location)
+       VALUES ($1, $2, 'gps', ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography)`,
       [dateId, userId],
     );
 
