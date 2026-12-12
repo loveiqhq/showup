@@ -389,5 +389,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("199") || state.id.startsWith("200") -> state.id.takeIf { it in PARTNER_END_FRAMES }
     // 201's frames are live too: the card's Next card works on the demo date.
     state.id.startsWith("201") -> state.id.takeIf { it in MATCH_MATE_FRAMES }
+    // 211's frames, the letters but D, are live too: every button walks to the next screen.
+    state.id.startsWith("211") -> state.id.takeIf { it in IM_HERE_FRAMES }
     else -> null
 }

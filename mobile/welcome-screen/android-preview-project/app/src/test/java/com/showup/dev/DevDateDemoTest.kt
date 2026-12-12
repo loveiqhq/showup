@@ -12,6 +12,7 @@ import com.showup.imhere.ImHereEntry
 import com.showup.imhere.ImHereRefusal
 import com.showup.imhere.ImHereResult
 import com.showup.imhere.ImHereState
+import com.showup.imhere.ImHereWindow
 import com.showup.change.AgreeResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeEntry
@@ -66,14 +67,15 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `the States page opens every Date 05 frame live and every other ticket's frame as a picture`() {
+    fun `the States page opens every Date 05 frame live and every other ticket's frame (and 211's D) as a picture`() {
         val live = DEV_STATES.mapNotNull { state -> devLiveFrame(state)?.let { state.id to it } }
         // 196's frames are named by their letter, 197's and 198's keep the ticket number (the letters would collide).
         assertEquals(
             ChangeSamples.LETTERS.map { "196$it" to it } +
                 DateEndSamples.LETTERS.map { "197$it" to "197$it" } +
                 CancelSamples.LETTERS.map { "198$it" to "198$it" } +
-                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it },
+                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
+                ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it },
             live,
         )
         assertNull(devLiveFrame(DevState("195A", "SHOWUP-195", "A")))
@@ -288,7 +290,7 @@ class DevDateDemoTest {
     @Test
     fun `I'm here is refused outside the window, stored inside it, and closes new suggestions`() = runTest {
         val demo = demo("B")
-        val fix = demo.fix()
+        val fix = demo.fix()!!
         assertEquals(ImHereResult.Refused(ImHereRefusal.OutsideWindow), demo.tap("x", fix, ImHereEntry.DateScreen, now, "k1"))
         assertFalse(demo.read().youHere)
 
@@ -325,7 +327,7 @@ class DevDateDemoTest {
         assertEquals(ImHereState.None, read.imHere.state)
 
         now = read.meetAt.minusSeconds(5 * 60)
-        demo.tap("x", demo.fix(), ImHereEntry.CoordinateCard, now, "k1")
+        demo.tap("x", demo.fix()!!, ImHereEntry.CoordinateCard, now, "k1")
         assertEquals(ImHereState.Both, demo.read().imHere.state)
         assertFalse("both by GPS is not met", demo.read().imHere.met)
         val confirmed = demo.confirmPartner("x") as ImHereResult.Stored
@@ -361,7 +363,7 @@ class DevDateDemoTest {
     /** This person's own I'm here, stored five minutes before the meet time (inside the window). */
     private suspend fun DevDateDemo.commitCheckIn() {
         now = read().meetAt.minusSeconds(5 * 60)
-        tap("x", fix(), ImHereEntry.DateScreen, now, "k1")
+        tap("x", fix()!!, ImHereEntry.DateScreen, now, "k1")
     }
 
     @Test
@@ -661,5 +663,42 @@ class DevDateDemoTest {
         d.createTestDate(60)
         // A fresh test date forgets the old one: nothing of the ended date remains.
         assertTrue(((d.active("Europe/Berlin") as Outcome.Ok).value) is DateRead.Active)
+    }
+
+    // ── SHOWUP-211's frames, live: every button walks on ───────────────────────────────────
+
+    @Test
+    fun `211's frames open where their letter starts`() = runTest {
+        assertTrue(IM_HERE_FRAMES.all { it in DEV_LIVE_FRAMES } && "211D" !in IM_HERE_FRAMES)
+        assertEquals(ImHereWindow.Open, demo("211A").read().imHere.window)
+        assertEquals(ImHereWindow.Before, demo("211B").read().imHere.window)
+        assertEquals(ImHereWindow.Closed, demo("211C").read().imHere.window)
+        assertEquals(ImHereState.You, demo("211K").read().imHere.state)
+        assertTrue(demo("211J").read().imHere.partnerHere)
+    }
+
+    @Test
+    fun `211's E, F and G fail their first answer once, so the retry is walked`() = runTest {
+        val e = demo("211E")
+        assertNull(e.fix())
+        assertNotNull(e.fix())
+        val f = demo("211F")
+        val fix = f.fix()!!
+        assertTrue(f.tap("x", fix, ImHereEntry.DateScreen, now, "k1") is ImHereResult.Failed)
+        assertTrue(f.tap("x", fix, ImHereEntry.DateScreen, now, "k2") is ImHereResult.Stored)
+        val g = demo("211G")
+        assertEquals(ImHereResult.Refused(ImHereRefusal.TooFar), g.tap("x", g.fix()!!, ImHereEntry.DateScreen, now, "k1"))
+        assertTrue(g.tap("x", g.fix()!!, ImHereEntry.DateScreen, now, "k2") is ImHereResult.Stored)
+    }
+
+    @Test
+    fun `211's N and Q have Leonie arrive four seconds in`() = runTest {
+        for (frame in listOf("211N", "211Q")) {
+            val demo = demo(frame)
+            assertFalse(frame, demo.read().imHere.partnerHere)
+            now = now.plusSeconds(5)
+            assertTrue(frame, demo.read().imHere.partnerHere)
+        }
+        assertEquals(ImHereState.Both, demo("211Q").also { now = now.plusSeconds(5) }.read().imHere.state)
     }
 }
