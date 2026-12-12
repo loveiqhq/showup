@@ -30,8 +30,11 @@ func imHereView(_ date: ActiveDate, _ ui: ImHereUi) -> ActiveDate {
     return shown
 }
 
-/// K: your own I'm here is stored and {name} is not confirmed -- `{name} is here` over End date. M otherwise.
-func partnerButtonShown(_ date: ActiveDate) -> Bool { date.imHere.state == .you && !date.imHere.met }
+/// K: your own I'm here is stored and {name} is not confirmed -- `{name} is here` over End date. M otherwise. From the
+/// date's end on (`dateOver`, when `now` is given) the server refuses the confirmation, so the button is gone.
+func partnerButtonShown(_ date: ActiveDate, now: Date? = nil) -> Bool {
+    date.imHere.state == .you && !date.imHere.met && !(now.map { dateOver(date.meetAt, now: $0) } ?? false)
+}
 
 /// The chat's `I arrived` chip runs the one tap (`entry: chat_chip`, R4) when the tap can run: this person not here yet
 /// and the window open on the phone's clock. Otherwise it is an ordinary chip (it selects its draft), as every chip is.

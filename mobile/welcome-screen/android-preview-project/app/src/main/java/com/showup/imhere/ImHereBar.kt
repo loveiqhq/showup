@@ -106,6 +106,8 @@ fun ImHereBar(
     onTap: () -> Unit,
     onScan: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False from the date's end on (meet + 2 h): the server refuses a scan then, so no button is offered. */
+    scanShown: Boolean = true,
 ) {
     val closed = window == ImHereWindow.Closed
     val before = window == ImHereWindow.Before
@@ -145,7 +147,7 @@ fun ImHereBar(
                 pin()
                 Box(Modifier.weight(1f)) { text() }
             }
-            ScanButton(name, onScan)
+            if (scanShown) ScanButton(name, onScan)
         } else {
             BarRow(pin, text) {
                 if (before) BeforeButton(ImHereCopy.barBefore(opens)) else TapButton(onTap)

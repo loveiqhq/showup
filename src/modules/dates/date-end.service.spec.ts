@@ -174,7 +174,7 @@ describe('DateEndService.end', () => {
 
   it('a failed push never fails the end', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    const { service } = build({ pushFails: true });
+    const { service } = build({ pushFails: true, committed: [ME] });
     await expect(
       service.end('d1', ME, body(EndReason.Met), NOW),
     ).resolves.toMatchObject({ reason: 'met' });
@@ -185,7 +185,7 @@ describe('DateEndService.end', () => {
   it('a refused end pushes nothing', async () => {
     const ended = build({ row: dateRow({ status: DateStatus.Ended }) });
     await code(ended.service.end('d1', ME, body(EndReason.Met), NOW));
-    const raced = build({ affected: 0 });
+    const raced = build({ affected: 0, committed: [ME] });
     await code(raced.service.end('d1', ME, body(EndReason.Met), NOW));
     const early = build({ committed: [ME] });
     await code(
@@ -216,7 +216,7 @@ describe('DateEndService.end', () => {
   });
 
   it('answers a lost race (the conditional update changed nothing) as date_not_active', async () => {
-    const { service, analytics } = build({ affected: 0 });
+    const { service, analytics } = build({ affected: 0, committed: [ME] });
     const res = await code(service.end('d1', ME, body(EndReason.Met), NOW));
     expect(res.code).toBe('date_not_active');
     expect(analytics.trackServerEvent).not.toHaveBeenCalled();
@@ -257,8 +257,16 @@ describe('DateEndService.end', () => {
     ).toBe('not_checked_in');
   });
 
-  it('lets We met end with no check-in at all', async () => {
-    const { service, analytics } = build();
+  it('refuses We met with no I’m here of your own, firing nothing', async () => {
+    const { service, analytics, dispatch } = build();
+    const res = await code(service.end('d1', ME, body(EndReason.Met), NOW));
+    expect(res).toMatchObject({ statusCode: 409, code: 'not_checked_in' });
+    expect(analytics.trackServerEvent).not.toHaveBeenCalled();
+    expect(dispatch.sendPush).not.toHaveBeenCalled();
+  });
+
+  it('lets We met end once you are here', async () => {
+    const { service, analytics } = build({ committed: [ME] });
     await expect(
       service.end('d1', ME, body(EndReason.Met), NOW),
     ).resolves.toMatchObject({ reason: 'met' });

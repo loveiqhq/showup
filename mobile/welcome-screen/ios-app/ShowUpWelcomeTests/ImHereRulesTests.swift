@@ -40,6 +40,14 @@ final class ImHereRulesTests: XCTestCase {
         XCTAssertEqual(windowAt(opens, closes, at(30 * 60 + 1)), .closed)
     }
 
+    func testTheDateIsOverFromMeetPlus2HoursOnTheServersOwnEdge() {
+        // The server's rule is `now < meet + 2 h` (imHereActive): the second before is live, the instant itself is over.
+        XCTAssertFalse(dateOver(meet, now: at(2 * 3600 - 1)))
+        XCTAssertTrue(dateOver(meet, now: at(2 * 3600)))
+        XCTAssertTrue(dateOver(meet, now: at(2 * 3600 + 1)))
+        XCTAssertFalse(dateOver(meet, now: opensAt(meet)))
+    }
+
     func testADateWithNoBlockHasNobodyHereItsWindowFromTheMeetTime() {
         let initial = ImHere.initial(meet)
         XCTAssertEqual(initial.state, ImHereState.none)

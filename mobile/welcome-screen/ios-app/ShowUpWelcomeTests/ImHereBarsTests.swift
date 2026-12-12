@@ -13,6 +13,14 @@ final class ImHereBarsTests: XCTestCase {
         imHereShot(ImHereBar(name: "Leonie", window: window, opens: "18:50", closes: "19:30", onTap: {}, onScan: {}))
     }
 
+    func testCHasNoScanFromTheDatesEndOnOnlyTheClosedLine() {
+        let shot = imHereShot(ImHereBar(name: "Leonie", window: .closed, opens: "18:50", closes: "19:30",
+                                        onTap: {}, onScan: {}, scanShown: false))
+        XCTAssertFalse(shot.has(FitAnchorID.imHereBarScan), "the server refuses a scan from meet + 2 h")
+        XCTAssertFalse(shot.has(FitAnchorID.imHereBarButton))
+        XCTAssertTrue(shot.has(FitAnchorID.imHereBar))
+    }
+
     // MARK: A · B · C
 
     func testAReadsTheWindowsTimesAndItsButtonSitsInTheRowInsideTheBar() throws {

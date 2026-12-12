@@ -17,6 +17,14 @@ import Foundation
 /// The window opens this many minutes before the latest agreed meet time (proof rules §4) ...
 let opensMinutesBefore = 10
 
+/// The date ends this many minutes after the latest agreed meet time (Date 09's +2 h close; the server refuses every
+/// I'm here call from then on, and the code expires). Until the close ships, nothing in the app may offer what the
+/// server now refuses.
+let dateEndsMinutesAfter = 120
+
+/// From the date's end on (the server's rule is `now < meet + 2 h`, so the instant itself is over).
+func dateOver(_ meetAt: Date, now: Date) -> Bool { now >= meetAt.addingTimeInterval(TimeInterval(dateEndsMinutesAfter * 60)) }
+
 /// ... and closes this many minutes after it. Scan and "{name} is here" stay possible after it, until the date ends.
 let closesMinutesAfter = 30
 

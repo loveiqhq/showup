@@ -35,6 +35,8 @@ struct ImHereBar: View {
     let closes: String
     let onTap: () -> Void
     let onScan: () -> Void
+    /// False from the date's end on (meet + 2 h): the server refuses a scan then, so no button is offered.
+    var scanShown: Bool = true
 
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
@@ -60,7 +62,7 @@ struct ImHereBar: View {
                     pin
                     text.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                scanButton
+                if scanShown { scanButton }
             } else {
                 ImHereBarRow(minTextWidth: longestWord) {
                     pin

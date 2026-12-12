@@ -79,8 +79,10 @@ export function partnerScreenFor(reason: EndReason): PartnerScreen {
 
 /**
  * The first rule an end breaks, or null. The date must still be confirmed; a no-show end waits for
- * the agreed meet time; a no-show or uncomfortable end needs the ender's own I'm here (Date 03). `We met`
- * needs neither (two people who both confirm in the review count as met).
+ * the agreed meet time; EVERY end needs the ender's own I'm here (Date 03; proof rules §6: "Only after your own
+ * I'm here"). Being confirmed by the other person counts as your own I'm here, so "We met" after their scan, or
+ * after their "{name} is here", still passes. Without it, a date could be ended before the other person could prove
+ * they came, and the date is then closed to them.
  */
 export function endRefusal(input: {
   status: DateStatus;
@@ -96,7 +98,7 @@ export function endRefusal(input: {
   ) {
     return 'before_meet';
   }
-  if (input.reason !== EndReason.Met && !input.enderCheckedIn) {
+  if (!input.enderCheckedIn) {
     return 'not_checked_in';
   }
   return null;

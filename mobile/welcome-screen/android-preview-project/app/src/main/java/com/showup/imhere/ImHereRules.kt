@@ -19,6 +19,16 @@ import java.util.Locale
 /** The window opens this many minutes before the latest agreed meet time (proof rules §4) ... */
 const val OPENS_MINUTES_BEFORE = 10L
 
+/**
+ * The date ends this many minutes after the latest agreed meet time (Date 09's +2 h close; the server refuses every
+ * I'm here call from then on, and the code expires). Until the close ships, nothing in the app may offer what the
+ * server now refuses.
+ */
+const val DATE_ENDS_MINUTES_AFTER = 120L
+
+/** From the date's end on (the server's rule is `now < meet + 2 h`, so the instant itself is over). */
+fun dateOver(meetAt: Instant, now: Instant): Boolean = !now.isBefore(meetAt.plusSeconds(DATE_ENDS_MINUTES_AFTER * 60))
+
 /** ... and closes this many minutes after it. Scan and "{name} is here" stay possible after it, until the date ends. */
 const val CLOSES_MINUTES_AFTER = 30L
 

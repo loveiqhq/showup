@@ -109,6 +109,14 @@ class ImHereRoutingTest {
         assertFalse("met", partnerButtonShown(date(hereAt(meet, you = true, partnerAt = inside, met = true))))
     }
 
+    @Test
+    fun `K loses Leonie is here from the date's end on, the server refuses it then`() {
+        val waiting = date(hereAt(meet, you = true))
+        assertTrue(partnerButtonShown(waiting, meet.plusSeconds(2 * 3600 - 1)))
+        assertFalse(partnerButtonShown(waiting, meet.plusSeconds(2 * 3600)))
+        assertTrue("no clock given: unchanged", partnerButtonShown(waiting))
+    }
+
     // ── the chat chip ───────────────────────────────────────────────────────────────────────────
 
     @Test
