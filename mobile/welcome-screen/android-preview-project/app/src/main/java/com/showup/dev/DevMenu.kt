@@ -200,13 +200,6 @@ private fun ScreensPage(
             DevTextButton("Preview check-in") { onTestServer(FlowScreen.CheckInIntro) }
             DevTextButton("Preview profiles") { onTestServer(FlowScreen.CheckInSearch) }
             DevTextButton("Preview received likes") { onTestServer(FlowScreen.LikesReceived) }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = ComponentSizes.controlHeightMedium),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Hide the DEV tab until the app is next opened", color = Muted, fontFamily = Manrope, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Switch(checked = false, onCheckedChange = { if (it) onHideTab() })
-            }
             // The account's plan, until payments exist (decided 21 Oct 2026). Signed in only: it is a
             // write to this account on this server.
             if (facts.signedIn == true || facts.demo) {

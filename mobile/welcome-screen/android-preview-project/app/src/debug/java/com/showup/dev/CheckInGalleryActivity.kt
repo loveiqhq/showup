@@ -35,6 +35,7 @@ import com.showup.date.DateSamples
 import com.showup.date.DateScreen
 import com.showup.date.DateUi
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +68,14 @@ class CheckInGalleryActivity : ComponentActivity() {
         val state = intent.getStringExtra("state") ?: "178A"
         // Back, the ✕ and a dialog's dismiss all close the frame: each screen registers its own back
         // handler, and left as no-ops here they swallowed back, so the frame could not be left.
-        setContent { CheckInGalleryFrame(state, leave = ::finish) }
+        // The DEV tab rides over every frame: a frame is its own Activity, and the tab there closes it, back to the menu
+        // it was opened from (Esma, 12 Dec 2026: the menu reachable wherever she is).
+        setContent {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                CheckInGalleryFrame(state, leave = ::finish)
+                DevTab(onOpen = ::finish)
+            }
+        }
     }
 }
 

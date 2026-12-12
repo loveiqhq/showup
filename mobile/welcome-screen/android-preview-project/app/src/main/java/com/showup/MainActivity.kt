@@ -1687,8 +1687,6 @@ class MainActivity : ComponentActivity() {
             // that touches it sits behind `BuildConfig.DEBUG`, a compile-time constant, so a
             // release build carries none of it.
             var devMenuOpen by rememberSaveable { mutableStateOf(false) }
-            // For this launch only: hidden so a screenshot for design review is clean.
-            var devTabHidden by remember { mutableStateOf(false) }
             var devSignedIn by remember { mutableStateOf<Boolean?>(null) }
             val devScope = rememberCoroutineScope()
             if (BuildConfig.DEBUG) {
@@ -3638,7 +3636,9 @@ class MainActivity : ComponentActivity() {
             }
 
             if (BuildConfig.DEBUG) {
-                if (!devTabHidden && !devMenuOpen) DevTab(onOpen = { devMenuOpen = true }, demo = devCheckIn != null)
+                // Always there while the menu is closed (Esma, 12 Dec 2026): it used to be hideable for clean screenshots,
+                // and a hidden tab left a frame with no way back to the menu.
+                if (!devMenuOpen) DevTab(onOpen = { devMenuOpen = true }, demo = devCheckIn != null)
                 if (devMenuOpen) {
                     val devEvents by AppAnalytics.log.entries.collectAsStateWithLifecycle()
                     DevMenu(
@@ -3657,10 +3657,7 @@ class MainActivity : ComponentActivity() {
                             devJumpTo(it)
                         },
                         onClearEvents = AppAnalytics.log::clear,
-                        onHideTab = {
-                            devTabHidden = true
-                            devMenuOpen = false
-                        },
+                        onHideTab = {},
                         onClose = { devMenuOpen = false },
                         onTestServer = {
                             devMenuOpen = false
