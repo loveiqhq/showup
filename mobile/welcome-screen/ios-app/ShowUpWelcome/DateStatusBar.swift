@@ -137,7 +137,10 @@ struct DateStatusBar: View {
         .fitAnchor(FitAnchorID.endBarButton)
     }
 
-    /// K's `{name} is here`: violet, its glow, `users` before the name.
+    /// K's `{name} is here`: violet, its glow, `users` before the name. One line wherever it fits, which is every size
+    /// Android has (to 200 %); past it, at iOS's largest sizes on a 320 phone, the one line is wider than the bar (CI's
+    /// fit sweep, 12 Dec 2026: 313 in 292 at AX5, and with no End date it pushed the bar and the column off the screen),
+    /// so there it wraps between words, centred, rather than leave the screen. The type is never shrunk.
     private func partnerButton(_ onPartnerHere: @escaping () -> Void) -> some View {
         Button(action: onPartnerHere) {
             HStack(spacing: 7) {
@@ -145,8 +148,8 @@ struct DateStatusBar: View {
                     .accessibilityHidden(true)
                 Text(ImHereCopy.named(ImHereCopy.partnerIsHere, name))
                     .font(F.manrope(14, .bold)).foregroundColor(.white)
-                    .lineLimit(1)
-                    .fixedSize()
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, statusPartnerPad)
             .frame(maxWidth: .infinity, minHeight: 40)

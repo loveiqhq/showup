@@ -131,7 +131,8 @@ final class ImHereFitEvidencePhoneTests: ImHereFitCase {
         let ids = ImHereFit.screens + ImHereFit.sheetsOverA + ImHereFit.sheetsAfter + ImHereFit.scanner
         for frame in ImHereFit.frames(ids) {
             for device in evidencePhones {
-                let shot = layout(frame.view, on: device, type: .large, settle: 0.6)
+                // The phone's own insets: these places are absolute (`layout`'s `exactInsets`).
+                let shot = layout(frame.view, on: device, type: .large, settle: 0.6, exactInsets: true)
                 found += evidenceFailures(shot, frame, on: device)
                 found += failures(shot, frame, on: device, type: .large)
             }

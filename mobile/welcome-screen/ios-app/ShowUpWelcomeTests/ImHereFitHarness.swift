@@ -252,13 +252,26 @@ class ImHereFitCase: XCTestCase {
 
     /// `view` on `device` at `type`, given `settle` seconds (a sheet's rise is 28 pt over 0.36 s; the sweep's rules are
     /// sizes and relative places, which do not wait for it; rule 5's absolute places do).
-    func layout(_ view: AnyView, on device: FitDevice, type: DynamicTypeSize, settle: TimeInterval = 0.05) -> Shot {
-        autoreleasepool { shot(view, on: device, type: type, settle: settle) }
+    ///
+    /// `exactInsets`: the device's own safe-area insets, set from SwiftUI. `FixedInsetWindow` overrides only the public
+    /// getter, which UIKit's own safe-area propagation does not read, so the hosted view gets the simulator's instead --
+    /// 54 on top (the CI phone's status bar) and none below, whatever `device` says (CI, 12 Dec 2026: N's card and H's
+    /// sheet 34 lower on the 375 x 667 than that phone draws them). The sweep's relative rules do not depend on it;
+    /// rule 5's absolute places, measured against `device.top` and its foot, do.
+    func layout(_ view: AnyView, on device: FitDevice, type: DynamicTypeSize, settle: TimeInterval = 0.05,
+                exactInsets: Bool = false) -> Shot {
+        autoreleasepool { shot(view, on: device, type: type, settle: settle, exactInsets: exactInsets) }
     }
 
-    private func shot(_ view: AnyView, on device: FitDevice, type: DynamicTypeSize, settle: TimeInterval) -> Shot {
+    private func shot(_ view: AnyView, on device: FitDevice, type: DynamicTypeSize, settle: TimeInterval,
+                      exactInsets: Bool) -> Shot {
         let sink = Sink()
-        let root = view
+        let placed = exactInsets
+            ? AnyView(view
+                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: device.top) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: device.bottom) })
+            : view
+        let root = placed
             .environment(\.dynamicTypeSize, type)
             .overlayPreferenceValue(FitFrameKey.self) { frames in
                 let _ = sink.record(frames)
@@ -270,6 +283,8 @@ class ImHereFitCase: XCTestCase {
             }
         let controller = UIHostingController(rootView: root)
         controller.overrideUserInterfaceStyle = .light
+        // With exact insets UIKit's are ignored altogether: the two `safeAreaInset`s above are the only ones.
+        if exactInsets { controller.safeAreaRegions = [] }
         let window = FixedInsetWindow(frame: CGRect(x: 0, y: 0, width: device.width, height: device.height))
         window.fixedInsets = UIEdgeInsets(top: device.top, left: 0, bottom: device.bottom, right: 0)
         window.rootViewController = controller
@@ -484,7 +499,10 @@ class ImHereFitCase: XCTestCase {
         let middle = f[FitAnchorID.imHereScanMiddle]
         let footerTop = f["date:footer"]?.minY ?? foot
         let inColumn: Set<String> = ["date:arrival-card", FitAnchorID.imHereCardTap, FitAnchorID.imHereCardScan]
-        for id in ImHereFit.primary(frame.label) + ImHereFit.copy(frame.label) {
+        // N's card box is not held whole, as Android's rule does not hold it (`ImHereFitFrames.kt`): its buttons are,
+        // and its bottom padding may pass under the footer.
+        let held = ImHereFit.primary(frame.label).filter { $0 != "date:arrival-card" } + ImHereFit.copy(frame.label)
+        for id in held {
             guard let r = f[id] else { continue }
             var top = device.top
             var bottom = foot
