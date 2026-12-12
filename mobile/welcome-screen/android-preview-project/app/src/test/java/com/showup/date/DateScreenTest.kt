@@ -64,7 +64,7 @@ class DateScreenTest {
     private fun SemanticsNodeInteraction.top() = fetchSemanticsNode().positionInRoot.y
 
     @Test
-    fun `A is in the ticket's order, hero to Cancel this date`() = runComposeUiTest {
+    fun `A is in the ticket's order, hero to Cancel my date`() = runComposeUiTest {
         // The Match Mate slot renders nothing in the app; a 1dp marker here shows WHERE the slot is.
         setContent {
             DateScreen(ui(), zone = berlin, matchMate = {
@@ -200,7 +200,7 @@ class DateScreenTest {
     }
 
     @Test
-    fun `the call-off answers are inert until Date 11, and tell the host when it wires them`() = runComposeUiTest {
+    fun `Keep the date and Agree call the host's callbacks, once each`() = runComposeUiTest {
         var keep = 0
         var agree = 0
         setContent { DateScreen(callOffDate, zone = berlin, onKeepDate = { keep++ }, onAgreeCallOff = { agree++ }) }

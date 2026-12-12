@@ -67,22 +67,26 @@ class PrimaryButtonSoftTest {
     }
 
     @Test
-    fun `the border does not change the width the label may use, it is counted in the padding`() = runComposeUiTest {
+    fun `the border is counted inside the padding, so a hugging button grows by the border on each side`() = runComposeUiTest {
         setContent {
             Column {
+                // A fixed label width makes the hugging button's width = label + 2 x (padding + border), which the border affects.
                 PrimaryButton(
-                    "Change meet time", {}, Modifier.testTag("plain").width(200.dp),
+                    "Change meet time", {}, Modifier.testTag("plain"),
                     variant = PrimaryButtonVariant.Soft, height = 48.dp, labelSize = 15.sp, horizontalPadding = 22.dp,
+                    fillWidth = false, labelWidth = 100.dp,
                 )
                 PrimaryButton(
-                    "Change meet time", {}, Modifier.testTag("bordered").width(200.dp),
-                    variant = PrimaryButtonVariant.Soft, height = 48.dp, labelSize = 15.sp, horizontalPadding = 22.dp, border = hairline,
+                    "Change meet time", {}, Modifier.testTag("bordered"),
+                    variant = PrimaryButtonVariant.Soft, height = 48.dp, labelSize = 15.sp, horizontalPadding = 22.dp,
+                    fillWidth = false, labelWidth = 100.dp, border = hairline,
                 )
             }
         }
-        assertEquals(
-            onNodeWithTag("plain").fetchSemanticsNode().size.width,
-            onNodeWithTag("bordered").fetchSemanticsNode().size.width,
-        )
+        val plain = onNodeWithTag("plain").fetchSemanticsNode().size
+        val bordered = onNodeWithTag("bordered").fetchSemanticsNode().size
+        // xhdpi is 2x: 1.5dp on each side is 6px in all. A border drawn outside the padding would leave the widths equal.
+        assertEquals(2 * 2 * 1.5f, (bordered.width - plain.width).toFloat(), 0.5f)
+        assertEquals("the height stays the 48 with the border", plain.height, bordered.height)
     }
 }
