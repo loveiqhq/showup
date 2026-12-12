@@ -79,7 +79,7 @@ export function partnerScreenFor(reason: EndReason): PartnerScreen {
 
 /**
  * The first rule an end breaks, or null. The date must still be confirmed; a no-show end waits for
- * the agreed meet time; a no-show or uncomfortable end needs the ender's committed check-in. `We met`
+ * the agreed meet time; a no-show or uncomfortable end needs the ender's own I'm here (Date 03). `We met`
  * needs neither (two people who both confirm in the review count as met).
  */
 export function endRefusal(input: {

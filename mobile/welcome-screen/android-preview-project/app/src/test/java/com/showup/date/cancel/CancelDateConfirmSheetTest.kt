@@ -6,6 +6,7 @@
  */
 package com.showup.date.cancel
 
+import com.showup.imhere.hereAt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -65,7 +66,7 @@ class CancelDateConfirmSheetTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = checkedIn, chatTutorialSeen = true, arrival = null, endsEnabled = true,
+        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = checkedIn),
         change = DateChange(meet.minusSeconds(30 * 60), true, List(slots) { meet.plusSeconds(900L * (it + 1)) }, null, null, emptyList()),
         cancelPenaltyPoints = penalty,
     )

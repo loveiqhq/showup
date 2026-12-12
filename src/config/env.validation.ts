@@ -91,6 +91,14 @@ export const validationSchema = Joi.object({
 
   // Auth & tokens (Epic 2)
   JWT_ACCESS_SECRET: Joi.string().min(16).required(),
+  // Signs the I'm here code one person shows and the other scans (Date 03, SHOWUP-211). At least 32
+  // characters, required in every NODE_ENV but local and test (staging and development included: a
+  // committed dev secret would let anyone forge a code there). Local and test may leave it unset.
+  IM_HERE_CODE_SECRET: Joi.when('NODE_ENV', {
+    is: Joi.valid('local', 'test'),
+    then: Joi.string().min(32).allow('').optional(),
+    otherwise: Joi.string().min(32).required(),
+  }),
   JWT_ACCESS_TTL: Joi.string().default('15m'),
   JWT_REFRESH_TTL: Joi.string().default('30d'),
   // 6 digits is the product rule. This default MUST match configuration.ts: the validated schema's

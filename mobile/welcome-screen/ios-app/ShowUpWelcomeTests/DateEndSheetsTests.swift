@@ -19,7 +19,7 @@ final class DateEndSheetsTests: XCTestCase {
         var d = DateSamples.date
         d.meetAt = meet
         d.coordinateOpen = chatOpen
-        d.checkedIn = true
+        d = ImHereSamples.here(d, .you)
         d.endsEnabled = true
         return d
     }
@@ -48,9 +48,10 @@ final class DateEndSheetsTests: XCTestCase {
     // MARK: A
 
     func testAReadsItsThreeStrings() {
-        XCTAssertEqual(DateEndCopy.barTitle("Leonie"), "Your date with Leonie")
-        XCTAssertEqual(DateEndCopy.barLine, "Tap End date when your date is finished.")
-        XCTAssertEqual(DateEndCopy.barButton, "End date")
+        // A is I'm here's M (SHOWUP-211): `EndDateBar` draws `DateStatusBar`, which reads `ImHereCopy`.
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.barTitle, "Leonie"), "Your date with Leonie")
+        XCTAssertEqual(ImHereCopy.statusBothLine, "Tap End date when your date is finished.")
+        XCTAssertEqual(ImHereCopy.endDate, "End date")
         lay(EndDateBar(name: "Leonie", onEnd: {}))
     }
 
@@ -200,8 +201,9 @@ final class DateEndSheetsTests: XCTestCase {
         lay(DateScreen(ui: shown, zone: berlin, showReport: false))
     }
 
-    func testTheCheckInBarsEndLinkTakesItsHandlerFromTheHost() {
-        lay(CheckInBar(name: "Leonie", onCheckIn: {}, onEnd: {}))
-        lay(CheckInBar(name: "Leonie", onCheckIn: {}))
+    func testTheStatusBarsEndDateTakesItsHandlerFromTheHostAndWaitsForTheSwitch() {
+        lay(DateStatusBar(name: "Leonie", onEnd: {}))
+        lay(DateStatusBar(name: "Leonie", onEnd: {}, onPartnerHere: {}))
+        lay(DateStatusBar(name: "Leonie", onEnd: nil, onPartnerHere: {}))
     }
 }

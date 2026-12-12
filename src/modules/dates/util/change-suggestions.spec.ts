@@ -57,19 +57,17 @@ describe('suggestRefusal', () => {
     status: 'confirmed',
     bindingAt: BINDING,
     now: at('2026-11-17T17:00:00Z'),
-    anyCommittedCheckIn: false,
+    anyConfirmed: false,
   };
   it('lets a suggestion through on a confirmed date before the cutoff', () => {
     expect(suggestRefusal(base)).toBeNull();
   });
-  it('refuses an ended date, the cutoff and a check-in', () => {
+  it('refuses an ended date, the cutoff and a stored I’m here', () => {
     expect(suggestRefusal({ ...base, status: 'cancelled' })).toBe('ended');
     expect(suggestRefusal({ ...base, now: at('2026-11-17T18:30:00Z') })).toBe(
       'cutoff',
     );
-    expect(suggestRefusal({ ...base, anyCommittedCheckIn: true })).toBe(
-      'checked_in',
-    );
+    expect(suggestRefusal({ ...base, anyConfirmed: true })).toBe('checked_in');
   });
 });
 
@@ -261,7 +259,7 @@ describe('changeStateOf', () => {
     viewerId: ME,
     bindingAt: BINDING,
     slots: [at('2026-11-17T19:15:00Z'), at('2026-11-17T19:30:00Z')],
-    anyCommittedCheckIn: false,
+    anyConfirmed: false,
     placeWas: null,
   };
 
@@ -282,9 +280,9 @@ describe('changeStateOf', () => {
     expect(state.placeWas).toBeUndefined();
   });
 
-  it('allowed is false once anyone has a committed check-in', () => {
+  it('allowed is false once anyone has a stored I’m here', () => {
     expect(
-      changeStateOf({ ...base, rows: [], anyCommittedCheckIn: true }).allowed,
+      changeStateOf({ ...base, rows: [], anyConfirmed: true }).allowed,
     ).toBe(false);
   });
 

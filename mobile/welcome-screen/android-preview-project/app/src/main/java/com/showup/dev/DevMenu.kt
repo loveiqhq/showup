@@ -200,13 +200,6 @@ private fun ScreensPage(
             DevTextButton("Preview check-in") { onTestServer(FlowScreen.CheckInIntro) }
             DevTextButton("Preview profiles") { onTestServer(FlowScreen.CheckInSearch) }
             DevTextButton("Preview received likes") { onTestServer(FlowScreen.LikesReceived) }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = ComponentSizes.controlHeightMedium),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Hide the DEV tab until the app is next opened", color = Muted, fontFamily = Manrope, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Switch(checked = false, onCheckedChange = { if (it) onHideTab() })
-            }
             // The account's plan, until payments exist (decided 21 Oct 2026). Signed in only: it is a
             // write to this account on this server.
             if (facts.signedIn == true || facts.demo) {
@@ -231,7 +224,7 @@ private fun ScreensPage(
                 DevTextButton("Message from Leonie (C, needs B)") { onDateAction(DevDateAction.Message) }
                 DevTextButton("Leonie can't make it (End date card, needs B)") { onDateAction(DevDateAction.MatchCantMakeIt) }
                 DevTextButton("Leonie ends the date in the chat (H, needs her can't-make-it)") { onDateAction(DevDateAction.MatchEndsInChat) }
-                DevTextButton("Leonie checks in (H, the arrival card)") { onDateAction(DevDateAction.PartnerChecksIn) }
+                DevTextButton("Leonie taps I'm here (N, her card)") { onDateAction(DevDateAction.PartnerChecksIn) }
                 DevTextButton("Leonie suggests a later time (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsTime) }
                 DevTextButton("Leonie suggests another place (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsPlace) }
                 DevTextButton("Leonie agrees to my suggestion (SHOWUP-196 G)") { onDateAction(DevDateAction.MatchAgrees) }

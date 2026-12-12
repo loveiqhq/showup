@@ -58,7 +58,7 @@ final class CancelModelTests: XCTestCase {
         d.meetAt = meet
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = chatOpen
-        d.checkedIn = checkedIn
+        d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = endsEnabled
         d.cancelPenaltyPoints = penalty
         switch block {
@@ -142,9 +142,9 @@ final class CancelModelTests: XCTestCase {
         XCTAssertEqual(names(), [])
     }
 
-    func testTheMatchsCheckInDoesNotStopItOpening() {
+    func testTheOtherPersonsImHereDoesNotStopItOpening() {
         var d = date(chatOpen: true)
-        d.arrival = DateArrival(checkedInAt: meet.addingTimeInterval(-600))
+        d.imHere = hereAt(d.meetAt, partnerAt: meet.addingTimeInterval(-600))
         let m = model(d)
         m.open()
         XCTAssertTrue(m.ui.open)

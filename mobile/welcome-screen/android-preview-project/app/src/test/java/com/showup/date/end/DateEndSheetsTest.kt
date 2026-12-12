@@ -5,6 +5,7 @@
  */
 package com.showup.date.end
 
+import com.showup.imhere.hereAt
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertCountEquals
@@ -45,7 +46,7 @@ class DateEndSheetsTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = true, chatTutorialSeen = true, arrival = null, endsEnabled = true,
+        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = true),
     )
 
     private fun ui(

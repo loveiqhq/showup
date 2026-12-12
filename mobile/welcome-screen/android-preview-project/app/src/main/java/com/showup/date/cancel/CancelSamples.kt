@@ -17,7 +17,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.showup.designsystem.LocalSheetScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import com.showup.arrival.ArrivalSamples
+import com.showup.imhere.ImHereSamples
+import com.showup.imhere.ImHereState
 import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
 import com.showup.chat.DateEndedScreen
@@ -36,11 +37,11 @@ object CancelSamples {
     /** I: five minutes past Date 05's cutoff (meet minus 0:30), the chat open. */
     val CLOSED_NOW: Instant = Instant.parse("2026-11-03T17:35:00Z")
 
-    /** The date, not checked in, the cancel link on, a cancel costing 10 points, and Date 05's block of a current server. */
-    private fun date(chatOpen: Boolean, checkedIn: Boolean = false): ActiveDate =
-        ChangeSamples.DATE.copy(
-            coordinateOpen = chatOpen, chatTutorialSeen = true, endsEnabled = true, checkedIn = checkedIn,
-            cancelPenaltyPoints = 10,
+    /** The date, no I'm here of this person's yet, the cancel link on, a cancel costing 10 points, and Date 05's block. */
+    private fun date(chatOpen: Boolean, youHere: Boolean = false): ActiveDate =
+        ImHereSamples.here(
+            ChangeSamples.DATE.copy(coordinateOpen = chatOpen, chatTutorialSeen = true, endsEnabled = true, cancelPenaltyPoints = 10),
+            if (youHere) ImHereState.You else ImHereState.None,
         )
 
     private fun ui(
@@ -55,9 +56,9 @@ object CancelSamples {
         val state = scroll ?: remember { ScrollState(0) }
         DateScreen(
             DateUi(date, now, loading = false), ZONE,
-            // Date 03's bar before check-in, Date 06's after: F (checked in) draws the End Date bar, as the sheet does.
-            checkInBar = ArrivalSamples.bar,
-            endDateBar = { com.showup.date.end.EndDateBar(DateSamples.DATE.match.name, onEnd = {}) },
+            // Date 03's I'm here bar before this person's own I'm here, its status bar after: F draws K.
+            imHereBar = { ImHereSamples.bar(now) },
+            statusBar = { ImHereSamples.statusBar() },
             showCancel = showCancel, scroll = state,
         )
     }
@@ -95,7 +96,7 @@ object CancelSamples {
             "C" -> sheet(ui(DateSamples.B_NOW, chatOpen = true), scroll)
             "D" -> sheet(ui(DateSamples.B_NOW, chatOpen = true, sent = SentRequest(ChangeKind.Time, "20:00")), scroll)
             "E" -> sheet(ui(DateSamples.B_NOW, chatOpen = true, failed = true), scroll)
-            "F" -> atEnd(date(chatOpen = true, checkedIn = true), DateSamples.B_NOW, showCancel = false, scroll)
+            "F" -> atEnd(date(chatOpen = true, youHere = true), DateSamples.B_NOW, showCancel = false, scroll)
             "H" -> DateEndedScreen(
                 EndedOutcome("sample-date", DateSamples.DATE.match.name, endedByYou = false, reason = OutcomeReason.Cancelled),
                 photoUrl = null, onFindNext = {},

@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
+import { ImHereDto } from '../../dates/dto/im-here.dto';
 import { ChatReason } from '../../dates/util/pre-date-chat';
 
 /** Why a date is over, as the viewer's ended outcome reports it (R3). `cancelled` is Date 07's. */
@@ -92,12 +93,6 @@ export class DateUnreadDto {
   sentAt: string;
 }
 
-/** The match's arrival (Date 03): the time they tapped, never a place. */
-export class DateArrivalDto {
-  @ApiProperty({ format: 'date-time' })
-  checkedInAt: string;
-}
-
 /**
  * `GET /me/date`: everything the Date screen (Date 01, SHOWUP-193) renders.
  *
@@ -129,7 +124,7 @@ export class ActiveDateDto {
 
   @ApiProperty({
     description:
-      "True from unlockAt on, or once either person's arrival check-in is committed (Date 03, 16 Nov 2026).",
+      'True from unlockAt on (the chat opens at meet - 1:30 and only then; an I’m here never opens it early)',
   })
   coordinateOpen: boolean;
 
@@ -159,23 +154,16 @@ export class ActiveDateDto {
 
   @ApiProperty({
     description:
-      "True once the viewer's own arrival check-in is committed (Close); one not yet committed is still private",
-  })
-  checkedIn: boolean;
-
-  @ApiProperty({
-    type: DateArrivalDto,
-    nullable: true,
-    description:
-      "The match's committed arrival; null before it, and once the viewer has read the chat after it",
-  })
-  arrival: DateArrivalDto | null;
-
-  @ApiProperty({
-    description:
       'The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial',
   })
   chatTutorialSeen: boolean;
+
+  @ApiProperty({
+    type: ImHereDto,
+    description:
+      "Date 03: the viewer's I'm here -- state, met, the window and whether (and since when) the other person is here. Never a method, a place, a distance or an id.",
+  })
+  imHere: ImHereDto;
 
   @ApiPropertyOptional({
     type: ChangeStateDto,

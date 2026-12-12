@@ -28,11 +28,11 @@ import SwiftUI
     DateEndSamples.frame("C")
 }
 
-#Preview("Date 06 · D · Check in first, Date 03's gate · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 06 · D · Before your I'm here, Date 03's check · 320", traits: .fixedLayout(width: 320, height: 686)) {
     DateEndSamples.frame("D")
 }
 
-#Preview("Date 06 · D · Check in first, Date 03's gate · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 06 · D · Before your I'm here, Date 03's check · 430", traits: .fixedLayout(width: 430, height: 932)) {
     DateEndSamples.frame("D")
 }
 

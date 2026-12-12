@@ -20,6 +20,8 @@ import com.showup.change.ChangeKind
 import com.showup.change.toChange
 import com.showup.change.toSuggestion
 import com.showup.chat.ChatReason
+import com.showup.imhere.ImHere
+import com.showup.imhere.toImHere
 import com.showup.search.SearchProfile
 import com.showup.search.toProfile
 import com.showup.api.generated.model.ChangeKind as WireKind
@@ -52,12 +54,16 @@ interface DateStore {
     suspend fun matchEndsInChat(): Result<Boolean>
 
     /**
-     * The viewer has seen the match's arrival card: the chat-read stamp, the same one the chat's open sets
-     * (Date 03 R3). A stamp: a failed one is not reported, the chat's open stamps the same field.
+     * The viewer opened the chat from the other person's "{name} is here" card (Date 03 N): the chat-read stamp, the
+     * same one the chat's open sets. A stamp: a failed one is not reported, the chat's open stamps the same field.
+     * The card itself is cleared by this phone for the session (`DateViewModel.arrivalSeen`), not by the server.
      */
     suspend fun markArrivalSeen(dateId: String)
 
-    /** Debug only: the test match checks in and commits, sending the push. */
+    /**
+     * Debug only: the test match taps I'm here at the meeting point through the real tap (SHOWUP-211, `POST
+     * /dev/date/im-here`): window, 50 m, event and push are production's, so it is refused outside meet − 10 … + 30.
+     */
     suspend fun partnerChecksIn(): Result<Boolean>
 
     /** Debug only (Date 05): the test match suggests a later time or another place, so the request card shows. */
@@ -127,7 +133,7 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
     }
 
     override suspend fun partnerChecksIn(): Result<Boolean> = callCatching {
-        api.dev.devPartnerCheckIn().isSuccessful
+        api.dev.devPartnerImHere().isSuccessful
     }
 
     override suspend fun matchSuggests(kind: ChangeKind): Result<Boolean> = callCatching {
@@ -158,7 +164,10 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         api.dev.timeOutDevDate().isSuccessful
     }
 
-    private fun ActiveDateDto.toActiveDate() = ActiveDate(
+    private fun ActiveDateDto.toActiveDate(): ActiveDate = toActiveDate(imHere.toImHere())
+
+    /** [here] is the payload's `imHere` block, mapped once: every reader of the viewer's and the other's I'm here uses it. */
+    private fun ActiveDateDto.toActiveDate(here: ImHere) = ActiveDate(
         id = id,
         meetAt = meetAt.toInstant(),
         meetDay = meetDay.value,
@@ -179,12 +188,11 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         sharedVibes = sharedVibes,
         sharedInterests = sharedInterests,
         unread = unread?.let { DateUnread(it.count, ChatReason.fromWire(it.reason?.value), it.body, it.sentAt.toInstant()) },
-        checkedIn = checkedIn,
         chatTutorialSeen = chatTutorialSeen,
-        arrival = arrival?.let { DateArrival(it.checkedInAt.toInstant()) },
         change = change?.toChange(),
         changeRequest = changeRequest?.toSuggestion(),
         endsEnabled = endsEnabled,
         cancelPenaltyPoints = cancelPenaltyPoints,
+        imHere = here,
     )
 }

@@ -257,6 +257,16 @@ val RadarSlate = Color(0xFF3C3246)
 /** rgba(245,243,240,.85), the muted pin's centre dot -- the live pin's is white. */
 val RadarSlateDot = Color(0xD9F5F3F0)
 
+// ── added for the I'm here scanner (SHOWUP-211) ─────────────────────────────────────────────────
+
+/**
+ * The scanner's ground, `radial-gradient(120% 80% at 50% 40%, #3b3346 0%, #1a1420 70%)` (`ImHereScanner`): the
+ * lighter plum at the centre, the near-black plum at 70 % and beyond. Not [RadarSlate] (#3C3246), one step off in
+ * every channel: the two are drawn by two references and are not one value.
+ */
+val ScannerGlow = Color(0xFF3B3346)
+val ScannerGround = Color(0xFF1A1420)
+
 // ── Type ─────────────────────────────────────────────────────────────────
 //
 // The .ttf files ship in ../../fonts/. Copy them into app/src/main/res/font/ under these exact

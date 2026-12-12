@@ -24,7 +24,7 @@ enum DateSamples {
         motivationYou: "long_term", motivationThem: "long_term",
         sharedVibes: ["coffee_chat", "nature_walk", "playful", "deep_talk"],
         sharedInterests: ["reading", "brunch", "hiking"],
-        unread: nil, checkedIn: false, chatTutorialSeen: false)
+        unread: nil, chatTutorialSeen: false)
 
     /// C: the sheet's running-late message, sent at 17:42.
     static let unread = DateUnread(count: 1, reason: .runningLate,

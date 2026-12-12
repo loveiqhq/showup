@@ -2,9 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
-import { ArrivalCheckInsService } from '../dates/arrival-check-ins.service';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
-import { arrivalOf } from '../dates/util/arrival';
+import { ImHereService } from '../dates/im-here.service';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
@@ -39,9 +38,9 @@ export class DateScreenService {
   constructor(
     private readonly db: DataSource,
     private readonly search: SearchService,
-    private readonly arrivals: ArrivalCheckInsService,
     private readonly changes: ChangeSuggestionsService,
     private readonly config: ConfigService,
+    private readonly imHere: ImHereService,
   ) {}
 
   /** The `DATE_ENDS_ENABLED` switch (R1), read per request so a changed variable needs no rebuild. */
@@ -76,7 +75,7 @@ export class DateScreenService {
     const viewerIsA = date.userAId === viewerId;
     const partnerId = viewerIsA ? date.userBId : date.userAId;
 
-    const [windows, viewerProfile, venue, meters, messages, arrivalRows] =
+    const [windows, viewerProfile, venue, meters, messages, imHere] =
       await Promise.all([
         this.latestWindows([viewerId, partnerId]),
         this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
@@ -86,7 +85,7 @@ export class DateScreenService {
           where: { dateId: date.id },
           order: { createdAt: 'ASC' },
         }),
-        this.arrivals.rowsFor(date.id),
+        this.imHere.blockFor(date, viewerId, now),
       ]);
     const partner = await this.search.profileFor(
       partnerId,
@@ -98,12 +97,13 @@ export class DateScreenService {
     );
     if (!partner) return null;
     const own = windows.get(viewerId);
-    const anyCommittedCheckIn = arrivalRows.some((r) => r.committedAt !== null);
+    // Either person confirmed (a stored I'm here) closes new change suggestions (Date 05, R3).
+    const anyConfirmed = imHere.state !== 'none' || imHere.partnerHere;
     const { change, changeRequest } = await this.changes.payloadFor(
       date,
       viewerId,
       tz,
-      anyCommittedCheckIn,
+      anyConfirmed,
     );
 
     return toActiveDate({
@@ -127,17 +127,10 @@ export class DateScreenService {
         viewerId,
         viewerIsA ? date.aChatReadAt : date.bChatReadAt,
       ),
-      checkedIn: arrivalRows.some(
-        (r) => r.userId === viewerId && r.committedAt !== null,
-      ),
-      arrival: arrivalOf(
-        arrivalRows.find((r) => r.userId === partnerId) ?? null,
-        viewerIsA ? date.aChatReadAt : date.bChatReadAt,
-      ),
       chatTutorialSeen:
         (viewerIsA ? date.aChatTutorialAt : date.bChatTutorialAt) !== null,
+      imHere,
       coordinateUnlockedAt: date.coordinateUnlockedAt,
-      anyCommittedCheckIn,
       change,
       changeRequest,
       meetDay: meetDay(date.scheduledAt, now, tz),

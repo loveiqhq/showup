@@ -34,11 +34,6 @@ struct DateUnread: Equatable, Sendable {
     var sentAt: Date
 }
 
-/// The match's committed arrival (SHOWUP-195): shown until the viewer opens the chat or taps the card.
-struct DateArrival: Equatable, Sendable {
-    var checkedInAt: Date
-}
-
 /// Everything the Date screen renders. Time and place are the latest AGREED values.
 struct ActiveDate: Equatable, Sendable {
     var id: String
@@ -56,12 +51,8 @@ struct ActiveDate: Equatable, Sendable {
     var sharedVibes: [String]
     var sharedInterests: [String]
     var unread: DateUnread?
-    /// The viewer has a committed arrival check-in (Date 03).
-    var checkedIn: Bool
     /// The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial.
     var chatTutorialSeen: Bool
-    /// The match's committed check-in the viewer has not seen; nil once seen (Date 03).
-    var arrival: DateArrival? = nil
     /// Date 05: the cutoff, the later slots and the open suggestions. Nil from a server before Date 05, which shows
     /// no change tile or chip (the one gate, `ChangeRules`).
     var change: DateChange? = nil
@@ -71,6 +62,22 @@ struct ActiveDate: Equatable, Sendable {
     var endsEnabled: Bool = false
     /// Date 07: the Show-up Rate points a cancel costs, as the server's rate config says; never a number written in the app.
     var cancelPenaltyPoints: Int = 0
+    /// The payload's Date 03 `imHere` block as read (SHOWUP-211); nil for a date built without one (samples, previews,
+    /// tests). Read it through `imHere`.
+    var imHereBlock: ImHere? = nil
+
+    /// Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here -- the
+    /// one source for everything that used to read the arrival check-in (the footer, cancel, End date, the other
+    /// person's card). A date built without a block has nobody here yet, its window taken from `meetAt`. Android's
+    /// `ActiveDate.imHere`, whose default is `ImHere.initial(meetAt)`; a Swift memberwise init cannot default one field
+    /// from another, so the block is stored optional and defaulted here.
+    var imHere: ImHere {
+        get { imHereBlock ?? ImHere.initial(meetAt) }
+        set { imHereBlock = newValue }
+    }
+
+    /// The viewer's own I'm here is stored (a tap, a scan, or being confirmed): `imHere.state` is not `none`.
+    var youHere: Bool { imHere.state != ImHereState.none }
 }
 
 /// A date that ended -- in the chat (Date 02), by a cancel (Date 07) or by an end (Date 06) -- that the viewer has

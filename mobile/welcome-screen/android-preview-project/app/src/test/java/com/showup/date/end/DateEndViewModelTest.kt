@@ -8,7 +8,8 @@ package com.showup.date.end
 import androidx.lifecycle.SavedStateHandle
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
-import com.showup.arrival.ArrivalEntry
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.hereAt
 import com.showup.date.ActiveDate
 import com.showup.date.DateEndStore
 import com.showup.date.DateMatch
@@ -83,7 +84,7 @@ class DateEndViewModelTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = checkedIn, chatTutorialSeen = true, arrival = null, endsEnabled = endsEnabled,
+        unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
     )
 
     /** What survives the process: the saved keys, handed to a model that has never seen them. */
@@ -284,38 +285,39 @@ class DateEndViewModelTest {
     // ── the gate (R9) ────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `not checked in, B's no-show asks for the gate with entry wrapup and hides the sheet`() = runTest(dispatcher) {
+    fun `before your own I'm here, B's no-show stays on the menu - wrapup is retired, nothing is asked`() = runTest(dispatcher) {
         val vm = vm(checkedIn = false)
         vm.openWrap(EndEntry.EndDateBar)
         vm.pick(EndOption.NoShow)
         val ui = vm.ui.value
-        assertEquals(ArrivalEntry.Wrapup, ui.openGate)
-        assertEquals(EndStep.Guide, ui.gated)
-        assertFalse(ui.visible)
+        assertNull(ui.openGate)
+        assertNull(ui.gated)
+        assertEquals(EndStep.Menu, ui.step)
+        assertTrue(ui.visible)
         val e = analytics.of("wrapup_outcome_selected").single().properties
         assertEquals("partner_no_show", e["outcome"])
         assertEquals(false, e["checked_in"])
     }
 
     @Test
-    fun `not checked in, H's two problem routes ask for the gate with entry report`() = runTest(dispatcher) {
+    fun `before your own I'm here, H's two problem routes ask for I'm here with entry report`() = runTest(dispatcher) {
         val vm = vm(checkedIn = false)
         vm.openReport()
         vm.pick(EndOption.Uncomfortable)
-        assertEquals(ArrivalEntry.Report, vm.ui.value.openGate)
+        assertEquals(ImHereEntry.Report, vm.ui.value.openGate)
         assertEquals(EndStep.Uncomfortable, vm.ui.value.gated)
         vm.consumeGate()
         assertNull(vm.ui.value.openGate)
         vm.gateNotYet()
         vm.pick(EndOption.NoShow)
-        assertEquals(ArrivalEntry.Report, vm.ui.value.openGate)
+        assertEquals(ImHereEntry.Report, vm.ui.value.openGate)
         assertEquals(EndStep.Guide, vm.ui.value.gated)
     }
 
     @Test
-    fun `Yes then Close reopens the sheet at the picked step, from B and from H`() = runTest(dispatcher) {
+    fun `your I'm here stored reopens the sheet at the picked step`() = runTest(dispatcher) {
         val a = vm(checkedIn = false)
-        a.openWrap(EndEntry.EndDateBar)
+        a.openReport()
         a.pick(EndOption.NoShow)
         a.consumeGate()
         a.gateCommitted()
@@ -335,7 +337,7 @@ class DateEndViewModelTest {
     }
 
     @Test
-    fun `a commit counts as checked in even before the date read says so`() = runTest(dispatcher) {
+    fun `a stored I'm here counts even before the date read says so`() = runTest(dispatcher) {
         val vm = vm(checkedIn = false)
         vm.openReport()
         vm.pick(EndOption.NoShow)
@@ -346,15 +348,7 @@ class DateEndViewModelTest {
     }
 
     @Test
-    fun `Not yet reopens the menu the route came from, B or H`() = runTest(dispatcher) {
-        val a = vm(checkedIn = false)
-        a.openWrap(EndEntry.EndDateBar)
-        a.pick(EndOption.NoShow)
-        a.gateNotYet()
-        assertEquals(EndRoute.Wrap, a.ui.value.route)
-        assertEquals(EndStep.Menu, a.ui.value.step)
-        assertTrue(a.ui.value.visible)
-
+    fun `I'm here closed with nothing stored reopens H's menu`() = runTest(dispatcher) {
         val b = fresh()
         b.bind(date(checkedIn = false), before)
         b.openReport()
@@ -362,17 +356,6 @@ class DateEndViewModelTest {
         b.gateNotYet()
         assertEquals(EndRoute.Report, b.ui.value.route)
         assertEquals(EndStep.Menu, b.ui.value.step)
-    }
-
-    @Test
-    fun `Undo closes everything`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false)
-        vm.openReport()
-        vm.pick(EndOption.NoShow)
-        vm.gateUndone()
-        assertNull(vm.ui.value.route)
-        assertNull(vm.ui.value.gated)
-        assertFalse(vm.ui.value.visible)
     }
 
     @Test

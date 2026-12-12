@@ -172,7 +172,7 @@ final class CancelModel {
 
     /// The link is gone and the route may be off: a sheet over a date that no longer allows it closes, silently.
     private func revalidate() {
-        guard ui.open, let date = ui.date, !date.endsEnabled || date.checkedIn else { return }
+        guard ui.open, let date = ui.date, !date.endsEnabled || date.youHere else { return }
         change { Self.closing(&$0) }
     }
 
@@ -185,7 +185,7 @@ final class CancelModel {
 
     /// The red link: B or C (the sheet reads the chat from the date).
     func open() {
-        guard let date = ui.date, !ui.open, date.endsEnabled, !date.checkedIn else { return }
+        guard let date = ui.date, !ui.open, date.endsEnabled, !date.youHere else { return }
         let chatOpen = ui.chatOpen
         let minutes = minutesBeforeStart(meetAt: date.meetAt, now: ui.now)
         change {

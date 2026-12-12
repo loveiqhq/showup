@@ -148,15 +148,6 @@ let devStates: [DevState] = [
     DevState(id: "194I", ticket: "SHOWUP-194 Coordinate chat", label: "I · Chat couldn't load"),
     DevState(id: "194J", ticket: "SHOWUP-194 Coordinate chat", label: "J · Message didn't send"),
     DevState(id: "194K", ticket: "SHOWUP-194 Coordinate chat", label: "K · End date didn't go through"),
-    DevState(id: "195A", ticket: "SHOWUP-195 Arrival check-in", label: "A · Check-in bar"),
-    DevState(id: "195B", ticket: "SHOWUP-195 Arrival check-in", label: "B · Guard sheet, Are you at the spot?"),
-    DevState(id: "195C", ticket: "SHOWUP-195 Arrival check-in", label: "C · Couldn't find your location"),
-    DevState(id: "195C2", ticket: "SHOWUP-195 Arrival check-in", label: "C2 · Check-in not saved"),
-    DevState(id: "195D", ticket: "SHOWUP-195 Arrival check-in", label: "D · Done, Leonie is told on Close"),
-    DevState(id: "195E", ticket: "SHOWUP-195 Arrival check-in", label: "E · After Close, footer empty"),
-    DevState(id: "195F", ticket: "SHOWUP-195 Arrival check-in", label: "F · Chat chip, guard over the chat"),
-    DevState(id: "195G", ticket: "SHOWUP-195 Arrival check-in", label: "G · Date location gate (denied)"),
-    DevState(id: "195H", ticket: "SHOWUP-195 Arrival check-in", label: "H · Leonie arrived card"),
     DevState(id: "196A", ticket: "SHOWUP-196 Change time and place", label: "A · Time picker"),
     DevState(id: "196B", ticket: "SHOWUP-196 Change time and place", label: "B · Place picker"),
     DevState(id: "196C", ticket: "SHOWUP-196 Change time and place", label: "C · Sent, waiting"),
@@ -174,7 +165,7 @@ let devStates: [DevState] = [
     DevState(id: "197A", ticket: "SHOWUP-197 End date and report", label: "A · End date bar"),
     DevState(id: "197B", ticket: "SHOWUP-197 End date and report", label: "B · How did it go?"),
     DevState(id: "197C", ticket: "SHOWUP-197 End date and report", label: "C · We met"),
-    DevState(id: "197D", ticket: "SHOWUP-197 End date and report", label: "D · Check in first (Date 03's gate)"),
+    DevState(id: "197D", ticket: "SHOWUP-197 End date and report", label: "D · Before your I'm here (Report starts Date 03's)"),
     DevState(id: "197E", ticket: "SHOWUP-197 End date and report", label: "E · Not here yet? — before meet time"),
     DevState(id: "197F", ticket: "SHOWUP-197 End date and report", label: "F · Not here yet? — after meet time"),
     DevState(id: "197G", ticket: "SHOWUP-197 End date and report", label: "G · Thanks for waiting"),
@@ -186,7 +177,7 @@ let devStates: [DevState] = [
     DevState(id: "198C", ticket: "SHOWUP-198 Cancel this date", label: "C · Guard sheet — chat open"),
     DevState(id: "198D", ticket: "SHOWUP-198 Cancel this date", label: "D · After a change request"),
     DevState(id: "198E", ticket: "SHOWUP-198 Cancel this date", label: "E · Cancel didn't go through"),
-    DevState(id: "198F", ticket: "SHOWUP-198 Cancel this date", label: "F · After check-in — no link"),
+    DevState(id: "198F", ticket: "SHOWUP-198 Cancel this date", label: "F · After your I'm here — no link"),
     DevState(id: "198H", ticket: "SHOWUP-198 Cancel this date", label: "H · What the match sees"),
     DevState(id: "198I", ticket: "SHOWUP-198 Cancel this date", label: "I · Guard sheet — from meet − 0:30"),
     DevState(id: "199A", ticket: "SHOWUP-199 What the other side sees", label: "A · You didn't show up"),
@@ -199,6 +190,29 @@ let devStates: [DevState] = [
     DevState(id: "201-long", ticket: "SHOWUP-201 Match Mate", label: "201-long · The longest question (ib_024)"),
     DevState(id: "201-three", ticket: "SHOWUP-201 Match Mate", label: "201-three · A list of 3, through the reshuffle"),
     DevState(id: "201-none", ticket: "SHOWUP-201 Match Mate", label: "201-none · No list: no card"),
+    // SHOWUP-211's frames A to Q, the Report entry in and before the window (dev only, R15), and the date location gate
+    // (what stands before every frame when location is off). Pictures: D's check and E-G's failures cannot be held
+    // still live. Android's `DEV_STATES` rows under the same ticket.
+    DevState(id: "211A", ticket: "SHOWUP-211 I'm here", label: "A · I'm here bar"),
+    DevState(id: "211B", ticket: "SHOWUP-211 I'm here", label: "B · Before the window"),
+    DevState(id: "211C", ticket: "SHOWUP-211 I'm here", label: "C · Window closed"),
+    DevState(id: "211D", ticket: "SHOWUP-211 I'm here", label: "D · Checking location"),
+    DevState(id: "211E", ticket: "SHOWUP-211 I'm here", label: "E · No location fix"),
+    DevState(id: "211F", ticket: "SHOWUP-211 I'm here", label: "F · Not saved"),
+    DevState(id: "211G", ticket: "SHOWUP-211 I'm here", label: "G · Too far"),
+    DevState(id: "211H", ticket: "SHOWUP-211 I'm here", label: "H · Your code — first to tap"),
+    DevState(id: "211I", ticket: "SHOWUP-211 I'm here", label: "I · Show your code instead"),
+    DevState(id: "211J", ticket: "SHOWUP-211 I'm here", label: "J · {name} is here — guard"),
+    DevState(id: "211K", ticket: "SHOWUP-211 I'm here", label: "K · After your I'm here"),
+    DevState(id: "211L", ticket: "SHOWUP-211 I'm here", label: "L · Let {name} scan your code"),
+    DevState(id: "211M", ticket: "SHOWUP-211 I'm here", label: "M · {name} confirmed"),
+    DevState(id: "211N", ticket: "SHOWUP-211 I'm here", label: "N · What the other person sees"),
+    DevState(id: "211O", ticket: "SHOWUP-211 I'm here", label: "O · Scan {name}'s code"),
+    DevState(id: "211P", ticket: "SHOWUP-211 I'm here", label: "P · Scan failed"),
+    DevState(id: "211Q", ticket: "SHOWUP-211 I'm here", label: "Q · You're both here"),
+    DevState(id: "211-first", ticket: "SHOWUP-211 I'm here", label: "Report · Tap I'm here first (dev only)"),
+    DevState(id: "211-first-closed", ticket: "SHOWUP-211 I'm here", label: "Report · Tap I'm here first, before the window (dev only)"),
+    DevState(id: "211-gate", ticket: "SHOWUP-211 I'm here", label: "Location off · the date location gate"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -219,13 +233,14 @@ enum DevFrame: Equatable, CaseIterable {
     case searchVoice, searchViewer, searchLoading, searchFailed, searchEmpty
     case chatTutorial, chatStart, chatThread, chatGuide, chatEndCard, chatEndSheet, chatYouEnded, chatMatchEnded
     case chatLoadFailed, chatSendFailed, chatEndFailed
-    case arrivalBar, arrivalGuard, arrivalNoFix, arrivalNotSaved, arrivalDone, arrivalAfterClose, arrivalChip, arrivalDateGate, arrivalCard
     case changeA, changeB, changeC, changeD, changeE, changeF, changeG, changeH, changeI, changeJ, changeK, changeL, changeM, changeN
     case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelH, cancelI
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
     case timedOut, timedOutChat
     case matchMate, matchMateLong, matchMateThree, matchMateNone
+    case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
+    case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -273,15 +288,6 @@ enum DevFrame: Equatable, CaseIterable {
         case "194I": return .chatLoadFailed
         case "194J": return .chatSendFailed
         case "194K": return .chatEndFailed
-        case "195A": return .arrivalBar
-        case "195B": return .arrivalGuard
-        case "195C": return .arrivalNoFix
-        case "195C2": return .arrivalNotSaved
-        case "195D": return .arrivalDone
-        case "195E": return .arrivalAfterClose
-        case "195F": return .arrivalChip
-        case "195G": return .arrivalDateGate
-        case "195H": return .arrivalCard
         case "196A": return .changeA
         case "196B": return .changeB
         case "196C": return .changeC
@@ -324,6 +330,26 @@ enum DevFrame: Equatable, CaseIterable {
         case "201-long": return .matchMateLong
         case "201-three": return .matchMateThree
         case "201-none": return .matchMateNone
+        case "211A": return .imHereA
+        case "211B": return .imHereB
+        case "211C": return .imHereC
+        case "211D": return .imHereD
+        case "211E": return .imHereE
+        case "211F": return .imHereF
+        case "211G": return .imHereG
+        case "211H": return .imHereH
+        case "211I": return .imHereI
+        case "211J": return .imHereJ
+        case "211K": return .imHereK
+        case "211L": return .imHereL
+        case "211M": return .imHereM
+        case "211N": return .imHereN
+        case "211O": return .imHereO
+        case "211P": return .imHereP
+        case "211Q": return .imHereQ
+        case "211-first": return .imHereFirst
+        case "211-first-closed": return .imHereFirstClosed
+        case "211-gate": return .imHereGate
         default: return nil
         }
     }
@@ -416,9 +442,6 @@ struct CheckInGalleryFrame: View {
         case .chatLoadFailed?: ChatScreen(ui: ChatSamples.i, zone: DateSamples.zone, onBack: leave)
         case .chatSendFailed?: ChatScreen(ui: ChatSamples.j, zone: DateSamples.zone, onBack: leave)
         case .chatEndFailed?: ChatScreen(ui: ChatSamples.k, zone: DateSamples.zone, onBack: leave)
-        case .arrivalBar?, .arrivalGuard?, .arrivalNoFix?, .arrivalNotSaved?, .arrivalDone?, .arrivalAfterClose?, .arrivalChip?,
-             .arrivalDateGate?, .arrivalCard?:
-            ArrivalGalleryFrame(state: state, leave: leave)
         case .changeA?, .changeB?, .changeC?, .changeD?, .changeE?, .changeF?, .changeG?, .changeH?, .changeI?, .changeJ?, .changeK?, .changeL?, .changeM?, .changeN?:
             ChangeSamples.frame(String(state.dropFirst(3)))
         case .endA?, .endB?, .endC?, .endD?, .endE?, .endF?, .endG?, .endH?, .endI?, .endJ?:
@@ -434,6 +457,11 @@ struct CheckInGalleryFrame: View {
         case .matchMate?, .matchMateThree?: MatchMateSamples.dateFrame(question: MatchMateSamples.all[0].text)
         case .matchMateLong?: MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text)
         case .matchMateNone?: MatchMateSamples.dateFrame(question: nil)
+        // 211's rows are pictures of `ImHereSamples.frame`: the id after the ticket ("A" to "Q", "first", "gate").
+        case .imHereA?, .imHereB?, .imHereC?, .imHereD?, .imHereE?, .imHereF?, .imHereG?, .imHereH?, .imHereI?,
+             .imHereJ?, .imHereK?, .imHereL?, .imHereM?, .imHereN?, .imHereO?, .imHereP?, .imHereQ?, .imHereFirst?,
+             .imHereFirstClosed?, .imHereGate?:
+            ImHereSamples.frame(imHereFrameId(state), leave: leave)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")
@@ -443,55 +471,11 @@ struct CheckInGalleryFrame: View {
     }
 }
 
-/// SHOWUP-195's frames: the gate's phases drawn over a screen, nothing wired. Android's `ArrivalSamples`.
-private struct ArrivalGalleryFrame: View {
-    let state: String
-    let leave: () -> Void
-
-    private let name = DateSamples.date.match.name
-
-    private func dateScreen(_ edit: (inout ActiveDate) -> Void = { _ in }) -> some View {
-        var date = DateSamples.date
-        edit(&date)
-        return DateScreen(ui: DateUi(date: date, now: DateSamples.bNow, loading: false), zone: DateSamples.zone,
-                          checkInBar: { AnyView(CheckInBar(name: DateSamples.date.match.name, onCheckIn: {})) })
-    }
-
-    private func over<Content: View>(_ phase: GatePhase, @ViewBuilder _ content: @escaping () -> Content) -> some View {
-        ArrivalOver(ui: GateUi(phase: phase), name: name, onYes: {}, onNotYet: leave, onClose: leave, onUndo: leave,
-                    content: content)
-    }
-
-    var body: some View {
-        switch DevFrame.of(state) {
-        case .arrivalBar?: dateScreen()
-        case .arrivalGuard?:
-            over(.confirm(entry: .dateScreen, error: nil, busy: false, note: nil)) { dateScreen() }
-        case .arrivalNoFix?:
-            over(.confirm(entry: .dateScreen, error: .noFix, busy: false, note: nil)) { dateScreen() }
-        case .arrivalNotSaved?:
-            over(.confirm(entry: .dateScreen, error: .notSaved, busy: false, note: nil)) { dateScreen() }
-        case .arrivalDone?: over(.done(entry: .dateScreen)) { dateScreen() }
-        case .arrivalAfterClose?: dateScreen { $0.checkedIn = true }
-        case .arrivalChip?:
-            over(.confirm(entry: .chatChip, error: nil, busy: false, note: nil)) {
-                ChatScreen(ui: ChatSamples.b, zone: DateSamples.zone, onBack: leave)
-            }
-        case .arrivalDateGate?:
-            ProfileLocationView(
-                state: .denied,
-                context: .date(LocationDateContext(
-                    name: name, meetDay: DateSamples.date.meetDay, meetAt: DateSamples.date.meetAt,
-                    place: DateSamples.date.place?.name, photoUrl: nil, now: DateSamples.bNow, zone: DateSamples.zone,
-                    onTab: { _ in })))
-        case .arrivalCard?:
-            dateScreen { $0.arrival = DateArrival(checkedInAt: DateSamples.bNow.addingTimeInterval(-120)) }
-        default:
-            Text("Unknown state \(state)")
-                .font(F.manrope(15, .bold))
-                .foregroundColor(.liqDanger)
-        }
-    }
+/// The `ImHereSamples.frame` id of a 211 States row: `211A` is `A`, `211-first` is `first`.
+func imHereFrameId(_ state: String) -> String {
+    var id = String(state.dropFirst(3))
+    if id.hasPrefix("-") { id.removeFirst() }
+    return id
 }
 
 /// A frame over the app, with a way back: the States page's full-screen cover.

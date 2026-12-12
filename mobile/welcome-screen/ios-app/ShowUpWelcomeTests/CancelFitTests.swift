@@ -98,7 +98,7 @@ final class CancelFitTests: XCTestCase {
         d.meetAt = meet
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = chatOpen
-        d.checkedIn = false
+        d = ImHereSamples.here(d, ImHereState.none)
         d.endsEnabled = true
         d.cancelPenaltyPoints = 10
         d.change = DateChange(cutoffAt: meet.addingTimeInterval(-30 * 60), allowed: true,

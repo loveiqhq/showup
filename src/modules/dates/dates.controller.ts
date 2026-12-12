@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   Param,
@@ -30,8 +29,13 @@ import {
   SuggestChangeDto,
 } from './dto/change.dto';
 import { ChangeSuggestionsService } from './change-suggestions.service';
-import { ArrivalCheckInDto, CreateArrivalCheckInDto } from './dto/arrival.dto';
-import { ArrivalCheckInsService } from './arrival-check-ins.service';
+import {
+  CreateImHereDto,
+  ImHereCodeDto,
+  ImHereDto,
+  ImHereScanDto,
+} from './dto/im-here.dto';
+import { ImHereService } from './im-here.service';
 import {
   CancelDateDto,
   ChatMessageDto,
@@ -50,7 +54,7 @@ import { DatesService } from './dates.service';
 export class DatesController {
   constructor(
     private readonly dates: DatesService,
-    private readonly arrivals: ArrivalCheckInsService,
+    private readonly imHere: ImHereService,
     private readonly places: PlacesService,
     private readonly changes: ChangeSuggestionsService,
     private readonly ends: DateEndService,
@@ -171,8 +175,8 @@ export class DatesController {
    * Ends the date for both people from the Date screen (Date 06, SHOWUP-197): we met, my date is not
    * showing up, or I do not feel comfortable. 200 with the outcome; 409 with a body `code` of
    * `date_not_active` (over already, or the other person got there first), `before_meet` (a no-show
-   * before the agreed time) or `not_checked_in` (a no-show or uncomfortable end without a committed
-   * check-in); 404 while `DATE_ENDS_ENABLED` is off.
+   * before the agreed time) or `not_checked_in` (a no-show or uncomfortable end without the caller's
+   * own I'm here, Date 03); 404 while `DATE_ENDS_ENABLED` is off.
    */
   @Post('dates/:id/end')
   @ApiOperation({ operationId: 'endDate' })
@@ -234,45 +238,71 @@ export class DatesController {
     return ChatMessageDto.from(message, user.id, null);
   }
 
-  /** "I'm here" (Date 03): store the caller's arrival, private and undoable until it is committed. */
-  @Post('dates/:id/arrival')
-  @ApiOperation({ operationId: 'createArrivalCheckIn' })
-  @HttpCode(201)
-  @ApiCreatedResponse({ type: ArrivalCheckInDto })
-  async createArrival(
+  /**
+   * I'm here (Date 03, SHOWUP-211): one location fix, checked on the server -- the date is active,
+   * the tap is inside meet − 10 … meet + 30 (its client time counts within 60 s of the server's),
+   * and within 50 m of the meeting point. 200 with the caller's `imHere`, also for a repeat of a
+   * stored I'm here (nothing more is stored). 409 with a body `code` of `not_active`,
+   * `outside_window` or `too_far`; nothing is stored and no distance is ever answered.
+   */
+  @Post('dates/:id/im-here')
+  @ApiOperation({ operationId: 'tapImHere' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImHereDto })
+  async tapImHere(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: CreateArrivalCheckInDto,
-  ): Promise<ArrivalCheckInDto> {
-    const row = await this.arrivals.create(id, user.id, dto);
-    return {
-      checkedInAt: row.checkedInAt.toISOString(),
-      committed: row.committedAt !== null,
-    };
+    @Body() dto: CreateImHereDto,
+  ): Promise<ImHereDto> {
+    return (await this.imHere.tap(id, user.id, dto)).imHere;
   }
 
-  /** Take the arrival back before Close. Idempotent; 409 once committed. */
-  @Delete('dates/:id/arrival')
-  @ApiOperation({ operationId: 'undoArrivalCheckIn' })
-  @HttpCode(204)
-  @ApiNoContentResponse()
-  async undoArrival(
+  /**
+   * The caller's own code for the other person to scan: a signed token valid only for the other
+   * person of this date, until its end (meet + 2 h). Never holds a location. Issued from meet − 10
+   * on (also after + 30 until the end); 409 `outside_window` before that, `not_active` once over.
+   */
+  @Get('dates/:id/im-here/code')
+  @ApiOperation({ operationId: 'getImHereCode' })
+  @ApiOkResponse({ type: ImHereCodeDto })
+  async imHereCode(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<void> {
-    await this.arrivals.undo(id, user.id);
+  ): Promise<ImHereCodeDto> {
+    return this.imHere.code(id, user.id);
   }
 
-  /** Close: commit the arrival and tell the match, once. 404 if there is none. */
-  @Post('dates/:id/arrival/commit')
-  @ApiOperation({ operationId: 'commitArrivalCheckIn' })
-  @HttpCode(204)
-  @ApiNoContentResponse()
-  async commitArrival(
+  /**
+   * A scan of the other person's code: both are confirmed and met for a fact, also after + 30 until
+   * the date ends. A person already stored keeps their I'm here. 200 with the caller's `imHere`; 409
+   * `not_active`, `outside_window` (before meet − 10) or `bad_code` (nothing stored).
+   */
+  @Post('dates/:id/im-here/scan')
+  @ApiOperation({ operationId: 'scanImHereCode' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImHereDto })
+  async scanImHere(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<void> {
-    await this.arrivals.commit(id, user.id);
+    @Body() dto: ImHereScanDto,
+  ): Promise<ImHereDto> {
+    return (await this.imHere.scan(id, user.id, dto)).imHere;
+  }
+
+  /**
+   * "{name} is here": the caller confirms the other person; the two met for a fact. No undo. 200 with
+   * the caller's `imHere` (also on a repeat); 409 `not_active` or `not_yet_here` (the caller's own
+   * I'm here comes first).
+   */
+  @Post('dates/:id/im-here/partner')
+  @ApiOperation({ operationId: 'confirmPartnerImHere' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ImHereDto })
+  async confirmPartnerImHere(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ImHereDto> {
+    return (await this.imHere.confirmPartner(id, user.id)).imHere;
   }
 
   /**
@@ -295,7 +325,7 @@ export class DatesController {
   /**
    * Suggest a new meet time or place (Date 05). The binding values do not change until the other
    * person agrees. 404 unknown date, 403 not yours, 400 a missing value or a non-public place, 409 past
-   * meet - 0:30, after a check-in, for a time outside the slots or for the current place, 503 when
+   * meet - 0:30, once either person is here (I'm here), for a time outside the slots or for the current place, 503 when
    * places cannot be fetched. A resend of a `clientId` answers 201 with the stored suggestion.
    */
   @Post('dates/:id/suggestions')

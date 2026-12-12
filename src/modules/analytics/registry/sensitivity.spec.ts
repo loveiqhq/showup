@@ -114,4 +114,20 @@ describe('the backend registry copy matches the design handoff registry (drift g
   it('lists the same step_ids, in order', () => {
     expect(local.step_id).toEqual(rows('e2').map((r) => r.step_id));
   });
+
+  it('carries the I’m here sets as the handoff lists them: §41, §52, §53, §54 (Date 03, 1.4.44)', () => {
+    const values = (id: string) =>
+      (
+        handoff.sets.find((s) => s.id === id) as unknown as {
+          values: string[];
+        }
+      ).values;
+    const carried = local as unknown as Record<string, string[]>;
+    expect(carried.arrival_entry).toEqual(values('e41'));
+    expect(carried.arrival_method).toEqual(values('e52'));
+    expect(carried.arrival_fail_reason).toEqual(values('e53'));
+    expect(carried.arrival_code_reason).toEqual(values('e54'));
+    // `wrapup` is retired (1.4.44): no emitter may send it.
+    expect(carried.arrival_entry).not.toContain('wrapup');
+  });
 });

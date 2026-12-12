@@ -1,8 +1,41 @@
 {
-  "taxonomy_version": "1.4.33",
+  "taxonomy_version": "1.4.38",
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
-  "event_count": 307,
+  "event_count": 305,
+  "changed_in_1_4_38": [
+    "Date 03 — I'm here (proof rework), 8 Dec 2026. Replaces Arrival check-in.",
+    "RETIRED (removed): arrival_confirm_shown — there is no guard sheet any more. arrival_undone — there is no undo. Do not reuse the names.",
+    "arrival_confirm_submitted — RESPECIFIED: fires on the I'm here tap (GPS check starts), not on a guard's Yes. Payload unchanged in shape.",
+    "arrival_confirmed — RESPECIFIED: one per person per date; method NEW (§52), both_confirmed NEW, met NEW; entry only for gps. A scan fires it for BOTH people. ⚠ An emitter written for the old check-in compiles but is wrong: it fired on a check-in with no distance check and could be undone.",
+    "NEW: arrival_check_failed (§53) · arrival_code_shown (§54) · partner_confirm_shown.",
+    "event_count 304 → 305."
+  ],
+  "changed_in_1_4_37": [
+    "Review 04 (YOU didn't show up), 25 Nov 2026.",
+    "date_cancelled — reached_out NEW (bool); penalty_points is 0 when reached_out.",
+    "cancel_guard_shown — penalty_points is 0 when the cost box is hidden (reached out). No new property.",
+    "RETIRED (removed): review_field_locked_shown — the locked Did you show up? is implied by review_variant_shown.variant (you_no_show · you_cancelled_reached_out); a second event for it would double-count. Do not reuse the name.",
+    "review_variant_shown · rating_submitted — §47 gains you_cancelled_reached_out (registry 1.4.43); no payload change.",
+    "event_count 305 → 304."
+  ],
+  "changed_in_1_4_36": [
+    "rating_submitted.matched_profile — REMOVED 23 Nov 2026 (the question is gone from the review). Registry 1.4.42 unchanged."
+  ],
+  "changed_in_1_4_35": [
+    "Review 02 (Late and no-show answers), 23 Nov 2026. Registry 1.4.42. No event added, renamed or removed.",
+    "rating_submitted — branch fields unchanged in name and type; question labels attached: self_heads_up = Did you reach out to {name} via Chat? · partner_heads_up = Did {name} reach out to you via Chat? (partner late) · partner_reached_out = Did {name} reach out to you via Chat? (waiting branch). partner_heads_up and partner_reached_out share a label and are never both present: the first when partner_attendance = late, or when both attendances are no; the second only on the waiting branch.",
+    "self_late_by · partner_late_by · waited_for — the §49 bands now have edges (≤5 · 6–10 · 11–15 · >15 minutes).",
+    "Fix: review_field_locked_shown belongs to Review 04 (the 1.4.34 note said Review 02)."
+  ],
+  "changed_in_1_4_34": [
+    "Review 01 (Rate the date), 18 Nov 2026 — family O respecified for flow 10. Registry 1.4.41.",
+    "review_variant_shown — RESPECIFIED: date_id NEW, variant now §47 review_variant (was both_met | partner_late | partner_no_show — those were answers, not variants), end_reason (§43) NEW. Once per review mount.",
+    "rating_submitted — RESPECIFIED (server, on stored): stars · showed_up · tags · has_free_text REMOVED. NEW: date_id, variant, end_reason, self_attendance / partner_attendance (§48), self_late_by / partner_late_by / waited_for (§49), self_heads_up / partner_heads_up, partner_reached_out / partner_explained / explanation_ok, met_at_place / met_at_time / matched_profile, vibe (§50), charm_ids (§51) + charm_count, has_your_side. would_meet_again KEPT (= vibe see_again) — the matching rematch rule reads it. Never in a payload: the place name, the time typed, the your-side text.",
+    "RETIRED (removed): rating_skipped (nothing in the review can be skipped; charms are optional but not a step) · rating_dismissed (the review has no close). Do not reuse the names.",
+    "rating_prompted — unchanged, built in the notifications pass. review_field_locked_shown — unchanged, Review 02.",
+    "event_count 307 → 305."
+  ],
   "changed_in_1_4_33": [
     "Date 10 (Match Mate), 17 Nov 2026. MVP = Ice breakers only. Registry 1.4.40 unchanged (no value set changed).",
     "ice_breaker_next_tapped — NEW, client: date_id · ice_breaker_id (the question being left) · seconds_shown. Click events only; the most-used questions are read from seconds_shown.",
@@ -4272,7 +4305,7 @@
             },
             {
               "name": "penalty_points",
-              "type": "int — the drop shown in the cost box, from the shared rate config (10 in MVP)"
+              "type": "int — the drop shown in the cost box, from the shared rate config (10 in MVP). 0 when the cost box is hidden: the canceller already reached out (Review 04, 1.4.37)"
             },
             {
               "name": "minutes_before_start",
@@ -4281,7 +4314,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "The Cancel this date guard sheet is shown (red link tapped). Fires each time it opens. RESPECIFIED 1.4.30, Date 07, 16 Nov 2026.",
+          "trigger": "The Cancel this date guard sheet is shown (red link tapped). Fires each time it opens. RESPECIFIED 1.4.30, Date 07, 16 Nov 2026. 1.4.37 (Review 04): penalty_points is 0 when the canceller has already sent {name} a Chat message or a change request.",
           "implemented": false
         },
         {
@@ -4324,11 +4357,15 @@
             },
             {
               "name": "penalty_points",
-              "type": "int — from the rate config (10 in MVP)"
+              "type": "int — from the rate config (10 in MVP); 0 when reached_out"
             },
             {
               "name": "change_requested",
               "type": "bool — a change was requested from the guard sheet before the cancel"
+            },
+            {
+              "name": "reached_out",
+              "type": "bool — NEW 1.4.37 (Review 04). The canceller had sent {name} at least one Chat message or one time/place change request for this date before the cancel. true → no penalty, review variant you_cancelled_reached_out"
             }
           ],
           "sensitivity_class": 0,
@@ -4966,30 +5003,6 @@
           "implemented": false
         },
         {
-          "name": "arrival_confirm_shown",
-          "code_anchor": null,
-          "tier": "T2",
-          "sensitivity_class": 0,
-          "backend_status": "Client only",
-          "implemented": true,
-          "source": "client",
-          "payload": [
-            {
-              "name": "date_id",
-              "type": "str"
-            },
-            {
-              "name": "entry",
-              "type": "str — enums.json §41 arrival_entry. NEW 1.4.27"
-            },
-            {
-              "name": "minutes_vs_start",
-              "type": "int — minutes from the latest AGREED meet time; negative = before"
-            }
-          ],
-          "trigger": "NEW 1.4.27 (Date 03). The guard \"Have you arrived at the meeting location…?\" is shown — Check-in bar, the chat's I arrived at the spot chip before check-in, or Report → My date isn't showing up (06). Not yet fires NOTHING: shown without a following arrival_confirm_submitted is the Not yet / scrim count."
-        },
-        {
           "name": "arrival_confirm_submitted",
           "code_anchor": null,
           "tier": "T2",
@@ -5000,53 +5013,25 @@
           "payload": [
             {
               "name": "date_id",
-              "type": "str — NEW 1.4.27"
+              "type": "str"
             },
             {
               "name": "entry",
-              "type": "str — enums.json §41. NEW 1.4.27"
+              "type": "str — enums.json §41 arrival_entry (RESPECIFIED 1.4.44)"
             },
             {
               "name": "minutes_vs_start",
-              "type": "int — from the latest AGREED meet time; negative = before"
+              "type": "int — minutes from the latest AGREED meet time; negative = before"
             }
           ],
-          "trigger": "RESPECIFIED 1.4.27 (Date 03). User taps Yes, I've arrived on the guard. Fires before the location is read. Was: \"User taps I Have Arrived button\"."
+          "trigger": "RESPECIFIED 1.4.38 (Date 03 — I'm here, 8 Dec 2026). The user taps I'm here (bar, the other person's card, the chat chip, or Report's 'Tap I'm here first'); the GPS check starts. Only possible meet − 10 … meet + 30. There is NO guard any more. Was: 'User taps Yes, I've arrived on the guard'."
         },
         {
           "name": "arrival_confirmed",
           "code_anchor": null,
           "tier": "T2",
           "sensitivity_class": 0,
-          "backend_status": "Built (SHOWUP-195)",
-          "implemented": true,
-          "source": "server",
-          "payload": [
-            {
-              "name": "date_id",
-              "type": "str — NEW 1.4.27"
-            },
-            {
-              "name": "entry",
-              "type": "str — enums.json §41. NEW 1.4.27"
-            },
-            {
-              "name": "minutes_vs_start",
-              "type": "int — from the latest AGREED meet time"
-            },
-            {
-              "name": "is_first",
-              "type": "bool — NEW 1.4.27. true when the match has no stored check-in for this date yet"
-            }
-          ],
-          "trigger": "RESPECIFIED 1.4.27 (Date 03). The server has stored the arrival check-in (location + timestamp + user ID). No geofence, no code: the 150 m overlap is decided in flow 10, never here. Was: \"Server verifies arrival via geofence/code\". Matching reads it as 'date happened' ONLY if no arrival_undone follows."
-        },
-        {
-          "name": "arrival_undone",
-          "code_anchor": null,
-          "tier": "T2",
-          "sensitivity_class": 0,
-          "backend_status": "Built (SHOWUP-195)",
+          "backend_status": "Built (SHOWUP-211)",
           "implemented": true,
           "source": "server",
           "payload": [
@@ -5055,15 +5040,99 @@
               "type": "str"
             },
             {
-              "name": "entry",
-              "type": "str — enums.json §41, the entry of the check-in being undone"
+              "name": "method",
+              "type": "str — enums.json §52 arrival_method: gps · scan · partner. NEW 1.4.38"
             },
             {
-              "name": "seconds_since_confirm",
-              "type": "int"
+              "name": "entry",
+              "type": "str — enums.json §41; only for method gps, else null"
+            },
+            {
+              "name": "minutes_vs_start",
+              "type": "int — minutes from the latest AGREED meet time; negative = before"
+            },
+            {
+              "name": "is_first",
+              "type": "bool — true when the other person has no I'm here for this date yet"
+            },
+            {
+              "name": "both_confirmed",
+              "type": "bool — NEW 1.4.38. true when this makes BOTH people confirmed"
+            },
+            {
+              "name": "met",
+              "type": "bool — NEW 1.4.38. true when they met for a fact: a code scan, or method partner. Both GPS taps = false"
             }
           ],
-          "trigger": "NEW 1.4.27 (Date 03). Undo check-in on \"You are amazing for showing up!\" — the stored check-in is DELETED. Only reachable before that sheet is closed, so the match was never notified."
+          "trigger": "RESPECIFIED 1.4.38 (Date 03 — I'm here, 8 Dec 2026). The server stored an I'm here for THIS person: GPS within 50 m inside meet − 10 … + 30 (gps), a valid scan of the other's signed code (scan — fires for BOTH people, scanner and code owner), or the other person's '{name} is here' (partner — fires for the confirmed person). A fact: there is no undo, nothing removes it. Matching reads 'date happened' = both_confirmed. Was: check-in with location, no geofence, undoable."
+        },
+        {
+          "name": "arrival_check_failed",
+          "code_anchor": null,
+          "tier": "T2",
+          "sensitivity_class": 0,
+          "backend_status": "Client only",
+          "implemented": true,
+          "source": "client",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "reason",
+              "type": "str — enums.json §53 arrival_fail_reason: no_fix · too_far · not_saved · scan_failed"
+            },
+            {
+              "name": "minutes_vs_start",
+              "type": "int — minutes from the latest AGREED meet time; negative = before"
+            }
+          ],
+          "trigger": "NEW 1.4.38 (Date 03). An I'm here attempt stored nothing: no location fix, more than 50 m from the meeting point, the server not reached, or an unreadable / wrong code. NEVER carries a distance or coordinates."
+        },
+        {
+          "name": "arrival_code_shown",
+          "code_anchor": null,
+          "tier": "T2",
+          "sensitivity_class": 0,
+          "backend_status": "Client only",
+          "implemented": true,
+          "source": "client",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "reason",
+              "type": "str — enums.json §54 arrival_code_reason: first · fallback · partner_here"
+            },
+            {
+              "name": "minutes_vs_start",
+              "type": "int — minutes from the latest AGREED meet time; negative = before"
+            }
+          ],
+          "trigger": "NEW 1.4.38 (Date 03). Your code is shown: first = after your own I'm here (confirmed, waiting for the scan) · fallback = 'Show your code instead' after no_fix / too_far (not confirmed yet) · partner_here = from the date status bar's '{name} is here'."
+        },
+        {
+          "name": "partner_confirm_shown",
+          "code_anchor": null,
+          "tier": "T2",
+          "sensitivity_class": 0,
+          "backend_status": "Client only",
+          "implemented": true,
+          "source": "client",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "minutes_vs_start",
+              "type": "int — minutes from the latest AGREED meet time; negative = before"
+            }
+          ],
+          "trigger": "NEW 1.4.38 (Date 03). The '{name} is here' guard is shown. Not yet fires nothing: shown without a following arrival_confirmed(method partner) for the other person is the Not yet count."
         },
         {
           "name": "late_decision_prompted",
@@ -5412,33 +5481,21 @@
           "tier": "T2",
           "payload": [
             {
-              "name": "variant",
-              "type": "\"both_met\"|\"partner_late\"|\"partner_no_show\""
-            }
-          ],
-          "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "Conditional review screen rendered",
-          "implemented": false
-        },
-        {
-          "name": "review_field_locked_shown",
-          "code_anchor": null,
-          "source": "client",
-          "tier": "T2",
-          "payload": [
-            {
-              "name": "field",
-              "type": "\"would_meet_again\""
+              "name": "date_id",
+              "type": "str"
             },
             {
-              "name": "reason",
-              "type": "\"self_no_show\""
+              "name": "variant",
+              "type": "str — enums.json §47 review_variant"
+            },
+            {
+              "name": "end_reason",
+              "type": "str — enums.json §43 date_end_reason; absent on you_no_show and you_cancelled_reached_out (the date was cancelled, not ended — date_cancelled is the record; 1.4.37)"
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "Locked review prompt explanation",
+          "trigger": "RESPECIFIED 1.4.34 (Review 01). A review screen finished rendering — once per mount, including a reopen before sending. Fires alongside screen_viewed; carries the variant the screen_id does not.",
           "implemented": false
         },
         {
@@ -5448,61 +5505,89 @@
           "tier": "T2",
           "payload": [
             {
-              "name": "stars",
-              "type": "int"
+              "name": "date_id",
+              "type": "str"
             },
             {
-              "name": "showed_up",
-              "type": "\"yes\"|\"no\"|\"late\""
+              "name": "variant",
+              "type": "str — enums.json §47"
+            },
+            {
+              "name": "end_reason",
+              "type": "str — enums.json §43; absent on the two cancel variants (1.4.37)"
+            },
+            {
+              "name": "self_attendance",
+              "type": "str — enums.json §48; Did you show up to {name}?"
+            },
+            {
+              "name": "self_late_by",
+              "type": "str — enums.json §49; only when self_attendance = late"
+            },
+            {
+              "name": "self_heads_up",
+              "type": "bool — Did you reach out to {name} via Chat?; only when self_attendance = late | no"
+            },
+            {
+              "name": "partner_attendance",
+              "type": "str — enums.json §48; Did {name} show up?"
+            },
+            {
+              "name": "partner_late_by",
+              "type": "str — enums.json §49; only when partner_attendance = late"
+            },
+            {
+              "name": "partner_heads_up",
+              "type": "bool — Did {name} reach out to you via Chat?; only when partner_attendance = late, or partner_attendance = no and self_attendance = no"
+            },
+            {
+              "name": "waited_for",
+              "type": "str — enums.json §49; only when partner_attendance = no and self_attendance ≠ no"
+            },
+            {
+              "name": "partner_reached_out",
+              "type": "bool — Did {name} reach out to you via Chat?; waiting branch only (partner_attendance = no and self_attendance ≠ no)"
+            },
+            {
+              "name": "partner_explained",
+              "type": "bool — Did they explain not showing up?; only when partner_reached_out"
+            },
+            {
+              "name": "explanation_ok",
+              "type": "bool — Was the explanation reasonable?; only when partner_explained"
+            },
+            {
+              "name": "met_at_place",
+              "type": "bool — absent on the waiting branch and when self_attendance = no"
+            },
+            {
+              "name": "met_at_time",
+              "type": "bool — same"
+            },
+            {
+              "name": "vibe",
+              "type": "str — enums.json §50; also absent for claimed_discomfort"
             },
             {
               "name": "would_meet_again",
-              "type": "bool"
+              "type": "bool — vibe = see_again; absent when vibe is. Read by the matching rematch rule"
             },
             {
-              "name": "tags",
-              "type": "str[]"
+              "name": "charm_ids",
+              "type": "str[] — enums.json §51; [] when none sent or not shown"
             },
             {
-              "name": "has_free_text",
-              "type": "bool"
-            }
-          ],
-          "sensitivity_class": null,
-          "backend_status": "Not built",
-          "trigger": "Review payload stored in backend DB",
-          "implemented": false
-        },
-        {
-          "name": "rating_skipped",
-          "code_anchor": null,
-          "source": "client",
-          "tier": "T2",
-          "payload": [
-            {
-              "name": "date_id",
-              "type": "str"
-            }
-          ],
-          "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "User skips optional rating steps",
-          "implemented": false
-        },
-        {
-          "name": "rating_dismissed",
-          "code_anchor": null,
-          "source": "client",
-          "tier": "T2",
-          "payload": [
-            {
-              "name": "times_deferred",
+              "name": "charm_count",
               "type": "int"
+            },
+            {
+              "name": "has_your_side",
+              "type": "bool — claimed_* only; true when the optional text was sent non-empty"
             }
           ],
-          "sensitivity_class": 0,
+          "sensitivity_class": 1,
           "backend_status": "Not built",
-          "trigger": "Review prompt dismissed via close button",
+          "trigger": "RESPECIFIED 1.4.34 (Review 01). The server stored a sent review — once per person per date, on success only. A failed send fires nothing. Free text (the place name, the time typed, Tell us your side) is stored with the review and NEVER sent to analytics.",
           "implemented": false
         }
       ]

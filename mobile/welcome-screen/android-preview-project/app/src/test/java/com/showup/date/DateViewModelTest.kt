@@ -7,6 +7,7 @@
  */
 package com.showup.date
 
+import com.showup.imhere.hereAt
 import com.showup.chat.ChatReason
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
@@ -40,12 +41,13 @@ class DateViewModelTest {
     private val analytics = RecordingAnalytics()
     private val store = FakeDateStore()
 
-    private fun date(unread: DateUnread? = null, checkedIn: Boolean = false, arrival: DateArrival? = null) = ActiveDate(
+    private fun date(unread: DateUnread? = null, checkedIn: Boolean = false, arrival: Instant? = null) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
         motivationYou = "long_term", motivationThem = "long_term",
-        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = unread, checkedIn = checkedIn, chatTutorialSeen = false, arrival = arrival,
+        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = unread, chatTutorialSeen = false,
+        imHere = hereAt(meet, you = checkedIn, partnerAt = arrival),
     )
 
     private fun vm() = DateViewModel(store, analytics, clock = { now }, zone = { ZoneId.of("Europe/Berlin") })
@@ -376,32 +378,48 @@ class DateViewModelTest {
     }
 
     @Test
-    fun `a cleared arrival stays cleared until a newer check-in`() = runTest(dispatcher) {
-        val first = DateArrival(Instant.parse("2026-11-03T17:50:00Z"))
+    fun `a cleared I'm here card stays cleared this session until a newer one, while the fact stays in the date`() = runTest(dispatcher) {
+        val first = Instant.parse("2026-11-03T17:50:00Z")
         store.read = Outcome.Ok(DateRead.Active(date(arrival = first)))
         val vm = vm()
         vm.arrived(referrer = null)
         advanceUntilIdle()
-        assertEquals(first, vm.state.value.date?.arrival)
+        assertEquals(first, vm.state.value.arrival)
 
         vm.arrivalSeen()
-        assertEquals("cleared at once", null, vm.state.value.date?.arrival)
+        assertEquals("cleared at once", null, vm.state.value.arrival)
+        assertEquals("the fact itself stays", first, vm.state.value.date?.imHere?.partnerHereAt)
         advanceUntilIdle()
         assertEquals(listOf("d1"), store.seen)
 
         vm.foreground()
         advanceUntilIdle()
-        assertEquals("the same check-in does not come back", null, vm.state.value.date?.arrival)
+        assertEquals("the same I'm here does not come back", null, vm.state.value.arrival)
 
-        val later = DateArrival(Instant.parse("2026-11-03T17:59:00Z"))
+        val later = Instant.parse("2026-11-03T17:59:00Z")
         store.read = Outcome.Ok(DateRead.Active(date(arrival = later)))
         vm.foreground()
         advanceUntilIdle()
-        assertEquals(later, vm.state.value.date?.arrival)
+        assertEquals(later, vm.state.value.arrival)
     }
 
     @Test
-    fun `seeing an arrival that is not there tells nobody`() = runTest(dispatcher) {
+    fun `a card cleared at the time the screen showed clears the read that catches up with it`() = runTest(dispatcher) {
+        store.read = Outcome.Ok(DateRead.Active(date()))
+        val vm = vm()
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        // The host's view knew of it first (a scan just stored it); this model's read has not caught up.
+        val at = Instant.parse("2026-11-03T17:55:00Z")
+        vm.arrivalSeen(at)
+        store.read = Outcome.Ok(DateRead.Active(date(arrival = at)))
+        vm.foreground()
+        advanceUntilIdle()
+        assertEquals(null, vm.state.value.arrival)
+    }
+
+    @Test
+    fun `seeing a card that is not there tells nobody`() = runTest(dispatcher) {
         store.read = Outcome.Ok(DateRead.Active(date()))
         val vm = vm()
         vm.arrived(referrer = null)

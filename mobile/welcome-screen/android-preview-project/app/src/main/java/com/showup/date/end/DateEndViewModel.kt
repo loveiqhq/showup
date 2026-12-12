@@ -13,10 +13,11 @@
  * [DateEndUi.failed] set; the CTA keeps its label and retries. [DateEndUi.landed] is set only on the server's
  * answer, and the host leaves the Date screen on it (`landAfterEnd`).
  *
- * THE GATE CONTINUES TO THE PICKED STEP (R9). The two problem routes need a stored check-in. Not checked in, the
- * sheet hides and [DateEndUi.openGate] asks the host for Date 03's gate with the note; this model, not the gate,
- * remembers the step ([DateEndUi.gated]): Close (commit) reopens the sheet there, Not yet reopens the menu, Undo
- * closes everything. `We met` needs no check-in.
+ * THE GATE CONTINUES TO THE PICKED STEP (R9). The two problem routes need your own stored I'm here (SHOWUP-211; the
+ * property and refusal keep the name `checked_in`). Without one the sheet hides and [DateEndUi.openGate] asks the
+ * host for Date 03's I'm here with entry `report`; this model, not I'm here, remembers the step
+ * ([DateEndUi.gated]): your I'm here stored and its sheet closed reopens the sheet there, closed without one reopens
+ * the menu. There is no undo any more. `We met` needs no I'm here.
  *
  * TRACKING FIRES ON THE TAP. The outcome or category goes out before the gate or the confirm step. Cancel, the
  * scrim, Back, `Message {name}` and a tap on the disabled end button fire nothing. `date_ended` and
@@ -37,14 +38,14 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.showup.analytics.AnalyticsTracker
-import com.showup.arrival.ArrivalEntry
-import com.showup.arrival.minutesVsStart
 import com.showup.date.ActiveDate
 import com.showup.date.DateEndStore
 import com.showup.date.EndDateResult
 import com.showup.date.EndEntry
 import com.showup.date.EndedOutcome
 import com.showup.date.REFUSED_NOT_FOUND
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.minutesVsStart
 import com.showup.profile.report
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,10 +62,10 @@ data class DateEndUi(
     val step: EndStep = EndStep.Menu,
     /** Where B was opened (the bar or the link); H's end is always `report`. */
     val entry: EndEntry = EndEntry.EndDateBar,
-    /** The step the gate is serving: set while Date 03's sheets are up, the sheet hidden. */
+    /** The step I'm here is serving: set while Date 03's sheets are up, the sheet hidden. */
     val gated: EndStep? = null,
-    /** Ask the host to open the gate with this entry (then [DateEndViewModel.consumeGate]). */
-    val openGate: ArrivalEntry? = null,
+    /** Ask the host to start I'm here with this entry (then [DateEndViewModel.consumeGate]). */
+    val openGate: ImHereEntry? = null,
     /** An end is in flight: both buttons are inert. */
     val ending: Boolean = false,
     /** J: the last end got no server OK. */
@@ -75,6 +76,7 @@ data class DateEndUi(
     val landed: EndedOutcome? = null,
     val date: ActiveDate? = null,
     val now: Instant = Instant.EPOCH,
+    /** Your own I'm here is stored (the events' `checked_in`). */
     val checkedIn: Boolean = false,
 ) {
     /** The sheet is on screen: open, and not hidden behind the gate. */
@@ -111,7 +113,7 @@ class DateEndViewModel(
     /** Restored and not yet checked against a date read: the first [bind] validates it. */
     private var unvalidated = _ui.value.route != null
 
-    /** This session committed a check-in: counts as checked in before the date read says so. */
+    /** This session's I'm here is stored: counts before the date read says so. */
     private var committed = false
 
     private fun restored(): DateEndUi {
@@ -149,7 +151,7 @@ class DateEndViewModel(
             _ui.value = DateEndUi()
         }
         boundId = date.id
-        val checkedIn = date.checkedIn || committed
+        val checkedIn = date.youHere || committed
         change { it.copy(date = date, now = now, checkedIn = checkedIn) }
         validate()
     }
@@ -165,7 +167,7 @@ class DateEndViewModel(
             return
         }
         if (unvalidated) {
-            // A gate that died with the process: the check-in either landed or it did not.
+            // A gate that died with the process: the I'm here either landed or it did not.
             unvalidated = false
             val gated = u.gated
             if (gated != null) {
@@ -181,7 +183,7 @@ class DateEndViewModel(
         }
     }
 
-    /** The End Date bar or the Check-in bar's link: B. */
+    /** The date status bar's End date: B. */
     fun openWrap(entry: EndEntry) {
         val u = _ui.value
         val date = u.date ?: return
@@ -200,8 +202,8 @@ class DateEndViewModel(
     }
 
     /**
-     * A menu row. The event goes out on the tap, before the gate; then the step, or the gate when the route needs
-     * a check-in this person has not made.
+     * A menu row. The event goes out on the tap, before the gate; then the step, or I'm here when the route needs
+     * one this person has not stored (and has an entry to ask with: H's `report`; B goes back to its menu).
      */
     fun pick(option: EndOption) {
         val u = _ui.value
@@ -221,7 +223,8 @@ class DateEndViewModel(
         )
         val target = endStepAfterGate(option)
         if (optionNeedsCheckIn(option) && !u.checkedIn) {
-            change { it.copy(gated = target, openGate = gateEntryFor(route)) }
+            val entry = gateEntryFor(route) ?: return
+            change { it.copy(gated = target, openGate = entry) }
         } else {
             change { it.copy(step = target, failed = false) }
         }
@@ -323,27 +326,20 @@ class DateEndViewModel(
 
     // ── the gate (R9) ────────────────────────────────────────────────────────────────────────
 
-    /** The host has opened the gate. */
+    /** The host has started I'm here. */
     fun consumeGate() = change { it.copy(openGate = null) }
 
-    /** Close on the done sheet (or the app leaving it): reopen the sheet at the step the person picked. */
+    /** Your own I'm here is stored and its sheets have closed: reopen the sheet at the step the person picked. */
     fun gateCommitted() {
         val gated = _ui.value.gated ?: return
         committed = true
         change { it.copy(gated = null, openGate = null, step = gated, checkedIn = true) }
     }
 
-    /** Not yet: back to the menu the route came from. */
+    /** I'm here's sheets closed with nothing stored (Cancel, Not now, a refusal): back to the menu the route came from. */
     fun gateNotYet() {
         if (_ui.value.gated == null) return
         change { it.copy(gated = null, openGate = null, step = EndStep.Menu) }
-    }
-
-    /** Undo: everything closes and the Check-in bar is back (Date 03). */
-    fun gateUndone() {
-        if (_ui.value.gated == null) return
-        committed = false
-        change { it.copy(route = null, step = EndStep.Menu, gated = null, openGate = null, checkedIn = false) }
     }
 
     fun consumeOpenChat() = change { it.copy(openChat = false) }

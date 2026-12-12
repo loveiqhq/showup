@@ -65,7 +65,7 @@ class CancelFitTest {
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = false, chatTutorialSeen = true, arrival = null, endsEnabled = true,
+        unread = null, chatTutorialSeen = true, endsEnabled = true,
         change = DateChange(meet.minusSeconds(30 * 60), true, listOf(meet.plusSeconds(900)), null, null, emptyList()),
         cancelPenaltyPoints = 10,
     )

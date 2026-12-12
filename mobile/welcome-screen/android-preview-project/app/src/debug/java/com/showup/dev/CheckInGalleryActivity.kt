@@ -18,7 +18,6 @@ package com.showup.dev
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import com.showup.arrival.ArrivalSamples
 import com.showup.change.ChangeSamples
 import com.showup.date.cancel.CancelSamples
 import com.showup.date.end.DateEndSamples
@@ -36,6 +35,7 @@ import com.showup.date.DateSamples
 import com.showup.date.DateScreen
 import com.showup.date.DateUi
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +68,14 @@ class CheckInGalleryActivity : ComponentActivity() {
         val state = intent.getStringExtra("state") ?: "178A"
         // Back, the ✕ and a dialog's dismiss all close the frame: each screen registers its own back
         // handler, and left as no-ops here they swallowed back, so the frame could not be left.
-        setContent { CheckInGalleryFrame(state, leave = ::finish) }
+        // The DEV tab rides over every frame: a frame is its own Activity, and the tab there closes it, back to the menu
+        // it was opened from (Esma, 12 Dec 2026: the menu reachable wherever she is).
+        setContent {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                CheckInGalleryFrame(state, leave = ::finish)
+                DevTab(onOpen = ::finish)
+            }
+        }
     }
 }
 
@@ -153,15 +160,6 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "194I" -> ChatFrame(ChatSamples.I, leave)
         "194J" -> ChatFrame(ChatSamples.J, leave)
         "194K" -> ChatFrame(ChatSamples.K, leave)
-        "195A" -> ArrivalSamples.dateScreen()
-        "195B" -> ArrivalSamples.over(ArrivalSamples.B, leave) { ArrivalSamples.dateScreen() }
-        "195C" -> ArrivalSamples.over(ArrivalSamples.C, leave) { ArrivalSamples.dateScreen() }
-        "195C2" -> ArrivalSamples.over(ArrivalSamples.C2, leave) { ArrivalSamples.dateScreen() }
-        "195D" -> ArrivalSamples.over(ArrivalSamples.D, leave) { ArrivalSamples.dateScreen() }
-        "195E" -> ArrivalSamples.dateScreen(ArrivalSamples.CHECKED_IN)
-        "195F" -> ArrivalSamples.over(ArrivalSamples.F, leave) { ArrivalSamples.chat(leave) }
-        "195G" -> ArrivalSamples.gate(LocationState.Denied)
-        "195H" -> ArrivalSamples.dateScreen(ArrivalSamples.ARRIVED)
         "196A" -> ChangeSamples.frame("A")
         "196B" -> ChangeSamples.frame("B")
         "196C" -> ChangeSamples.frame("C")
@@ -203,6 +201,9 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "201", "201-three" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.ALL.first().text)
         "201-long" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.LONGEST.text)
         "201-none" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(null)
+        // 211's frames: the ticket's kit props, still; back, a scrim and the scanner's ✕ leave.
+        in DEV_STATES.filter { it.id.startsWith("211") }.map { it.id } ->
+            com.showup.imhere.ImHereSamples.frame(state.removePrefix("211").removePrefix("-"), leave = leave)
         else -> Text("Unknown state $state")
     }
 }

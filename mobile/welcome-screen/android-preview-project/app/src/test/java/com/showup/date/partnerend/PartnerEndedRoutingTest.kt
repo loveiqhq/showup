@@ -53,13 +53,15 @@ import com.showup.date.EndDateResult
 import com.showup.date.end.EndOption
 import com.showup.date.CancelResult
 import com.showup.api.Outcome
-import com.showup.arrival.ArrivalEntry
-import com.showup.arrival.ArrivalGateViewModel
-import com.showup.arrival.CheckInResult
-import com.showup.arrival.FakeArrivalStore
-import com.showup.arrival.GatePhase
-import com.showup.arrival.LocationFix
-import com.showup.arrival.Settled
+import com.showup.imhere.FakeImHereStore
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.ImHerePopup
+import com.showup.imhere.ImHereRefusal
+import com.showup.imhere.ImHereResult
+import com.showup.imhere.ImHereViewModel
+import com.showup.imhere.InMemoryBothHereLedger
+import com.showup.imhere.LocationFix
+import com.showup.imhere.hereAt
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.showup.profile.ProfileScreen
@@ -318,7 +320,7 @@ class PartnerEndedRoutingTest {
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = true,
         place = DatePlace("Cafe Krone", null), match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = checkedIn, chatTutorialSeen = true, arrival = null, endsEnabled = true,
+        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = checkedIn),
     )
 
     private fun SavedStateHandle.copy() = SavedStateHandle(keys().associateWith { get<Any>(it) })
@@ -488,88 +490,45 @@ class PartnerEndedRoutingTest {
 
     // -- the switch closes every sheet, and sends nothing ------------------------------------
 
-    private fun gate(store: FakeArrivalStore, reread: () -> Unit = {}) =
-        ArrivalGateViewModel(store, { LocationFix(52.5, 13.4, 8.0) }, RecordingAnalytics(), { meet }, { "id-1" }, reread = reread)
+    private fun imHere(store: FakeImHereStore, reread: () -> Unit = {}) = ImHereViewModel(
+        store, { LocationFix(52.5, 13.4, 8.0) }, InMemoryBothHereLedger(), RecordingAnalytics(),
+        clock = { meet.minusSeconds(5 * 60) }, newId = { "id-1" }, reread = reread,
+    )
 
     @Test
-    fun `with the check-in done sheet open the switch closes it and neither commit nor undo reaches the store`() = runTest(dispatcher) {
-        val store = FakeArrivalStore()
-        val gate = gate(store)
-        gate.bind(date(checkedIn = false))
+    fun `with I'm here's code sheet open the switch closes it, and nothing more reaches the store`() = runTest(dispatcher) {
+        val store = FakeImHereStore()
+        val vm = imHere(store)
+        vm.bind(date(checkedIn = false))
         runCurrent()
-        gate.open(ArrivalEntry.DateScreen)
-        gate.yes()
+        vm.tap(ImHereEntry.DateScreen)
         runCurrent()
-        assertTrue(gate.ui.value.phase is GatePhase.Done)
-        gate.discardForPartnerEnd()
+        assertEquals(ImHerePopup.QrFirst, vm.ui.value.popup)
+        val calls = store.taps.size + store.scans.size + store.confirms
+        vm.dateGone()
         runCurrent()
-        assertEquals(GatePhase.Idle, gate.ui.value.phase)
-        assertFalse(gate.ui.value.undone)
-        assertFalse("not committed either", gate.ui.value.committed)
-        // Nothing can close it afterwards: Close and Undo are inert on an idle gate, and leaving the app commits nothing.
-        gate.close()
-        gate.undo()
-        gate.leftApp()
+        assertNull(vm.ui.value.popup)
+        // Nothing can act on it afterwards: every verb is inert with no date.
+        vm.openPartnerGuard()
+        vm.confirmPartner()
+        vm.openScanner()
+        vm.scan("anything")
+        vm.retry()
         runCurrent()
-        assertEquals(0, store.commitCalls)
-        assertEquals(0, store.undoCalls)
+        assertEquals(calls, store.taps.size + store.scans.size + store.confirms)
+        assertNull(vm.ui.value.popup)
     }
 
     @Test
-    fun `a Yes refused with 409 closes the gate and reads the date again, with no error`() = runTest(dispatcher) {
-        val store = FakeArrivalStore().also { it.checkIns += CheckInResult.AlreadyCheckedIn }
+    fun `a tap refused not_active closes the sheet and reads the date again, with no error`() = runTest(dispatcher) {
+        val store = FakeImHereStore().also { it.tapAnswers += ImHereResult.Refused(ImHereRefusal.NotActive) }
         var rereads = 0
-        val gate = gate(store) { rereads++ }
-        gate.bind(date(checkedIn = false))
+        val vm = imHere(store) { rereads++ }
+        vm.bind(date(checkedIn = false))
         runCurrent()
-        gate.open(ArrivalEntry.DateScreen)
-        gate.yes()
+        vm.tap(ImHereEntry.DateScreen)
         runCurrent()
-        assertEquals(GatePhase.Idle, gate.ui.value.phase)
+        assertNull(vm.ui.value.popup)
         assertEquals(1, rereads)
-    }
-
-    private fun doneSheet(gate: ArrivalGateViewModel) {
-        gate.bind(date(checkedIn = false))
-        gate.open(ArrivalEntry.DateScreen)
-        gate.yes()
-    }
-
-    @Test
-    fun `a Close answered 409 date_not_active reads the date again, once`() = runTest(dispatcher) {
-        val store = FakeArrivalStore().also { it.commits += Outcome.Ok(Settled.DateNotActive) }
-        var rereads = 0
-        val gate = gate(store) { rereads++ }
-        doneSheet(gate)
-        runCurrent()
-        gate.close()
-        runCurrent()
-        assertEquals(1, store.commitCalls)
-        assertEquals(1, rereads)
-    }
-
-    @Test
-    fun `an Undo answered 409 date_not_active reads the date again, once`() = runTest(dispatcher) {
-        val store = FakeArrivalStore().also { it.undos += Outcome.Ok(Settled.DateNotActive) }
-        var rereads = 0
-        val gate = gate(store) { rereads++ }
-        doneSheet(gate)
-        runCurrent()
-        gate.undo()
-        runCurrent()
-        assertEquals(1, store.undoCalls)
-        assertEquals(1, rereads)
-    }
-
-    @Test
-    fun `a Close or Undo the server settled normally reads nothing`() = runTest(dispatcher) {
-        val store = FakeArrivalStore()
-        var rereads = 0
-        val gate = gate(store) { rereads++ }
-        doneSheet(gate)
-        runCurrent()
-        gate.close()
-        runCurrent()
-        assertEquals(0, rereads)
     }
 }

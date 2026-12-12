@@ -7,7 +7,8 @@ literals read in file order and joined across adjacent literals. `{name}` / `{ti
 (`%s`, `$name`, `\\(name)`); the `*italic*` / `**bold**` marks are stripped, because the apps draw each run in its own style.
 
 Then: D's copy holds no `no-show`, `uncomfortable`, gendered pronoun or digit (the 2 of the ticket's "2 hours" aside);
-one PartnerEndedScreen per platform; `date_timed_out` / `Date - Timed out` in both ProfileScreens with registry 1.4.40;
+one PartnerEndedScreen per platform; `date_timed_out` / `Date - Timed out` in both ProfileScreens, stamped with enums.json's
+registry_version (read, not typed: 1.4.40 when Date 09 shipped);
 no client fires date_ended, date_cancelled or date_ended_in_chat from the D code (MeetClock, the D copy, the whole of
 PartnerEndedScreen / Rules / Route and ActiveDate, and every timed-out branch of the routing); the server's EndDateDto
 and the dev partner-ends DTO cannot accept timed_out / auto_switch and share one DateEndReason list; DATE_TIMEOUT_ENABLED
@@ -16,6 +17,7 @@ is on only for `true`.
 Every group is run once more against a deliberately broken input and must report it.
 """
 import io
+import json
 import os
 import re
 import sys
@@ -31,7 +33,10 @@ SRV = os.path.join(ROOT, "src", "modules", "dates")
 
 PRONOUN = re.compile(r"\b(she|he|her|his|him|hers)\b", re.I)
 D_BANNED = ("no-show", "uncomfortable")
-REGISTRY = "1.4.40"
+# Read from enums.json, as verify-profile.py does: a literal here pinned 1.4.40 while I'm here (SHOWUP-211) moved the
+# registry to 1.4.44, and the check could only have been made to agree by typing the new number in again.
+REGISTRY = json.load(io.open(os.path.join(ROOT, "design_handoff_showup", "tracking", "enums.json"),
+                             encoding="utf-8"))["registry_version"]
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -390,8 +395,8 @@ check("the id check reports a missing row (mutation)",
       not has_row(kt_prof.replace("date_timed_out", "x"), "kt")
       and not has_row(sw_prof.replace("Date - Timed out", "x"), "sw"))
 check("the stamp check reports a different registry version (mutation)",
-      not stamp_ok(kt_prof.replace('"1.4.40"', '"1.4.39"'), "kt")
-      and not stamp_ok(sw_prof.replace('"1.4.40"', '"1.4.39"'), "sw"))
+      not stamp_ok(kt_prof.replace('"%s"' % REGISTRY, '"1.4.39"'), "kt")
+      and not stamp_ok(sw_prof.replace('"%s"' % REGISTRY, '"1.4.39"'), "sw"))
 for spelling in ('val e = "date_ended"', 'val e = "date_cancelled"', 'val e = "date_ended_in_chat"', "val e = DATE_ENDED",
                  "func dateEnded() {}", "x.report(.dateCancelled)"):
     check("the event check reports %r in D code (mutation)" % spelling, fires_server_event(spelling))

@@ -69,8 +69,13 @@ data class DateUi(
     val agreeing: Boolean = false,
     /** The last `I agree` on the card got no server OK: the red line shows, and nothing else has changed. */
     val agreeFailed: Boolean = false,
+    /** Date 03 N: the other person's I'm here this phone cleared (`Open chat` on the card), for [date]; null is none. */
+    val arrivalSeenAt: Instant? = null,
 ) {
     val state: DateState? get() = date?.let { dateState(now, it.unlockAt, it.unread, it.coordinateOpen) }
+
+    /** Date 03 N: when the other person's I'm here was stored, while its card shows ([arrivalCard]); null: no card. */
+    val arrival: Instant? get() = date?.let { arrivalCard(it, arrivalSeenAt) }
 }
 
 class DateViewModel(
@@ -93,7 +98,7 @@ class DateViewModel(
     private var copiedJob: Job? = null
     private var poll: Job? = null
 
-    /** The arrival this phone cleared, by date: a read that brings no newer one never shows it again. */
+    /** N's I'm here this phone cleared, by date: a read that brings no newer one never shows the card again. */
     private var cleared: Pair<String, Instant>? = null
 
     private class Visit(val referrer: ProfileScreen?)
@@ -131,7 +136,7 @@ class DateViewModel(
      */
     fun seed(date: ActiveDate) {
         // Replaces a stale date (the one before, after it went away): the seed is the newer read.
-        _state.update { it.copy(date = withoutCleared(date), now = clock(), loading = false, failed = null, left = false) }
+        _state.update { it.copy(date = date, arrivalSeenAt = seenFor(date), now = clock(), loading = false, failed = null, left = false) }
     }
 
     /** `Try again` on the failed state: read again, the visit still waiting for it. */
@@ -164,23 +169,23 @@ class DateViewModel(
     fun chatTutorialSeen() = _state.update { it.copy(date = it.date?.copy(chatTutorialSeen = true)) }
 
     /**
-     * The match's arrival card was opened or tapped (Date 03): it clears now, the server is told once (one try is
-     * enough -- opening the chat stamps the same field), and a later read that carries the same arrival is
-     * dropped. A newer check-in shows.
+     * `Open chat` on the other person's "{name} is here" card (Date 03 N): it clears now and stays cleared for this
+     * session -- the server keeps the fact (`imHere.partnerHereAt` never goes away), so the clearing is this phone's.
+     * The chat-read stamp is sent once (one try is enough: opening the chat stamps the same field). [shown] is the
+     * card's time as the screen drew it -- the host's view may know of the other person's I'm here before this
+     * model's next read does (a scan just stored it) -- and defaults to this model's own.
      */
-    fun arrivalSeen() {
-        val date = _state.value.date ?: return
-        val arrival = date.arrival ?: return
-        cleared = date.id to arrival.checkedInAt
-        _state.update { it.copy(date = it.date?.copy(arrival = null)) }
+    fun arrivalSeen(shown: Instant? = null) {
+        val ui = _state.value
+        val date = ui.date ?: return
+        val at = shown ?: ui.arrival ?: return
+        cleared = date.id to at
+        _state.update { it.copy(arrivalSeenAt = at) }
         viewModelScope.launch { repo.markArrivalSeen(date.id) }
     }
 
-    private fun withoutCleared(date: ActiveDate): ActiveDate {
-        val arrival = date.arrival ?: return date
-        val (id, at) = cleared ?: return date
-        return if (id == date.id && !arrival.checkedInAt.isAfter(at)) date.copy(arrival = null) else date
-    }
+    /** What this phone cleared of [date]'s N, if anything: another date clears nothing. */
+    private fun seenFor(date: ActiveDate): Instant? = cleared?.takeIf { it.first == date.id }?.second
 
     /** G or H has been seen and left: no date is held, so Search, Likes and Instant open again. */
     fun outcomeShown() = _state.update { it.copy(date = null, ended = null, left = false, failed = null) }
@@ -251,7 +256,7 @@ class DateViewModel(
                     // belongs to the request it failed on: a read that brings none, or another, drops it.
                     _state.update {
                         it.copy(
-                            date = withoutCleared(read.date), now = now, loading = false, failed = null, left = false, ended = null,
+                            date = read.date, arrivalSeenAt = seenFor(read.date), now = now, loading = false, failed = null, left = false, ended = null,
                             agreeFailed = it.agreeFailed && read.date.changeRequest?.id == it.date?.changeRequest?.id,
                         )
                     }
@@ -270,6 +275,7 @@ class DateViewModel(
         val visit = pendingVisit ?: return
         pendingVisit = null
         analytics?.report(ProfileAnalytics.screenViewed(ProfileScreen.DateScreen, visit.referrer))
-        analytics?.report(DateAnalytics.dateScreenViewed(date, dateState(now, date.unlockAt, date.unread, date.coordinateOpen), now))
+        val state = dateState(now, date.unlockAt, date.unread, date.coordinateOpen)
+        analytics?.report(DateAnalytics.dateScreenViewed(date, state, now, arrivalCard(date, seenFor(date))))
     }
 }

@@ -46,11 +46,11 @@ fun sentLabel(kind: ChangeKind, slot: Instant?, placeName: String?, zone: ZoneId
 }
 
 /**
- * The red link shows while the date is active (a date is only passed here while it is), THIS user has not checked
- * in -- the match's check-in does not hide it -- and the end routes are on (R1: flow 10 is not built, so a cancel
- * with nowhere to land stays hidden in production).
+ * The red link shows while the date is active (a date is only passed here while it is), until THIS user's own I'm
+ * here is stored (SHOWUP-211: the cancel block reads `imHere`, R3) -- the other person's does not hide it -- and the end
+ * routes are on (R1: flow 10 is not built, so a cancel with nowhere to land stays hidden in production).
  */
-fun cancelLinkShown(date: ActiveDate): Boolean = date.endsEnabled && !date.checkedIn
+fun cancelLinkShown(date: ActiveDate): Boolean = date.endsEnabled && !date.youHere
 
 /** The portrait's pill: the chat header's line, `Today · 19:00 · Cafe Krone` from the binding values (R10). */
 fun guardPill(date: ActiveDate, zone: ZoneId): String = headerLine(date, zone)

@@ -53,6 +53,42 @@ describe('sanitizeProperties (governance §3 prohibited-data enforcement)', () =
     expect(sanitizeProperties(props)).toEqual(props);
   });
 
+  it('strips what an I’m here must never send: the point, a distance, the code, the other person (Date 03)', () => {
+    const clean = sanitizeProperties({
+      location: { type: 'Point', coordinates: [13.4, 52.5] },
+      distance: 31,
+      distance_m: 31,
+      distanceMeters: 31,
+      metres: 31,
+      accuracy_m: 9,
+      code: 'AQ…',
+      code_id: '3f2b0c1e9a4d4e5f',
+      token: 'x',
+      partner_id: 'u2',
+      partnerUserId: 'u2',
+      other_user_id: 'u2',
+      confirmed_by_id: 'u2',
+      date_id: 'd1',
+      method: 'scan',
+      entry: 'date_screen',
+      minutes_vs_start: -3,
+      is_first: true,
+      both_confirmed: false,
+      met: true,
+      distance_km: 1,
+    });
+    expect(clean).toEqual({
+      date_id: 'd1',
+      method: 'scan',
+      entry: 'date_screen',
+      minutes_vs_start: -3,
+      is_first: true,
+      both_confirmed: false,
+      met: true,
+      distance_km: 1,
+    });
+  });
+
   it('is case- and separator-insensitive about prohibited keys', () => {
     expect(sanitizeProperties({ Email: 'a@b.com', PhoneNumber: '1' })).toEqual(
       {},

@@ -9,16 +9,26 @@ import {
   QUEUE_CHANGE_EXPIRY,
   QUEUE_COORDINATE_UNLOCK,
   QUEUE_DATE_TIMEOUT,
+  QUEUE_IM_HERE_REMINDERS,
+  QUEUE_IM_HERE_RETENTION,
 } from '../../queue/queue.constants';
 import { AnalyticsModule } from '../analytics/analytics.module';
 import { CheckInsModule } from '../check-ins/check-ins.module';
 import { LocationModule } from '../location/location.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { PlacesModule } from '../places/places.module';
-import { ArrivalCheckInsService } from './arrival-check-ins.service';
+import { ImHereAnnouncer } from './im-here-announcer';
+import { ImHereService } from './im-here.service';
+import { ImHereRemindersService } from './im-here-reminders.service';
+import { DateImHereReminder } from './entities/date-im-here-reminder.entity';
+import { ImHereRemindersProcessor } from './jobs/im-here-reminders.processor';
+import { ImHereRemindersScheduler } from './jobs/im-here-reminders.scheduler';
+import { ImHereRetentionProcessor } from './jobs/im-here-retention.processor';
+import { ImHereRetentionScheduler } from './jobs/im-here-retention.scheduler';
+import { DateImHere } from './entities/date-im-here.entity';
+import { IceBreaker } from '../ice-breakers/ice-breaker.entity';
 import { DatesController } from './dates.controller';
 import { DatesService } from './dates.service';
-import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
 import { ChangeSuggestionsService } from './change-suggestions.service';
 import { DateChangeService } from './date-change.service';
 import { DateChangeSuggestion } from './entities/date-change-suggestion.entity';
@@ -45,7 +55,9 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
       DateEntity,
       DateStatusChange,
       DateChatMessage,
-      DateArrivalCheckIn,
+      DateImHere,
+      DateImHereReminder,
+      IceBreaker,
       DateChangeSuggestion,
       DateDiscomfortFlag,
       Profile,
@@ -55,6 +67,8 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     BullModule.registerQueue({ name: QUEUE_ARRIVAL_RETENTION }),
     BullModule.registerQueue({ name: QUEUE_CHANGE_EXPIRY }),
     BullModule.registerQueue({ name: QUEUE_DATE_TIMEOUT }),
+    BullModule.registerQueue({ name: QUEUE_IM_HERE_REMINDERS }),
+    BullModule.registerQueue({ name: QUEUE_IM_HERE_RETENTION }),
     CheckInsModule,
     LocationModule,
     AnalyticsModule,
@@ -64,7 +78,11 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
   controllers: [DatesController],
   providers: [
     DatesService,
-    ArrivalCheckInsService,
+    ImHereService,
+    ImHereAnnouncer,
+    ImHereRemindersService,
+    ImHereRemindersScheduler,
+    ImHereRemindersProcessor,
     DateChangeService,
     ChangeSuggestionsService,
     DateEndService,
@@ -78,10 +96,12 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     CoordinateUnlockProcessor,
     ArrivalRetentionScheduler,
     ArrivalRetentionProcessor,
+    ImHereRetentionScheduler,
+    ImHereRetentionProcessor,
   ],
   exports: [
     DatesService,
-    ArrivalCheckInsService,
+    ImHereService,
     DateChangeService,
     ChangeSuggestionsService,
     DateEndService,

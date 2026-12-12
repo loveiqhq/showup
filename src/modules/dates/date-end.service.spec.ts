@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { DateEndService } from './date-end.service';
+import { DateImHere } from './entities/date-im-here.entity';
 import { DateEntity } from './entities/date.entity';
 import { Match } from '../matching/entities/match.entity';
 import { EndEntry, EndReason } from './util/date-end';
@@ -92,7 +93,7 @@ const code = async (p: Promise<unknown>) => {
 };
 
 describe('DateEndService.end', () => {
-  it('stores the reason, entry, ender, time and both check-in states, and closes the match', async () => {
+  it('stores the reason, entry, ender, time and both I’m here states, and closes the match', async () => {
     const { service, em } = build({ committed: [ME] });
     const out = await service.end(
       'd1',
@@ -124,6 +125,11 @@ describe('DateEndService.end', () => {
       expect.objectContaining({ status: 'active' }),
       { status: 'cancelled' },
     );
+    // "Checked in" is a stored I'm here of that person (Date 03), read under the date's lock.
+    expect(em.find).toHaveBeenCalledWith(DateImHere, {
+      where: { dateId: 'd1' },
+      select: { userId: true },
+    });
   });
 
   it('fires date_ended once, with the six fields and checked_in_count', async () => {

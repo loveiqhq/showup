@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 
 import { Match } from '../matching/entities/match.entity';
 import { DateTimeoutService } from './date-timeout.service';
-import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
+import { DateImHere } from './entities/date-im-here.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
 import { EndEntry, EndReason } from './util/date-end';
@@ -127,12 +127,11 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
       toStatus: DateStatus.TimedOut,
       changedByUserId: null,
     });
-    expect(t.em.find).toHaveBeenCalledWith(
-      DateArrivalCheckIn,
-      expect.objectContaining({
-        where: expect.objectContaining({ dateId: 'd1' }),
-      }),
-    );
+    // `checked_in_count` reads the confirmed people: a stored I'm here of either (Date 03).
+    expect(t.em.find).toHaveBeenCalledWith(DateImHere, {
+      where: { dateId: 'd1' },
+      select: { userId: true },
+    });
   });
 
   it('fires date_ended once after the commit, for participant A, with the count', async () => {

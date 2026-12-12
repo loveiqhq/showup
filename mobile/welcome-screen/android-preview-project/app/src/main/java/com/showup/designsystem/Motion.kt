@@ -108,6 +108,14 @@ object Motion {
      */
     const val PULSE_RING = 1800
 
+    /**
+     * One pass of the I'm here scanner's line across the viewfinder (SHOWUP-211 R16, "the scanner's scan line").
+     * The reference draws the line still, at the frame's middle, and gives the sweep no speed; this is the pulse
+     * ring's beat ([PULSE_RING]), so the two pieces of motion on these screens keep one tempo. Reduced motion: no
+     * sweep, the line where the reference draws it.
+     */
+    const val SCAN_SWEEP = 1800
+
     /** The No hours today? card popping in (`su-checkin-pop 260ms`). SHOWUP-179. */
     const val POP = 260
 
