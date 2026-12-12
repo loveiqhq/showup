@@ -130,7 +130,7 @@ val MATCH_MATE_FRAMES: Set<String> = setOf("201", "201-long", "201-three", "201-
 /**
  * SHOWUP-211's frames, live (Esma, 12 Dec 2026: a picture whose buttons do nothing reads as a broken app). Each opens the
  * demo date where its letter starts and every tap works: A the open window, B before it, C and O after it (the scan
- * button), E no location once, F the save failing once, G too far once, J and M with Leonie already here, K, L and Q
+ * button), E and I no location once (I: then "Show your code instead"), F the save failing once, G too far once, J nobody here yet (tap, then "Confirm Leonie is here instead"), M with Leonie already here, K, L and Q
  * after your own tap (Q: Leonie arrives four seconds in), N Leonie arriving four seconds in. D is the one frame a
  * picture must stay: it is the 600 ms between the tap and its answer.
  */
@@ -224,11 +224,11 @@ class DevDateDemo(
     /** Date 06's frames except D and Date 07's F are drawn after this person's own I'm here (SHOWUP-211). */
     private var myHereAt: Instant? =
         if (frame.startsWith("197") && frame != "197D" || frame == "198F" || frame in setOf("211K", "211L", "211Q")) start else null
-    private var partnerArrivedAt: Instant? = if (frame in setOf("211J", "211M")) start else null
+    private var partnerArrivedAt: Instant? = if (frame == "211M") start else null
     /** N and Q: Leonie taps four seconds in, so the card and the both-here sheet appear by themselves. */
     private val partnerLate: Boolean = frame in setOf("211N", "211Q")
     /** E, F and G fail their first answer, so the sheet is seen and the retry walked. */
-    private var failFix = frame == "211E"
+    private var failFix = frame == "211E" || frame == "211I"
     private var failTap: ImHereResult? = when (frame) {
         "211F" -> ImHereResult.Failed(CallFailure.Network)
         "211G" -> ImHereResult.Refused(ImHereRefusal.TooFar)
@@ -701,7 +701,7 @@ class DevDateDemo(
     /** The tap: refused outside the window on the demo's clock; the demo stands at the meeting point, so never too far. */
     override suspend fun tap(dateId: String, fix: LocationFix, entry: ImHereEntry, clientTime: Instant, clientId: String): ImHereResult {
         delay(latencyMs)
-        failTap?.let { failed -> failTap = null; return failed }
+        synchronized(this) { failTap?.also { failTap = null } }?.let { return it }
         return locked { now ->
             when {
                 over -> ImHereResult.Refused(ImHereRefusal.NotActive)
@@ -755,7 +755,7 @@ class DevDateDemo(
     /** Standing at the meeting place: the demo has no phone location to read. */
     override suspend fun fix(): LocationFix? {
         delay(latencyMs)
-        if (failFix) { failFix = false; return null }
+        if (synchronized(this) { failFix.also { failFix = false } }) return null
         return LocationFix(CAFE_KRONE_LAT, CAFE_KRONE_LNG, 12.0)
     }
 

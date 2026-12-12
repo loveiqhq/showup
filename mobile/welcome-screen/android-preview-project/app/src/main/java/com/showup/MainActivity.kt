@@ -3657,7 +3657,6 @@ class MainActivity : ComponentActivity() {
                             devJumpTo(it)
                         },
                         onClearEvents = AppAnalytics.log::clear,
-                        onHideTab = {},
                         onClose = { devMenuOpen = false },
                         onTestServer = {
                             devMenuOpen = false

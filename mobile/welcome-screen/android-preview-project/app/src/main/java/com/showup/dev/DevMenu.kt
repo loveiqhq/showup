@@ -123,7 +123,6 @@ fun DevMenu(
     events: List<EventLog.Entry>,
     onJump: (FlowScreen) -> Unit,
     onClearEvents: () -> Unit,
-    onHideTab: () -> Unit,
     onClose: () -> Unit,
     /** A Check-In screen opened on the in-memory test server -- signed out, see [DevJump.TestServer]. */
     onTestServer: (FlowScreen) -> Unit = {},
@@ -168,7 +167,7 @@ fun DevMenu(
             DevPageTab("Events (${events.size})", page == DevTabPage.Events) { page = DevTabPage.Events }
         }
         when (page) {
-            DevTabPage.Screens -> ScreensPage(facts, onJump, onTestServer, onHideTab, onPremium, onDateAction)
+            DevTabPage.Screens -> ScreensPage(facts, onJump, onTestServer, onPremium, onDateAction)
             DevTabPage.States -> StatesPage(onOpenState)
             DevTabPage.Events -> EventsPage(events, onClearEvents)
         }
@@ -180,7 +179,6 @@ private fun ScreensPage(
     facts: DevMenuFacts,
     onJump: (FlowScreen) -> Unit,
     onTestServer: (FlowScreen) -> Unit,
-    onHideTab: () -> Unit,
     onPremium: (Boolean) -> Unit,
     onDateAction: (DevDateAction) -> Unit,
 ) {
