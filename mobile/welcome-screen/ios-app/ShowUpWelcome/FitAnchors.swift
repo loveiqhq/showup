@@ -151,27 +151,49 @@ enum FitAnchorID {
     /// foot is the sheet's foot, and 88 % of its height the cap.
     static let modalShellDock = "modal-shell:dock"
 
-    // The arrival check-in (SHOWUP-195): the sheets' controls and the bar's, for `ArrivalFitTests`.
-    static let arrivalSheet = "arrival:sheet"
-    static let arrivalCircle = "arrival:circle"
-    static let arrivalNotYet = "arrival:not-yet"
-    static let arrivalYes = "arrival:yes"
-    static let arrivalError = "arrival:error"
-    static let arrivalClose = "arrival:close"
-    static let arrivalUndo = "arrival:undo"
-    static let arrivalBar = "arrival:bar"
-    static let arrivalCheckIn = "arrival:check-in"
+    // The date location gate (SHOWUP-195 G, kept by SHOWUP-211): its card and its late pill.
     static let dateGateCard = "date-gate:card"
-    /// The sheets' title and D's body: the box, and the widest word as drawn (`FitWords`), for the whole-word rule.
-    static let arrivalTitle = "arrival:title"
-    static let arrivalTitleWord = "arrival:title-word"
-    static let arrivalBody = "arrival:body"
-    static let arrivalBodyWord = "arrival:body-word"
     static let dateGatePill = "date-gate:pill"
-    /// The bar's text column: the width its longest word has to fit (R12).
-    static let arrivalBarText = "arrival:bar-text"
     /// The gate headline's widest word as drawn, published by `FitWords`.
     static let dateGateHeadlineWord = "date-gate:headline-word"
+
+    // I'm here (SHOWUP-211): the bar, the status bar's K button, the sheets' parts and the scanner's, for the screens'
+    // tests and the fit sweep. Android's `IM_HERE_*` test tags.
+    static let imHereBar = "imhere:bar"
+    static let imHereBarText = "imhere:bar-text"
+    /// A's `I'm here`, and B's disabled `From {meet − 10}` in the same place.
+    static let imHereBarButton = "imhere:bar-button"
+    /// C's `Scan {name}'s code`.
+    static let imHereBarScan = "imhere:bar-scan"
+    /// K's `{name} is here`. The bar, its tile and End date keep Date 06's anchors: one bar, one set of names.
+    static let statusBarPartner = "end:bar-partner"
+    /// K's and M's two lines: the width their longest word has to fit.
+    static let statusBarText = "end:bar-text"
+    static let imHereSheet = "imhere:sheet"
+    static let imHereCircle = "imhere:circle"
+    static let imHereTitle = "imhere:title"
+    static let imHereBody = "imhere:body"
+    static let imHerePrimary = "imhere:primary"
+    static let imHereSecondary = "imhere:secondary"
+    static let imHereQuiet = "imhere:quiet"
+    static let imHereConfirmed = "imhere:confirmed"
+    static let imHereCodeCard = "imhere:code-card"
+    static let imHereCode = "imhere:code"
+    static let imHereCodePending = "imhere:code-pending"
+    static let imHereIceBreaker = "imhere:ice-breaker"
+    static let imHereScanner = "imhere:scanner"
+    static let imHereScannerClose = "imhere:scanner-close"
+    static let imHereViewfinder = "imhere:viewfinder"
+    static let imHereScanLine = "imhere:scan-line"
+    static let imHereScanHint = "imhere:scan-hint"
+    static let imHereScanError = "imhere:scan-error"
+    static let imHereScanRetry = "imhere:scan-retry"
+    /// The scanner's middle (the room) and what is laid out in it: taller than the room, the middle scrolls.
+    static let imHereScanMiddle = "imhere:scan-middle"
+    static let imHereScanContent = "imhere:scan-content"
+    /// N's two buttons on the Date screen's hoisted card.
+    static let imHereCardTap = "date:im-here-tap"
+    static let imHereCardScan = "date:im-here-scan"
 
     // Match Mate's card on the Date screen (SHOWUP-201): the parts the fit tests hold inside the panel.
     static let matchMate = "date:match-mate"

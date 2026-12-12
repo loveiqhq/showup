@@ -23,10 +23,12 @@ protocol DateStoring: Sendable {
     /// Debug only: the test match ends the date in the chat (SHOWUP-194), through the real path -- so it needs
     /// her "I can't make it today" message in the thread, and the viewer lands on H.
     func matchEndsInChat() async -> Bool
-    /// The viewer has seen the match's arrival card: the chat-read stamp, the same one the chat's open sets (Date 03
-    /// R3). A stamp: a failed one is not reported, the chat's open stamps the same field.
+    /// The viewer opened the chat from the other person's "{name} is here" card (Date 03 N): the chat-read stamp, the
+    /// same one the chat's open sets. A stamp: a failed one is not reported, the chat's open stamps the same field. The
+    /// card itself is cleared by this phone for the session (`DateModel.arrivalSeen`), not by the server.
     func markArrivalSeen(dateId: String) async
-    /// Debug only: the test match checks in and commits, sending the push.
+    /// Debug only: the test match taps I'm here at the meeting point through the real tap (SHOWUP-211, `POST
+    /// /dev/date/im-here`): window, 50 m, event and push are production's, so it is refused outside meet − 10 … + 30.
     func partnerChecksIn() async -> Bool
     /// Debug only (Date 05): the test match suggests a later time or another place, so the request card shows.
     func matchSuggests(kind: ChangeKind) async -> Bool
@@ -115,7 +117,7 @@ struct DateRepository: DateStoring {
     }
 
     func partnerChecksIn() async -> Bool {
-        guard case .noContent? = try? await api.client.devPartnerCheckIn() else { return false }
+        guard case .noContent? = try? await api.client.devPartnerImHere() else { return false }
         return true
     }
 
@@ -167,6 +169,7 @@ extension ActiveDate {
         let place = dto.place?.value1
         let match = dto.match
         let unread = dto.unread?.value1
+        let here = ImHere(dto.imHere.value1)
         self.init(
             id: dto.id,
             meetAt: dto.meetAt,
@@ -190,12 +193,11 @@ extension ActiveDate {
                 DateUnread(count: $0.count, reason: ChatReason.fromWire($0.reason?.value1.rawValue), body: $0.body,
                            sentAt: $0.sentAt)
             },
-            checkedIn: dto.checkedIn,
             chatTutorialSeen: dto.chatTutorialSeen,
-            arrival: dto.arrival.map { DateArrival(checkedInAt: $0.value1.checkedInAt) },
             change: dto.change.map { DateChange($0.value1) },
             changeRequest: dto.changeRequest.flatMap { ChangeSuggestion($0.value1) },
             endsEnabled: dto.endsEnabled,
-            cancelPenaltyPoints: dto.cancelPenaltyPoints)
+            cancelPenaltyPoints: dto.cancelPenaltyPoints,
+            imHereBlock: here)
     }
 }

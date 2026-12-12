@@ -174,9 +174,12 @@ android {
                 it.filter.includeTestsMatching("com.showup.fit.EvidenceScreenshots")
                 // The Match Mate pixel probe (SHOWUP-201, audit/pixel-201) draws real Views like the harness above.
                 it.filter.includeTestsMatching("com.showup.fit.MatchMatePixelProbe")
+                // The I'm here pixel probe (SHOWUP-211, audit/pixel-211), likewise.
+                it.filter.includeTestsMatching("com.showup.fit.ImHerePixelProbe")
             } else {
                 it.filter.excludeTestsMatching("com.showup.fit.EvidenceScreenshots")
                 it.filter.excludeTestsMatching("com.showup.fit.MatchMatePixelProbe")
+                it.filter.excludeTestsMatching("com.showup.fit.ImHerePixelProbe")
             }
         }
     }
@@ -264,6 +267,14 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.0")
     implementation("androidx.camera:camera-video:1.4.0")
     implementation("androidx.camera:camera-view:1.4.0")
+
+    // ── the I'm here code (SHOWUP-211, R13) ─────────────────────────────────────
+    //
+    // zxing-core for BOTH drawing the viewer's code and reading the other person's. Pure Java with no Android or
+    // Play services dependency: decoding runs on the CameraX ImageAnalysis frames the camera above already gives, so
+    // the whole read path is unit-tested on the JVM with synthetic frames. ML Kit's scanner was the alternative; it
+    // brings Play services and a model download, and could not be tested without a device. Apache 2.0, free.
+    implementation("com.google.zxing:core:3.5.3")
 
     // Audio playback on the review screen and the filled voice card. Media3 rather than the
     // platform MediaPlayer: MediaPlayer's state machine throws on a call in the wrong state and

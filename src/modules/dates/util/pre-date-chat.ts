@@ -23,8 +23,9 @@ export enum ChatReason {
 
 /**
  * The reasons a message may carry. `change_time` / `change_place` never produce a message: those chips
- * open the Date 05 picker (Date 02's chip table). `arrived` is sendable -- Date 03 gates it on the
- * phone, not here.
+ * open the Date 05 picker (Date 02's chip table). `arrived` (registry §40) stays sendable: the chip
+ * itself runs I'm here on the phone (Date 03, `entry: chat_chip`), and what it sends after that is
+ * Date 02's update to decide. Nothing on the server reads a message's reason as an I'm here.
  */
 export const SENDABLE_REASONS: ReadonlySet<ChatReason> = new Set([
   ChatReason.OnMyWay,
@@ -53,8 +54,9 @@ export function chatOpensAt(scheduledAt: Date): Date {
  * Whether the chat is open at `now` for a date scheduled at `scheduledAt`. The chat opens ~1.5 hours
  * before and stays open through the date itself (people still message "On my way" / "Can't find you"
  * right up to and during the meeting); it is the date's own status that ends the chat, not the clock.
- * A stamped `unlockedAt` (the date's `coordinate_unlocked_at`) opens it earlier for good: the first
- * committed arrival check-in does that (Date 03, 16 Nov), and the chat never locks again.
+ * A stamped `unlockedAt` (the date's `coordinate_unlocked_at`) keeps it open for good: the unlock job
+ * stamps it at meet − 1:30. An I'm here never opens the chat early (Date 03, 8 Dec, R4); a stamp an
+ * old arrival check-in set before that is still honoured, so a chat never locks again.
  */
 export function isChatOpen(
   scheduledAt: Date,

@@ -3,8 +3,8 @@
  * ShowUp · an in-memory date server, so SHOWUP-196's frames open live on a phone with no backend (debug only)
  *
  * The States page draws every frame as a still picture: right pixels, nothing wired. Date 05's frames are a flow --
- * pick a time, suggest it, agree, check in -- and a picture of a flow reads as a broken app. This stands in for the
- * date, chat, change and arrival calls so each frame opens in its state with every tap working: the real host
+ * pick a time, suggest it, agree, tap I'm here -- and a picture of a flow reads as a broken app. This stands in for the
+ * date, chat, change and I'm here calls so each frame opens in its state with every tap working: the real host
  * routing, the real view models, only the server swapped, as [DevCheckInStore] does for the Check-In.
  *
  * The values are the kit's (ChangeSamples): Leonie, Cafe Krone, the slots, the five places. The TIMES are the kit's
@@ -19,12 +19,19 @@ package com.showup.dev
 
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
-import com.showup.arrival.ArrivalEntry
-import com.showup.arrival.ArrivalStore
-import com.showup.arrival.Settled
-import com.showup.arrival.CheckInResult
-import com.showup.arrival.LocationFix
-import com.showup.arrival.LocationFixReader
+import com.showup.imhere.CodeResult
+import com.showup.imhere.ImHere
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.ImHereRefusal
+import com.showup.imhere.ImHereResult
+import com.showup.imhere.ImHereState
+import com.showup.imhere.ImHereStore
+import com.showup.imhere.ImHereWindow
+import com.showup.imhere.LocationFix
+import com.showup.imhere.LocationFixReader
+import com.showup.imhere.closesAt
+import com.showup.imhere.opensAt
+import com.showup.imhere.windowAt
 import com.showup.change.AgreeResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeKind
@@ -45,7 +52,6 @@ import com.showup.chat.EndResult
 import com.showup.date.ActiveDate
 import com.showup.date.CancelResult
 import com.showup.date.CancelStore
-import com.showup.date.DateArrival
 import com.showup.date.DateEndStore
 import com.showup.date.DatePlace
 import com.showup.date.DateRead
@@ -79,8 +85,10 @@ enum class DemoStep { OpenWrap, OpenReport, PickMet, PickNoShow, PickUncomfortab
 fun demoSteps(frame: String): List<DemoStep> = when (frame) {
     "197B" -> listOf(DemoStep.OpenWrap)
     "197C" -> listOf(DemoStep.OpenWrap, DemoStep.PickMet)
-    // D is the gate (not checked in), E and F the guide (before and after the meet time): the same pick, a different date.
-    "197D", "197E", "197F" -> listOf(DemoStep.OpenWrap, DemoStep.PickNoShow)
+    // E and F are the guide (before and after the meet time): the same pick, a different date. D is a problem route
+    // before this person's own I'm here (SHOWUP-211: from Report, entry `report`; End date needs your own I'm here).
+    "197D" -> listOf(DemoStep.OpenReport, DemoStep.PickNoShow)
+    "197E", "197F" -> listOf(DemoStep.OpenWrap, DemoStep.PickNoShow)
     "197G", "197J" -> listOf(DemoStep.OpenWrap, DemoStep.PickNoShow, DemoStep.ConfirmWait)
     "197H" -> listOf(DemoStep.OpenReport)
     "197I" -> listOf(DemoStep.OpenReport, DemoStep.PickUncomfortable)
@@ -119,9 +127,18 @@ fun demoPartnerEnd(frame: String): DemoPartnerEnd? = when (frame) {
  */
 val MATCH_MATE_FRAMES: Set<String> = setOf("201", "201-long", "201-three", "201-none")
 
-/** Every frame id a launch can carry: Date 05's letters, and the three tickets' prefixed ids. */
+/**
+ * SHOWUP-211's frames, live (Esma, 12 Dec 2026: a picture whose buttons do nothing reads as a broken app). Each opens the
+ * demo date where its letter starts and every tap works: A the open window, B before it, C and O after it (the scan
+ * button), E no location once, F the save failing once, G too far once, J and M with Leonie already here, K, L and Q
+ * after your own tap (Q: Leonie arrives four seconds in), N Leonie arriving four seconds in. D is the one frame a
+ * picture must stay: it is the 600 ms between the tap and its answer.
+ */
+val IM_HERE_FRAMES: Set<String> = ('A'..'Q').map { "211$it" }.toSet() - "211D"
+
+/** Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES).toSet()
+    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES).toSet()
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
@@ -162,7 +179,7 @@ class DevDateDemo(
     private val clock: () -> Instant = Instant::now,
     /** Milliseconds a write takes: long enough to see the sending state, short enough to walk. */
     private val latencyMs: Long = 600,
-) : DateStore, ChatStore, ChangeStore, ArrivalStore, LocationFixReader, DateEndStore, CancelStore, com.showup.date.matchmate.IceBreakerStore {
+) : DateStore, ChatStore, ChangeStore, ImHereStore, LocationFixReader, DateEndStore, CancelStore, com.showup.date.matchmate.IceBreakerStore {
 
     private val start = clock()
 
@@ -173,6 +190,10 @@ class DevDateDemo(
         // Ten minutes past the meet time: F, G and J need the end button open. 198I is 25 minutes before it, past the cutoff.
         "197F", "197G", "197J" -> KIT_MEET.plusSeconds(10 * 60)
         "198I" -> KIT_MEET.minusSeconds(25 * 60)
+        // SHOWUP-211: B is before the window (meet - 30), C, O and P after it (meet + 40), the rest inside it (meet - 5).
+        "211B" -> KIT_MEET.minusSeconds(30 * 60)
+        "211C", "211O", "211P" -> KIT_MEET.plusSeconds(40 * 60)
+        in IM_HERE_FRAMES -> KIT_MEET.minusSeconds(5 * 60)
         else -> DateSamples.B_NOW
     }
     /** The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent). */
@@ -200,10 +221,21 @@ class DevDateDemo(
      */
     private var unlockStamped = !chatLocked
     private var tutorialSeen = true
-    /** Date 06's frames except D (the gate) and Date 07's F are drawn after this person has checked in. */
-    private var myCheckIn = if (frame.startsWith("197") && frame != "197D" || frame == "198F") MyCheckIn.Committed else MyCheckIn.None
-    private var partnerArrivedAt: Instant? = null
-    private var partnerArrivalSeen = false
+    /** Date 06's frames except D and Date 07's F are drawn after this person's own I'm here (SHOWUP-211). */
+    private var myHereAt: Instant? =
+        if (frame.startsWith("197") && frame != "197D" || frame == "198F" || frame in setOf("211K", "211L", "211Q")) start else null
+    private var partnerArrivedAt: Instant? = if (frame in setOf("211J", "211M")) start else null
+    /** N and Q: Leonie taps four seconds in, so the card and the both-here sheet appear by themselves. */
+    private val partnerLate: Boolean = frame in setOf("211N", "211Q")
+    /** E, F and G fail their first answer, so the sheet is seen and the retry walked. */
+    private var failFix = frame == "211E"
+    private var failTap: ImHereResult? = when (frame) {
+        "211F" -> ImHereResult.Failed(CallFailure.Network)
+        "211G" -> ImHereResult.Refused(ImHereRefusal.TooFar)
+        else -> null
+    }
+    /** A scan or "Yes, {name} is here": they met for a fact. */
+    private var met = false
     /** 198H: the match cancelled on this person, so the first read is the outcome. */
     private var ended: EndedOutcome? =
         if (frame == "198H") EndedOutcome(DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = false, reason = OutcomeReason.Cancelled) else null
@@ -219,8 +251,6 @@ class DevDateDemo(
     /** J's end and E's cancel fail once, so the retry is walked too. */
     private var failEnd = frame == "197J"
     private var failCancel = frame == "198E"
-
-    private enum class MyCheckIn { None, Stored, Committed }
 
     init {
         if (!chatLocked) messages += ChangeSamples.SEED.copy(sentAt = kit(ChangeSamples.SEED.sentAt))
@@ -260,9 +290,9 @@ class DevDateDemo(
 
     private val cutoff: Instant get() = meetAt.minusSeconds(30 * 60)
     private val unlockAt: Instant get() = meetAt.minusSeconds(90 * 60)
-    private val committed: Boolean get() = myCheckIn == MyCheckIn.Committed
+    private val committed: Boolean get() = myHereAt != null
 
-    /** New suggestions close at the cutoff and after either person's check-in. */
+    /** New suggestions close at the cutoff and after either person's I'm here. */
     private fun allowed(now: Instant) = now.isBefore(cutoff) && !committed && partnerArrivedAt == null
 
     /** Every 15 minutes after the binding time, until 30 minutes before Leonie's availability ends. */
@@ -293,16 +323,38 @@ class DevDateDemo(
             meetAt = meetAt,
             meetDay = "today",
             unlockAt = unlockAt,
-            coordinateOpen = unlockStamped || committed,
+            // The chat opens at meet − 1:30 and only then: an I'm here never opens it (SHOWUP-211 R4).
+            coordinateOpen = unlockStamped,
             place = place,
             unread = theirs.lastOrNull()?.let { DateUnread(theirs.size, it.reason, it.body, it.sentAt) },
-            checkedIn = committed,
             chatTutorialSeen = tutorialSeen,
             endsEnabled = true,
             cancelPenaltyPoints = DEMO_CANCEL_PENALTY,
-            arrival = partnerArrivedAt?.takeIf { !partnerArrivalSeen }?.let(::DateArrival),
             change = DateChange(cutoff, allowed(now), slots(), timeWas, placeWas, pending),
             changeRequest = pending.filter { !it.byYou }.minByOrNull { it.deadline },
+            imHere = imHere(now),
+        )
+    }
+
+    /** The viewer's `imHere` block, as the server builds it: the two facts, `met`, the window on the server's clock. */
+    private fun imHere(now: Instant): ImHere {
+        val state = when {
+            myHereAt == null -> ImHereState.None
+            partnerArrivedAt == null -> ImHereState.You
+            else -> ImHereState.Both
+        }
+        val opens = opensAt(meetAt)
+        val closes = closesAt(meetAt)
+        return ImHere(
+            state = state,
+            met = met,
+            window = windowAt(opens, closes, now),
+            opensAt = opens,
+            closesAt = closes,
+            partnerHere = partnerArrivedAt != null,
+            partnerHereAt = partnerArrivedAt,
+            // Q's question once both are here: one of Date 10's seed, as the server derives one per person.
+            iceBreakerId = if (state == ImHereState.Both) com.showup.date.matchmate.MatchMateSamples.ALL.firstOrNull()?.id else null,
         )
     }
 
@@ -337,6 +389,7 @@ class DevDateDemo(
     private fun <T> locked(block: (Instant) -> T): T = synchronized(this) {
         val now = clock()
         expireDue(now)
+        if (partnerLate && partnerArrivedAt == null && !now.isBefore(start.plusSeconds(4))) partnerArrivedAt = start.plusSeconds(4)
         block(now)
     }
 
@@ -368,9 +421,9 @@ class DevDateDemo(
             placeWas = null
             suggestions.clear()
             messages.clear()
-            myCheckIn = MyCheckIn.None
+            myHereAt = null
             partnerArrivedAt = null
-            partnerArrivalSeen = false
+            met = false
             unlockStamped = false
             ended = null
             endSeen = false
@@ -409,7 +462,7 @@ class DevDateDemo(
     override suspend fun partnerEnds(reason: EndReason): Result<Boolean> = Result.success(
         locked { now ->
             if (over) return@locked false
-            // The server has her check in first for the two problem reasons, so her arrival card stands behind it.
+            // The server has her tap I'm here first for the two problem reasons, so her card stands behind it.
             if (reason != EndReason.Met) partnerArrivedAt = partnerArrivedAt ?: now
             ended = EndedOutcome(
                 DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = false,
@@ -443,14 +496,12 @@ class DevDateDemo(
         },
     )
 
-    override suspend fun markArrivalSeen(dateId: String) {
-        locked { partnerArrivalSeen = true }
-    }
+    /** The chat-read stamp: the card N is cleared by the phone (SHOWUP-211), so nothing here changes. */
+    override suspend fun markArrivalSeen(dateId: String) = Unit
 
     override suspend fun partnerChecksIn(): Result<Boolean> = Result.success(
         locked { now ->
-            partnerArrivedAt = now
-            partnerArrivalSeen = false
+            partnerArrivedAt = partnerArrivedAt ?: now
             true
         },
     )
@@ -645,32 +696,66 @@ class DevDateDemo(
         return Outcome.Ok(locked { suggestions.sortedBy { it.createdAt } })
     }
 
-    // ── ArrivalStore and the fix ────────────────────────────────────────────────────────────
+    // ── ImHereStore and the fix (SHOWUP-211) ─────────────────────────────────────────────────
 
-    override suspend fun checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String): CheckInResult {
+    /** The tap: refused outside the window on the demo's clock; the demo stands at the meeting point, so never too far. */
+    override suspend fun tap(dateId: String, fix: LocationFix, entry: ImHereEntry, clientTime: Instant, clientId: String): ImHereResult {
         delay(latencyMs)
-        return locked {
-            if (committed) return@locked CheckInResult.AlreadyCheckedIn
-            myCheckIn = MyCheckIn.Stored
-            CheckInResult.Stored
+        failTap?.let { failed -> failTap = null; return failed }
+        return locked { now ->
+            when {
+                over -> ImHereResult.Refused(ImHereRefusal.NotActive)
+                myHereAt == null && windowAt(opensAt(meetAt), closesAt(meetAt), now) != ImHereWindow.Open ->
+                    ImHereResult.Refused(ImHereRefusal.OutsideWindow)
+                else -> {
+                    myHereAt = myHereAt ?: now
+                    ImHereResult.Stored(imHere(now))
+                }
+            }
         }
     }
 
-    override suspend fun undo(dateId: String): Outcome<Settled> {
+    override suspend fun code(dateId: String): CodeResult {
         delay(latencyMs / 3)
-        locked { if (myCheckIn == MyCheckIn.Stored) myCheckIn = MyCheckIn.None }
-        return Outcome.Ok(Settled.Done)
+        return locked { if (over) CodeResult.Refused(ImHereRefusal.NotActive) else CodeResult.Issued(DEMO_CODE, meetAt.plusSeconds(2 * 3600)) }
     }
 
-    override suspend fun commit(dateId: String): Outcome<Settled> {
-        delay(latencyMs / 3)
-        locked { if (myCheckIn == MyCheckIn.Stored) myCheckIn = MyCheckIn.Committed }
-        return Outcome.Ok(Settled.Done)
+    /** Leonie's code ([DEMO_PARTNER_CODE]) confirms both and `met`; anything else is not her code for tonight. */
+    override suspend fun scan(dateId: String, code: String): ImHereResult {
+        delay(latencyMs)
+        return locked { now ->
+            when {
+                over -> ImHereResult.Refused(ImHereRefusal.NotActive)
+                code != DEMO_PARTNER_CODE -> ImHereResult.Refused(ImHereRefusal.BadCode)
+                else -> {
+                    myHereAt = myHereAt ?: now
+                    partnerArrivedAt = partnerArrivedAt ?: now
+                    met = true
+                    ImHereResult.Stored(imHere(now))
+                }
+            }
+        }
+    }
+
+    override suspend fun confirmPartner(dateId: String): ImHereResult {
+        delay(latencyMs)
+        return locked { now ->
+            when {
+                over -> ImHereResult.Refused(ImHereRefusal.NotActive)
+                myHereAt == null -> ImHereResult.Refused(ImHereRefusal.NotYetHere)
+                else -> {
+                    partnerArrivedAt = partnerArrivedAt ?: now
+                    met = true
+                    ImHereResult.Stored(imHere(now))
+                }
+            }
+        }
     }
 
     /** Standing at the meeting place: the demo has no phone location to read. */
-    override suspend fun fix(): LocationFix {
+    override suspend fun fix(): LocationFix? {
         delay(latencyMs)
+        if (failFix) { failFix = false; return null }
         return LocationFix(CAFE_KRONE_LAT, CAFE_KRONE_LNG, 12.0)
     }
 
@@ -683,6 +768,12 @@ class DevDateDemo(
 
     companion object {
         const val DEMO_DATE_ID = "demo-date"
+
+        /** This phone's code, as the demo server issues it (the shape of a real one). */
+        const val DEMO_CODE = "AQ5kZW1vLWRhdGUtMDAwMDAxdXNlci0wMDAwMDF4eHh4eHh4eHgAAAGVk1Oq8Kq4yN2Ze0Q"
+
+        /** Leonie's code: the one a scan on the demo accepts. */
+        const val DEMO_PARTNER_CODE = "AQ5kZW1vLWRhdGUtMDAwMDAybGVvbmllLTAwMDAwMnh4eHh4eHgAAAGVk1Oq8Kq4yN2Ze0Q"
 
         /** What this stand-in server says a cancel costs; the apps only ever show the number a server sends. */
         private const val DEMO_CANCEL_PENALTY = 10

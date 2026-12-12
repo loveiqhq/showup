@@ -66,28 +66,27 @@ class DateChangeLogicTest {
         request: ChangeSuggestion? = null,
         pending: List<ChangeSuggestion> = emptyList(),
         timeWas: Instant? = null,
-        arrival: DateArrival? = null,
         unread: DateUnread? = null,
     ) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
         motivationYou = "long_term", motivationThem = "long_term", sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = unread, checkedIn = false, chatTutorialSeen = true, arrival = arrival,
+        unread = unread, chatTutorialSeen = true,
         change = DateChange(meet.minusSeconds(1800), true, listOf(later), timeWas, null, pending), changeRequest = request,
     )
 
     // ── rules ─────────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `hoisting order is the arrival, then the request, then an unread message`() {
-        val arrival = DateArrival(now)
+    fun `hoisting order is the other person's I'm here, then the request, then an unread message`() {
+        val arrival = now
         assertTrue(hoisted(DateState.Locked, null, time(false)))
         assertTrue(hoisted(DateState.Available, arrival, time(false)))
         assertTrue(hoisted(DateState.Unread, null, null))
         assertFalse(hoisted(DateState.Available, null, null))
-        assertFalse(requestShown(date(request = time(false), arrival = arrival)))
-        assertTrue(requestShown(date(request = time(false))))
+        assertFalse(requestShown(date(request = time(false)), arrival))
+        assertTrue(requestShown(date(request = time(false)), null))
     }
 
     @Test
@@ -124,16 +123,16 @@ class DateChangeLogicTest {
 
     @Test
     fun `date_screen_viewed has_unread is true while a request shows`() {
-        val with = DateAnalytics.dateScreenViewed(date(request = time(false)), DateState.Locked, now).second
+        val with = DateAnalytics.dateScreenViewed(date(request = time(false)), DateState.Locked, now, null).second
         assertEquals(true, with["has_unread"])
-        val without = DateAnalytics.dateScreenViewed(date(), DateState.Locked, now).second
+        val without = DateAnalytics.dateScreenViewed(date(), DateState.Locked, now, null).second
         assertEquals(false, without["has_unread"])
     }
 
     @Test
     fun `Open chat on the request card is read_reply, and Suggest another opens the counter_card picker`() {
-        assertEquals(ChatEntry.ReadReply, chatEntryFor(date(request = time(false))))
-        assertEquals(ChatEntry.OpenChat, chatEntryFor(date(request = time(false), arrival = DateArrival(now))))
+        assertEquals(ChatEntry.ReadReply, chatEntryFor(date(request = time(false)), null))
+        assertEquals(ChatEntry.OpenChat, chatEntryFor(date(request = time(false)), now))
         val route = counterCardRoute(ChangeKind.Place)
         assertEquals("place", route.kind)
         assertEquals("counter_card", route.entry)

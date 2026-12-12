@@ -24,3 +24,8 @@ mobile/welcome-screen/android-preview-project/app/openapi-templates/
 # complete module and cannot be parsed).
 docs/
 design_handoff_showup/
+
+# The pixel audits' renderers and comparers: dev-only tools run by hand against the design kit, never
+# shipped and never run in CI (pixel-211's renderer serves the kit to a local Chrome over http and
+# evals its own case expressions in that page). Not code that ships.
+mobile/welcome-screen/audit/pixel-*/

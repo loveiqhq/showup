@@ -65,7 +65,7 @@ final class DateEndModelTests: XCTestCase {
         d.meetAt = meet
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = chatOpen
-        d.checkedIn = checkedIn
+        d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = endsEnabled
         return d
     }
@@ -263,13 +263,16 @@ final class DateEndModelTests: XCTestCase {
 
     // MARK: the gate (R9)
 
-    func testNotCheckedInBsNoShowAsksForTheGateWithEntryWrapupAndHidesTheSheet() {
+    func testBeforeYourOwnImHereBsNoShowStaysOnTheMenuNoEntryToAskWithWrapupIsRetired() {
+        // End date, B's only way in, is drawn only after your own I'm here (SHOWUP-211): `wrapup` is retired, so B has
+        // no entry to start I'm here with, and its problem row stays on the menu. The event still fires on the tap.
         let m = model(checkedIn: false)
         m.openWrap(.endDateBar)
         m.pick(.noShow)
-        XCTAssertEqual(m.ui.openGate, .wrapup)
-        XCTAssertEqual(m.ui.gated, .guide)
-        XCTAssertFalse(m.ui.visible)
+        XCTAssertNil(m.ui.openGate)
+        XCTAssertNil(m.ui.gated)
+        XCTAssertEqual(m.ui.step, .menu)
+        XCTAssertTrue(m.ui.visible)
         let p = analytics.of("wrapup_outcome_selected")[0].properties
         XCTAssertEqual(p["outcome"] as? String, "partner_no_show")
         XCTAssertEqual(p["checked_in"] as? Bool, false)
@@ -289,9 +292,9 @@ final class DateEndModelTests: XCTestCase {
         XCTAssertEqual(m.ui.gated, .guide)
     }
 
-    func testYesThenCloseReopensTheSheetAtThePickedStepFromBAndFromH() {
+    func testYourImHereStoredReopensTheSheetAtThePickedStep() {
         let a = model(checkedIn: false)
-        a.openWrap(.endDateBar)
+        a.openReport()
         a.pick(.noShow)
         a.consumeGate()
         a.gateCommitted()
@@ -320,14 +323,15 @@ final class DateEndModelTests: XCTestCase {
         XCTAssertTrue(m.ui.checkedIn)
     }
 
-    func testNotYetReopensTheMenuTheRouteCameFromBOrH() {
+    func testNotYetReopensTheMenuTheRouteCameFromAndBNeverGates() {
+        // B has no I'm here entry (wrapup is retired): its pick never gates, so there is nothing for Not yet to undo.
         let a = model(checkedIn: false)
         a.openWrap(.endDateBar)
         a.pick(.noShow)
-        a.gateNotYet()
+        XCTAssertNil(a.ui.openGate)
+        XCTAssertNil(a.ui.gated)
         XCTAssertEqual(a.ui.route, .wrap)
         XCTAssertEqual(a.ui.step, .menu)
-        XCTAssertTrue(a.ui.visible)
 
         let b = fresh()
         b.bind(date(checkedIn: false), now: before)
@@ -336,16 +340,6 @@ final class DateEndModelTests: XCTestCase {
         b.gateNotYet()
         XCTAssertEqual(b.ui.route, .report)
         XCTAssertEqual(b.ui.step, .menu)
-    }
-
-    func testUndoClosesEverything() {
-        let m = model(checkedIn: false)
-        m.openReport()
-        m.pick(.noShow)
-        m.gateUndone()
-        XCTAssertNil(m.ui.route)
-        XCTAssertNil(m.ui.gated)
-        XCTAssertFalse(m.ui.visible)
     }
 
     func testTheGateSignalsDoNothingWhenNoGatedRouteIsWaiting() {

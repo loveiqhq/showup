@@ -166,25 +166,81 @@ final class DevDateDemoTests: XCTestCase {
         guard case .agreed = await demo.agree(dateId: "x", suggestionId: id, surface: .coordinateCard) else { return XCTFail() }
     }
 
-    // ── checking in ─────────────────────────────────────────────────────────────────────────
+    // ── I'm here (SHOWUP-211) ───────────────────────────────────────────────────────────────
 
-    func testACommittedCheckInOpensTheChatAndClosesNewSuggestions() async throws {
-        let demo = demo("I")
+    func testImHereIsRefusedOutsideTheWindowStoredInsideItAndClosesNewSuggestions() async throws {
+        let demo = demo("B")
         guard let fix = await demo.fix() else { return XCTFail("no fix") }
-        _ = await demo.checkIn(dateId: "x", fix: fix, entry: .dateScreen, clientId: "k1")
-        _ = await demo.commit(dateId: "x")
-        let state = try await read(demo)
-        XCTAssertTrue(state.checkedIn)
-        XCTAssertTrue(state.coordinateOpen)
-        XCTAssertEqual(state.change?.allowed, false)
+        let early = await demo.tap(dateId: "x", fix: fix, entry: .dateScreen, clientTime: now, clientId: "k1")
+        XCTAssertEqual(early, .refused(.outsideWindow))
+        let before = try await read(demo)
+        XCTAssertFalse(before.youHere)
+
+        // Meeting in five minutes: the window is open.
+        _ = await demo.createTestDate(minutes: 5)
+        guard case .stored(let here) = await demo.tap(dateId: "x", fix: fix, entry: .dateScreen, clientTime: now,
+                                                      clientId: "k2") else { return XCTFail("expected it stored") }
+        XCTAssertEqual(here.state, .you)
+        let after = try await read(demo)
+        XCTAssertTrue(after.youHere)
+        XCTAssertEqual(after.change?.allowed, false)
+        guard case .issued = await demo.code(dateId: "x") else { return XCTFail("expected a code") }
+    }
+
+    func testLeoniesCodeConfirmsBothAndMetAnotherCodeStoresNothingAndAConfirmNeedsYourOwnImHereFirst() async throws {
+        let demo = demo("B")
+        let early = await demo.confirmPartner(dateId: "x")
+        XCTAssertEqual(early, .refused(.notYetHere))
+        let own = await demo.scan(dateId: "x", code: DevDateDemo.demoCode)
+        XCTAssertEqual(own, .refused(.badCode))
+        let before = try await read(demo)
+        XCTAssertEqual(before.imHere.state, ImHereState.none)
+
+        guard case .stored(let both) = await demo.scan(dateId: "x", code: DevDateDemo.demoPartnerCode) else {
+            return XCTFail("expected both stored")
+        }
+        XCTAssertEqual(both.state, .both)
+        XCTAssertTrue(both.met)
+        let after = try await read(demo)
+        XCTAssertTrue(after.imHere.partnerHere)
+        XCTAssertNotNil(after.imHere.iceBreakerId)
+    }
+
+    func testLeoniesImHereFromTheDevMenuIsHerCardAndYourOwnConfirmOfHerIsMet() async throws {
+        let demo = demo("B")
+        _ = await demo.createTestDate(minutes: 5)
+        let ok = await demo.partnerChecksIn()
+        XCTAssertTrue(ok)
+        let first = try await read(demo)
+        XCTAssertTrue(first.imHere.partnerHere)
+        XCTAssertEqual(first.imHere.partnerHereAt, now)
+        XCTAssertEqual(first.imHere.state, ImHereState.none)
+        XCTAssertEqual(arrivalCard(first, seenAt: nil), now, "her card, N")
+
+        guard let fix = await demo.fix() else { return XCTFail("no fix") }
+        _ = await demo.tap(dateId: "x", fix: fix, entry: .coordinateCard, clientTime: now, clientId: "k1")
+        let both = try await read(demo)
+        XCTAssertEqual(both.imHere.state, .both)
+        XCTAssertFalse(both.imHere.met, "both by GPS is not met")
+        guard case .stored(let confirmed) = await demo.confirmPartner(dateId: "x") else {
+            return XCTFail("expected the confirm stored")
+        }
+        XCTAssertTrue(confirmed.met)
+    }
+
+    func testAnImHereNeverOpensTheChat() async throws {
+        let demo = demo("I")
+        await checkedIn(demo)
+        let date = try await read(demo)
+        XCTAssertTrue(date.youHere)
+        XCTAssertFalse(date.coordinateOpen, "the chat opens at meet − 1:30 and only then (R4)")
     }
 
     // ── end and cancel (Date 06, 07): the server's refusals, then the outcome the next read reports ──
 
+    /// This person's own I'm here, by scanning Leonie's code: a scan counts outside the window too.
     private func checkedIn(_ demo: DevDateDemo) async {
-        guard let fix = await demo.fix() else { return XCTFail("no fix") }
-        _ = await demo.checkIn(dateId: "x", fix: fix, entry: .dateScreen, clientId: "k1")
-        _ = await demo.commit(dateId: "x")
+        _ = await demo.scan(dateId: "x", code: DevDateDemo.demoPartnerCode)
     }
 
     func testAnActiveDateReadsWithTheEndsSwitchOnAndThePenalty() async throws {
@@ -276,7 +332,9 @@ final class DevDateDemoTests: XCTestCase {
     func testTheSheetFramesOpenTheirSheetAtTheirStepTheRestLandOnTheDateScreen() {
         XCTAssertEqual(demoSteps("197B"), [.openWrap])
         XCTAssertEqual(demoSteps("197C"), [.openWrap, .pickMet])
-        for f in ["197D", "197E", "197F"] { XCTAssertEqual(demoSteps(f), [.openWrap, .pickNoShow], f) }
+        // D is a problem route before this person's own I'm here: from Report (End date needs your own I'm here).
+        XCTAssertEqual(demoSteps("197D"), [.openReport, .pickNoShow])
+        for f in ["197E", "197F"] { XCTAssertEqual(demoSteps(f), [.openWrap, .pickNoShow], f) }
         for f in ["197G", "197J"] { XCTAssertEqual(demoSteps(f), [.openWrap, .pickNoShow, .confirmWait], f) }
         XCTAssertEqual(demoSteps("197H"), [.openReport])
         XCTAssertEqual(demoSteps("197I"), [.openReport, .pickUncomfortable])
@@ -395,7 +453,7 @@ final class DevDateDemoTests: XCTestCase {
     func test197FramesAreCheckedInExceptDAndFGAndJAreTenMinutesPastTheMeetTime() async throws {
         for f in DateEndSamples.letters.map({ "197" + $0 }) {
             let d = try await read(demo(f))
-            XCTAssertEqual(d.checkedIn, f != "197D", f)
+            XCTAssertEqual(d.youHere, f != "197D", f)
         }
         for f in ["197A", "197E"] {
             let d = try await read(demo(f))
@@ -442,7 +500,7 @@ final class DevDateDemoTests: XCTestCase {
         let b = try await read(demo("198B"))
         XCTAssertFalse(b.coordinateOpen)
         XCTAssertGreaterThanOrEqual(b.meetAt.timeIntervalSince(now), 91 * 60)
-        XCTAssertFalse(b.checkedIn)
+        XCTAssertFalse(b.youHere)
 
         let c = try await read(demo("198C"))
         XCTAssertTrue(c.coordinateOpen)
@@ -454,9 +512,9 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertEqual(i.meetAt.timeIntervalSince(now), 25 * 60)
 
         let f = try await read(demo("198F"))
-        XCTAssertTrue(f.checkedIn)
+        XCTAssertTrue(f.youHere)
         let a = try await read(demo("198A"))
-        XCTAssertFalse(a.checkedIn)
+        XCTAssertFalse(a.youHere)
     }
 
     func testDHoldsMyTimeRequestOnTheServerAndACheckedInCancelIsRefused() async throws {

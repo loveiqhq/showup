@@ -111,8 +111,9 @@ export class DateEntity {
   endEntry: EndEntry | null;
 
   /**
-   * Each person's COMMITTED check-in at the moment of an end or a cancel (Date 06 / 07). For a cancel
-   * the canceller is the "ender". Null on a date that has neither.
+   * Whether each person was confirmed at the moment of an end or a cancel (Date 06 / 07): a stored
+   * I'm here in `date_im_here` (Date 03, SHOWUP-211; before it, a committed arrival check-in). For a
+   * cancel the canceller is the "ender". Null on a date that has neither.
    */
   @Column({ name: 'ender_checked_in', type: 'boolean', nullable: true })
   enderCheckedIn: boolean | null;

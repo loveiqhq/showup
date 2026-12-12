@@ -7,6 +7,7 @@ import {
   toActiveDate,
   unreadOf,
 } from './active-date';
+import type { ImHereState, ImHereWindowState } from '../../dates/util/im-here';
 
 const VIEWER = 'viewer';
 const PARTNER = 'partner';
@@ -294,15 +295,76 @@ describe('toActiveDate', () => {
       interests: ['hiking', 'reading', 'cooking'],
     },
     unread: null,
-    checkedIn: false,
-    arrival: null,
     chatTutorialSeen: false,
     coordinateUnlockedAt: null as Date | null,
-    anyCommittedCheckIn: false,
     meetDay: 'today' as const,
     endsEnabled: true,
     cancelPenaltyPoints: 10,
+    imHere: {
+      state: 'none' as ImHereState,
+      met: false,
+      window: 'before' as ImHereWindowState,
+      opensAt: '2026-11-03T17:50:00.000Z',
+      closesAt: '2026-11-03T18:30:00.000Z',
+      partnerHere: false,
+      partnerHereAt: null as string | null,
+      iceBreakerId: null as string | null,
+    },
   };
+
+  it('carries the I’m here block as built, with only its R5 keys (Date 03)', () => {
+    const block = {
+      state: 'both' as ImHereState,
+      met: true,
+      window: 'open' as ImHereWindowState,
+      opensAt: '2026-11-03T17:50:00.000Z',
+      closesAt: '2026-11-03T18:30:00.000Z',
+      partnerHere: true,
+      partnerHereAt: '2026-11-03T17:52:00.000Z',
+      iceBreakerId: 'ib_007',
+    };
+    // Anything else on the source object never reaches the payload.
+    const leaky = {
+      ...block,
+      method: 'scan',
+      location: { type: 'Point', coordinates: [13.37, 52.5] },
+      accuracyM: 12,
+      distanceMeters: 31,
+      codeId: 'abc',
+      confirmedById: PARTNER,
+    };
+    const d = toActiveDate({
+      ...base,
+      imHere: leaky,
+      now: at('2026-11-03T18:00:00Z'),
+    });
+    expect(d.imHere).toEqual(block);
+    expect(Object.keys(d.imHere).sort()).toEqual(
+      [
+        'closesAt',
+        'iceBreakerId',
+        'met',
+        'opensAt',
+        'partnerHere',
+        'partnerHereAt',
+        'state',
+        'window',
+      ].sort(),
+    );
+    const json = JSON.stringify(d.imHere);
+    for (const banned of [
+      'method',
+      'location',
+      'accuracy',
+      'distance',
+      'code',
+      'confirmedBy',
+      `"${PARTNER}"`,
+      '13.37',
+    ]) {
+      expect(json).not.toContain(banned);
+    }
+  });
 
   it('locks coordination more than 90 minutes before and unlocks at meet − 1:30', () => {
     const locked = toActiveDate({ ...base, now: at('2026-11-03T16:29:59Z') });
@@ -313,7 +375,7 @@ describe('toActiveDate', () => {
     ).toBe(true);
   });
 
-  it('opens before meet − 1:30 once an arrival check-in is committed (Date 03, 16 Nov)', () => {
+  it('stays open before meet − 1:30 on a stamp an old arrival check-in set (it never relocks)', () => {
     const early = at('2026-11-03T15:00:00Z');
     const stamp = at('2026-11-03T14:59:00Z');
     expect(
@@ -341,13 +403,18 @@ describe('toActiveDate', () => {
     expect(off.cancelPenaltyPoints).toBe(15);
   });
 
-  it('stays open from a committed check-in alone, when its stamp was lost', () => {
+  it('an I’m here never opens the chat early: before meet − 1:30 only a stamp does (Date 03, R4)', () => {
     const early = at('2026-11-03T15:00:00Z');
+    const confirmed = {
+      ...base.imHere,
+      state: 'both' as ImHereState,
+      met: true,
+      partnerHere: true,
+      partnerHereAt: '2026-11-03T14:59:00.000Z',
+    };
     expect(
-      toActiveDate({ ...base, now: early, anyCommittedCheckIn: true })
-        .coordinateOpen,
-    ).toBe(true);
-    expect(toActiveDate({ ...base, now: early }).coordinateOpen).toBe(false);
+      toActiveDate({ ...base, now: early, imHere: confirmed }).coordinateOpen,
+    ).toBe(false);
   });
 
   it('carries only the shared vibes and interests, in the match’s order', () => {
@@ -382,22 +449,13 @@ describe('toActiveDate', () => {
     });
     expect(d.meetAt).toBe('2026-11-03T18:00:00.000Z');
     expect(d.meetDay).toBe('today');
-    expect(d.checkedIn).toBe(false);
   });
 
-  it('carries the match’s arrival as a time only, and null when there is none', () => {
-    const arrival = { checkedInAt: '2026-11-03T17:50:00.000Z' };
-    const d = toActiveDate({
-      ...base,
-      arrival,
-      checkedIn: true,
-      now: at('2026-11-03T17:55:00Z'),
-    });
-    expect(d.arrival).toEqual(arrival);
-    expect(d.checkedIn).toBe(true);
-    expect(
-      toActiveDate({ ...base, now: at('2026-11-03T17:55:00Z') }).arrival,
-    ).toBeNull();
+  it('carries no old arrival fields: checkedIn and arrival are retired for imHere (Date 03)', () => {
+    const d = toActiveDate({ ...base, now: at('2026-11-03T17:55:00Z') });
+    expect(d).not.toHaveProperty('checkedIn');
+    expect(d).not.toHaveProperty('arrival');
+    expect(d).not.toHaveProperty('anyCommittedCheckIn');
   });
 
   it('leaves out what the partner hid or never gave, and an unknown distance', () => {

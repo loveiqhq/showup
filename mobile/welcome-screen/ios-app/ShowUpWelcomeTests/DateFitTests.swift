@@ -96,8 +96,7 @@ final class DateFitTests: XCTestCase {
         unread.unread = DateSamples.unread
         var tomorrow = DateSamples.date
         tomorrow.meetDay = "tomorrow"
-        var checkedIn = DateSamples.date
-        checkedIn.checkedIn = true
+        let checkedIn = ImHereSamples.here(DateSamples.date, .you)
         return [
             ("A locked", DateUi(date: DateSamples.date, now: DateSamples.aNow, loading: false)),
             ("B open", DateUi(date: DateSamples.date, now: DateSamples.bNow, loading: false)),

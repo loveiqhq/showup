@@ -110,7 +110,6 @@ import com.showup.date.end.DateEndOver
 import com.showup.date.end.DateEndSheetHost
 import com.showup.date.end.DateEndViewModel
 import com.showup.date.end.EndActions
-import com.showup.date.end.EndDateBar
 import com.showup.date.end.LandedOnce
 import com.showup.chat.ApiChatStore
 import com.showup.chat.ChatEntry
@@ -118,19 +117,28 @@ import com.showup.chat.ChatHostEvents
 import com.showup.chat.ChatSamples
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
-import com.showup.arrival.AndroidLocationFixReader
-import com.showup.arrival.ApiArrivalStore
-import com.showup.arrival.ArrivalEntry
-import com.showup.arrival.ArrivalCopy
-import com.showup.arrival.ArrivalGateViewModel
-import com.showup.arrival.GatePhase
-import com.showup.arrival.ArrivalOver
-import com.showup.arrival.CheckInBar
-import com.showup.arrival.GateUi
-import com.showup.arrival.committedView
-import com.showup.arrival.onAppStopped
-import com.showup.arrival.onChatChip
-import com.showup.arrival.routeUndo
+import com.showup.imhere.AndroidLocationFixReader
+import com.showup.imhere.ApiImHereStore
+import com.showup.imhere.BothHereLedger
+import com.showup.imhere.DateStatusBar
+import com.showup.imhere.ImHereActions
+import com.showup.imhere.ImHereBar
+import com.showup.imhere.ImHereCameraScanner
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.ImHereOver
+import com.showup.imhere.ImHerePopup
+import com.showup.imhere.ImHereStore
+import com.showup.imhere.ImHereUi
+import com.showup.imhere.ImHereViewModel
+import com.showup.imhere.InMemoryBothHereLedger
+import com.showup.imhere.SharedPrefsBothHereLedger
+import com.showup.imhere.actions
+import com.showup.imhere.barWindow
+import com.showup.imhere.chipTaps
+import com.showup.imhere.imHereClock
+import com.showup.imhere.imHereView
+import com.showup.imhere.partnerButtonShown
+import com.showup.imhere.routeReportGate
 import com.showup.chat.ChatViewModel
 import com.showup.change.ApiChangeStore
 import com.showup.change.ChangeEntry
@@ -261,7 +269,6 @@ import com.showup.dev.devLiveFrame
 import com.showup.date.DateStore
 import com.showup.change.ChangeStore
 import com.showup.chat.ChatStore
-import com.showup.arrival.ArrivalStore
 import com.showup.designsystem.Tab
 import com.showup.profile.resumePoint
 import com.showup.profile.ProfileScreen
@@ -744,6 +751,10 @@ class MainActivity : ComponentActivity() {
             }
 
             DisposableEffect(captureLifecycle, cameraGranted) {
+                // What THIS effect did, read at bind time: the grant flipping false -> true (now possibly from I'm here's
+                // scanner, which asks for the camera too) disposes an effect that never bound, and `unbind()` is
+                // `unbindAll()` for the whole process -- it would take the scanner's camera with it.
+                val bound = cameraGranted
                 // VIDEO_CAPTURE IS ENABLED HERE, AT BIND TIME, AND NOWHERE ELSE.
                 //
                 // `CameraController`'s default is IMAGE_CAPTURE | IMAGE_ANALYSIS -- video is NOT
@@ -805,7 +816,7 @@ class MainActivity : ComponentActivity() {
                     }.getOrDefault(CameraSelector.DEFAULT_FRONT_CAMERA)
                     cameraController.bindToLifecycle(captureLifecycle)
                 }
-                onDispose { if (cameraGranted) cameraController.unbind() }
+                onDispose { if (bound) cameraController.unbind() }
             }
 
             // ── the notification ask (SHOWUP-162) ────────────────────────────────────
@@ -974,49 +985,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // ── the arrival check-in (SHOWUP-195) ─────────────────────────────
-            //
-            // One gate model per account and date, beside the chat's, shared by the Date screen and the
-            // chat. Commit and undo run on the process-wide scope and the store holds only the
-            // application-scoped `api`, so a retry outlives this Activity.
-            val arrivalStore: ArrivalStore = remember(api, dateDemo) { dateDemo ?: ApiArrivalStore(api) }
-            val arrivalGate: ArrivalGateViewModel? = dateState.date?.id?.let { id ->
-                viewModel(
-                    key = "arrival-$account-$id",
-                    factory = viewModelFactory {
-                        initializer {
-                            ArrivalGateViewModel(
-                                store = arrivalStore,
-                                reader = dateDemo ?: AndroidLocationFixReader(applicationContext),
-                                analytics = AppAnalytics,
-                                clock = java.time.Instant::now,
-                                newId = { java.util.UUID.randomUUID().toString() },
-                                work = (application as ShowUpApplication).appScope,
-                                reread = date::foreground,
-                            )
-                        }
-                    },
-                )
-            }
-            val arrivalUi by remember(arrivalGate) { arrivalGate?.ui ?: MutableStateFlow(GateUi()) }.collectAsStateWithLifecycle()
-            // Every date read goes through the gate (the chat binds its own reads while it is up).
-            LaunchedEffect(arrivalGate, dateState.date) { dateState.date?.let { arrivalGate?.bind(it) } }
-            // Backgrounding, anywhere: with the done sheet up that is Close, so the match is told.
-            val arrivalLifecycle = LocalLifecycleOwner.current
-            DisposableEffect(arrivalLifecycle, arrivalGate) {
-                val observer = LifecycleEventObserver { _, event ->
-                    // Not a rotation, dark-mode or font change: the Activity is rebuilt, the person did not leave.
-                    if (event == Lifecycle.Event.ON_STOP) arrivalGate?.let { onAppStopped(it, this@MainActivity.isChangingConfigurations) }
-                    // Back in front before a read's store landed: that store shows the done sheet as normal.
-                    if (event == Lifecycle.Event.ON_START) arrivalGate?.foregrounded()
-                }
-                arrivalLifecycle.lifecycle.addObserver(observer)
-                onDispose { arrivalLifecycle.lifecycle.removeObserver(observer) }
-            }
-
             // ── Match Mate's ice breakers (SHOWUP-201) ─────────────────────────
             //
-            // One model per account and date, beside the gate's. The deck is kept on the phone in one slot;
+            // One model per account and date, beside the chat's. The deck is kept on the phone in one slot;
             // the clock counts foreground time only, so the lifecycle below is its input.
             val iceBreakerStore: IceBreakerStore = remember(api, dateDemo) { dateDemo ?: ApiIceBreakerStore(api) }
             // A demo frame keeps its deck in memory: the phone's real slot is never written by a frame, and one frame's
@@ -1047,7 +1018,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val matchMateUi by remember(matchMate) { matchMate?.state ?: MutableStateFlow(MatchMateUi()) }.collectAsStateWithLifecycle()
-            // The app in front or not: the same ON_START / ON_STOP the arrival gate listens to.
+            // The app in front or not: ON_START / ON_STOP.
             val matchMateLifecycle = LocalLifecycleOwner.current
             DisposableEffect(matchMateLifecycle, matchMate) {
                 val observer = LifecycleEventObserver { _, event ->
@@ -1078,9 +1049,71 @@ class MainActivity : ComponentActivity() {
                 previousMatchMate[0] = matchMate
             }
 
+            // ── I'm here (SHOWUP-211, Date 03) ───────────────────────────────────
+            //
+            // `useImHere`, the ONE state, per account and date: the Date screen's footer and the other person's card
+            // (N), the chat's I arrived chip and Date 06's problem routes all read and drive it. Every date read goes
+            // through `bind` (the chat's own reads too, while it is up), the screen's clock through `tick`.
+            val imHereStore: ImHereStore = remember(api, dateDemo) { dateDemo ?: ApiImHereStore(api) }
+            // Q once per person per date on this phone (`su.imhere.q.<dateId>`); a demo frame keeps its own in memory,
+            // so a frame never marks the phone's real slot.
+            val bothHereLedger: BothHereLedger = remember(dateDemo) {
+                if (dateDemo == null) SharedPrefsBothHereLedger(applicationContext) else InMemoryBothHereLedger()
+            }
+            val imHere: ImHereViewModel? = dateState.date?.id?.let { id ->
+                viewModel(
+                    key = "im-here-$account-$id",
+                    factory = viewModelFactory {
+                        initializer {
+                            ImHereViewModel(
+                                store = imHereStore,
+                                reader = dateDemo ?: AndroidLocationFixReader(applicationContext),
+                                ledger = bothHereLedger,
+                                analytics = AppAnalytics,
+                                clock = java.time.Instant::now,
+                                newId = { java.util.UUID.randomUUID().toString() },
+                                reread = date::foreground,
+                            )
+                        }
+                    },
+                )
+            }
+            val imHereUi by remember(imHere) { imHere?.ui ?: MutableStateFlow(ImHereUi()) }.collectAsStateWithLifecycle()
+            val imHereActions = remember(imHere) { imHere?.actions() ?: ImHereActions() }
+            // An ended date stays held until its outcome is seen: nothing more is bound to it.
+            LaunchedEffect(imHere, dateState.date, dateState.left, dateState.ended) {
+                if (!dateState.left && dateState.ended == null) dateState.date?.let { imHere?.bind(it) }
+            }
+            LaunchedEffect(imHere, dateState.now) { imHere?.tick() }
+            // The date ended or went away: every sheet closes and nothing more is sent.
+            LaunchedEffect(imHere, dateState.left, dateState.ended) {
+                if (dateState.left || dateState.ended != null) imHere?.dateGone()
+            }
+            // THE 5 s RE-READ (D1): while the Date screen is in front, or one of I'm here's sheets or the scanner is up
+            // (over the Date screen or the chat), and only while the app is in front.
+            var dateScreenLive by remember { mutableStateOf(false) }
+            var imHereInFront by remember { mutableStateOf(true) }
+            val imHereLifecycle = LocalLifecycleOwner.current
+            DisposableEffect(imHereLifecycle) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_START) imHereInFront = true
+                    if (event == Lifecycle.Event.ON_STOP) imHereInFront = false
+                }
+                imHereLifecycle.lifecycle.addObserver(observer)
+                onDispose { imHereLifecycle.lifecycle.removeObserver(observer) }
+            }
+            val imHereLive = imHereInFront && (dateScreenLive || imHereUi.popup != null)
+            LaunchedEffect(imHere, imHereLive) { imHere?.onScreen(imHereLive) }
+            DisposableEffect(imHere) { onDispose { imHere?.onScreen(false) } }
+            // Q's question: the viewer's id in Date 10's cached list (no list, no card). Keyed on the card's state, which
+            // changes when that list lands.
+            val imHereQuestion = remember(imHereUi.iceBreakerId, matchMateUi) { matchMate?.iceBreakerText(imHereUi.iceBreakerId) }
+            /** The date as every screen shows it: the read, with what the one state already holds merged forward. */
+            val dateView = dateState.copy(date = dateState.date?.let { imHereView(it, imHereUi) })
+
             // ── end the date and report a problem (SHOWUP-197) ───────────────────
             //
-            // One model per account, beside the gate's: it owns the open sheet, its step, the step a gated route is
+            // One model per account, beside I'm here's: it owns the open sheet, its step, the step a gated route is
             // heading for, and the end in flight. A 409 reads the date again; Stay for now's flag runs on the
             // process-wide scope so it outlives this Activity.
             val endStore: DateEndStore = remember(api, dateDemo) { dateDemo ?: ApiDateEndStore(api) }
@@ -1467,13 +1500,14 @@ class MainActivity : ComponentActivity() {
             /** `Open chat` (B) or `Read & reply` (C): the tutorial until it has been seen, then the chat. */
             fun openChat() {
                 val d = dateState.date ?: return
-                navController.navigate(chatRoute(d, chatEntryFor(d))) { launchSingleTop = true }
+                navController.navigate(chatRoute(d, chatEntryFor(d, dateView.arrival))) { launchSingleTop = true }
             }
 
-            /** `Open chat` on the arrival card: entry decided from the date as the card showed it, then cleared. */
+            /** `Open chat` on a card: the entry decided from the screen as the card showed it; N is cleared on the way. */
             fun openChatFromCard() {
-                val d = dateState.date ?: return
-                openChatFromArrivalCard(d, arrivalSeen = date::arrivalSeen) { route ->
+                val d = dateView.date ?: return
+                val arrival = dateView.arrival
+                openChatFromArrivalCard(d, arrival, arrivalSeen = { if (arrival != null) date.arrivalSeen(arrival) }) { route ->
                     navController.navigate(route) { launchSingleTop = true }
                 }
             }
@@ -1541,17 +1575,16 @@ class MainActivity : ComponentActivity() {
             /**
              * Date 08 -- and Date 09 (SHOWUP-200) -- over whatever is up. The Date 06 sheet and Date 07's guard are closed
              * here (and their saved state with them) because they live in models, not in the screens the pop removes: left
-             * open they would be drawn again on the next Date screen, or restored after a process death. So are the arrival
-             * gate's done sheet and the chat's draft, and for the same reason: popping the stack hides the sheet but leaves
-             * the model on it, and a Close from there would tell a match who no longer has a date. This sends nothing itself;
-             * a commit retry from an earlier Close may still be running, and the server refuses it now. Date 05's
-             * pickers and the chat are destinations, which the pop removes with their saved state.
+             * open they would be drawn again on the next Date screen, or restored after a process death. So are I'm here's
+             * sheets and scanner and the chat's draft, and for the same reason: popping the stack hides the sheet but leaves
+             * the model on it. This sends nothing itself. Date 05's pickers and the chat are destinations, which the pop
+             * removes with their saved state.
              */
             fun showPartnerEnded(outcome: EndedOutcome, from: ProfileScreen?) {
                 partnerEndedFrom = from
                 dateEnd.discardForPartnerEnd()
                 dateCancel.discardForPartnerEnd()
-                arrivalGate?.discardForPartnerEnd()
+                imHere?.dateGone()
                 chat?.discardForPartnerEnd()
                 navController.showPartnerEnded(partnerEndedRoute(outcome, dateState.date?.match?.photoUrl, dateState.date))
             }
@@ -1654,8 +1687,6 @@ class MainActivity : ComponentActivity() {
             // that touches it sits behind `BuildConfig.DEBUG`, a compile-time constant, so a
             // release build carries none of it.
             var devMenuOpen by rememberSaveable { mutableStateOf(false) }
-            // For this launch only: hidden so a screenshot for design review is clean.
-            var devTabHidden by remember { mutableStateOf(false) }
             var devSignedIn by remember { mutableStateOf<Boolean?>(null) }
             val devScope = rememberCoroutineScope()
             if (BuildConfig.DEBUG) {
@@ -2838,10 +2869,13 @@ class MainActivity : ComponentActivity() {
                             if (!onTop) return@LaunchedEffect
                             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                                 date.onScreen(true)
+                                // And I'm here's 5 s re-read with it (D1).
+                                dateScreenLive = true
                                 try {
                                     awaitCancellation()
                                 } finally {
                                     date.onScreen(false)
+                                    dateScreenLive = false
                                 }
                             }
                         }
@@ -2855,38 +2889,35 @@ class MainActivity : ComponentActivity() {
                                 routeEnded(ended, null)
                             }
                         }
-                        val heldDate = heldWhileLeaving(dateState, onTop)
-                        // Checked in is the server's word or this session's commit: the footer swaps the
-                        // moment Close is tapped, and a read that has not caught up cannot bring the bar back.
-                        // The first committed check-in also opens the chat, for both people (16 Nov).
-                        val shown = heldDate.copy(date = heldDate.date?.let { committedView(it, arrivalUi.committed) })
-                        // An undo from the Date screen: nothing to leave, the bar is back already.
-                        LaunchedEffect(arrivalUi.undone, onTop) {
-                            val chatUp = navController.currentBackStackEntry?.destination?.hasRoute<AppRoute.Chat>() == true
-                            // With the chat up, the chat's own effect leaves and consumes.
-                            if (onTop && !chatUp) arrivalGate?.let { routeUndo(arrivalUi.undone, chatOnTop = false, leaveChat = {}, consume = it::consumeUndone) }
-                        }
+                        // Your own I'm here is the one state's word or the server's, merged forward: the footer swaps the
+                        // moment it is stored, and a read that has not caught up cannot bring the bar back. An I'm here never
+                        // opens the chat (R4): it opens at meet − 1:30 and only then.
+                        val shown = heldWhileLeaving(dateView, onTop)
                         // THE END SHEETS follow every read and the 1 s tick: pastMeet and the chat's lock are re-evaluated there.
                         LaunchedEffect(shown.date, shown.now) { shown.date?.let { dateEnd.bind(it, shown.now) } }
-                        // A gated route asks for Date 03's gate with the note. Already checked in by the gate's word: continue.
-                        LaunchedEffect(endUi.openGate) {
-                            val entry = endUi.openGate ?: return@LaunchedEffect
-                            dateEnd.consumeGate()
-                            when (arrivalGate?.open(entry, ArrivalCopy.REPORT_NOTE)) {
-                                true -> Unit
-                                false -> dateEnd.gateCommitted()
-                                null -> dateEnd.gateNotYet()
-                            }
+                        // A problem route before this person's own I'm here (Date 06 R9): `routeReportGate` starts I'm here
+                        // with entry `report` and reopens the sheet at the picked step, or its menu. Keyed on the waiting
+                        // step and the model, not the ask, so consuming the ask does not end the wait -- and a model that
+                        // does not exist yet (the first frame after a process death) waits instead of answering.
+                        LaunchedEffect(imHere, endUi.gated) {
+                            val vm = imHere
+                            routeReportGate(
+                                waiting = dateEnd.ui.value.gated != null,
+                                ask = dateEnd.ui.value.openGate,
+                                consumeAsk = dateEnd::consumeGate,
+                                imHere = vm?.ui,
+                                tap = { vm?.tap(it) == true },
+                                stored = dateEnd::gateCommitted,
+                                notStored = dateEnd::gateNotYet,
+                            )
                         }
-                        // Close on the done sheet, its scrim, or the app leaving it: the commit reopens the sheet at its step.
-                        LaunchedEffect(arrivalUi.committed) { if (arrivalUi.committed) dateEnd.gateCommitted() }
                         LaunchedEffect(endUi.openChat) {
                             if (endUi.openChat) {
                                 dateEnd.consumeOpenChat()
                                 openChat()
                             }
                         }
-                        // THE GUARD SHEET follows the same reads and clock; a check-in closes it.
+                        // THE GUARD SHEET follows the same reads and clock; this person's own I'm here closes it.
                         LaunchedEffect(shown.date, shown.now) { shown.date?.let { dateCancel.bind(it, shown.now) } }
                         // A tile: Date 05's picker over the sheet, entry `cancel_sheet`. No chip was tapped, so only the picker's own open fires.
                         LaunchedEffect(cancelUi.openPicker) {
@@ -2941,20 +2972,22 @@ class MainActivity : ComponentActivity() {
                                 ),
                             )
                         } else {
-                            ArrivalOver(
-                                ui = arrivalUi,
-                                name = shownDate?.match?.name.orEmpty(),
-                                onYes = { arrivalGate?.yes() },
-                                onNotYet = {
-                                    // Not yet is inert while the location is read; the end model hears it only when it took effect.
-                                    val busy = (arrivalUi.phase as? GatePhase.Confirm)?.busy == true
-                                    arrivalGate?.notYet()
-                                    if (!busy) dateEnd.gateNotYet()
-                                },
-                                onClose = { arrivalGate?.close() },
-                                onUndo = {
-                                    arrivalGate?.undo()
-                                    dateEnd.gateUndone()
+                            val name = shownDate?.match?.name.orEmpty()
+                            ImHereOver(
+                                ui = imHereUi,
+                                name = name,
+                                place = shownDate?.place?.name.orEmpty(),
+                                question = imHereQuestion,
+                                actions = imHereActions,
+                                scanner = {
+                                    ImHereCameraScanner(
+                                        name = name,
+                                        failed = imHereUi.popup == ImHerePopup.ScanFailed,
+                                        scanning = { imHere?.ui?.value?.scanning == true },
+                                        onCode = { imHere?.scan(it) },
+                                        onCancel = imHereActions.onClose,
+                                        onRetry = imHereActions.onRetry,
+                                    )
                                 },
                             ) {
                               val endsOn = shownDate?.endsEnabled == true
@@ -2992,18 +3025,35 @@ class MainActivity : ComponentActivity() {
                                     ui = shown,
                                     zone = zone,
                                     scroll = matchMateScroll ?: rememberScrollState(),
-                                    checkInBar = {
-                                        CheckInBar(
-                                            name = shownDate?.match?.name.orEmpty(),
-                                            onCheckIn = { arrivalGate?.open(ArrivalEntry.DateScreen) },
-                                            // The link shows only while the end routes are on (R1).
-                                            onEnd = if (endsOn) ({ dateEnd.openWrap(EndEntry.CheckinBarLink) }) else null,
-                                        )
+                                    // A · B · C until this person's own I'm here (R15: swapped on the state, never by Y).
+                                    imHereBar = {
+                                        shownDate?.let { d ->
+                                            ImHereBar(
+                                                name = name,
+                                                window = barWindow(imHereUi, d, shown.now),
+                                                opens = imHereClock(d.imHere.opensAt, zone),
+                                                closes = imHereClock(d.imHere.closesAt, zone),
+                                                onTap = { imHere?.tap(ImHereEntry.DateScreen) },
+                                                onScan = { imHere?.openScanner() },
+                                            )
+                                        }
                                     },
-                                    // The whole bar, button and all, waits for the switch.
-                                    endDateBar = {
-                                        if (endsOn) EndDateBar(shownDate?.match?.name.orEmpty(), onEnd = { dateEnd.openWrap(EndEntry.EndDateBar) })
+                                    // K, then M. End date waits for the switch (R1): K keeps `{name} is here` without it; M,
+                                    // which is only End date, is not drawn.
+                                    statusBar = {
+                                        shownDate?.let { d ->
+                                            val waiting = partnerButtonShown(d)
+                                            if (waiting || endsOn) {
+                                                DateStatusBar(
+                                                    name = name,
+                                                    onEnd = if (endsOn) ({ dateEnd.openWrap(EndEntry.EndDateBar) }) else null,
+                                                    onPartnerHere = if (waiting) ({ imHere?.partnerArrived() }) else null,
+                                                )
+                                            }
+                                        }
                                     },
+                                    onImHere = { imHere?.tap(ImHereEntry.CoordinateCard) },
+                                    onScan = { imHere?.openScanner() },
                                     // Nothing is emitted without a question, so the column's 8 closes up.
                                     matchMate = {
                                         matchMateUi.question?.let {
@@ -3012,7 +3062,7 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onReport = dateEnd::openReport,
                                     showReport = endsOn,
-                                    // A: this user's own check-in only; the match's does not hide it.
+                                    // A: this user's own I'm here only; the other person's does not hide it.
                                     onCancel = dateCancel::open,
                                     showCancel = shownDate != null && cancelLinkShown(shownDate),
                                     onOpenChat = ::openChatFromCard,
@@ -3161,7 +3211,7 @@ class MainActivity : ComponentActivity() {
             ) { entry ->
                 val vm = chat
                 val d = dateState.date
-                val gate = arrivalGate
+                val gate = imHere
                 if (vm == null || d == null || gate == null) {
                     LaunchedEffect(Unit) { navController.popBackStack(AppRoute.Flow, inclusive = false) }
                     return@composable
@@ -3200,10 +3250,6 @@ class MainActivity : ComponentActivity() {
                 BackHandler(onBack = leave)
                 // The chat's reads are the freshest while it is up (the Date model does not poll then).
                 LaunchedEffect(ui.date) { ui.date?.let(gate::bind) }
-                // An undo from the chat lands on the Date screen, the Check-in bar back.
-                LaunchedEffect(arrivalUi.undone) {
-                    routeUndo(arrivalUi.undone, chatOnTop = true, leaveChat = { leave() }, consume = gate::consumeUndone)
-                }
                 // Ended from anywhere -- this phone, the match, a second tap -- or gone some other way.
                 LaunchedEffect(ui.outcome) {
                     ui.outcome?.let {
@@ -3218,20 +3264,29 @@ class MainActivity : ComponentActivity() {
                         date.foreground()
                     }
                 }
-                ArrivalOver(
-                    ui = arrivalUi,
+                ImHereOver(
+                    ui = imHereUi,
                     name = d.match.name,
-                    onYes = gate::yes,
-                    onNotYet = gate::notYet,
-                    onClose = gate::close,
-                    onUndo = gate::undo,
+                    place = d.place?.name.orEmpty(),
+                    question = imHereQuestion,
+                    actions = imHereActions,
+                    scanner = {
+                        ImHereCameraScanner(
+                            name = d.match.name,
+                            failed = imHereUi.popup == ImHerePopup.ScanFailed,
+                            scanning = { gate.ui.value.scanning },
+                            onCode = { gate.scan(it) },
+                            onCancel = imHereActions.onClose,
+                            onRetry = imHereActions.onRetry,
+                        )
+                    },
                 ) {
                 ChatScreen(
                     ui = ui,
                     zone = zone,
                     onBack = leave,
-                    // `I arrived at the spot` before check-in opens the guard instead: the chip's event
-                    // first, then the confirm's.
+                    // `I arrived at the spot` before this person's own I'm here is the one tap (entry `chat_chip`, R4):
+                    // the chip's event first, then I'm here's.
                     onPick = { r, s ->
                         val picker = changePickerRoute(r, s)
                         if (picker != null) {
@@ -3242,8 +3297,14 @@ class MainActivity : ComponentActivity() {
                             keyboard?.hide()
                             navController.navigate(picker) { launchSingleTop = true }
                         } else {
-                            // The guard opens over the composer: put the keyboard away first.
-                            onChatChip(r, s, gate, vm::pick, beforeGate = { focus.clearFocus(); keyboard?.hide() })
+                            val taps = chipTaps(r, gate.ui.value)
+                            vm.pick(r, s, taps)
+                            if (taps) {
+                                // D opens over the composer: put the keyboard away first.
+                                focus.clearFocus()
+                                keyboard?.hide()
+                                gate.tap(ImHereEntry.ChatChip)
+                            }
                         }
                     },
                     onEdit = vm::edit,
@@ -3575,7 +3636,9 @@ class MainActivity : ComponentActivity() {
             }
 
             if (BuildConfig.DEBUG) {
-                if (!devTabHidden && !devMenuOpen) DevTab(onOpen = { devMenuOpen = true }, demo = devCheckIn != null)
+                // Always there while the menu is closed (Esma, 12 Dec 2026): it used to be hideable for clean screenshots,
+                // and a hidden tab left a frame with no way back to the menu.
+                if (!devMenuOpen) DevTab(onOpen = { devMenuOpen = true }, demo = devCheckIn != null)
                 if (devMenuOpen) {
                     val devEvents by AppAnalytics.log.entries.collectAsStateWithLifecycle()
                     DevMenu(
@@ -3594,10 +3657,7 @@ class MainActivity : ComponentActivity() {
                             devJumpTo(it)
                         },
                         onClearEvents = AppAnalytics.log::clear,
-                        onHideTab = {
-                            devTabHidden = true
-                            devMenuOpen = false
-                        },
+                        onHideTab = {},
                         onClose = { devMenuOpen = false },
                         onTestServer = {
                             devMenuOpen = false

@@ -52,7 +52,7 @@ class ChatViewModelTest {
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
         motivationYou = "long_term", motivationThem = "long_term",
-        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null, checkedIn = false,
+        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null,
         chatTutorialSeen = true,
     )
 

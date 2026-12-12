@@ -9,8 +9,10 @@ beside it (`Must read` in `Must read -- how messaging works`) is held in the app
 as those runs. Apostrophes compare as one character.
 
 Then the rules a reading can check:
-  - the six chips shown today, in the vocabulary's order, on both apps (`arrived` joined with SHOWUP-195,
-    design ruling R13); the two Date 05 owns (`change_time`, `change_place`) hidden on both
+  - the six chips shown today, in the vocabulary's order, on both apps (`arrived` joined with SHOWUP-195); the two
+    Date 05 owns (`change_time`, `change_place`) hidden on both
+  - the `arrived` chip (I arrived) runs I'm here's one tap with entry `chat_chip` on both apps (SHOWUP-211, design
+    ruling R4), only while that tap can run; the arrival check-in it used to open is retired
   - no heading line above the chips: no `Tap a chip` anywhere in the chat
   - none of the events this ticket retires (`coordinate_viewed`, `date_status_sent`, `date_status_undone`)
     sent by either app
@@ -138,6 +140,32 @@ check("iOS: all eight chips are shipped", re.search(r"var shown: Bool \{ true \}
 sw_change_rules = read(os.path.join(SW, "ChangeRules.swift"))
 check("iOS: the two Date 05 chips are drawn only while `visibleReasons` allows them",
       "func visibleReasons" in sw_change_rules and "changeTilesFor" in sw_change_rules)
+
+# ── the I arrived chip is I'm here's tap (SHOWUP-211, R4) ───────────────────────────────────────
+# The rule is a plain function on both apps (`chipTaps`), and the host passes the chip's entry to the one tap. A chip
+# that ran its own check again, or a tap with another entry, fails here.
+CHIP_KT = r"fun chipTaps\(reason: ChatReason, ui: ImHereUi\): Boolean = reason == ChatReason\.Arrived && ui\.canTap"
+CHIP_SW = r"func chipTaps\(_ reason: ChatReason, _ ui: ImHereUi\) -> Bool \{ reason == \.arrived && ui\.canTap \}"
+kt_chip_rule = read(os.path.join(KT_ROOT, "imhere", "ImHereRouting.kt"))
+sw_chip_rule = read(os.path.join(SW, "ImHereRouting.swift"))
+kt_host = read(os.path.join(KT_ROOT, "MainActivity.kt"))
+sw_host = read(os.path.join(SW, "ShowUpWelcomeApp.swift"))
+
+
+def chip_is_im_here(rule, host, rule_pat, tap_pat):
+    return re.search(rule_pat, rule) is not None and re.search(tap_pat, host) is not None
+
+
+KT_TAP = r"chipTaps\(r, gate\.ui\.value\)[\s\S]{0,400}?gate\.tap\(ImHereEntry\.ChatChip\)"
+SW_TAP = r"routeChatChip\(reason,[\s\S]{0,600}?imHereModel\?\.tap\(\.chatChip\)"
+check("Android: the I arrived chip runs I'm here's tap with entry chat_chip, only when it can run",
+      chip_is_im_here(kt_chip_rule, kt_host, CHIP_KT, KT_TAP))
+check("iOS: the I arrived chip runs I'm here's tap with entry chat_chip, only when it can run",
+      chip_is_im_here(sw_chip_rule, sw_host, CHIP_SW, SW_TAP))
+check("the chip check reports a chip that taps with another entry (mutation)",
+      not chip_is_im_here(kt_chip_rule, kt_host.replace("gate.tap(ImHereEntry.ChatChip)", "gate.tap(ImHereEntry.DateScreen)"),
+                          CHIP_KT, KT_TAP)
+      and not chip_is_im_here(sw_chip_rule.replace("reason == .arrived", "reason == .onMyWay"), sw_host, CHIP_SW, SW_TAP))
 
 # ── no heading line above the chips ─────────────────────────────────────────────────────────────
 check("Android: no `Tap a chip` line", "Tap a chip" not in kt)

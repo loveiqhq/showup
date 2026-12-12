@@ -200,12 +200,12 @@ final class ChatModel {
 
     /// A chip tap, on the start grid or the dock: selects it and REPLACES the field with its draft. "I can't
     /// make it today" has none: it empties the field and locks it behind the guide.
-    /// `gated`: only the event fires -- the arrival chip before check-in opens the gate instead.
+    /// `gated`: only the event fires -- `I arrived` before your own I'm here runs the I'm here tap instead (SHOWUP-211).
     func pick(_ reason: ChatReason, surface: ChipSurface, gated: Bool = false) {
         guard let date = ui.date else { return }
         let now = clock()
         analytics?.report(ChatAnalytics.actionChipUsed(date, reason: reason, surface: surface, now: now))
-        // Gated (Date 03): the arrival check-in answers the tap; nothing is selected, drafted or sent.
+        // Gated (Date 03): I'm here answers the tap; nothing is selected, drafted or sent.
         // Date 05's two change chips are the same: a tap opens the picker (the host's route), it is not a draft -- a
         // suggestion is not a message, and the field and the selected chip stay as they were.
         if gated || changeKindOf(reason) != nil { return }

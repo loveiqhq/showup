@@ -5,6 +5,7 @@
  */
 package com.showup.date.cancel
 
+import com.showup.imhere.hereAt
 import com.showup.change.ChangeKind
 import com.showup.change.DateChange
 import com.showup.change.changeKindAvailable
@@ -32,7 +33,7 @@ class CancelRulesTest {
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = place, match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = checkedIn, chatTutorialSeen = true, arrival = null, endsEnabled = endsEnabled,
+        unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
     )
 
     // ── changeClosed: Date 05's gate, the same function ─────────────────────────────────────────
@@ -137,13 +138,13 @@ class CancelRulesTest {
     }
 
     @Test
-    fun `the link is gone after this user's own check-in`() {
+    fun `the link is gone after this user's own I'm here`() {
         assertFalse(cancelLinkShown(date(checkedIn = true)))
     }
 
     @Test
-    fun `the match's check-in does not hide the link`() {
-        val d = date().copy(arrival = com.showup.date.DateArrival(meet.minusSeconds(600)))
+    fun `the other person's I'm here does not hide the link`() {
+        val d = date().copy(imHere = hereAt(meet, partnerAt = meet.minusSeconds(600)))
         assertTrue(cancelLinkShown(d))
     }
 
