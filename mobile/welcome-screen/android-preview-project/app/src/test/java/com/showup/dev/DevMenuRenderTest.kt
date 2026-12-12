@@ -43,7 +43,7 @@ class DevMenuRenderTest {
         val targets = mutableListOf<FlowScreen>()
         compose.setContent {
             DevMenu(facts(signedIn = false), emptyList(), onJump = {}, onClearEvents = {},
-                onHideTab = {}, onClose = {}, onTestServer = targets::add)
+                onClose = {}, onTestServer = targets::add)
         }
 
         compose.onNodeWithText("Preview profiles").performClick()
@@ -67,7 +67,7 @@ class DevMenuRenderTest {
     fun `it opens, lists every screen, and a tap jumps`() {
         var jumped: FlowScreen? = null
         compose.setContent {
-            DevMenu(facts(), emptyList(), onJump = { jumped = it }, onClearEvents = {}, onHideTab = {}, onClose = {})
+            DevMenu(facts(), emptyList(), onJump = { jumped = it }, onClearEvents = {}, onClose = {})
         }
 
         // Every screen is reachable in the list -- the last one included.
@@ -83,7 +83,7 @@ class DevMenuRenderTest {
     @Test
     fun `it names the skip the walk would make`() {
         compose.setContent {
-            DevMenu(facts(), emptyList(), onJump = {}, onClearEvents = {}, onHideTab = {}, onClose = {})
+            DevMenu(facts(), emptyList(), onJump = {}, onClearEvents = {}, onClose = {})
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Skipped: already answered on this phone"))
         compose.onNodeWithText("Skipped: already answered on this phone").assertIsDisplayed()
@@ -92,7 +92,7 @@ class DevMenuRenderTest {
     @Test
     fun `signed out, a profile screen cannot be pressed`() {
         compose.setContent {
-            DevMenu(facts(signedIn = false), emptyList(), onJump = {}, onClearEvents = {}, onHideTab = {}, onClose = {})
+            DevMenu(facts(signedIn = false), emptyList(), onJump = {}, onClearEvents = {}, onClose = {})
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText(FlowScreen.ProfileHeight.devLabel()))
         compose.onNode(hasText(FlowScreen.ProfileHeight.devLabel()), useUnmergedTree = false)
@@ -104,7 +104,7 @@ class DevMenuRenderTest {
         val log = EventLog()
         log.record("screen_viewed", mapOf("screen_id" to "profile_height", "email" to "someone@example.com"))
         compose.setContent {
-            DevMenu(facts(), log.entries.value, onJump = {}, onClearEvents = {}, onHideTab = {}, onClose = {})
+            DevMenu(facts(), log.entries.value, onJump = {}, onClearEvents = {}, onClose = {})
         }
 
         compose.onNodeWithText("Events (1)").performClick()

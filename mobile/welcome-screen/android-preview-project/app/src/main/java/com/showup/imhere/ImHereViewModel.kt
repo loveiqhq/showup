@@ -169,7 +169,9 @@ class ImHereViewModel(
     /** The one request in flight: a tap's read-and-store, a scan or a confirm. */
     private var work: Job? = null
     private var codeJob: Job? = null
-    private val ticker = RefreshTicker { reread() }
+    // A code that failed to load is asked for again on every beat while its sheet is up: a quiet re-read that finds the
+    // date unchanged never reaches `bind`, so the retry cannot hang on it (the blank square on a weak signal).
+    private val ticker = RefreshTicker { reread(); retryCode() }
 
     // ── the date ─────────────────────────────────────────────────────────────────────────────
 
