@@ -6,9 +6,9 @@ import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 
 import { AppModule } from './../src/app.module';
-import { CheckInWindow } from './../src/modules/check-ins/entities/check-in-window.entity';
-import { CheckInsService } from './../src/modules/check-ins/check-ins.service';
 import { ChangeSuggestionsService } from './../src/modules/dates/change-suggestions.service';
+import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
+import { AnalyticsService } from './../src/modules/analytics/analytics.service';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
@@ -25,9 +25,16 @@ const PHONES = {
   you: '+491701990201',
   leonie: '+491701990202',
 };
-const BRANDENBURG_GATE = { lat: 52.5163, lng: 13.3777 };
-const REICHSTAG = { lat: 52.5186, lng: 13.3761 };
-const TZ = 'Europe/Berlin';
+// Local noon, so "before local midnight" never empties the slot list whatever time CI runs (as change.e2e-spec.ts).
+const shift = 12 - new Date().getUTCHours();
+const TZ =
+  shift === 0
+    ? 'Etc/GMT'
+    : shift > 0
+      ? `Etc/GMT-${shift}`
+      : `Etc/GMT+${-shift}`;
+const MINUTE = 60_000;
+const VENUE_NAME = 'E2E Date Screen Update Cafe';
 
 describe('The Date screen update (e2e)', () => {
   let app: INestApplication;
@@ -62,6 +69,8 @@ describe('The Date screen update (e2e)', () => {
         .expect(200)
     ).body.date;
 
+  let venueId: string;
+
   const makeDate = async (meetInMinutes: number) =>
     (
       await dates.save(
@@ -69,6 +78,7 @@ describe('The Date screen update (e2e)', () => {
           userAId: id.you,
           userBId: id.leonie,
           scheduledAt: minutesFromNow(meetInMinutes),
+          venueId,
           status: DateStatus.Confirmed,
         }),
       )
@@ -84,7 +94,7 @@ describe('The Date screen update (e2e)', () => {
       .send({
         kind: 'time',
         time: slots[0],
-        entry: 'coordinate_card',
+        entry: 'coordinate_tile',
         clientId: randomUUID(),
         tz: TZ,
       })
@@ -139,35 +149,44 @@ describe('The Date screen update (e2e)', () => {
         }),
       );
     }
-    const windows = db.getRepository(CheckInWindow);
+    // Both people are free from an hour ago to ten hours ahead, as a committed window's check-in
+    // (what `matchSlots` reads), exactly as change.e2e-spec.ts seeds it.
     for (const who of ['you', 'leonie']) {
-      await windows.save(
-        windows.create({
-          userId: id[who],
-          closesAt: minutesFromNow(48 * 60),
-          committedAt: new Date(),
-          motivation: 'long_term',
-          vibes: ['coffee_chat'],
-          district: 'Mitte',
-        }),
+      const [w] = await db.query<Array<{ id: string }>>(
+        `INSERT INTO check_in_windows (user_id, committed_at, closes_at, motivation, vibes)
+         VALUES ($1, now(), $2, 'long_term', ARRAY['coffee_chat']::check_in_vibe_enum[]) RETURNING id`,
+        [id[who], new Date(Date.now() + 48 * 60 * MINUTE)],
+      );
+      await db.query(
+        `INSERT INTO check_ins (user_id, availability_start, availability_end, check_in_window_id)
+         VALUES ($1, $2, $3, $4)`,
+        [
+          id[who],
+          new Date(Date.now() - 60 * MINUTE),
+          new Date(Date.now() + 10 * 60 * MINUTE),
+          w.id,
+        ],
       );
     }
-    const checkIns = app.get(CheckInsService);
-    const span = {
-      availabilityStart: minutesFromNow(1).toISOString(),
-      availabilityEnd: minutesFromNow(300).toISOString(),
-      preparationMinutes: 20,
-    };
-    await checkIns.create(id.you, {
-      ...span,
-      latitude: BRANDENBURG_GATE.lat,
-      longitude: BRANDENBURG_GATE.lng,
-    });
-    await checkIns.create(id.leonie, {
-      ...span,
-      latitude: REICHSTAG.lat,
-      longitude: REICHSTAG.lng,
-    });
+    await db.query(
+      `DELETE FROM venues WHERE name = $1 OR place_id LIKE 'fixture:%'`,
+      [VENUE_NAME],
+    );
+    const [venue] = await db.query<Array<{ id: string }>>(
+      `INSERT INTO venues (name, address, location, place_id, place_type)
+       VALUES ($1, 'Manteuffelstr. 30, Kreuzberg',
+               ST_SetSRID(ST_MakePoint(13.4223, 52.5028), 4326)::geography, 'fixture:cafe-fraeulein', 'cafe') RETURNING id`,
+      [VENUE_NAME],
+    );
+    venueId = venue.id;
+
+    // Agreeing and suggesting push and track; neither should reach a real provider.
+    jest
+      .spyOn(app.get(AnalyticsService), 'trackServerEvent')
+      .mockResolvedValue(undefined);
+    jest
+      .spyOn(app.get(NotificationDispatchService), 'sendPush')
+      .mockResolvedValue({ status: 'sent', delivered: 1 } as never);
   });
 
   beforeEach(async () => {
@@ -181,6 +200,7 @@ describe('The Date screen update (e2e)', () => {
   });
 
   afterAll(async () => {
+    await db.query(`DELETE FROM venues WHERE name = $1`, [VENUE_NAME]);
     await app
       .get<Repository<User>>(getRepositoryToken(User), { strict: false })
       .delete({ phone: In(Object.values(PHONES)) });
@@ -203,7 +223,7 @@ describe('The Date screen update (e2e)', () => {
         .post(`/dates/${dateId}/suggestions/${created.body.id}/agree`)
         .set('Authorization', as('leonie'))
         .send({ surface: 'coordinate_card' })
-        .expect(201);
+        .expect(200);
       expect((await screen()).cancelLinkGoneCause).toBe('suggested_time');
 
       // A second suggestion, left to expire.
@@ -257,8 +277,8 @@ describe('The Date screen update (e2e)', () => {
     it('counts the other person’s finished date they were confirmed at', async () => {
       await makeDate(100);
       const [past] = await db.query<Array<{ id: string }>>(
-        `INSERT INTO dates (user_a_id, user_b_id, scheduled_at, status)
-         VALUES ($1, $2, $3, 'ended') RETURNING id`,
+        `INSERT INTO "dates" ("user_a_id", "user_b_id", "scheduled_at", "status")
+         VALUES ($1::uuid, $2::uuid, $3, 'ended') RETURNING id`,
         [id.you, id.leonie, minutesFromNow(-3 * 24 * 60)],
       );
       await imHereRow(past.id, id.leonie);
