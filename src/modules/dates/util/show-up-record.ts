@@ -1,0 +1,70 @@
+import { DateStatus } from './date-lifecycle';
+
+/** The record is the last 5 counted dates (proof rules §2, §8; Date 01 update R10). */
+export const SHOW_UP_RECORD_SIZE = 5;
+
+/** A date as far as one person's show-up record needs it. */
+export interface RecordDateRow {
+  status: DateStatus;
+  userAId: string;
+  userBId: string;
+  /** The latest agreed meet time: the record is ordered by it. */
+  scheduledAt: Date;
+  cancelledById: string | null;
+  aConfirmedHappened: boolean;
+  bConfirmedHappened: boolean;
+  /** Everyone with a stored I'm here on this date (any method). */
+  hereUserIds: readonly string[];
+}
+
+/**
+ * Whether one finished date counts for `userId`, and whether they were confirmed at it. A stored
+ * I'm here is a fact and stands whatever happened afterwards; otherwise the status decides.
+ * A date still `confirmed` is not finished, so it never counts.
+ */
+export function dateRecordFor(
+  row: RecordDateRow,
+  userId: string,
+): { counts: boolean; confirmed: boolean } {
+  if (row.status === DateStatus.Confirmed) {
+    return { counts: false, confirmed: false };
+  }
+  if (row.hereUserIds.includes(userId)) {
+    return { counts: true, confirmed: true };
+  }
+  switch (row.status) {
+    case DateStatus.Cancelled:
+      // Only the canceller takes the miss; the other person was let down, not absent.
+      return { counts: row.cancelledById === userId, confirmed: false };
+    case DateStatus.EndedInChat:
+      // Called off together counts for neither.
+      return { counts: false, confirmed: false };
+    case DateStatus.Ended:
+    case DateStatus.TimedOut:
+      return { counts: true, confirmed: false };
+    default: {
+      // Legacy completed / no_show_reported / disputed: the person's own flag.
+      const mine =
+        row.userAId === userId
+          ? row.aConfirmedHappened
+          : row.bConfirmedHappened;
+      return { counts: true, confirmed: mine };
+    }
+  }
+}
+
+/** The newest 5 counted dates, newest meet time first; dates that do not count are skipped. */
+export function showUpRecordOf(
+  rows: readonly RecordDateRow[],
+  userId: string,
+): { confirmed: number; counted: number } {
+  const recent = [...rows]
+    .sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime())
+    .map((r) => dateRecordFor(r, userId))
+    .filter((r) => r.counts)
+    .slice(0, SHOW_UP_RECORD_SIZE);
+  return {
+    confirmed: recent.filter((r) => r.confirmed).length,
+    counted: recent.length,
+  };
+}

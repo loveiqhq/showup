@@ -1,4 +1,6 @@
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
+import { cancelLinkGoneCause } from '../../dates/util/cancel-link';
+import { changeAllowedOf } from '../../dates/util/change-rules';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
 import type { ImHereBlock } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
@@ -49,6 +51,12 @@ export interface ActiveDateSource {
   /** Date 05: the change state and the hoisted request, built by `ChangeSuggestionsService`. */
   change?: ChangeStateDto;
   changeRequest?: ChangePendingDto | null;
+  /** The other person's show-up record (R10), from `ShowUpRecordService`. */
+  partnerShowUp: { confirmed: number; counted: number };
+  /** The viewer sent a `time` suggestion on this date, in any status (R7). */
+  suggestedTime: boolean;
+  /** The viewer sent an "I can't make it today" message on this date (R7). */
+  cantMakeIt: boolean;
   now: Date;
 }
 
@@ -170,6 +178,7 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     userId: p.userId,
     name: p.name,
     attendedCount: p.attendedCount,
+    showUp: src.partnerShowUp,
   };
   if (p.age != null) match.age = p.age;
   if (p.district) match.district = p.district;
@@ -177,6 +186,12 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     match.distanceKm = roundedDistanceKm(src.distanceMeters);
   const photo = p.photos[0]?.url;
   if (photo) match.photoUrl = photo;
+
+  const anyHere = src.imHere.state !== 'none' || src.imHere.partnerHere;
+  const goneCause = cancelLinkGoneCause({
+    suggestedTime: src.suggestedTime,
+    cantMakeIt: src.cantMakeIt,
+  });
 
   return {
     id: src.dateId,
@@ -209,6 +224,14 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     },
     endsEnabled: src.endsEnabled,
     cancelPenaltyPoints: src.cancelPenaltyPoints,
+    changeAllowed: changeAllowedOf(
+      src.change,
+      anyHere,
+      src.scheduledAt,
+      src.now,
+    ),
+    cancelLinkGone: goneCause !== null,
+    cancelLinkGoneCause: goneCause,
     ...(src.change ? { change: src.change } : {}),
     ...(src.changeRequest !== undefined
       ? { changeRequest: src.changeRequest }

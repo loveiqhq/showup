@@ -3,6 +3,29 @@
     "schemas": {
       "ActiveDateDto": {
         "properties": {
+          "callOff": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DateCallOffDto"
+              }
+            ],
+            "description": "The other person asked to call the date off together. Date 11 fills it; no server sends it before SHOWUP-215.",
+            "nullable": true,
+            "type": "object"
+          },
+          "cancelLinkGone": {
+            "description": "Date 01 update: the viewer suggested another time or told the other person they cannot make it, so Cancel my date is gone for good (read on every open)",
+            "type": "boolean"
+          },
+          "cancelLinkGoneCause": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelLinkGoneCause"
+              }
+            ],
+            "description": "`cant_make_it` wins when both happened; null while the link is there",
+            "nullable": true
+          },
           "cancelPenaltyPoints": {
             "description": "Date 07: the Show-up Rate points a cancel costs, from the rate config (a placeholder until the Show-up Rate screens)",
             "type": "integer"
@@ -14,6 +37,10 @@
               }
             ],
             "description": "Date 05: the change-time and change-place state -- cutoff, whether suggesting is allowed, the time slots, the originals after an agreed change, and the open suggestions. Absent from servers before Date 05."
+          },
+          "changeAllowed": {
+            "description": "Date 01 update: the Change meet time pill may show -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.",
+            "type": "boolean"
           },
           "changeRequest": {
             "allOf": [
@@ -120,7 +147,10 @@
           "chatTutorialSeen",
           "imHere",
           "endsEnabled",
-          "cancelPenaltyPoints"
+          "cancelPenaltyPoints",
+          "changeAllowed",
+          "cancelLinkGone",
+          "cancelLinkGoneCause"
         ],
         "type": "object"
       },
@@ -336,6 +366,14 @@
           }
         },
         "type": "object"
+      },
+      "CancelLinkGoneCause": {
+        "description": "`cant_make_it` wins when both happened; null while the link is there",
+        "enum": [
+          "suggested_time",
+          "cant_make_it"
+        ],
+        "type": "string"
       },
       "ChangeEntry": {
         "description": "Where the person started the suggestion (analytics `entry`, §42)",
@@ -1170,6 +1208,24 @@
         ],
         "type": "object"
       },
+      "DateCallOffDto": {
+        "properties": {
+          "deadline": {
+            "description": "No answer by then counts as the sender’s cancel",
+            "format": "date-time",
+            "type": "string"
+          },
+          "sentAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sentAt",
+          "deadline"
+        ],
+        "type": "object"
+      },
       "DateDto": {
         "properties": {
           "id": {
@@ -1255,6 +1311,14 @@
             "description": "Their first photo that may be shown",
             "type": "string"
           },
+          "showUp": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShowUpRecordDto"
+              }
+            ],
+            "description": "Their last 5 counted dates (proof rules §2, §8), newest meet time first. Replaces attendedCount on the Date screen."
+          },
           "userId": {
             "type": "string"
           }
@@ -1262,7 +1326,8 @@
         "required": [
           "userId",
           "name",
-          "attendedCount"
+          "attendedCount",
+          "showUp"
         ],
         "type": "object"
       },
@@ -3481,6 +3546,26 @@
         },
         "required": [
           "status"
+        ],
+        "type": "object"
+      },
+      "ShowUpRecordDto": {
+        "properties": {
+          "confirmed": {
+            "maximum": 5,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "counted": {
+            "description": "0 means New: no counted date yet",
+            "maximum": 5,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmed",
+          "counted"
         ],
         "type": "object"
       },

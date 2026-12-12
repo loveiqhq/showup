@@ -300,6 +300,9 @@ describe('toActiveDate', () => {
     meetDay: 'today' as const,
     endsEnabled: true,
     cancelPenaltyPoints: 10,
+    partnerShowUp: { confirmed: 4, counted: 5 },
+    suggestedTime: false,
+    cantMakeIt: false,
     imHere: {
       state: 'none' as ImHereState,
       met: false,
@@ -442,6 +445,7 @@ describe('toActiveDate', () => {
       distanceKm: 1,
       photoUrl: 'https://cdn/p1.jpg',
       attendedCount: 4,
+      showUp: { confirmed: 4, counted: 5 },
     });
     expect(d.place).toEqual({
       name: 'Cafe Krone',
@@ -470,6 +474,7 @@ describe('toActiveDate', () => {
       userId: PARTNER,
       name: 'Leonie',
       attendedCount: 4,
+      showUp: { confirmed: 4, counted: 5 },
     });
     expect(d.place).toBeNull();
     expect(JSON.stringify(d)).not.toContain('"age"');
@@ -482,5 +487,69 @@ describe('toActiveDate', () => {
       now: at('2026-11-03T15:00:00Z'),
     });
     expect(d.match.distanceKm).toBe(0);
+  });
+
+  describe('changeAllowed (R3, R11)', () => {
+    const change = (slots: string[]) => ({
+      cutoffAt: '2026-11-03T17:30:00.000Z',
+      allowed: true,
+      slots,
+      pending: [],
+    });
+    const slots = ['2026-11-03T18:30:00.000Z'];
+    const allowedAt = (iso: string, over: Record<string, unknown> = {}) =>
+      toActiveDate({
+        ...base,
+        change: change(slots),
+        now: at(iso),
+        ...over,
+      }).changeAllowed;
+
+    it('is false for a server with no change block', () => {
+      expect(
+        toActiveDate({ ...base, now: at('2026-11-03T12:00:00Z') })
+          .changeAllowed,
+      ).toBe(false);
+    });
+
+    it('is false with no later slot', () => {
+      expect(
+        toActiveDate({
+          ...base,
+          change: change([]),
+          now: at('2026-11-03T12:00:00Z'),
+        }).changeAllowed,
+      ).toBe(false);
+    });
+
+    it('is false once either person has a stored I’m here', () => {
+      const here = { ...base.imHere, state: 'you' as ImHereState };
+      expect(allowedAt('2026-11-03T12:00:00Z', { imHere: here })).toBe(false);
+      const theirs = { ...base.imHere, partnerHere: true };
+      expect(allowedAt('2026-11-03T12:00:00Z', { imHere: theirs })).toBe(false);
+    });
+
+    it('closes at exactly meet − 0:45 and is open a second before', () => {
+      expect(allowedAt('2026-11-03T17:15:00Z')).toBe(false);
+      expect(allowedAt('2026-11-03T17:14:59Z')).toBe(true);
+    });
+  });
+
+  it('carries the cancel link’s gone state and its cause, and no callOff key (R7, R12)', () => {
+    const now = at('2026-11-03T15:00:00Z');
+    const open = toActiveDate({ ...base, now });
+    expect(open.cancelLinkGone).toBe(false);
+    expect(open.cancelLinkGoneCause).toBeNull();
+    expect(Object.keys(open)).not.toContain('callOff');
+    const suggested = toActiveDate({ ...base, suggestedTime: true, now });
+    expect(suggested.cancelLinkGone).toBe(true);
+    expect(suggested.cancelLinkGoneCause).toBe('suggested_time');
+    const both = toActiveDate({
+      ...base,
+      suggestedTime: true,
+      cantMakeIt: true,
+      now,
+    });
+    expect(both.cancelLinkGoneCause).toBe('cant_make_it');
   });
 });

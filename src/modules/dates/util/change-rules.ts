@@ -1,5 +1,7 @@
 /** Date 05 (SHOWUP-196): the pure rules for changing a date's meet time or place. */
 
+import type { ChangeStateDto } from '../dto/change.dto';
+
 const MINUTE_MS = 60_000;
 
 /** A change can be suggested, and agreed, until this long before the meet time (R7). */
@@ -48,4 +50,26 @@ export function mapPlaceType(
     if (mapped) return mapped;
   }
   return null;
+}
+
+/**
+ * The Date screen's `Change meet time` pill closes at meet − 0:45 (Date 01 update, R3). Not the
+ * suggestion cutoff (meet − 0:30): the pill goes first so a request is never started that the other
+ * person has no time to answer.
+ */
+export const CHANGE_CLOSES_BEFORE_MEET_MS = 45 * 60_000;
+
+/**
+ * Whether the Date screen offers `Change meet time` (R3, R11): a change block with a later slot,
+ * nobody with a stored I'm here, and the clock before meet − 0:45. A server with no change block
+ * answers false.
+ */
+export function changeAllowedOf(
+  change: ChangeStateDto | undefined,
+  anyHere: boolean,
+  meetAt: Date,
+  now: Date,
+): boolean {
+  if (!change || anyHere || change.slots.length === 0) return false;
+  return now.getTime() < meetAt.getTime() - CHANGE_CLOSES_BEFORE_MEET_MS;
 }

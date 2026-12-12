@@ -19,6 +19,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { PlacesModule } from '../places/places.module';
 import { ImHereAnnouncer } from './im-here-announcer';
 import { ImHereService } from './im-here.service';
+import { ShowUpRecordService } from './show-up-record.service';
 import { ImHereRemindersService } from './im-here-reminders.service';
 import { DateImHereReminder } from './entities/date-im-here-reminder.entity';
 import { ImHereRemindersProcessor } from './jobs/im-here-reminders.processor';
@@ -79,6 +80,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
   providers: [
     DatesService,
     ImHereService,
+    ShowUpRecordService,
     ImHereAnnouncer,
     ImHereRemindersService,
     ImHereRemindersScheduler,
@@ -102,6 +104,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
   exports: [
     DatesService,
     ImHereService,
+    ShowUpRecordService,
     DateChangeService,
     ChangeSuggestionsService,
     DateEndService,

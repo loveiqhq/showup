@@ -33,12 +33,12 @@ final class DateRepositoryTests: XCTestCase {
     {"date":{"id":"d1","meetAt":"2026-11-03T18:00:00Z","meetDay":"today","unlockAt":"2026-11-03T16:30:00Z",\
     "coordinateOpen":false,"place":{"name":"Cafe Krone","address":"Oranienstrasse 42, Kreuzberg"},\
     "match":{"userId":"u2","name":"Leonie","age":28,"district":"Neukölln","distanceKm":1,\
-    "photoUrl":"/uploads/leonie.jpg","attendedCount":4},"motivations":{"you":"long_term","them":"long_term"},\
+    "photoUrl":"/uploads/leonie.jpg","attendedCount":4,"showUp":{"confirmed":4,"counted":5}},"motivations":{"you":"long_term","them":"long_term"},\
     "sharedVibes":["coffee_chat","playful"],"sharedInterests":["reading"],\
     "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00Z"},\
     "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00Z","closesAt":"2026-11-03T18:30:00Z",\
     "partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00Z","iceBreakerId":null},\
-    "chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
+    "chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
     """
 
     func testADateMapsFieldForField() async {

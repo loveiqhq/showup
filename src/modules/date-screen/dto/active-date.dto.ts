@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { ImHereDto } from '../../dates/dto/im-here.dto';
+import { CancelLinkGoneCause } from '../../dates/util/cancel-link';
 import { ChatReason } from '../../dates/util/pre-date-chat';
 
 /** Why a date is over, as the viewer's ended outcome reports it (R3). `cancelled` is Date 07's. */
@@ -31,6 +32,20 @@ export class DatePlaceDto {
 
   @ApiPropertyOptional({ example: 'Oranienstrasse 42, Kreuzberg' })
   address?: string;
+}
+
+/** A person's show-up record: how many of their last `counted` (at most 5) counted dates they were confirmed at. */
+export class ShowUpRecordDto {
+  @ApiProperty({ type: 'integer', minimum: 0, maximum: 5 })
+  confirmed: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    maximum: 5,
+    description: '0 means New: no counted date yet',
+  })
+  counted: number;
 }
 
 /**
@@ -66,6 +81,25 @@ export class DateMatchDto {
       'Dates both people confirmed happened (ShowUpCount). Never a rate',
   })
   attendedCount: number;
+
+  @ApiProperty({
+    type: ShowUpRecordDto,
+    description:
+      'Their last 5 counted dates (proof rules §2, §8), newest meet time first. Replaces attendedCount on the Date screen.',
+  })
+  showUp: ShowUpRecordDto;
+}
+
+/** The call-off request the other person sent from the chat (Date 11). */
+export class DateCallOffDto {
+  @ApiProperty({ format: 'date-time' })
+  sentAt: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'No answer by then counts as the sender’s cancel',
+  })
+  deadline: string;
 }
 
 /** Both §30 motivations. The app shows the intent line only when they are equal. */
@@ -184,6 +218,35 @@ export class ActiveDateDto {
       'Date 07: the Show-up Rate points a cancel costs, from the rate config (a placeholder until the Show-up Rate screens)',
   })
   cancelPenaltyPoints: number;
+
+  @ApiProperty({
+    description:
+      'Date 01 update: the Change meet time pill may show -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.',
+  })
+  changeAllowed: boolean;
+
+  @ApiProperty({
+    description:
+      'Date 01 update: the viewer suggested another time or told the other person they cannot make it, so Cancel my date is gone for good (read on every open)',
+  })
+  cancelLinkGone: boolean;
+
+  @ApiProperty({
+    enum: CancelLinkGoneCause,
+    enumName: 'CancelLinkGoneCause',
+    nullable: true,
+    description:
+      '`cant_make_it` wins when both happened; null while the link is there',
+  })
+  cancelLinkGoneCause: CancelLinkGoneCause | null;
+
+  @ApiPropertyOptional({
+    type: DateCallOffDto,
+    nullable: true,
+    description:
+      'The other person asked to call the date off together. Date 11 fills it; no server sends it before SHOWUP-215.',
+  })
+  callOff?: DateCallOffDto | null;
 
   @ApiPropertyOptional({
     type: ChangePendingDto,

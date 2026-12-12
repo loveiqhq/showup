@@ -52,11 +52,11 @@ class DateRepositoryTest {
          "unlockAt":"2026-11-03T16:30:00.000Z","coordinateOpen":false,
          "place":{"name":"Cafe Krone","address":"Oranienstrasse 42, Kreuzberg"},
          "match":{"userId":"u2","name":"Leonie","age":28,"district":"Neukölln","distanceKm":1,
-                  "photoUrl":"/uploads/p1.jpg","attendedCount":4},
+                  "photoUrl":"/uploads/p1.jpg","attendedCount":4,"showUp":{"confirmed":4,"counted":5}},
          "motivations":{"you":"long_term","them":"long_term"},
          "sharedVibes":["coffee_chat","playful"],"sharedInterests":["reading"],
          "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00.000Z"},
-         "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00.000Z","iceBreakerId":null},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
+         "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00.000Z","iceBreakerId":null},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
     """.trimIndent()
 
     @Test
@@ -95,9 +95,9 @@ class DateRepositoryTest {
         json(
             """{"date":{"id":"d1","meetAt":"2026-11-03T18:00:00.000Z","meetDay":"tomorrow",
                "unlockAt":"2026-11-03T16:30:00.000Z","coordinateOpen":true,"place":null,
-               "match":{"userId":"u2","name":"Leonie","attendedCount":0},
+               "match":{"userId":"u2","name":"Leonie","attendedCount":0,"showUp":{"confirmed":0,"counted":0}},
                "motivations":{"you":null,"them":"casual"},"sharedVibes":[],"sharedInterests":[],
-               "unread":null,"imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}""",
+               "unread":null,"imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}""",
         )
         val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertNull(date.place)
