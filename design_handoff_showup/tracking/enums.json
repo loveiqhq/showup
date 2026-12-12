@@ -1,6 +1,11 @@
 {
-  "registry_version": "1.4.44",
+  "registry_version": "1.4.45",
   "registry_version_note": "Bump this on ANY change to a value set below. This is the string stamped into field_registry_version on every attribute event — it versions the vocabulary, not the taxonomy document.",
+  "changed_in_1_4_45": [
+    "Date 01 — Date screen update, 8 Dec 2026.",
+    "§42 change_entry — coordinate_tile RESPECIFIED: the one Change meet time pill (time picker only). Values unchanged.",
+    "No other value set changes: §40 change_place is handled with the chat in Date 02."
+  ],
   "changed_in_1_4_44": [
     "Date 03 — I'm here, 8 Dec 2026.",
     "§41 arrival_entry — RESPECIFIED: date_screen now means the I'm here bar; coordinate_card NEW; wrapup RETIRED (do not send it).",
@@ -2020,7 +2025,7 @@
       "id": "e42",
       "num": "42",
       "name": "change_entry",
-      "note": "HOW A TIME OR PLACE PICKER WAS OPENED (change_picker_opened / change_picker_dismissed / change_suggested .entry). coordinate_tile = Change meet time / Change location on the locked Coordinate card (chat not open yet) · chat_chip = the change_time / change_place chip in the chat (start grid or dock) · counter_card = Suggest another on the hoisted Coordinate card while the chat is locked · counter_thread = Suggest another on the suggestion card in the chat. Created 10 Nov 2026 with Date 05. · cancel_sheet = Change meet time / Change location on the Cancel this date guard sheet (added 16 Nov 2026, Date 07).",
+      "note": "HOW A TIME OR PLACE PICKER WAS OPENED (change_picker_opened / change_picker_dismissed / change_suggested .entry). coordinate_tile = Change meet time / Change location on the locked Coordinate card (chat not open yet) · chat_chip = the change_time / change_place chip in the chat (start grid or dock) · counter_card = Suggest another on the hoisted Coordinate card while the chat is locked · counter_thread = Suggest another on the suggestion card in the chat. Created 10 Nov 2026 with Date 05. · cancel_sheet = Change meet time / Change location on the Cancel this date guard sheet (added 16 Nov 2026, Date 07). · UPDATED 1.4.45 (Date 01 update, 8 Dec 2026): coordinate_tile is now the single Change meet time pill on the locked Coordinate card — it opens the time picker only; there is no Change location tile any more.",
       "values": [
         "coordinate_tile",
         "chat_chip",

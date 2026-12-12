@@ -392,6 +392,7 @@ enum Stamp {
     /// 1.4.44 (8 December 2026): §41 `arrival_entry` respecified (`coordinate_card` new, `wrapup` retired) and §52–§54
     /// new, the I'm here value sets (Date 03, SHOWUP-211). 1.4.41–1.4.43 are the Review sets (§11 `review_rate_date`,
     /// §47–§51), which nothing here sends yet.
+    /// 1.4.45 (8 December 2026): §42 `change_entry` `coordinate_tile` respecified to the one Change meet time pill (Date 01 update, SHOWUP-212); no value changes.
     ///
     /// 1.4.34 (10 November 2026): §41 `arrival_entry` (Date 03).
     ///
@@ -406,7 +407,7 @@ enum Stamp {
     ///
     /// 1.4.29 (21 October 2026) is the Date search registry (SHOWUP-184 to 186). No value an event
     /// here sends moved between 1.4.25 and 1.4.29 - the stamp follows the file the code reads.
-    static let fieldRegistryVersion = "1.4.44"
+    static let fieldRegistryVersion = "1.4.45"
 
     static func of(_ sensitivityClass: Int) -> [String: any Sendable] {
         ["sensitivity_class": sensitivityClass, "field_registry_version": fieldRegistryVersion]

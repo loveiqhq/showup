@@ -450,10 +450,18 @@ REGISTRY = reg_v.group(1) if reg_v else None
 check("the ticket names its taxonomy and registry (%s / %s)" % (TAXONOMY, REGISTRY), bool(TAXONOMY and REGISTRY))
 events = json.loads(read(EVENTS))
 enums = json.loads(read(ENUMS))
-check("events.json is the ticket's taxonomy %s (it is %s)" % (TAXONOMY, events.get("taxonomy_version")),
-      events.get("taxonomy_version") == TAXONOMY)
-check("enums.json is the ticket's registry %s (it is %s)" % (REGISTRY, enums.get("registry_version")),
-      enums.get("registry_version") == REGISTRY)
+
+
+def vkey(v):
+    return tuple(int(x) for x in (v or "0").split("."))
+
+
+# The ticket names the versions it was built against; a later ticket (Date 01 update, 1.4.39 / 1.4.45) moves them on, so
+# the ticket's numbers are a floor, and what must hold is that every copy agrees with the handoff files.
+check("events.json is at least the ticket's taxonomy %s (it is %s)" % (TAXONOMY, events.get("taxonomy_version")),
+      vkey(events.get("taxonomy_version")) >= vkey(TAXONOMY))
+check("enums.json is at least the ticket's registry %s (it is %s)" % (REGISTRY, enums.get("registry_version")),
+      vkey(enums.get("registry_version")) >= vkey(REGISTRY))
 all_events = {e["name"]: (f["id"], e) for f in events["families"] for e in f["events"]}
 for ev in RETIRED_EVENTS:
     check("events.json no longer holds the retired %s" % ev, ev not in all_events)
@@ -678,8 +686,9 @@ def stamps(kt_p, sw_p):
 
 
 st = stamps(kt_prof, sw_prof)
-check("the registry is %s everywhere (%s)" % (REGISTRY, st), set(st.values()) == {REGISTRY})
-check("the server's registry copy is taxonomy %s" % TAXONOMY, server_copy.get("taxonomy_version") == TAXONOMY)
+check("the registry is %s everywhere (%s)" % (enums.get("registry_version"), st), set(st.values()) == {enums.get("registry_version")})
+check("the server's registry copy is taxonomy %s" % events.get("taxonomy_version"),
+      server_copy.get("taxonomy_version") == events.get("taxonomy_version"))
 
 # ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # 9. The location gate in context "date": the kit excerpt's strings, run by run, in both location screens

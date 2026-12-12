@@ -1,5 +1,5 @@
 // ImHereAnalyticsTests.swift
-// ShowUp · the four client events against events.json 1.4.38 (SHOWUP-211). Android's `ImHereAnalyticsTest.kt`, case for
+// ShowUp · the four client events against events.json 1.4.39 (SHOWUP-211). Android's `ImHereAnalyticsTest.kt`, case for
 // case.
 //
 // The payload keys are read from `design_handoff_showup/tracking/events.json`, so a property the taxonomy adds or drops
@@ -35,7 +35,7 @@ final class ImHereAnalyticsTests: XCTestCase {
 
     func testTheTaxonomyIs1_4_38AndEachEventIsTheClients() throws {
         let taxonomy = try taxonomy()
-        XCTAssertEqual(taxonomy["taxonomy_version"] as? String, "1.4.38")
+        XCTAssertEqual(taxonomy["taxonomy_version"] as? String, "1.4.39")
         for name in ImHereAnalytics.events {
             XCTAssertEqual(event(name, in: taxonomy)?["source"] as? String, "client", name)
         }
