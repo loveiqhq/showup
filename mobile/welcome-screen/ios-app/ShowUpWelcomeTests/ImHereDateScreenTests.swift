@@ -138,6 +138,54 @@ final class ImHereDateScreenTests: XCTestCase {
         XCTAssertEqual(calls, 1)
     }
 
+    /// The element VoiceOver reaches for `label` in `screen`, with the window kept alive for the caller's closure.
+    private func withElement(labelled label: String, in screen: DateScreen, _ body: (NSObject) throws -> Void) throws {
+        let controller = UIHostingController(rootView: screen)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = controller
+        window.isHidden = false
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        defer { window.isHidden = true; window.rootViewController = nil }
+        let element = try XCTUnwrap(accessibilityElement(labelled: label, in: controller.view), label)
+        try body(element)
+    }
+
+    /// With no `onCancel` (until SHOWUP-214) the link is drawn the same but VoiceOver hears it as not enabled; with one it
+    /// is enabled. Android's twin asserts the node's disabled semantics.
+    func testCancelMyDateIsNotEnabledWithoutACallbackAndEnabledWithOne() throws {
+        let ui = DateUi(date: updated(), now: DateSamples.aNow, loading: false)
+        try withElement(labelled: DateCopy.cancelDate, in: DateScreen(ui: ui, zone: DateSamples.zone, onCancel: nil)) {
+            XCTAssertTrue($0.accessibilityTraits.contains(.notEnabled), "no callback: not enabled for VoiceOver")
+        }
+        try withElement(labelled: DateCopy.cancelDate, in: DateScreen(ui: ui, zone: DateSamples.zone, onCancel: {})) {
+            XCTAssertFalse($0.accessibilityTraits.contains(.notEnabled), "a callback: enabled")
+        }
+    }
+
+    /// The call-off card's two pills, as above (SHOWUP-215): not enabled with nil, each firing its own callback once.
+    func testCallOffPillsAreNotEnabledWithoutCallbacksAndFireOnceWithThem() throws {
+        let off = CallOff(sentAt: DateSamples.bNow.addingTimeInterval(-3 * 60), deadline: DateSamples.meet)
+        let ui = DateUi(date: updated(callOff: off), now: DateSamples.bNow, loading: false)
+        for label in [DateCopy.keepTheDate, DateCopy.agreeCallOff] {
+            try withElement(labelled: label, in: DateScreen(ui: ui, zone: DateSamples.zone)) {
+                XCTAssertTrue($0.accessibilityTraits.contains(.notEnabled), "\(label): no callback, not enabled")
+            }
+        }
+        var keep = 0, agree = 0
+        let live = DateScreen(ui: ui, zone: DateSamples.zone, onKeepDate: { keep += 1 }, onAgreeCallOff: { agree += 1 })
+        try withElement(labelled: DateCopy.keepTheDate, in: live) {
+            XCTAssertFalse($0.accessibilityTraits.contains(.notEnabled))
+            XCTAssertTrue($0.accessibilityActivate())
+        }
+        try withElement(labelled: DateCopy.agreeCallOff, in: live) {
+            XCTAssertFalse($0.accessibilityTraits.contains(.notEnabled))
+            XCTAssertTrue($0.accessibilityActivate())
+        }
+        XCTAssertEqual(keep, 1)
+        XCTAssertEqual(agree, 1)
+    }
+
     func testThePillIsFullWidthAndFortyEightHighWhileTheServerAllowsIt() throws {
         let shot = updatedScreen(updated(allowed: true), now: DateSamples.aNow)
         let pill = try XCTUnwrap(shot.frames["date:change-pill"], "the pill")

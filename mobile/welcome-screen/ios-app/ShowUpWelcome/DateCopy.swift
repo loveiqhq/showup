@@ -12,11 +12,6 @@ import Foundation
 enum DateCopy {
     static let hero = "It's a date."
 
-    // MARK: show-up record (spoken)
-    /// What VoiceOver says for the record pill: `4 of 5 dates confirmed`, and `New` before the first counted date.
-    static let datesConfirmedFormat = "%d of %d dates confirmed"
-    static let showUpRecordNew = "New"
-
     // MARK: time + place
     static func meetingLead(_ name: String) -> String { "You and \(name) are meeting " }
     static let meetingTime = "Meeting time:"

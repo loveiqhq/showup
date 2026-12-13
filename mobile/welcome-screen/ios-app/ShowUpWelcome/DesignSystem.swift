@@ -31,7 +31,8 @@ extension Color {
     // design_handoff_showup/tokens/colors_and_type.css, the authoritative token file.
     /// The amber note's wash (#F59E0B at .09): the deadline box on the Date screen, its request card and the change
     /// suggestion card, and the binding-time note in the change sheets -- one token so they cannot drift apart.
-    static let liqAmberWash  = Color(hex: 0xF59E0B).opacity(0.09)
+    static let liqAmber      = Color(hex: 0xF59E0B)                  // the amber note's base, for the washes that are not .09
+    static let liqAmberWash  = Color.liqAmber.opacity(0.09)
     static let liqElevated   = Color(hex: 0xFFFFFF)                  // input and slot fills
     static let liqRaised     = Color(hex: 0xF7F2FA)                  // --liq-bg-raised, the notice
     static let liqBorderSoft = Color(hex: 0x1D1129).opacity(0.06)    // --liq-border-soft

@@ -50,7 +50,7 @@ struct EndActions {
 }
 
 // The kit's amber for the caution row, as the change sheets and the Date screen's change card draw it.
-private let amber = Color(hex: 0xF59E0B)
+private let amber = Color.liqAmber
 private let amberBorder = Color(hex: 0xD97706)
 private let amberIcon = Color(hex: 0xB45309)
 private let amberTitle = Color(hex: 0x92400E)

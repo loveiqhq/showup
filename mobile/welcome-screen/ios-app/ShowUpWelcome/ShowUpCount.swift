@@ -151,7 +151,14 @@ func showUpPill(_ r: ShowUpRecord) -> ShowUpPill {
 }
 
 /// What VoiceOver says: `{filled} of {total} dates confirmed`, `New` before the first counted date.
-func showUpPillDescription(_ p: ShowUpPill) -> String { p.isNew ? DateCopy.showUpRecordNew : String(format: DateCopy.datesConfirmedFormat, p.filled, p.total) }
+func showUpPillDescription(_ p: ShowUpPill) -> String { p.isNew ? ShowUpCountCopy.new : String(format: ShowUpCountCopy.confirmedOf, p.filled, p.total) }
+
+/// The record pill's words, in one place so localisation finds them: the visible `New` and the spoken sentence. They live
+/// with the component, not in `DateCopy`, as Android's `ShowUpCountCopy` does (Search 01 reuses the pill).
+enum ShowUpCountCopy {
+    static let new = "New"
+    static let confirmedOf = "%d of %d dates confirmed"
+}
 
 /// The scales the record pill tries, widest first: 1 is the reference's size, 0.6 the floor (`FitWords`' and Android's
 /// `SHOW_UP_RECORD_MIN_SCALE`). The first that fits the room is kept; where none does the last is drawn.
@@ -197,7 +204,7 @@ struct ShowUpRecordCount: View {
         return HStack(spacing: 6) {
             if pill.isNew {
                 BrandIconView(icon: .sparkles, size: (fs + 1) * typeScale, stroke: 2.2, tint: ink)
-                Text(DateCopy.showUpRecordNew).font(F.manrope(fs, .bold)).foregroundColor(ink)
+                Text(ShowUpCountCopy.new).font(F.manrope(fs, .bold)).foregroundColor(ink)
                     .lineLimit(1).fixedSize()
                     // `line-height: 1` as CSS lays it out: the pill is the glyph and its padding, not Manrope's line.
                     .cssLineBox(fs * typeScale)

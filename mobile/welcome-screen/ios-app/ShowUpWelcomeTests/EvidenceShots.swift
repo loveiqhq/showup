@@ -83,6 +83,44 @@ final class EvidenceShots: XCTestCase {
             "\(state)-\(Int(device.width))x\(Int(device.height))\(suffix).png"))
     }
 
+    private final class FrameSink {
+        var frames: [String: CGRect] = [:]
+        func record(_ value: [String: CGRect]) -> Bool {
+            frames = value
+            return true
+        }
+    }
+
+    /// The whole scroll column's height on `device`: `view` is laid out in a window far taller than any column, with that
+    /// phone's insets, and `date:content` (the scroll's content, footer reserve included) is read back. The bottom inset
+    /// is added because the pinned footer stands above it while the content runs down to it. Rounded up to a whole point
+    /// so nothing is clipped. Measured again at the result: it must agree, or the layout depended on the height given.
+    private func contentHeight(of view: some View, on device: FitDevice) -> CGFloat {
+        func measure(_ height: CGFloat) -> CGFloat {
+            let sink = FrameSink()
+            let root = view.overlayPreferenceValue(FitFrameKey.self) { value in
+                let _ = sink.record(value)
+                Color.clear
+            }
+            let controller = UIHostingController(rootView: root)
+            controller.overrideUserInterfaceStyle = .light
+            let window = FixedInsetWindow(frame: CGRect(x: 0, y: 0, width: device.width, height: height))
+            window.fixedInsets = UIEdgeInsets(top: device.top, left: 0, bottom: device.bottom, right: 0)
+            window.rootViewController = controller
+            window.isHidden = false
+            window.layoutIfNeeded()
+            controller.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            controller.view.layoutIfNeeded()
+            window.isHidden = true
+            window.rootViewController = nil
+            return ceil((sink.frames["date:content"]?.maxY ?? 0) + device.bottom)
+        }
+        let first = measure(4000)
+        XCTAssertEqual(measure(first), first, accuracy: 1, "the column's height must not depend on the frame it is laid out in")
+        return first
+    }
+
     /// Whether `image`, sampled on a 24 x 24 grid, is a single colour -- what a failed draw leaves.
     private func isOneColour(_ image: CGImage) -> Bool {
         let side = 24
@@ -393,9 +431,12 @@ final class EvidenceShots: XCTestCase {
         try shoot(DateUpdateSamples.frame("I"), "ios-I-top", on: phone, into: dir)
         for device in frames { try shoot(toEnd("D-end"), "ios-D-end", on: device, into: dir) }
         // D as a full-page capture (the ticket): ONE tall image of the whole column, hero to the end, the footer and the
-        // TabBar at its bottom and nothing scrolling -- the frame is taller than the content, as the sheet's tall D draws it.
+        // TabBar at its bottom and nothing scrolling. The frame is the column's own measured height (Android's probe does
+        // the same), never a fixed one: a fixed 2800 left blank cream above the footer.
         for device in frames {
-            let tall = FitDevice(name: "full page", width: device.width, height: 2800, top: device.top, bottom: device.bottom)
+            let height = contentHeight(of: DateUpdateSamples.frame("D-end"), on: device)
+            XCTAssertGreaterThan(height, device.height, "D scrolls on \(device.described): its full page is taller than the phone")
+            let tall = FitDevice(name: "full page", width: device.width, height: height, top: device.top, bottom: device.bottom)
             try shoot(DateUpdateSamples.frame("D-end"), "ios-D-full", on: tall, into: dir)
         }
         let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }

@@ -379,9 +379,10 @@ struct CoordinateModule: View {
     var changePill = false
     /// The pill was tapped: Date 05's time picker opens (the host's route).
     var onChangeMeetTime: () -> Void = {}
-    /// The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships.
-    var onKeepDate: () -> Void = {}
-    var onAgreeCallOff: () -> Void = {}
+    /// The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. Nil keeps the pills
+    /// exactly as drawn but not enabled for VoiceOver, so no live button is announced that does nothing.
+    var onKeepDate: (() -> Void)? = nil
+    var onAgreeCallOff: (() -> Void)? = nil
     /// Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does.
     var agreeing = false
     var agreeFailed = false
@@ -821,8 +822,8 @@ private struct CallOffCoordinate: View {
     let callOff: CallOff
     let now: Date
     let zone: TimeZone
-    let onKeep: () -> Void
-    let onAgree: () -> Void
+    let onKeep: (() -> Void)?
+    let onAgree: (() -> Void)?
 
     var body: some View {
         let tone = ReasonTone.orange
@@ -869,12 +870,14 @@ private struct CallOffDeadline: View {
 /// not fit its share, as `StatusFlexPair` does.
 private struct CallOffButtons: View {
     let tone: ReasonTone
-    let onKeep: () -> Void
-    let onAgree: () -> Void
+    /// Nil: the pill keeps its look (the custom style reads no enabled state, so `.disabled` dims nothing) but is not
+    /// actionable and VoiceOver hears it as not enabled.
+    let onKeep: (() -> Void)?
+    let onAgree: (() -> Void)?
 
     var body: some View {
         StatusFlexPair(gap: 8, firstBase: 3, secondBase: 0) {
-            Button(action: onKeep) {
+            Button(action: { onKeep?() }) {
                 Text(DateCopy.keepTheDate).font(F.manrope(15, .bold)).foregroundColor(tone.fg)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
@@ -884,9 +887,10 @@ private struct CallOffButtons: View {
             }
             .buttonStyle(PressScale())
             .fitTapArea()
+            .disabled(onKeep == nil)
             .fitAnchor("date:calloff-keep")
             .accessibilityIdentifier("date:calloff-keep")
-            Button(action: onAgree) {
+            Button(action: { onAgree?() }) {
                 HStack(spacing: 7) {
                     BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
                     Text(DateCopy.agreeCallOff).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
@@ -897,6 +901,7 @@ private struct CallOffButtons: View {
             }
             .buttonStyle(PressScale())
             .fitTapArea()
+            .disabled(onAgree == nil)
             .fitAnchor("date:calloff-agree")
             .accessibilityIdentifier("date:calloff-agree")
         }
@@ -1277,10 +1282,12 @@ struct QuietLine: View {
 
 /// ⑦ The link: danger 13 / 600, centred, padding 10 0. Date 07's sheet (SHOWUP-214) gives its tap a meaning.
 struct CancelLink: View {
-    let onCancel: () -> Void
+    /// Nil until SHOWUP-214: the link looks as drawn but is not actionable and VoiceOver hears it as not enabled
+    /// (`PressScale` reads no enabled state, so `.disabled` restyles nothing).
+    let onCancel: (() -> Void)?
 
     var body: some View {
-        Button(action: onCancel) {
+        Button(action: { onCancel?() }) {
             Text(DateCopy.cancelDate)
                 .font(F.manrope(13, .semibold))
                 .foregroundColor(.liqDanger)
@@ -1288,6 +1295,7 @@ struct CancelLink: View {
                 .overflowTapTarget()
         }
         .buttonStyle(PressScale())
+        .disabled(onCancel == nil)
         .frame(maxWidth: .infinity)
     }
 }
