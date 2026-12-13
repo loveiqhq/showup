@@ -97,8 +97,8 @@ class DateRulesTest {
     }
 
     @Test
-    fun `a committed check-in opens the chat at meet minus three hours, for the partner too (16 Nov)`() {
-        // The server sets coordinateOpen once EITHER person's check-in is committed; the clock has no say.
+    fun `the chat the server has opened shows Available whatever the clock says, and stays Locked while it has not`() {
+        // The server's `coordinateOpen` (meet - 1:30, 8 Dec 2026) is the whole answer before unlock: the device clock has no say.
         val threeHoursBefore = meet.minusSeconds(3 * 3600)
         assertEquals(DateState.Available, dateState(threeHoursBefore, unlock, null, coordinateOpen = true))
         assertEquals(DateState.Locked, dateState(threeHoursBefore, unlock, null, coordinateOpen = false))

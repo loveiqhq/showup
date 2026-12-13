@@ -10,6 +10,7 @@ package com.showup.date
 import com.showup.designsystem.ShowUpRecord
 
 import com.showup.imhere.hereAt
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.test.performClick
 import com.showup.chat.ChatReason
 import androidx.compose.runtime.getValue
@@ -233,7 +234,7 @@ class DateScreenTest {
     fun `the intent card and About draw the record pill, never dates attended`() = runComposeUiTest {
         setContent { DateScreen(ui(), zone = berlin) }
         onAllNodesWithText("dates attended", substring = true).assertCountEquals(0)
-        onAllNodesWithContentDescription("4 of 5 dates confirmed", useUnmergedTree = true).assertCountEquals(2)
+        onAllNodesWithContentDescription(com.showup.designsystem.ShowUpCountCopy.CONFIRMED_OF.format(4, 5), useUnmergedTree = true).assertCountEquals(2)
     }
 
     @Test
@@ -246,6 +247,19 @@ class DateScreenTest {
         waitForIdle()
         onAllNodesWithText("Cancel my date").assertCountEquals(0)
         onAllNodesWithTag(DATE_QUIET_LINE_TAG, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `tapping Cancel my date calls onCancel exactly once (the host wires the sheet in SHOWUP-214)`() = runComposeUiTest {
+        var cancels = 0
+        val scroll = ScrollState(0)
+        setContent { DateScreen(ui(), zone = berlin, onCancel = { cancels++ }, scroll = scroll) }
+        // To the very end, as a thumb would: `performScrollTo` only brings the link into view, which can leave it under the
+        // pinned TabBar. The link's tap target is the drawn text's own node (the tag sits on the centring row around it).
+        runOnIdle { scroll.dispatchRawDelta(100_000f) }
+        waitForIdle()
+        onNodeWithText("Cancel my date").performClick()
+        assertEquals(1, cancels)
     }
 
     @Test

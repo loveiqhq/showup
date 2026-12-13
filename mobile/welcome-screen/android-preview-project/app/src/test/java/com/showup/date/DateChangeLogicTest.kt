@@ -132,6 +132,14 @@ class DateChangeLogicTest {
     }
 
     @Test
+    fun `date_screen_viewed has_unread is true while the other person's call-off request is present`() {
+        // The reference sends a call-off as an unread (`coordUnread`); requestShown() is false under one, so it counts on its own.
+        val callOff = date().copy(callOff = CallOff(now, meet))
+        assertEquals(true, DateAnalytics.dateScreenViewed(callOff, DateState.Locked, now, null).second["has_unread"])
+        assertEquals(true, DateAnalytics.dateScreenViewed(callOff, DateState.Available, now, null).second["has_unread"])
+    }
+
+    @Test
     fun `Open chat on the request card is read_reply, and Suggest another opens the counter_card picker`() {
         assertEquals(ChatEntry.ReadReply, chatEntryFor(date(request = time(false)), null))
         assertEquals(ChatEntry.OpenChat, chatEntryFor(date(request = time(false)), now))
