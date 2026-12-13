@@ -196,7 +196,15 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         cancelPenaltyPoints = cancelPenaltyPoints,
         imHere = here,
         changeAllowed = changeAllowed,
-        cancelLinkGone = CancelLinkGone.fromWire(cancelLinkGoneCause?.value),
+        cancelLinkGone = linkGone(cancelLinkGone, cancelLinkGoneCause?.value),
         callOff = callOff?.let { CallOff(it.sentAt.toInstant(), it.deadline.toInstant()) },
     )
 }
+
+/**
+ * The boolean is the server's word that Cancel my date is gone for good; the cause only says which quiet line.
+ * A true with a cause this build cannot name keeps the link gone and falls to the generic line, so a newer
+ * server can never bring the red link back; a false wins over any cause.
+ */
+internal fun linkGone(gone: Boolean, cause: String?): CancelLinkGone? =
+    if (!gone) null else CancelLinkGone.fromWire(cause) ?: CancelLinkGone.SuggestedTime

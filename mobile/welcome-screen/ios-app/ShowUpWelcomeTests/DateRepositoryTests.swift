@@ -225,4 +225,12 @@ final class DateRepositoryTests: XCTestCase {
         XCTAssertNil(calm.cancelLinkGone)
         XCTAssertNil(calm.callOff)
     }
+
+    func testAGoneLinkWithAnUnnamedCauseStaysGoneAndAFalseOneNeverIs() {
+        XCTAssertEqual(CancelLinkGone.resolve(gone: true, cause: "something_new"), .suggestedTime)
+        XCTAssertEqual(CancelLinkGone.resolve(gone: true, cause: nil), .suggestedTime)
+        XCTAssertEqual(CancelLinkGone.resolve(gone: true, cause: "cant_make_it"), .cantMakeIt)
+        XCTAssertNil(CancelLinkGone.resolve(gone: false, cause: "cant_make_it"))
+        XCTAssertNil(CancelLinkGone.resolve(gone: false, cause: nil))
+    }
 }

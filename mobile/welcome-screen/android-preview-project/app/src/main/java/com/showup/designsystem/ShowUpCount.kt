@@ -227,51 +227,51 @@ fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier 
     val measurer = rememberTextMeasurer()
     // One node for a screen reader, on the outer box the caller's tag sits on: the sentence, not dots, an icon and two runs of text.
     BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = showUpPillDescription(pill) }) {
-    val start = if (xs) 9.dp else 12.dp
-    val end = if (xs) 8.dp else 11.dp
-    // What scales: the number's text and the glyphs, measured at full size. What does not: padding, dots, the two 6 gaps, the 1.
-    val full = size.fontSize
-    val scale = remember(pill, size, density, constraints.maxWidth) {
-        val measureStyle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = full)
-        val label = if (pill.isNew) ShowUpCountCopy.NEW else "${pill.filled}/${pill.total}"
-        // Rounded UP, so the squeezed pill can never come out a pixel wider than the room it was fitted to.
-        val textPx = measurer.measure(label, measureStyle, maxLines = 1, softWrap = false).size.width
-        val glyphPx = with(density) { (full.value + 2).sp.toPx() + if (pill.isNew) (full.value + 1).sp.toPx() else 0f }
-        val dotsPx = with(density) { if (pill.isNew) 0f else (pill.total * dot.toPx() + (pill.total - 1).coerceAtLeast(0) * 3.dp.toPx()) }
-        val fixedPx = with(density) { (start + end).toPx() + 12.dp.toPx() + 1.dp.toPx() } + dotsPx
-        val room = if (constraints.hasBoundedWidth) constraints.maxWidth else null
-        showUpRecordScale(room, ceil(fixedPx).toInt(), ceil(textPx + glyphPx).toInt())
-    }
-    val fs = size.fontSize * scale
-    val iconSize = with(density) { (fs.value + 1).sp.toDp() }
-    val infoSize = with(density) { (fs.value + 2).sp.toDp() }
-    Row(
-        Modifier
-            .clip(shape)
-            .background(fill, shape)
-            .padding(start = start, end = end, top = size.vertical, bottom = size.vertical),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val text = TextStyle(color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fs, lineHeight = fs)
-        if (pill.isNew) {
-            Icon(BrandIcon.Sparkles, iconSize, tint = ink, strokeWidth = 2.2f)
-            Text(ShowUpCountCopy.NEW, Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false)
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                repeat(pill.total) { i ->
-                    Box(Modifier.size(dot).background(ink.copy(alpha = if (i < pill.filled) 1f else 0.25f), CircleShape))
-                }
-            }
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(pill.filled.toString()) }
-                    append("/${pill.total}")
-                },
-                Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false,
-            )
+        val start = if (xs) 9.dp else 12.dp
+        val end = if (xs) 8.dp else 11.dp
+        // What scales: the number's text and the glyphs, measured at full size. What does not: padding, dots, the two 6 gaps, the 1.
+        val full = size.fontSize
+        val scale = remember(pill, size, density, constraints.maxWidth) {
+            val measureStyle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = full)
+            val label = if (pill.isNew) ShowUpCountCopy.NEW else "${pill.filled}/${pill.total}"
+            // Rounded UP, so the squeezed pill can never come out a pixel wider than the room it was fitted to.
+            val textPx = measurer.measure(label, measureStyle, maxLines = 1, softWrap = false).size.width
+            val glyphPx = with(density) { (full.value + 2).sp.toPx() + if (pill.isNew) (full.value + 1).sp.toPx() else 0f }
+            val dotsPx = with(density) { if (pill.isNew) 0f else (pill.total * dot.toPx() + (pill.total - 1).coerceAtLeast(0) * 3.dp.toPx()) }
+            val fixedPx = with(density) { (start + end).toPx() + 12.dp.toPx() + 1.dp.toPx() } + dotsPx
+            val room = if (constraints.hasBoundedWidth) constraints.maxWidth else null
+            showUpRecordScale(room, ceil(fixedPx).toInt(), ceil(textPx + glyphPx).toInt())
         }
-        Box(Modifier.padding(start = 1.dp).alpha(0.7f)) { Icon(BrandIcon.Info, infoSize, tint = ink, strokeWidth = 2.1f) }
-    }
+        val fs = size.fontSize * scale
+        val iconSize = with(density) { (fs.value + 1).sp.toDp() }
+        val infoSize = with(density) { (fs.value + 2).sp.toDp() }
+        Row(
+            Modifier
+                .clip(shape)
+                .background(fill, shape)
+                .padding(start = start, end = end, top = size.vertical, bottom = size.vertical),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val text = TextStyle(color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fs, lineHeight = fs)
+            if (pill.isNew) {
+                Icon(BrandIcon.Sparkles, iconSize, tint = ink, strokeWidth = 2.2f)
+                Text(ShowUpCountCopy.NEW, Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false)
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    repeat(pill.total) { i ->
+                        Box(Modifier.size(dot).background(ink.copy(alpha = if (i < pill.filled) 1f else 0.25f), CircleShape))
+                    }
+                }
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(pill.filled.toString()) }
+                        append("/${pill.total}")
+                    },
+                    Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false,
+                )
+            }
+            Box(Modifier.padding(start = 1.dp).alpha(0.7f)) { Icon(BrandIcon.Info, infoSize, tint = ink, strokeWidth = 2.1f) }
+        }
     }
 }

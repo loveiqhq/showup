@@ -86,6 +86,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.showup.date.pressable
 import com.showup.designsystem.AmberFill
+import com.showup.designsystem.AmberInk
+import com.showup.designsystem.AmberIcon
+import com.showup.designsystem.AmberBorder
 import com.showup.designsystem.Border
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
@@ -252,8 +255,6 @@ private fun currentValue(label: String, value: String) = buildAnnotatedString {
 
 // ── the binding note and the error ──────────────────────────────────────────────────────────────
 
-private val NoteInk = Color(0xFF78350F)
-private val NoteIcon = Color(0xFFB45309)
 
 /**
  * The binding rule (A, B, C, D): the amber box 12 14 (compact 9 11), radius 14, `alert-circle` 17 (15), the
@@ -275,7 +276,7 @@ fun BindingNote(
 ) {
     val shape = RoundedCornerShape(14.dp)
     val size = if (compact) 12.sp else 13.sp
-    val style = TextStyle(fontFamily = Manrope, fontSize = size, lineHeight = size * 1.45f, color = NoteInk)
+    val style = TextStyle(fontFamily = Manrope, fontSize = size, lineHeight = size * 1.45f, color = AmberInk)
     val bold = if (youDecide) ChangeCopy.BINDING_BOLD_YOU.format(time, place, deadline) else ChangeCopy.BINDING_BOLD.format(time, place, name, deadline)
     val text = buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
@@ -285,13 +286,13 @@ fun BindingNote(
         modifier
             .fillMaxWidth()
             .background(AmberFill, shape)
-            .border(1.dp, Color(0xFFD97706).copy(alpha = 0.28f), shape)
+            .border(1.dp, AmberBorder.copy(alpha = 0.28f), shape)
             // Pad 12 14 (compact 9 11) plus the 1 px border.
             .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = if (compact) 10.dp else 13.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.AlertCircle, if (compact) 15.dp else 17.dp, tint = NoteIcon, strokeWidth = 2.2f) }
+        Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.AlertCircle, if (compact) 15.dp else 17.dp, tint = AmberIcon, strokeWidth = 2.2f) }
         Text(text, modifier = Modifier.weight(1f).prettyWrap(text, style).cssLineBox(style.lineHeight), style = style)
     }
 }

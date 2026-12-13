@@ -201,7 +201,7 @@ extension ActiveDate {
             imHereBlock: here,
             changeAllowed: dto.changeAllowed,
             // By wire value, not case name: a regenerated enum case must not change what is read.
-            cancelLinkGone: CancelLinkGone.fromWire(dto.cancelLinkGoneCause?.value1.rawValue),
+            cancelLinkGone: CancelLinkGone.resolve(gone: dto.cancelLinkGone, cause: dto.cancelLinkGoneCause?.value1.rawValue),
             callOff: dto.callOff.map { CallOff(sentAt: $0.value1.sentAt, deadline: $0.value1.deadline) })
     }
 }

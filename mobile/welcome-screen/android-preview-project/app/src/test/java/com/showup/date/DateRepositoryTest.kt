@@ -109,6 +109,18 @@ class DateRepositoryTest {
     }
 
     @Test
+    fun `the link is gone whenever the server says so, even for a cause this build does not know`() = runTest {
+        assertEquals(CancelLinkGone.SuggestedTime, linkGone(true, "something_new"))
+        assertEquals(CancelLinkGone.SuggestedTime, linkGone(true, null))
+        assertEquals(CancelLinkGone.CantMakeIt, linkGone(true, "cant_make_it"))
+        assertNull(linkGone(false, "cant_make_it"))
+        assertNull(linkGone(false, null))
+        json(full.replace(""""cancelLinkGone":false,"cancelLinkGoneCause":null""", """"cancelLinkGone":true,"cancelLinkGoneCause":null"""))
+        val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(CancelLinkGone.SuggestedTime, date.cancelLinkGone)
+    }
+
+    @Test
     fun `what the match hid or never gave arrives as null`() = runTest {
         json(
             """{"date":{"id":"d1","meetAt":"2026-11-03T18:00:00.000Z","meetDay":"tomorrow",

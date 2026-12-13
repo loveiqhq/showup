@@ -42,6 +42,13 @@ enum CancelLinkGone: String, CaseIterable, Hashable, Sendable {
     case cantMakeIt = "cant_make_it"
 
     static func fromWire(_ wire: String?) -> CancelLinkGone? { wire.flatMap(CancelLinkGone.init(rawValue:)) }
+
+    /// The boolean is the server's word that Cancel my date is gone for good; the cause only says which quiet line.
+    /// A true with a cause this build cannot name keeps the link gone and falls to the generic line, so a newer
+    /// server can never bring the red link back; a false wins over any cause. Same rule as Android `linkGone`.
+    static func resolve(gone: Bool, cause: String?) -> CancelLinkGone? {
+        gone ? (fromWire(cause) ?? .suggestedTime) : nil
+    }
 }
 
 /// The other person asked to call the date off together (Date 11, SHOWUP-215): when they asked and the time after which

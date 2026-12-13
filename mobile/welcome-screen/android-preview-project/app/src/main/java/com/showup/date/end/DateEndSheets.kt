@@ -114,8 +114,6 @@ const val END_ERROR_TAG = "end:error"
 const val END_STAY_TAG = "end:stay"
 const val END_NOTE_TAG = "end:note"
 
-// The kit's amber for the caution row, as ChangeSheets and the Date screen's change card draw it.
-
 /** Every tap the sheets can send. The host binds them to the model; a test records them. */
 data class EndActions(
     val onPick: (EndOption) -> Unit = {},
