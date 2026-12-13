@@ -38,7 +38,7 @@ export class CreateImHereDto {
 
   @ApiPropertyOptional({
     description:
-      'Horizontal accuracy of the fix in metres (stored, not checked)',
+      'Horizontal accuracy of the fix in metres (checked: worse than 100 m is refused as inaccurate; stored)',
     minimum: 0,
     maximum: 100000,
   })

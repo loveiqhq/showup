@@ -1070,7 +1070,7 @@
       "CreateImHereDto": {
         "properties": {
           "accuracyM": {
-            "description": "Horizontal accuracy of the fix in metres (stored, not checked)",
+            "description": "Horizontal accuracy of the fix in metres (checked: worse than 100 m is refused as inaccurate; stored)",
             "maximum": 100000,
             "minimum": 0,
             "type": "number"

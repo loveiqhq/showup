@@ -243,7 +243,7 @@ export class DatesController {
    * the tap is inside meet − 10 … meet + 30 (its client time counts within 60 s of the server's),
    * and within 50 m of the meeting point. 200 with the caller's `imHere`, also for a repeat of a
    * stored I'm here (nothing more is stored). 409 with a body `code` of `not_active`,
-   * `outside_window` or `too_far`; nothing is stored and no distance is ever answered.
+   * `outside_window`, `too_far` or `inaccurate` (accuracy worse than 100 m); nothing is stored and no distance is ever answered.
    */
   @Post('dates/:id/im-here')
   @ApiOperation({ operationId: 'tapImHere' })
