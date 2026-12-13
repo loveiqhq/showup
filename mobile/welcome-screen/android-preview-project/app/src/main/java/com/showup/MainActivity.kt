@@ -3086,9 +3086,6 @@ class MainActivity : ComponentActivity() {
                                             navController.navigate(it) { launchSingleTop = true }
                                         }
                                     },
-                                    // Demo frames only (212J): the real answers are SHOWUP-215's, so a real date wires nothing.
-                                    onKeepDate = dateDemo?.let { d -> { dateScope.launch { d.keepDate(); date.foreground() } } } ?: {},
-                                    onAgreeCallOff = dateDemo?.let { d -> { dateScope.launch { d.agreeCallOff(); date.foreground() } } } ?: {},
                                     onDirections = {
                                         shown.date?.place?.let {
                                             date.quickAction(QuickAction.Directions)

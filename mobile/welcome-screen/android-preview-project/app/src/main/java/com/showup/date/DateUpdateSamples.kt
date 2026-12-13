@@ -9,14 +9,19 @@ package com.showup.date
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import com.showup.change.ChangeSamples
+import com.showup.date.matchmate.MatchMateCard
+import com.showup.date.matchmate.MatchMateSamples
 import com.showup.imhere.ImHereSamples
 import com.showup.imhere.ImHereState
 import java.time.Instant
 
 object DateUpdateSamples {
     val LETTERS: List<String> = listOf("A", "B", "G", "J", "H", "I", "D-end")
+
+    private val QUESTION: String = MatchMateSamples.ALL.first { it.id == "ib_017" }.text
 
     private val MEET: Instant = DateSamples.DATE.meetAt
     private val AT_1555: Instant = DateSamples.A_NOW
@@ -39,6 +44,8 @@ object DateUpdateSamples {
             DateUi(date, now, loading = false), DateSamples.ZONE, showReport = true,
             imHereBar = { ImHereSamples.bar(now) },
             statusBar = { if (here) ImHereSamples.statusBar() },
+            // Match Mate's card in its slot, on the question the sheet shows (ib_017), as a real date's deck would.
+            matchMate = { MatchMateCard(QUESTION, onNext = {}) },
             scroll = scroll ?: androidx.compose.foundation.rememberScrollState(),
         )
     }
@@ -48,6 +55,13 @@ object DateUpdateSamples {
     fun frame(id: String, scroll: ScrollState? = null) {
         when (id) {
             "A", "D-end" -> screen(LOCKED, AT_1555, scroll)
+            // A scrolled until the line and the Change meet time pill clear the pinned bar: the ticket's subject, in view.
+            "A-pill" -> {
+                val state = scroll ?: androidx.compose.foundation.rememberScrollState()
+                val px = with(androidx.compose.ui.platform.LocalDensity.current) { 150.dp.roundToPx() }
+                androidx.compose.runtime.LaunchedEffect(state.maxValue) { if (state.maxValue > 0) state.scrollTo(px) }
+                screen(LOCKED, AT_1555, state)
+            }
             "B" -> screen(OPEN, AT_1856, scroll)
             "G" -> screen(OPEN.copy(imHere = OPEN.imHere.copy(state = ImHereState.You)), AT_1856, scroll, here = true)
             "J" -> screen(OPEN.copy(callOff = CallOff(MEET.minusSeconds(81 * 60), MEET)), AT_1742, scroll)

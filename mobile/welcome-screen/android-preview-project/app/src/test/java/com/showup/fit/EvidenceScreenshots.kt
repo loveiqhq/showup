@@ -1472,12 +1472,14 @@ class EvidenceScreenshots {
         for ((letter, name) in listOf("A" to "locked-pill", "B" to "available-im-here-bar", "G" to "after-your-im-here", "J" to "call-off-request", "H" to "you-suggested-another-time", "I" to "you-cant-make-it")) {
             shoot("SHOWUP-212", "$letter-$name", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
         }
+        // The ticket's subject in view: A scrolled until the line and the pill clear the pinned bar.
+        shoot("SHOWUP-212", "A-pill-visible", devices = phone) { com.showup.date.DateUpdateSamples.frame("A-pill") }
         val three = DEVICES.filter { (it.width == 375 && it.height == 667) || (it.width == 390 && it.height == 844) || (it.width == 430 && it.height == 932) }
         assertEquals("the three frames exist", 3, three.size)
         val end = ScrollState(0)
         shoot("SHOWUP-212", "D-end", devices = three, scrolled = end) { com.showup.date.DateUpdateSamples.frame("D-end", end) }
         val images = written.drop(before)
-        assertEquals("six frames on one phone and D on three", 9, images.size)
+        assertEquals("six frames and A with its pill in view on one phone, D on three", 10, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }

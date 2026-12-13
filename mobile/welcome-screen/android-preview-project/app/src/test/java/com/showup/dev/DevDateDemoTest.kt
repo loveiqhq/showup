@@ -800,12 +800,12 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `212J's Keep the date clears the request and Agree calls the date off for both`() = runTest {
-        val keep = demo("212J")
-        assertTrue(keep.keepDate())
-        assertNull(keep.read().callOff)
-        val agree = demo("212J")
-        assertTrue(agree.agreeCallOff())
-        assertTrue((agree.active("Europe/Berlin") as Outcome.Ok).value is DateRead.None)
+    fun `every 212 frame has Match Mate's deck, starting on the question the sheet shows`() {
+        for (f in DATE_UPDATE_FRAMES) {
+            val deck = demoDeck(f, DevDateDemo.DEMO_DATE_ID)
+            assertNotNull("$f has a deck", deck)
+            assertEquals("ib_017", deck!!.order[deck.pos])
+            assertEquals(com.showup.date.matchmate.MatchMateSamples.ALL.size, deck.order.size)
+        }
     }
 }

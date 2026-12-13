@@ -140,7 +140,7 @@ val IM_HERE_FRAMES: Set<String> = ('A'..'Q').map { "211$it" }.toSet() - "211D"
 
 /**
  * SHOWUP-212's frames (Date 01 update), live like 211's. A the locked chat at 15:55, B the window open at 18:56, G your own
- * I'm here, J the chat open with Leonie's call-off request sent 17:39 (Keep the date and Agree both answer), H your own
+ * I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons are inert until SHOWUP-215), H your own
  * pending 19:30 and I your "I can't make it today" sent, D (`212D-end`) A scrolled to the end. The server's rules for the
  * link and the pill are mirrored in the demo itself, so suggesting a time from A takes the link away as the server would.
  */
@@ -155,6 +155,11 @@ val DEV_LIVE_FRAMES: Set<String> =
  * the frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo.
  */
 fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
+    // 212's frames carry the question the sheet shows first (ib_017), as a real date's deck would hold one.
+    if (frame in DATE_UPDATE_FRAMES) {
+        val all = com.showup.date.matchmate.MatchMateSamples.ALL.map { it.id }
+        return com.showup.date.matchmate.Deck(dateId, listOf("ib_017") + all.filter { it != "ib_017" }, 0)
+    }
     if (frame != "201-long") return null
     val ids = com.showup.date.matchmate.MatchMateSamples.ALL.map { it.id }
     val order = listOf("ib_024") + ids.filter { it != "ib_024" }
@@ -571,18 +576,6 @@ class DevDateDemo(
             true
         },
     )
-
-    /** `Keep the date` (SHOWUP-215's answer, stood in here): the request goes, the date stays. */
-    suspend fun keepDate(): Boolean {
-        delay(latencyMs)
-        return locked { callOff = null; true }
-    }
-
-    /** `Agree`: called off together, counting for neither, so the date is gone for both. */
-    suspend fun agreeCallOff(): Boolean {
-        delay(latencyMs)
-        return locked { callOff = null; gone = true; true }
-    }
 
     override suspend fun expireSuggestions(): Result<Boolean> = Result.success(
         locked { now ->
