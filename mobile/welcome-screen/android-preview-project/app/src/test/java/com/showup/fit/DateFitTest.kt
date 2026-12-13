@@ -260,6 +260,9 @@ class DateFitTest {
                     val question = when (label) {
                         MATCH_MATE -> com.showup.date.matchmate.MatchMateSamples.LONGEST.text
                         MATCH_MATE_SHORT -> com.showup.date.matchmate.MatchMateSamples.SHORT.text
+                        // The Date 01 update's frames carry the card a real date has (SHOWUP-212 draws it on the sheet's ib_017),
+                        // so their longest columns are fit-checked with it.
+                        in UPDATE_FRAMES -> com.showup.date.matchmate.MatchMateSamples.ALL.first { it.id == "ib_017" }.text
                         else -> null
                     }
                     if (question != null) {
@@ -354,6 +357,7 @@ class DateFitTest {
         const val MATCH_MATE = "match mate longest"
         const val MATCH_MATE_SHORT = "match mate short"
         const val MATCH_MATE_NONE = "match mate none"
+        val UPDATE_FRAMES = setOf("A change pill", "H waiting", "H quiet line", "I quiet line", "J call-off")
         val CARD_TAGS = listOf(
             DATE_HERO_TAG, DATE_TIME_CARD_TAG, DATE_COORDINATE_TAG, DATE_REPORT_TAG, DATE_INTENT_TAG,
             DATE_ACTIONS_TAG, DATE_ABOUT_TAG, DATE_COMMON_TAG, DATE_WORKS_TAG, DATE_MATCH_MATE_TAG,

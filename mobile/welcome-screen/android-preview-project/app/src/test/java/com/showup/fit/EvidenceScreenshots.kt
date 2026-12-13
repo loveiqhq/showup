@@ -1469,9 +1469,17 @@ class EvidenceScreenshots {
     fun `SHOWUP-212 the Date screen update, A B G J H I and the end of D`() {
         val phone = DEVICES.filter { it.width == 390 && it.height == 844 }
         val before = written.size
-        for ((letter, name) in listOf("A" to "locked-pill", "B" to "available-im-here-bar", "G" to "after-your-im-here", "J" to "call-off-request", "H" to "you-suggested-another-time", "I" to "you-cant-make-it")) {
+        for ((letter, name) in listOf("A" to "locked-pill", "B" to "available-im-here-bar", "G" to "after-your-im-here", "J" to "call-off-request")) {
             shoot("SHOWUP-212", "$letter-$name", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
         }
+        // H and I are the quiet-line frames: scrolled to the end (following the final maxValue), so the Match Mate card,
+        // the quiet line in the link's place and the footer are in view; the top of the screen stays as an extra.
+        for ((letter, name) in listOf("H" to "you-suggested-another-time", "I" to "you-cant-make-it")) {
+            val tail = ScrollState(0)
+            shoot("SHOWUP-212", "$letter-$name", devices = phone, scrolled = tail) { com.showup.date.DateUpdateSamples.frame(letter, tail) }
+            shoot("SHOWUP-212", "$letter-top", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
+        }
+
         // The ticket's subject in view: A scrolled until the line and the pill clear the pinned bar.
         shoot("SHOWUP-212", "A-pill-visible", devices = phone) { com.showup.date.DateUpdateSamples.frame("A-pill") }
         val three = DEVICES.filter { (it.width == 375 && it.height == 667) || (it.width == 390 && it.height == 844) || (it.width == 430 && it.height == 932) }
@@ -1479,7 +1487,7 @@ class EvidenceScreenshots {
         val end = ScrollState(0)
         shoot("SHOWUP-212", "D-end", devices = three, scrolled = end) { com.showup.date.DateUpdateSamples.frame("D-end", end) }
         val images = written.drop(before)
-        assertEquals("six frames and A with its pill in view on one phone, D on three", 10, images.size)
+        assertEquals("six frames, H and I again at their tops, and A with its pill in view on one phone, D on three", 12, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }
