@@ -184,7 +184,7 @@ extension ActiveDate {
                 district: match.district,
                 distanceKm: match.distanceKm,
                 photoUrl: match.photoUrl.flatMap { api.absoluteURL($0) },
-                attendedCount: match.attendedCount),
+                showUp: ShowUpRecord(confirmed: match.showUp.value1.confirmed, counted: match.showUp.value1.counted)),
             motivationYou: dto.motivations.you,
             motivationThem: dto.motivations.them,
             sharedVibes: dto.sharedVibes,
@@ -198,6 +198,10 @@ extension ActiveDate {
             changeRequest: dto.changeRequest.flatMap { ChangeSuggestion($0.value1) },
             endsEnabled: dto.endsEnabled,
             cancelPenaltyPoints: dto.cancelPenaltyPoints,
-            imHereBlock: here)
+            imHereBlock: here,
+            changeAllowed: dto.changeAllowed,
+            // By wire value, not case name: a regenerated enum case must not change what is read.
+            cancelLinkGone: CancelLinkGone.fromWire(dto.cancelLinkGoneCause?.value1.rawValue),
+            callOff: dto.callOff.map { CallOff(sentAt: $0.value1.sentAt, deadline: $0.value1.deadline) })
     }
 }

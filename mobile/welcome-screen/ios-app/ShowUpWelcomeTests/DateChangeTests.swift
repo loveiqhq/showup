@@ -32,7 +32,7 @@ final class DateChangeTests: XCTestCase {
         ActiveDate(id: "d1", meetAt: meet, meetDay: "today", unlockAt: unlock, coordinateOpen: false,
                    place: DatePlace(name: "Cafe Krone", address: "Oranienstrasse 42, Kreuzberg"),
                    match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: "Neukölln", distanceKm: 1,
-                                    photoUrl: nil, attendedCount: 4),
+                                    photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                    motivationYou: "long_term", motivationThem: "long_term", sharedVibes: [], sharedInterests: [],
                    unread: nil, chatTutorialSeen: true,
                    change: DateChange(cutoffAt: meet.addingTimeInterval(-1800), allowed: true, slots: [later],

@@ -20,15 +20,65 @@ func dateState(now: Date, unlockAt: Date, unread: DateUnread?, coordinateOpen: B
     return unread != nil ? .unread : .available
 }
 
-/// Whether a card is hoisted under the hero: the other person's "{name} is here" (Date 03 N), the match's change request
-/// (Date 05) or an unread message, in that order (R11, R8: the request has a deadline, a message does not). The slot
+/// Whether a card is hoisted under the hero: the other person's "{name} is here" (Date 03 N), the other person's call-off
+/// request (Date 11, SHOWUP-212 R12), the match's change request (Date 05) or an unread message, in that order (the
+/// reference's `CoordinateModule`: a call-off ends the date, a request has a deadline, a message does not). The slot
 /// holds one. `arrival` is `arrivalCard`'s answer.
-func hoisted(_ state: DateState, _ arrival: Date?, _ request: ChangeSuggestion? = nil) -> Bool {
-    arrival != nil || request != nil || state == .unread
+func hoisted(_ state: DateState, _ arrival: Date?, _ request: ChangeSuggestion? = nil, _ callOff: CallOff? = nil) -> Bool {
+    arrival != nil || callOff != nil || request != nil || state == .unread
 }
 
-/// The request card shows: the server sent one and N, which outranks it, is not in the slot.
-func requestShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.changeRequest != nil }
+/// The call-off card shows: the server sent one and N, which outranks it, is not in the slot.
+func callOffShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.callOff != nil }
+
+/// The request card shows: the server sent one and neither N nor a call-off, which outrank it, is in the slot.
+func requestShown(_ date: ActiveDate, arrival: Date?) -> Bool {
+    arrival == nil && date.callOff == nil && date.changeRequest != nil
+}
+
+/// Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). Android's
+/// `CHANGE_PILL_CLOSES_MIN`.
+let changePillClosesMin = 45
+
+/// The locked card's one `Change meet time` pill, and the line over it (R3): in A only (nothing hoisted: a request or a
+/// call-off takes the slot), while the server says a change is allowed (no stored I'm here, a later slot exists) and the
+/// device clock is before meet - 0:45, so it hides in place as the clock passes. In B and C the chat's chip does the job.
+func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
+    state == .locked
+        && date.changeRequest == nil && date.callOff == nil
+        && date.changeAllowed
+        && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
+}
+
+/// What the end of the scroll holds in place of Date 07's old link (R6 to R8).
+enum CancelSlot: Equatable, Sendable {
+    /// The red `Cancel my date` link.
+    case link
+    /// The link is gone for good: the quiet line says why and where to go instead.
+    case quietLine(String)
+    /// Nothing: the ends are off, or the viewer's own I'm here is stored (G).
+    case none
+}
+
+/// The link or its quiet line, from the date (R6 to R8). Shown only while the ends are on and the viewer's own I'm here is
+/// not stored (being confirmed counts: `youHere`); `cancelLinkGone` swaps the link for the line. `{meet - 1:30}` is the
+/// `unlockAt`; the chat-open variant follows `state`, which already honours the server's `coordinateOpen`.
+func cancelSlot(date: ActiveDate, state: DateState, zone: TimeZone) -> CancelSlot {
+    guard cancelLinkShown(date) else { return CancelSlot.none }
+    switch date.cancelLinkGone {
+    case nil: return .link
+    case .cantMakeIt?: return .quietLine(DateCopy.quietCantMakeIt(date.match.name))
+    case .suggestedTime?:
+        return .quietLine(state == .locked
+            ? DateCopy.quietSuggestedLocked(meetTime(date.unlockAt, zone: zone))
+            : DateCopy.quietSuggestedOpen)
+    }
+}
+
+/// How the date works, row 2's `From {meet - 10} to {meet + 30}.`: the I'm here window the bar reads, one source.
+func worksWindowLine(date: ActiveDate, zone: TimeZone) -> String {
+    DateCopy.worksImHereSub(meetTime(date.imHere.opensAt, zone: zone), meetTime(date.imHere.closesAt, zone: zone))
+}
 
 /// Date 03 N, the other person's "{name} is here" card: when their I'm here was stored (`imHere.partnerHereAt`), unless
 /// this phone cleared it this session (`seenAt`: `Open chat` on the card) and no later one has come since. The server

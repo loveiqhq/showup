@@ -79,32 +79,54 @@ final class DateFitTests: XCTestCase {
     /// Every Dynamic Type size there is, xSmall to AX5: the seven standard and the five accessibility sizes.
     private let types = DynamicTypeSize.allCases
 
+    /// The sample date with the end routes on, so the red link (or its quiet line) is part of the column: since SHOWUP-212
+    /// the link is `cancelSlot`'s and `endsEnabled` is one of its conditions (it was drawn by default before).
+    private var linked: ActiveDate {
+        var d = DateSamples.date
+        d.endsEnabled = true
+        return d
+    }
+
     private var frames: [(String, DateUi)] {
-        var long = DateSamples.date
+        var long = linked
         long.place = DatePlace(name: "The Very Long Name Café and Wine Bar Berlin",
                                address: "Am Kupfergraben 6a, Hinterhaus, 3. Etage, 10117 Berlin-Mitte")
         long.match.name = "Maximiliana-Konstantina"
         long.match.district = "Friedrichshain-Kreuzberg"
-        var sparse = DateSamples.date
+        var sparse = linked
         sparse.place = nil
         sparse.match = DateMatch(userId: "u2", name: "Leonie", age: nil, district: nil, distanceKm: nil,
-                                 photoUrl: nil, attendedCount: 0)
+                                 photoUrl: nil, showUp: ShowUpRecord(confirmed: 0, counted: 0))
         sparse.motivationThem = "casual"
         sparse.sharedVibes = []
         sparse.sharedInterests = []
-        var unread = DateSamples.date
+        var unread = linked
         unread.unread = DateSamples.unread
-        var tomorrow = DateSamples.date
+        var tomorrow = linked
         tomorrow.meetDay = "tomorrow"
-        let checkedIn = ImHereSamples.here(DateSamples.date, .you)
+        let checkedIn = ImHereSamples.here(linked, .you)
+        // Date 01 update (SHOWUP-212): the pill (A), the quiet lines (H before the chat opens, I after) and the call-off (J).
+        var pill = linked
+        pill.changeAllowed = true
+        pill.endsEnabled = true
+        var quietH = pill
+        quietH.cancelLinkGone = .suggestedTime
+        var quietI = pill
+        quietI.cancelLinkGone = .cantMakeIt
+        var callOff = linked
+        callOff.callOff = CallOff(sentAt: DateSamples.bNow.addingTimeInterval(-3 * 60), deadline: DateSamples.meet)
         return [
-            ("A locked", DateUi(date: DateSamples.date, now: DateSamples.aNow, loading: false)),
-            ("B open", DateUi(date: DateSamples.date, now: DateSamples.bNow, loading: false)),
+            ("A locked", DateUi(date: linked, now: DateSamples.aNow, loading: false)),
+            ("B open", DateUi(date: linked, now: DateSamples.bNow, loading: false)),
             ("C unread", DateUi(date: unread, now: DateSamples.bNow, loading: false)),
             ("long names", DateUi(date: long, now: DateSamples.bNow, loading: false)),
             ("sparse", DateUi(date: sparse, now: DateSamples.aNow, loading: false)),
             ("tomorrow", DateUi(date: tomorrow, now: DateSamples.aNow.addingTimeInterval(-20 * 3600), loading: false)),
             ("checked in", DateUi(date: checkedIn, now: DateSamples.bNow, loading: false)),
+            ("A change pill", DateUi(date: pill, now: DateSamples.aNow, loading: false)),
+            ("H quiet line", DateUi(date: quietH, now: DateSamples.aNow, loading: false)),
+            ("I quiet line", DateUi(date: quietI, now: DateSamples.bNow, loading: false)),
+            ("J call-off", DateUi(date: callOff, now: DateSamples.bNow, loading: false)),
         ]
     }
 
@@ -159,7 +181,7 @@ final class DateFitTests: XCTestCase {
                     let f = shot.frames
                     let tag = "\(name) \(device.described) @\(type)"
                     guard let time = f["date:time-card"], let coordinate = f["date:coordinate"],
-                          let bar = f["date:footer-bar"], let cancel = f["date:cancel"], let screen = f["date:screen"],
+                          let bar = f["date:footer-bar"], let cancel = f["date:cancel"] ?? f["date:works"], let screen = f["date:screen"],
                           let footer = f["date:footer"], let content = f["date:content"] else {
                         failures.append("\(tag): an anchor is missing"); continue
                     }
@@ -202,16 +224,18 @@ final class DateFitTests: XCTestCase {
         XCTAssertTrue(failures.isEmpty, "\(failures.count) problems: " + failures.prefix(40).joined(separator: " · "))
     }
 
-    /// A with the change tiles switched on (5 Nov 2026), as Date 05 will show them: the card a column inside
-    /// the gutters, every touch area 44 and none on another, on every phone at every size.
-    func testTheChangeTilesAreCleanOnEveryPhoneAtEveryTypeSize() {
+    /// A with the Change meet time pill on (the server's `changeAllowed`): the card a column inside the gutters, the pill
+    /// never cut and its 48 over the 44 floor, no touch area on another, on every phone at every size.
+    func testTheChangePillIsCleanOnEveryPhoneAtEveryTypeSize() {
         var failures: [String] = []
-        let ui = DateUi(date: DateSamples.date, now: DateSamples.aNow, loading: false)
+        var withPill = linked
+        withPill.changeAllowed = true
+        let ui = DateUi(date: withPill, now: DateSamples.aNow, loading: false)
         for type in types {
             for device in phones {
-                let shot = layout(DateScreen(ui: ui, zone: DateSamples.zone, changeTiles: [.changeTime, .changePlace]),
+                let shot = layout(DateScreen(ui: ui, zone: DateSamples.zone),
                                   on: device, type: type)
-                let tag = "A change tiles \(device.described) @\(type)"
+                let tag = "A change pill \(device.described) @\(type)"
                 guard let coordinate = shot.frames["date:coordinate"] else { failures.append("\(tag): no Coordinate card"); continue }
                 if coordinate.minX < 15.5 || coordinate.maxX > device.width - 15.5 {
                     failures.append("\(tag): the card is outside the 16 gutters")
@@ -264,7 +288,7 @@ final class DateFitTests: XCTestCase {
 
     /// The Date screen with the slot given `question`, through the host's own `matchMateSlot`.
     private func mateScreen(_ question: String?) -> DateScreen {
-        DateScreen(ui: DateUi(date: DateSamples.date, now: DateSamples.bNow, loading: false), zone: DateSamples.zone,
+        DateScreen(ui: DateUi(date: linked, now: DateSamples.bNow, loading: false), zone: DateSamples.zone,
                    matchMate: { matchMateSlot(question: question, onNext: {}) })
     }
 
@@ -305,7 +329,7 @@ final class DateFitTests: XCTestCase {
     /// yields an empty `Group` inside an `AnyView`, which in a spaced VStack takes the spacing on both sides).
     func testNoQuestionLeavesCancelExactlyWhereTheDefaultEmptySlotPutsIt() {
         var failures: [String] = []
-        let ui = DateUi(date: DateSamples.date, now: DateSamples.bNow, loading: false)
+        let ui = DateUi(date: linked, now: DateSamples.bNow, loading: false)
         let present = false
         for type in [DynamicTypeSize.large, .accessibility3] {
             for device in phones {

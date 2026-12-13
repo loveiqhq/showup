@@ -124,3 +124,95 @@ extension ShowUpCount where Glass == EmptyView {
         self.init(count: count, size: size, dark: dark, fitWidth: fitWidth, glass: { EmptyView() })
     }
 }
+
+// MARK: - the show-up RECORD: the last five counted dates as dots (SHOWUP-212, R9)
+
+/// The other person's last counted dates: how many were confirmed and how many counted (at most five, the server's cap).
+/// Android's `ShowUpRecord`.
+struct ShowUpRecord: Equatable, Sendable {
+    var confirmed: Int
+    var counted: Int
+}
+
+/// What the pill draws. `isNew`: no counted date yet. Otherwise `total` dots (the reference's `min(5, of)`), the first
+/// `filled` of them solid, never more than the total.
+struct ShowUpPill: Equatable, Sendable {
+    var isNew: Bool
+    var total: Int
+    var filled: Int
+}
+
+/// The reference's `ShowUpCount({count, of})` as a rule: `New` before the first counted date, else `min(5, counted)` dots.
+func showUpPill(_ r: ShowUpRecord) -> ShowUpPill {
+    if r.counted <= 0 && r.confirmed <= 0 { return ShowUpPill(isNew: true, total: 0, filled: 0) }
+    let total = min(5, max(r.counted, 0))
+    return ShowUpPill(isNew: false, total: total, filled: min(max(r.confirmed, 0), total))
+}
+
+/// What VoiceOver says: `{filled} of {total} dates confirmed`, `New` before the first counted date.
+func showUpPillDescription(_ p: ShowUpPill) -> String { p.isNew ? "New" : "\(p.filled) of \(p.total) dates confirmed" }
+
+/// The record pill's zero state: the first counted date has not happened.
+let showUpRecordNew = "New"
+
+/// The reference's `ShowUpCount` of 8 Dec 2026: `●●●●○ 4/5 ⓘ`, or `New ⓘ`. Android's `ShowUpCount(record, size)`. A NEW view
+/// beside `ShowUpCount` (a generic over its photo glass, which this has none of), which Search keeps as built (Esma: the
+/// record is on the Date screen only until Search 01 ships).
+///
+/// Soft variant only. Drawn exactly as the reference and NOT a button: the info glyph opens `ShowUpInfoSheet`, which is
+/// Search 01's and not built, so there is no button trait and no tap until it exists.
+/// Padding `7 11 7 12` at sm, `4 8 4 9` at xs; the dot is 7 (xs 6) with a gap of 3, solid at full ink, the rest at .25;
+/// the number at 800; the info glyph is fs + 2 at stroke 2.1, .7 opacity and 1 to its left. Line-height 1 and no wrap, as
+/// the kit: it grows with the type. Where even that leaves it wider than the room it is offered (the largest type in
+/// About's column on a 320 phone) the type steps down, three steps, the last one whatever the room.
+struct ShowUpRecordCount: View {
+    let record: ShowUpRecord
+    var size: ShowUpCountSize = .sm
+
+    /// The type size the user chose, as a factor of the default: the glyphs follow the type, as Android's sp-sized ones.
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
+
+    var body: some View {
+        let pill = showUpPill(record)
+        ViewThatFits(in: .horizontal) {
+            content(pill, scale: 1).fixedSize()
+            content(pill, scale: 0.8).fixedSize()
+            content(pill, scale: 0.6).fixedSize()
+        }
+        // One element for VoiceOver: the sentence, not dots, a glyph and two runs of text.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(showUpPillDescription(pill)))
+    }
+
+    private func content(_ pill: ShowUpPill, scale: CGFloat) -> some View {
+        let ink: Color = pill.isNew ? .liqPurple : .liqSuccessFg
+        let fill: Color = pill.isNew ? Color.liqPurple.opacity(0.10) : Color.liqSuccess.opacity(0.10)
+        let xs = size == .xs
+        let fs = size.fontSize * scale
+        let dot: CGFloat = xs ? 6 : 7
+        return HStack(spacing: 6) {
+            if pill.isNew {
+                BrandIconView(icon: .sparkles, size: (fs + 1) * typeScale, stroke: 2.2, tint: ink)
+                Text(showUpRecordNew).font(F.manrope(fs, .bold)).foregroundColor(ink)
+                    .lineLimit(1).fixedSize()
+                    // `line-height: 1` as CSS lays it out: the pill is the glyph and its padding, not Manrope's line.
+                    .cssLineBox(fs * typeScale)
+            } else {
+                HStack(spacing: 3) {
+                    ForEach(0..<pill.total, id: \.self) { i in
+                        Circle().fill(ink.opacity(i < pill.filled ? 1 : 0.25)).frame(width: dot, height: dot)
+                    }
+                }
+                (Text("\(pill.filled)").font(F.manrope(fs, .heavy)) + Text("/\(pill.total)").font(F.manrope(fs, .bold)))
+                    .foregroundColor(ink)
+                    .lineLimit(1).fixedSize()
+                    .cssLineBox(fs * typeScale)
+            }
+            BrandIconView(icon: .info, size: (fs + 2) * typeScale, stroke: 2.1, tint: ink)
+                .opacity(0.7)
+                .padding(.leading, 1)
+        }
+        .padding(EdgeInsets(top: size.vertical, leading: xs ? 9 : 12, bottom: size.vertical, trailing: xs ? 8 : 11))
+        .background(Capsule().fill(fill))
+    }
+}

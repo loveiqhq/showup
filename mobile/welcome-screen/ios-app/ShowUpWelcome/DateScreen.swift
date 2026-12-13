@@ -148,11 +148,9 @@ struct DateScreen: View {
     var onCalendar: () -> Void = {}
     var onCopy: () -> Void = {}
     var onSeeProfile: () -> Void = {}
+    /// The red `Cancel my date` link's tap: Date 07's sheet (SHOWUP-214). Whether the link or its quiet line shows is
+    /// `cancelSlot`'s.
     var onCancel: () -> Void = {}
-    /// The red link: Date 07's A. Shown while THIS user's own I'm here is not stored and the end routes are on
-    /// (`cancelLinkShown`); the other person's does not hide it. Default on, so the screens that do not wire the sheet
-    /// keep drawing it.
-    var showCancel = true
     /// ⑯ The footer until this user's own I'm here: Date 03's `ImHereBar` (A · B · C).
     var imHereBar: () -> AnyView = { AnyView(EmptyView()) }
     /// ⑯ The footer after it: Date 03's `DateStatusBar` (K, then M once both are here).
@@ -160,11 +158,12 @@ struct DateScreen: View {
     var onTab: (AppTab) -> Void = { _ in }
     /// `Try again` when the first read failed and there is nothing to show.
     var onRetry: () -> Void = {}
-    /// The locked card's change tiles. Nil: the payload decides (`changeTilesFor`, the one gate shared with the chat's
-    /// chips), evaluated with `DateUi.now` so they hide in place at the cutoff. The evidence passes both.
-    var changeTiles: [ChatReason]? = nil
-    /// A change tile was tapped: the Date 05 picker opens, once it exists.
-    var onChangeTile: (ChatReason) -> Void = { _ in }
+    /// The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by
+    /// `changePillShown`, evaluated with `DateUi.now` so it hides in place at the cutoff.
+    var onChangeMeetTime: () -> Void = {}
+    /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships.
+    var onKeepDate: () -> Void = {}
+    var onAgreeCallOff: () -> Void = {}
     /// `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`.
     var onAgree: () -> Void = {}
     /// `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`.
@@ -271,9 +270,9 @@ struct DateScreen: View {
                 .padding(.top, 8)
                 .fitAnchor("date:hero")
             Color.clear.frame(height: 12)
-            // The other person's I'm here, the match's change request and an unread message are hoisted under the hero,
-            // in that order (R11, R8).
-            let hoist = hoisted(state, ui.arrival, date.changeRequest)
+            // The other person's I'm here, their call-off request, the match's change request and an unread message are
+            // hoisted under the hero, in that order (R11, R12, R8).
+            let hoist = hoisted(state, ui.arrival, date.changeRequest, date.callOff)
             if hoist { coordinate(date, state) }
             TimePlaceCard(date: date, zone: zone, copied: ui.copied, onCopy: onCopy, now: ui.now).fitAnchor("date:time-card")
             if !hoist { coordinate(date, state) }
@@ -293,19 +292,20 @@ struct DateScreen: View {
                 matchMate()
             }
             Color.clear.frame(height: 24)
-            // The last item of the scroll: 24 above, 80 below. Gone with this user's own I'm here, the 24 kept.
-            if showCancel { CancelLink(onCancel: onCancel).fitAnchor("date:cancel") }
+            // The last item of the scroll: 24 above, 80 below. The link, its quiet line once it is gone for good, or nothing
+            // after this user's own I'm here (the 24 kept) -- swapped in place, no animation.
+            CancelSlotView(slot: cancelSlot(date: date, state: state, zone: zone), onCancel: onCancel)
             Color.clear.frame(height: 80)
         }
         .padding(EdgeInsets(top: 0, leading: 16, bottom: 24, trailing: 16))
     }
 
     private func coordinate(_ date: ActiveDate, _ state: DateState) -> some View {
-        // The tiles only in A: from B on, the chat's chips do the same job.
+        // The pill only in A: from B on, the chat's chip does the same job.
         CoordinateModule(state: state, date: date, now: ui.now, zone: zone, onOpenChat: onOpenChat,
-                         changeTiles: state == .locked && date.changeRequest == nil
-                             ? (changeTiles ?? changeTilesFor(date.change, now: ui.now)) : [],
-                         onChangeTile: onChangeTile, agreeing: ui.agreeing, agreeFailed: ui.agreeFailed,
+                         changePill: changePillShown(date: date, state: state, now: ui.now),
+                         onChangeMeetTime: onChangeMeetTime, onKeepDate: onKeepDate, onAgreeCallOff: onAgreeCallOff,
+                         agreeing: ui.agreeing, agreeFailed: ui.agreeFailed,
                          onAgree: onAgree, onSuggestAnother: onSuggestAnother, arrival: ui.arrival,
                          youHere: date.youHere, onImHere: onImHere, onScan: onScan)
             .fitAnchor(ui.arrival != nil ? "date:arrival-card" : "date:coordinate")
