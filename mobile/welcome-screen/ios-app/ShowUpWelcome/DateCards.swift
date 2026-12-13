@@ -1267,24 +1267,11 @@ struct DateWorksCard: View {
 
 // MARK: - ⑱ Cancel my date
 
-/// What sits at the end of the scroll where the red link was: the link, its quiet line once it is gone for good, or nothing
-/// (`cancelSlot`). Android's `CancelSlotView`.
-struct CancelSlotView: View {
-    let slot: CancelSlot
-    let onCancel: () -> Void
-
-    var body: some View {
-        switch slot {
-        case .link: CancelLink(onCancel: onCancel).fitAnchor("date:cancel")
-        case .quietLine(let text): QuietLine(text: text).fitAnchor("date:cancel")
-        case .none: EmptyView()
-        }
-    }
-}
-
 /// ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, centred, `max-width: 320` as a centred box, padding 10 28 0
 /// (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
-private struct QuietLine: View {
+/// Drawn by `DateScreen`'s column under a bare `if case`, as the link is: a view that is present and draws nothing would
+/// take the column's 8 on both sides (the empty-slot trap).
+struct QuietLine: View {
     let text: String
 
     var body: some View {

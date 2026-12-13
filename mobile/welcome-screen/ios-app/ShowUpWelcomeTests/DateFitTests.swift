@@ -181,7 +181,7 @@ final class DateFitTests: XCTestCase {
                     let f = shot.frames
                     let tag = "\(name) \(device.described) @\(type)"
                     guard let time = f["date:time-card"], let coordinate = f["date:coordinate"],
-                          let bar = f["date:footer-bar"], let cancel = f["date:cancel"] ?? f["date:works"], let screen = f["date:screen"],
+                          let bar = f["date:footer-bar"], let cancel = f["date:cancel"] ?? (name == "checked in" ? f["date:works"] : nil), let screen = f["date:screen"],
                           let footer = f["date:footer"], let content = f["date:content"] else {
                         failures.append("\(tag): an anchor is missing"); continue
                     }

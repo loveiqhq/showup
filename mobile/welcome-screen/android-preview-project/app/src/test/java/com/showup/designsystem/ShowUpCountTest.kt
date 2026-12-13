@@ -7,7 +7,16 @@
  */
 package com.showup.designsystem
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -76,5 +85,41 @@ class ShowUpCountTest {
         assertEquals(28 * 2, onNodeWithTag("sm").fetchSemanticsNode().size.height)
         assertEquals(21 * 2, onNodeWithTag("xs").fetchSemanticsNode().size.height)
         assertTrue(onNodeWithTag("sm").fetchSemanticsNode().size.width > 0)
+    }
+
+    @Test
+    fun `the scale is exactly 1 where the pill fits, else just enough and never under 60 percent`() {
+        assertEquals(1f, showUpRecordScale(1000, 300, 200), 0f)
+        assertEquals(1f, showUpRecordScale(500, 300, 200), 0f)
+        assertEquals(1f, showUpRecordScale(null, 300, 200), 0f)
+        assertEquals(0.75f, showUpRecordScale(450, 300, 200), 0.001f)
+        assertEquals(SHOW_UP_RECORD_MIN_SCALE, showUpRecordScale(100, 300, 200), 0f)
+    }
+
+    @Test
+    fun `at the largest text in a row narrower than the pill, the pill is not cut and shrinks between 60 and 100 percent`() = runComposeUiTest {
+        var rowDp by mutableStateOf(2000.dp)
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(2f, fontScale = 2f)) {
+                Box(Modifier.width(rowDp)) { ShowUpCount(ShowUpRecord(4, 5), ShowUpCountSize.Xs, Modifier.testTag("pill")) }
+            }
+        }
+        val natural = onNodeWithTag("pill").fetchSemanticsNode().size.width
+        val room = (natural * 0.85f).toInt()
+        rowDp = (room / 2f).dp
+        waitForIdle()
+        val squeezed = onNodeWithTag("pill").fetchSemanticsNode().size.width
+        assertTrue("not cut: $squeezed fits the $room px row", squeezed <= room + 1)
+        assertTrue("shrunk: $squeezed under the natural $natural", squeezed < natural)
+        assertTrue("never under 60 percent of the pill", squeezed > natural * 0.6f)
+    }
+
+    @Test
+    fun `at normal size the pill is drawn at its natural width, scale 1`() = runComposeUiTest {
+        setContent {
+            Box(Modifier.width(390.dp)) { ShowUpCount(ShowUpRecord(4, 5), ShowUpCountSize.Sm, Modifier.testTag("in-row")) }
+            Box { ShowUpCount(ShowUpRecord(4, 5), ShowUpCountSize.Sm, Modifier.testTag("alone")) }
+        }
+        assertEquals(onNodeWithTag("alone").fetchSemanticsNode().size.width, onNodeWithTag("in-row").fetchSemanticsNode().size.width)
     }
 }

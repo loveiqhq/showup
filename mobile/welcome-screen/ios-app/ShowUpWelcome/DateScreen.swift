@@ -294,7 +294,11 @@ struct DateScreen: View {
             Color.clear.frame(height: 24)
             // The last item of the scroll: 24 above, 80 below. The link, its quiet line once it is gone for good, or nothing
             // after this user's own I'm here (the 24 kept) -- swapped in place, no animation.
-            CancelSlotView(slot: cancelSlot(date: date, state: state, zone: zone), onCancel: onCancel)
+            // Bare conditionals, not a wrapper view: a slot that is present and draws nothing would take the column's 8 on both
+            // sides (the empty-slot trap `matchMate` documents).
+            let slot = cancelSlot(date: date, state: state, zone: zone)
+            if slot == CancelSlot.link { CancelLink(onCancel: onCancel).fitAnchor("date:cancel") }
+            if case .quietLine(let text) = slot { QuietLine(text: text).fitAnchor("date:cancel") }
             Color.clear.frame(height: 80)
         }
         .padding(EdgeInsets(top: 0, leading: 16, bottom: 24, trailing: 16))

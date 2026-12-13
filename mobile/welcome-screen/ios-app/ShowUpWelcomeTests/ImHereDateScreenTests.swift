@@ -126,6 +126,19 @@ final class ImHereDateScreenTests: XCTestCase {
         XCTAssertLessThanOrEqual(line.width, 320.5, "max-width 320 including the padding")
     }
 
+    /// THE EMPTY-SLOT TRAP: a slot that is present and draws nothing is still a child of the 8-spaced column. The link adds
+    /// exactly its own height and one 8; if the empty slot were a child too, the difference would be one 8 short.
+    func testAnEmptyCancelSlotAddsNothingToTheColumn() throws {
+        var off = updated()
+        off.endsEnabled = false
+        let withLink = updatedScreen(updated(), now: DateSamples.aNow)
+        let without = updatedScreen(off, now: DateSamples.aNow)
+        XCTAssertNil(without.frames["date:cancel"])
+        let link = try XCTUnwrap(withLink.frames["date:cancel"])
+        let grown = try XCTUnwrap(withLink.frames["date:content"]).height - (try XCTUnwrap(without.frames["date:content"])).height
+        XCTAssertEqual(grown, link.height + 8, accuracy: 0.75)
+    }
+
     func testNothingAtTheEndOnceYourOwnImHereIsStored() {
         var d = updated(gone: .cantMakeIt)
         d.imHere = hereAt(d.meetAt, you: true)
