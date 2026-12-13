@@ -121,6 +121,9 @@ broke `finished.` in two at 200 % on the 320-wide phones (End date now goes unde
   printed, not gated. The badge `1` sits 3.25 dp low and 2.1 left, the name and the time line about 1 dp low (Date 01's
   line boxes): reported to Date 01, not changed here. N's own copy line and its two buttons are gated. The avatar's
   initial `L` is Android's only: the reference's Avatar draws Leonie's photo, the sample has none.
+  *Re-run 13 Dec 2026 (SHOWUP-212 fix wave):* the shared hoisted badge is now 18 with its ring inside (Date 01 update), so the
+  badge `1` sits 0.75 dp from the reference's baseline and 0.4 dp on x (was 3.25 low and 2.1 left), the card is 255.50 tall
+  against 254.59, and every gated N box, baseline and colour is unchanged; `compare.py` exit 0.
 - **Not compared:** the sheet's grabber (Search's `ModalShell`, no semantics), N's rail and preview panel boxes (Date
   01's shell; the rail and the preview tint are sampled for colour), shadows (rasteriser), glyph shapes (Chromium against
   Skia).

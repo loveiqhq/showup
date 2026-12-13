@@ -232,6 +232,11 @@ class EvidenceScreenshots {
          * nothing under it, and which one depended on how long the content happened to be.
          */
         trimToContent: Boolean = false,
+        /**
+         * The height the FILE NAME carries, when the frame drawn is taller than the phone it stands for: a full-page
+         * capture is one tall image, named for the phone it represents (`375x667`), not for its own pixels.
+         */
+        nameHeight: Int? = null,
         content: @Composable () -> Unit,
     ) {
         // ANIMATIONS OFF, FOR THE WHOLE HARNESS.
@@ -317,7 +322,7 @@ class EvidenceScreenshots {
                 val bitmap = Bitmap.createBitmap(widthPx, shotPx, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(bitmap))
                 val suffix = if (fontScale == 1f) "" else "_fontScale$fontScale"
-                val tall = if (trimToContent) (shotPx / view.resources.displayMetrics.density).roundToInt() else device.height
+                val tall = nameHeight ?: if (trimToContent) (shotPx / view.resources.displayMetrics.density).roundToInt() else device.height
                 val name = "${ticket}_${state}_${device.width}x$tall$suffix.png"
                 written += name
                 File(out, name).outputStream().use {
@@ -1486,8 +1491,25 @@ class EvidenceScreenshots {
         assertEquals("the three frames exist", 3, three.size)
         val end = ScrollState(0)
         shoot("SHOWUP-212", "D-end", devices = three, scrolled = end) { com.showup.date.DateUpdateSamples.frame("D-end", end) }
+
+        // D as a FULL-PAGE capture (the ticket's frame): ONE tall image of the whole column, hero to Cancel my date, with the
+        // sticky footer and the TabBar at its bottom. The window is made exactly as tall as the content needs (the phone's
+        // own height plus how far the phone scrolls), so nothing scrolls and nothing is cut. Named for the phone it stands for.
+        val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
+        for (device in three) {
+            val probe = ScrollState(0)
+            shoot("SHOWUP-212", "D-probe", devices = listOf(device), scrolled = probe) { com.showup.date.DateUpdateSamples.frame("D-end", probe) }
+            written.removeAt(written.lastIndex)
+            File(out, "SHOWUP-212_D-probe_${device.width}x${device.height}.png").delete()
+            val extraDp = kotlin.math.ceil(probe.maxValue / density).toInt()
+            assertTrue("D scrolls on ${device}: its full page is taller than the phone", extraDp > 0)
+            val tallDevice = device.copy(name = device.name + " full page", height = device.height + extraDp)
+            val whole = ScrollState(0)
+            shoot("SHOWUP-212", "D-full", devices = listOf(tallDevice), nameHeight = device.height) { com.showup.date.DateUpdateSamples.frame("D-end", whole) }
+            assertEquals("the full page does not scroll at ${device.width} x ${device.height}", 0, whole.maxValue)
+        }
         val images = written.drop(before)
-        assertEquals("six frames, H and I again at their tops, and A with its pill in view on one phone, D on three", 12, images.size)
+        assertEquals("six frames, H and I again at their tops, A with its pill in view, D's end on three and D's full page on three", 15, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }
