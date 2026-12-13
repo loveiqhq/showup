@@ -401,7 +401,7 @@ private fun SlotGrid(ctx: ChangeSheetContext, selected: Instant?, enabled: Boole
                             .padding(horizontal = SlotCellPadding),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(changeClock(slot, ctx.zone), style = SlotText, color = if (on) Color.White else Fg, maxLines = 1)
+                        Text(changeClock(slot, ctx.zone), style = SlotText, color = if (on) Elevated else Fg, maxLines = 1)
                     }
                 }
                 // A short last row keeps its columns: the grid is equal tracks, not a stretched row.
@@ -588,7 +588,7 @@ private fun PlaceRow(place: PlaceOption, on: Boolean, enabled: Boolean, onClick:
                 .then(if (on) Modifier else Modifier.border(1.5.dp, Border, CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
-            if (on) Icon(BrandIcon.Check, 13.dp, tint = Color.White, strokeWidth = 3f)
+            if (on) Icon(BrandIcon.Check, 13.dp, tint = Elevated, strokeWidth = 3f)
         }
     }
 }

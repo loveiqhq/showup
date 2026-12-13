@@ -71,12 +71,13 @@ describe('The Date screen update (e2e)', () => {
 
   let venueId: string;
 
-  const makeDate = async (meetInMinutes: number) =>
+  /** `viewerIsB` puts the viewer in the user_b seat, so the partner is user A. */
+  const makeDate = async (meetInMinutes: number, viewerIsB = false) =>
     (
       await dates.save(
         dates.create({
-          userAId: id.you,
-          userBId: id.leonie,
+          userAId: viewerIsB ? id.leonie : id.you,
+          userBId: viewerIsB ? id.you : id.leonie,
           scheduledAt: minutesFromNow(meetInMinutes),
           venueId,
           status: DateStatus.Confirmed,
@@ -84,21 +85,24 @@ describe('The Date screen update (e2e)', () => {
       )
     ).id;
 
-  /** A real time suggestion, on the first slot the payload offers the sender. */
-  const suggestTime = async (who: string, dateId: string) => {
-    const slots: string[] = (await screen(who)).change.slots;
-    expect(slots.length).toBeGreaterThan(0);
-    return request(server)
+  const postTimeSuggestion = (who: string, dateId: string, time: string) =>
+    request(server)
       .post(`/dates/${dateId}/suggestions`)
       .set('Authorization', as(who))
       .send({
         kind: 'time',
-        time: slots[0],
+        time,
         entry: 'coordinate_tile',
         clientId: randomUUID(),
         tz: TZ,
       })
       .expect(201);
+
+  /** A real time suggestion, on the first slot the payload offers the sender. */
+  const suggestTime = async (who: string, dateId: string) => {
+    const slots: string[] = (await screen(who)).change.slots;
+    expect(slots.length).toBeGreaterThan(0);
+    return postTimeSuggestion(who, dateId, slots[0]);
   };
 
   const say = (who: string, dateId: string, body: Record<string, unknown>) =>
@@ -237,6 +241,26 @@ describe('The Date screen update (e2e)', () => {
       expect((await screen()).cancelLinkGone).toBe(true);
     });
 
+    it('stays gone when the viewer’s own suggestion is replaced by the other person’s', async () => {
+      const dateId = await makeDate(100);
+      // Both slot lists are read before anything is pending, so neither post depends on how a pending row changes them.
+      const mySlots: string[] = (await screen('you')).change.slots;
+      const theirSlots: string[] = (await screen('leonie')).change.slots;
+      expect(mySlots.length).toBeGreaterThan(0);
+      expect(theirSlots.length).toBeGreaterThan(0);
+      const mine = await postTimeSuggestion('you', dateId, mySlots[0]);
+      await postTimeSuggestion('leonie', dateId, theirSlots[0]);
+
+      const [row] = await db.query<Array<{ status: string }>>(
+        `SELECT status FROM date_change_suggestions WHERE id = $1`,
+        [mine.body.id],
+      );
+      expect(row.status).toBe('replaced');
+      const after = await screen('you');
+      expect(after.cancelLinkGone).toBe(true);
+      expect(after.cancelLinkGoneCause).toBe('suggested_time');
+    });
+
     it('is not touched by the other person’s own suggestion', async () => {
       const dateId = await makeDate(100);
       await suggestTime('leonie', dateId);
@@ -285,6 +309,54 @@ describe('The Date screen update (e2e)', () => {
       await imHereRow(past.id, id.leonie);
       const body = await screen();
       expect(body.match.showUp).toEqual({ confirmed: 1, counted: 1 });
+    });
+  });
+
+  describe('match.showUp, the last 5 counted dates (R10)', () => {
+    /**
+     * Seven finished dates, newest first, the partner on both sides of the table, then the viewer's own active date
+     * carrying the partner's I'm here too: a `confirmed` date is not finished, so a stored I'm here on it must not count.
+     * Newest five: here, no here, here, no here (timed out), here = 3 of 5. The two older dates are both here, so a
+     * record that took the oldest five (4 of 5) or counted the active date (4 of 5) cannot pass by accident.
+     */
+    const seedRecord = async (viewerIsB: boolean) => {
+      const rows: Array<[number, boolean, string, boolean]> = [
+        // days ago, partner is user A, status, partner has a stored I'm here
+        [1, true, 'ended', true],
+        [2, false, 'ended', false],
+        [3, true, 'ended', true],
+        [4, false, 'timed_out', false],
+        [5, true, 'ended', true],
+        [6, false, 'ended', true],
+        [7, true, 'ended', true],
+      ];
+      for (const [daysAgo, partnerIsA, status, here] of rows) {
+        const [a, b] = partnerIsA ? [id.leonie, id.you] : [id.you, id.leonie];
+        const [d] = await db.query<Array<{ id: string }>>(
+          `INSERT INTO "dates" ("user_a_id", "user_b_id", "scheduled_at", "status")
+           VALUES ($1::uuid, $2::uuid, $3, $4::dates_status_enum) RETURNING id`,
+          [a, b, minutesFromNow(-daysAgo * 24 * 60), status],
+        );
+        if (here) await imHereRow(d.id, id.leonie);
+      }
+      const active = await makeDate(100, viewerIsB);
+      await imHereRow(active, id.leonie);
+    };
+
+    it('is the newest five counted dates, the partner as user A and as user B, and never the active date', async () => {
+      await seedRecord(false);
+      expect((await screen()).match.showUp).toEqual({
+        confirmed: 3,
+        counted: 5,
+      });
+    });
+
+    it('reads the same record when the viewer is user B and the partner is user A', async () => {
+      await seedRecord(true);
+      expect((await screen()).match.showUp).toEqual({
+        confirmed: 3,
+        counted: 5,
+      });
     });
   });
 

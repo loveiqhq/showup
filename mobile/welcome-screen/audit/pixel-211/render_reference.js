@@ -51,10 +51,10 @@ function extract(src, start) {
   return src.slice(at, i + 1) + (start.startsWith('const') ? ';' : '');
 }
 
-// ModalShell is Search's (already built); CHAT_REASONS, reasonFor and REASON_TONES are Date 02's. Lifted verbatim, so
+// ModalShell is Search's (already built); CHAT_REASONS, reasonFor and REASON_TONES are Date 02's (the chat reference, screen-chat-reference.jsx since the handoff sync). Lifted verbatim, so
 // the two other references' own top-level names cannot collide with shared.jsx's in the one page.
 const search = fs.readFileSync(path.join(design, 'search/screen-search-profile-reference.jsx'), 'utf8');
-const dateRef = fs.readFileSync(path.join(design, 'date/screen-date-reference.jsx'), 'utf8');
+const dateRef = fs.readFileSync(path.join(design, 'date/screen-chat-reference.jsx'), 'utf8');
 fs.writeFileSync(path.join(work, 'deps.jsx'), [
   extract(search, 'function ModalShell('),
   extract(dateRef, 'const CHAT_REASONS = ['),

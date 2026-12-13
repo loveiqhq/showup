@@ -494,12 +494,13 @@ internal fun CoordinateModule(
         return
     }
     // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
-    date.callOff?.let { callOff ->
+    // The branch is chosen by the rule functions, not a second copy of the order here, so DateRulesTest guards the screen.
+    date.callOff?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
         CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, modifier)
         return
     }
     // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
-    date.changeRequest?.let { request ->
+    date.changeRequest?.takeIf { requestShown(date, arrival) }?.let { request ->
         RequestCoordinate(
             date, request, state == DateState.Locked, now, zone, agreeing, agreeFailed, onOpenChat, onAgree,
             { onSuggestAnother(request.kind) }, modifier,
@@ -1562,12 +1563,12 @@ internal fun CancelLink(onCancel: (() -> Unit)?, modifier: Modifier = Modifier) 
 }
 
 /**
- * ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, centred, `max-width: 320` as a centred box, padding 10 28 0
+ * ⑧ The quiet line in the link's place: 12.5 / 1.5 muted (Esma, 13 Dec 2026: the ticket's subtle is 3.03:1, under WCAG AA), centred, `max-width: 320` as a centred box, padding 10 28 0
  * (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
  */
 @Composable
 private fun QuietLine(text: String, modifier: Modifier = Modifier) {
-    val style = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = FgSubtle, textAlign = TextAlign.Center)
+    val style = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = Muted, textAlign = TextAlign.Center)
     val annotated = AnnotatedString(text)
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // Two boxes, two tags (one layout node holds one test tag): the 320 box with its padding, and the text's own box

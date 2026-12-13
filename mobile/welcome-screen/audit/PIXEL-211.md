@@ -159,6 +159,9 @@ export JAVA_HOME=$HOME/.jdks/jbr-21.0.11 IM_HERE_PROBE_OUT=<abs path>/audit/pixe
     -Dorg.gradle.jvmargs=-Xmx1536m -Pkotlin.compiler.execution.strategy=in-process     # alone
 python -P audit/pixel-211/compare.py audit/pixel-211/out     # tables, sidebyside-*.png, diff-*.png; exit 0 = pass
 ```
+`render_reference.js` lifts Date 02's `CHAT_REASONS`, `reasonFor` and `REASON_TONES` from
+`design_handoff_showup/date/screen-chat-reference.jsx` (they moved there from `screen-date-reference.jsx` in the handoff
+sync, 117e1f6; re-run 13 Dec 2026 from the repo script).
 `out/` is gitignored. The probe runs only under `-Pevidence`. Python's playwright package is not installed on this
 machine, so the reference is rendered by the same tool from Node (pixel-201 used it from Python); the browser, the
 page and the measurements are the same.

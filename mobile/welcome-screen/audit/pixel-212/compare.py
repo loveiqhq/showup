@@ -85,6 +85,13 @@ COLOURS = {
 }
 
 
+# Owner-approved deviation from the reference (Esma, 13 Dec 2026): the quiet lines H and I are drawn in --liq-fg-muted, not
+# the reference's --liq-fg-subtle. Subtle is 3.03:1 on cream, under WCAG AA 4.5:1 for 12.5 px text; muted is 5.03:1. The
+# expected core is the token composited on the cream canvas at full glyph coverage, rgba(29,17,41,.62) over #FFFBF7 =
+# (115, 106, 119), so the check still proves the right token, not just "some darker grey". Only these two samples.
+OWNER_APPROVED = {("quiet-H", "line core"): (115, 106, 119), ("quiet-I", "line core"): (115, 106, 119)}
+
+
 def parts_for(case):
     return PARTS[case]
 
@@ -208,8 +215,10 @@ def main(out):
                 y = origin["y"] + b["y"] + fy * b["h"] + dy
                 return img.getpixel((int(round(x * 2)), int(round(y * 2))))
             c1, c2 = sample(ri, r["origin"], rb), sample(ai, a["origin"], ab)
+            if (case, name) in OWNER_APPROVED:
+                c1 = OWNER_APPROVED[(case, name)]
             d = max(abs(i - j) for i, j in zip(c1, c2)); bad = d > COLOUR; fails += bad
-            p(f"  {name:<22}{str(c1):<18}{str(c2):<18}{d:>3}  {'DEFECT' if bad else 'ok'}")
+            p(f"  {name:<22}{str(c1):<18}{str(c2):<18}{d:>3}  {'DEFECT' if bad else 'ok'}{'  (owner-approved muted)' if (case, name) in OWNER_APPROVED else ''}")
         # Pictures: each side cropped at its surface, side by side and differenced.
         def crop(img, origin, stage):
             x, y = int(origin["x"] * 2), int(origin["y"] * 2)

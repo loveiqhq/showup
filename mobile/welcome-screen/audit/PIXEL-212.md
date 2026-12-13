@@ -63,6 +63,12 @@ after the three code fixes 0.
    at the unrounded half-leading; the reference's Blink rounds the font's ascent and descent and floors it
    (PIXEL-211 fix 3). Fix: `blinkLineBox(nameStyle)` (`DateCards.kt` 605). After: baseline 41.50 / 41.50.
 
+Owner-approved deviation (Esma, 13 Dec 2026): the quiet lines H and I are drawn in `--liq-fg-muted`, not the reference's
+`--liq-fg-subtle` (3.03:1 on cream, under WCAG AA 4.5:1 at 12.5 px; muted is 5.03:1). `compare.py` expects, for those two
+"line core" samples only (`OWNER_APPROVED`), the token composited on cream at full glyph coverage, rgba(29,17,41,.62) over #FFFBF7 = (115, 106, 119) (Android draws
+(115, 107, 119); the old subtle draw was (151, 144, 153), 36 over),
+and marks them `(owner-approved muted)`. Every other colour still compares against the reference.
+
 Not a defect, found and left: the call-off tag `CALL IT OFF?` draws 63.0 wide against 61.59 (+2.3 %), Robolectric's
 hinted ExtraBold 10 sp advances; covered by the per-glyph allowance below.
 

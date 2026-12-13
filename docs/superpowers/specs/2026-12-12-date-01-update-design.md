@@ -82,7 +82,7 @@ Read from the server on every open, so it survives a reinstall and a second devi
 changed here (the call-off card's own Cancel my date path is Date 07/11's).
 
 **R8 Quiet line.** In the link's place when the link is gone (and `endsEnabled`, own I'm here not stored): `p` 12.5 /
-1.5, `--liq-fg-subtle`, centred, `max-width: 320` (centred box), padding 10 28 0, `text-wrap: pretty`.
+1.5, `--liq-fg-muted` (Esma, 13 Dec 2026: the ticket draws `--liq-fg-subtle`, 3.03:1 on cream, under WCAG AA 4.5:1 at 12.5 px; muted is 5.03:1), centred, `max-width: 320` (centred box), padding 10 28 0, `text-wrap: pretty`.
 - `cant_make_it` (I): `You told {name} you can't make it today. To end the date, call it off together in the chat.`
 - `suggested_time` (H), chat open (state B or C): `You suggested another time. If you can't make it after all, call it off together in the chat.`
 - `suggested_time`, chat not open (state A): `You suggested another time. If you can't make it after all, call it off together in the chat once it opens at {meet − 1:30}.` — `{meet − 1:30}` is `unlockAt` in `HH:mm`.

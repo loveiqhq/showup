@@ -31,7 +31,9 @@ import com.showup.welcome.BrandIcon
 import com.showup.welcome.Icon
 
 /** The kit's pending amber: `#F59E0B` at .09 for the box, and the three browns the text and clock are set in. */
-val AmberFill = Color(0xFFF59E0B).copy(alpha = 0.09f)
+val AmberBase = Color(0xFFF59E0B)   // the tile and the fill are this at their own alphas
+val AmberFill = AmberBase.copy(alpha = 0.09f)
+val AmberBorder = Color(0xFFD97706) // the call-off panel's hairline, at .32
 val AmberInk = Color(0xFF78350F)    // the title, and the bold run inside the body
 val AmberBody = Color(0xFF92400E)   // the body
 val AmberIcon = Color(0xFFB45309)   // the clock
