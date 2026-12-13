@@ -16,6 +16,7 @@ package com.showup.designsystem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.alpha
@@ -178,15 +179,32 @@ fun showUpPill(r: ShowUpRecord): ShowUpPill {
 /** What a screen reader says: `{filled} of {total} dates confirmed`, `New` before the first counted date. */
 fun showUpPillDescription(p: ShowUpPill): String = if (p.isNew) "New" else "${p.filled} of ${p.total} dates confirmed"
 
+/** The least the record pill's type shrinks to: 60 %, as [fitWords] and the count above. */
+const val SHOW_UP_RECORD_MIN_SCALE = 0.6f
+
+/**
+ * How far the record pill's type (and its glyphs) shrinks so the pill fits [room] px: 1 when it already fits or the room is
+ * unbounded, else just enough, never under [floor]. [fixed] is what does not scale -- the padding, the dots, the gaps -- and
+ * [scalable] the text and glyphs at full size, so the scaled pill is `fixed + scale * scalable` wide. The same rule as the
+ * count's `fitWords` (one line, never cut, shrink just enough), with the dots and padding held at the reference's sizes.
+ */
+fun showUpRecordScale(room: Int?, fixed: Int, scalable: Int, floor: Float = SHOW_UP_RECORD_MIN_SCALE): Float {
+    if (room == null || scalable <= 0 || fixed + scalable <= room) return 1f
+    return ((room - fixed).toFloat() / scalable).coerceIn(floor, 1f)
+}
+
 /**
  * The reference's `ShowUpCount` of 8 Dec 2026: `●●●●○ 4/5 ⓘ`, or `New ⓘ`. A NEW composable beside the count one, which
- * Search keeps as built (Esma: the record is on the Date screen only until Search 01 ships).
+ * Search keeps as built (Esma: the record is on the Date screen only until Search 01 ships). iOS's twin is
+ * `ShowUpRecordCount(record:size:)` (its `ShowUpCount` is generic over a photo glass, so the record is its own view).
  *
  * Soft variant only. The pill is drawn exactly as the reference and is NOT a button: the ⓘ opens `ShowUpInfoSheet`, which
  * is Search 01's and not built, so there is no role and no tap until it exists.
  * Padding `7 11 7 12` at sm (the 12), `4 8 4 9` at xs (the 11); the dot is 7 (xs 6) with a gap of 3, filled at full
  * ink, the rest at .25; the number at 800; the info glyph is fs + 2 at stroke 2.1, .7 opacity and 1 to its left.
- * Line-height 1 and no wrap, as the kit: it grows only with the type.
+ * Line-height 1 and no wrap, as the kit: it grows with the type, and where that leaves it wider than the room it is
+ * offered (200 % type in About's column on a 320 phone) the type and glyphs shrink just enough, never under 60 %
+ * ([showUpRecordScale]); the dots and padding stay at the reference's sizes.
  */
 @Composable
 fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier = Modifier) {
@@ -194,19 +212,34 @@ fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier 
     val ink = if (pill.isNew) Purple else SuccessFg
     val fill = if (pill.isNew) NewFill else CountFill
     val xs = size == ShowUpCountSize.Xs
-    val fs = size.fontSize
     val density = LocalDensity.current
-    val iconSize = with(density) { (fs.value + 1).sp.toDp() }
-    val infoSize = with(density) { (fs.value + 2).sp.toDp() }
     val dot = if (xs) 6.dp else 7.dp
     val shape = RoundedCornerShape(percent = 50)
+    val measurer = rememberTextMeasurer()
+    // One node for a screen reader, on the outer box the caller's tag sits on: the sentence, not dots, an icon and two runs of text.
+    BoxWithConstraints(modifier.clearAndSetSemantics { contentDescription = showUpPillDescription(pill) }) {
+    val start = if (xs) 9.dp else 12.dp
+    val end = if (xs) 8.dp else 11.dp
+    // What scales: the number's text and the glyphs, measured at full size. What does not: padding, dots, the two 6 gaps, the 1.
+    val full = size.fontSize
+    val scale = remember(pill, size, density, constraints.maxWidth) {
+        val measureStyle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = full)
+        val label = if (pill.isNew) "New" else "${pill.filled}/${pill.total}"
+        val textPx = measurer.measure(label, measureStyle, maxLines = 1, softWrap = false).size.width
+        val glyphPx = with(density) { (full.value + 2).sp.toPx() + if (pill.isNew) (full.value + 1).sp.toPx() else 0f }
+        val dotsPx = with(density) { if (pill.isNew) 0f else (pill.total * dot.toPx() + (pill.total - 1).coerceAtLeast(0) * 3.dp.toPx()) }
+        val fixedPx = with(density) { (start + end).toPx() + 12.dp.toPx() + 1.dp.toPx() } + dotsPx
+        val room = if (constraints.hasBoundedWidth) constraints.maxWidth else null
+        showUpRecordScale(room, fixedPx.toInt(), (textPx + glyphPx).toInt())
+    }
+    val fs = size.fontSize * scale
+    val iconSize = with(density) { (fs.value + 1).sp.toDp() }
+    val infoSize = with(density) { (fs.value + 2).sp.toDp() }
     Row(
-        modifier
+        Modifier
             .clip(shape)
             .background(fill, shape)
-            .padding(start = if (xs) 9.dp else 12.dp, end = if (xs) 8.dp else 11.dp, top = size.vertical, bottom = size.vertical)
-            // One node for a screen reader: the sentence, not dots, an icon and two runs of text.
-            .clearAndSetSemantics { contentDescription = showUpPillDescription(pill) },
+            .padding(start = start, end = end, top = size.vertical, bottom = size.vertical),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -229,5 +262,6 @@ fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier 
             )
         }
         Box(Modifier.padding(start = 1.dp).alpha(0.7f)) { Icon(BrandIcon.Info, infoSize, tint = ink, strokeWidth = 2.1f) }
+    }
     }
 }

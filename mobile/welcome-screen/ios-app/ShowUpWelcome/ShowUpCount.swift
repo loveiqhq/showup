@@ -152,6 +152,10 @@ func showUpPill(_ r: ShowUpRecord) -> ShowUpPill {
 /// What VoiceOver says: `{filled} of {total} dates confirmed`, `New` before the first counted date.
 func showUpPillDescription(_ p: ShowUpPill) -> String { p.isNew ? "New" : "\(p.filled) of \(p.total) dates confirmed" }
 
+/// The scales the record pill tries, widest first: 1 is the reference's size, 0.6 the floor (`FitWords`' and Android's
+/// `SHOW_UP_RECORD_MIN_SCALE`). The first that fits the room is kept; where none does the last is drawn.
+let showUpRecordScales: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6]  // `body` lists the same nine
+
 /// The record pill's zero state: the first counted date has not happened.
 let showUpRecordNew = "New"
 
@@ -164,7 +168,9 @@ let showUpRecordNew = "New"
 /// Padding `7 11 7 12` at sm, `4 8 4 9` at xs; the dot is 7 (xs 6) with a gap of 3, solid at full ink, the rest at .25;
 /// the number at 800; the info glyph is fs + 2 at stroke 2.1, .7 opacity and 1 to its left. Line-height 1 and no wrap, as
 /// the kit: it grows with the type. Where even that leaves it wider than the room it is offered (the largest type in
-/// About's column on a 320 phone) the type steps down, three steps, the last one whatever the room.
+/// About's column on a 320 phone) the type and glyphs shrink just enough, never under 60 %: the rule `FitWords` and the
+/// count above follow (one line, never cut), tried in 5 % steps by `ViewThatFits` against the room it is offered. The
+/// dots and padding stay at the reference's sizes. Android's twin is `ShowUpCount(record, size)` (`showUpRecordScale`).
 struct ShowUpRecordCount: View {
     let record: ShowUpRecord
     var size: ShowUpCountSize = .sm
@@ -176,7 +182,13 @@ struct ShowUpRecordCount: View {
         let pill = showUpPill(record)
         ViewThatFits(in: .horizontal) {
             content(pill, scale: 1).fixedSize()
+            content(pill, scale: 0.95).fixedSize()
+            content(pill, scale: 0.9).fixedSize()
+            content(pill, scale: 0.85).fixedSize()
             content(pill, scale: 0.8).fixedSize()
+            content(pill, scale: 0.75).fixedSize()
+            content(pill, scale: 0.7).fixedSize()
+            content(pill, scale: 0.65).fixedSize()
             content(pill, scale: 0.6).fixedSize()
         }
         // One element for VoiceOver: the sentence, not dots, a glyph and two runs of text.

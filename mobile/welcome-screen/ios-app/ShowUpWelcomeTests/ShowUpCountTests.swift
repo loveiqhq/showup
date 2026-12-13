@@ -45,6 +45,32 @@ final class ShowUpCountTests: XCTestCase {
         XCTAssertGreaterThan(size(ShowUpRecordCount(record: ShowUpRecord(confirmed: 4, counted: 5), size: .sm)).width, 0)
     }
 
+    /// The pill at `width` in a hosting controller at `type`: what ViewThatFits kept.
+    private func pillWidth(_ width: CGFloat, type: DynamicTypeSize) -> CGFloat {
+        let view = ShowUpRecordCount(record: ShowUpRecord(confirmed: 4, counted: 5), size: .xs)
+            .environment(\.dynamicTypeSize, type)
+        return UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: width, height: 844)).width
+    }
+
+    func testTheScalesStartAtTheReferenceAndEndAtTheSixtyPercentFloor() {
+        XCTAssertEqual(showUpRecordScales.first, 1)
+        XCTAssertEqual(showUpRecordScales.last, 0.6)
+        XCTAssertEqual(showUpRecordScales, showUpRecordScales.sorted(by: >))
+    }
+
+    func testAtNormalSizeInAWideRowThePillIsItsNaturalWidthScaleOne() {
+        XCTAssertEqual(pillWidth(390, type: .large), pillWidth(4000, type: .large), accuracy: 0.5)
+    }
+
+    func testAtTheLargestTextInARowNarrowerThanThePillItIsNotCutAndShrinksBetweenSixtyAndOneHundredPercent() {
+        let natural = pillWidth(4000, type: .accessibility5)
+        let room = natural * 0.85
+        let squeezed = pillWidth(room, type: .accessibility5)
+        XCTAssertLessThanOrEqual(squeezed, room + 0.5, "the pill fits the row: not cut")
+        XCTAssertLessThan(squeezed, natural, "shrunk")
+        XCTAssertGreaterThan(squeezed, natural * 0.6, "never under 60 %")
+    }
+
     func testTheCountPillSearchKeepsIsUnchanged() {
         XCTAssertEqual(showUpCountLabel(4), "4 dates attended")
         XCTAssertEqual(showUpCountLabel(0), "New in the App")
