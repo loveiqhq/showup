@@ -107,6 +107,31 @@ final class DateModelTests: XCTestCase {
         XCTAssertEqual(m.state.state, .locked)
     }
 
+    func testCheckedInIsTrueAfterTheViewersOwnImHereAndFalseBefore() async {
+        for (checkedIn, expected) in [(false, false), (true, true)] {
+            let store = FakeDateStore()
+            await store.setRead(.success(.active(date(checkedIn: checkedIn))))
+            let analytics = RecordingAnalytics()
+            let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+            m.arrived(referrer: nil)
+            await settle()
+            XCTAssertEqual(props(analytics, "date_screen_viewed")["checked_in"] as? Bool, expected)
+        }
+    }
+
+    func testBeingConfirmedByTheOtherPersonCountsAsCheckedInOnDateScreenViewed() async {
+        // "{name} is here" confirmation (the `partner` method) stores the viewer's own I'm here: `youHere` is true.
+        var confirmed = date()
+        confirmed.imHere = hereAt(meet, you: true, met: true)
+        let store = FakeDateStore()
+        await store.setRead(.success(.active(confirmed)))
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+        m.arrived(referrer: nil)
+        await settle()
+        XCTAssertEqual(props(analytics, "date_screen_viewed")["checked_in"] as? Bool, true)
+    }
+
     func testBackFromTheMatchsProfileOrTheChatTheScreenBeforeIsThatOneNotTheOneBeforeTheDateScreen() async {
         let store = FakeDateStore()
         await store.setRead(.success(.active(date())))

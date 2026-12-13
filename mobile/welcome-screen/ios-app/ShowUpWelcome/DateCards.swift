@@ -100,7 +100,7 @@ struct DateHero: View {
             Text(DateCopy.hero)
                 .font(F.lora(30, bold: true, italic: true))
                 .tracking(-0.02 * 30)
-                .foregroundColor(.white)
+                .foregroundColor(.liqElevated)
                 .multilineTextAlignment(.center)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -163,7 +163,7 @@ struct TimePlaceCard: View {
         // 13 / 14 inside the card's 1 px border.
         Card(fill: AnyShapeStyle(Color.liqLilacCard), padding: EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15)) {
             HStack(alignment: .center, spacing: 9) {
-                IconTile(size: 26, radius: 9, fill: Color.liqPurple, icon: .heartFilled, iconSize: 14, tint: .white, stroke: 2)
+                IconTile(size: 26, radius: 9, fill: Color.liqPurple, icon: .heartFilled, iconSize: 14, tint: .liqElevated, stroke: 2)
                 // Two lines of Lora 20 / 1.15 -- tighter than the font, which only UIKit sets.
                 PrettyText(runs: [(headline.lead, false), (headline.day, true)],
                            font: uiFont(PS.loraBold, 20, .bold), lineHeight: 20 * 1.15, color: .liqFg,
@@ -237,10 +237,7 @@ private struct ChangeTag: View {
     var body: some View {
         switch tag {
         case .waiting(let value):
-            HStack(alignment: .top, spacing: 9) {
-                BrandIconView(icon: .clock, size: 15, stroke: 2.4, tint: DeadlineBox.icon)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
+            AmberNote {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ChangeCopy.waitingToAgree(name)).font(F.manrope(13.5, .bold)).foregroundColor(DeadlineBox.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -250,11 +247,7 @@ private struct ChangeTag: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xF59E0B).opacity(0.09)))
             .padding(.top, 8)
-            .accessibilityElement(children: .combine)
         case .changed(let was):
             HStack(spacing: 6) {
                 BrandIconView(icon: .refresh, size: 12, stroke: 2.4, tint: .liqMuted)
@@ -334,8 +327,8 @@ private struct CoordinateCta: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                BrandIconView(icon: .messageCircle, size: 18, stroke: 2.2, tint: .white)
-                Text(label).font(F.manrope(15, .bold)).foregroundColor(.white)
+                BrandIconView(icon: .messageCircle, size: 18, stroke: 2.2, tint: .liqElevated)
+                Text(label).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 48)
@@ -448,7 +441,7 @@ struct CoordinateModule: View {
                 } else {
                     HStack(alignment: .top, spacing: 14) {
                         IconTile(size: 48, radius: 14, fill: Color.liqPurple, icon: .messageCircle,
-                                 iconSize: 22, tint: .white, stroke: 2.1)
+                                 iconSize: 22, tint: .liqElevated, stroke: 2.1)
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(alignment: .center, spacing: 9) {
                                 Circle().fill(Color.liqSuccess).frame(width: 9, height: 9).accessibilityHidden(true)
@@ -693,7 +686,7 @@ private struct RequestButtons: View {
                 }
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Capsule().fill(Color.white))
+                .background(Capsule().fill(Color.liqElevated))
                 .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
             }
             .buttonStyle(PressScale())
@@ -703,8 +696,8 @@ private struct RequestButtons: View {
             .accessibilityIdentifier("date:request-first")
             Button(action: onAgree) {
                 HStack(spacing: 7) {
-                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .white)
-                    Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.white)
+                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
+                    Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                 }
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -759,9 +752,9 @@ private struct ImHereCoordinate: View {
             VStack(spacing: 8) {
                 Button(action: onImHere) {
                     HStack(spacing: 8) {
-                        BrandIconView(icon: .mapPin, size: 18, stroke: 2.2, tint: .white)
+                        BrandIconView(icon: .mapPin, size: 18, stroke: 2.2, tint: .liqElevated)
                             .accessibilityHidden(true)
-                        Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.white)
+                        Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
@@ -861,17 +854,12 @@ private struct CallOffDeadline: View {
     let deadline: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            BrandIconView(icon: .clock, size: 15, stroke: 2.4, tint: DeadlineBox.icon).padding(.top, 1)
-                .accessibilityHidden(true)
+        AmberNote {
             PrettyText(runs: [(DateCopy.callOffDeadlineLead, false), (deadline, true), (DateCopy.callOffDeadlineTail(name), false)],
                        font: uiFont(PS.manropeMedium, 12.5, .medium), lineHeight: 12.5 * 1.4, color: DeadlineBox.bodyInk,
                        emphasisFont: uiFont(PS.manropeBold, 12.5, .bold), emphasisColor: DeadlineBox.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xF59E0B).opacity(0.09)))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -891,7 +879,7 @@ private struct CallOffButtons: View {
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Capsule().fill(Color.white))
+                    .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
             }
             .buttonStyle(PressScale())
@@ -900,8 +888,8 @@ private struct CallOffButtons: View {
             .accessibilityIdentifier("date:calloff-keep")
             Button(action: onAgree) {
                 HStack(spacing: 7) {
-                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .white)
-                    Text(DateCopy.agreeCallOff).font(F.manrope(15, .bold)).foregroundColor(.white)
+                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
+                    Text(DateCopy.agreeCallOff).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                 }
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -960,12 +948,12 @@ private struct MatchAvatar: View {
             // A fixed-size mark, as the TabBar's badge: the count is spoken in the card's text.
             Text("\(count)")
                 .font(F.manrope(10.5, .heavy))
-                .foregroundColor(.white)
+                .foregroundColor(.liqElevated)
                 .lineLimit(1)
                 .frame(width: 13, height: 13)
                 .background(Circle().fill(tone))
                 .padding(2.5)
-                .background(Circle().fill(Color.white))
+                .background(Circle().fill(Color.liqElevated))
                 .aboveWash(.circle)
                 .offset(x: 3, y: -3)
                 .accessibilityHidden(true)

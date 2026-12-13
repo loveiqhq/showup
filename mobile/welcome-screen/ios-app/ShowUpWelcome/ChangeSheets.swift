@@ -167,7 +167,7 @@ struct BindingNote: View {
         }
         // Pad 12 14 (compact 9 11) plus the 1 pt border.
         .padding(EdgeInsets(top: compact ? 10 : 13, leading: compact ? 12 : 15, bottom: compact ? 10 : 13, trailing: compact ? 12 : 15))
-        .background(shape.fill(Color(hex: 0xF59E0B).opacity(0.09)))
+        .background(shape.fill(Color.liqAmberWash))
         .overlay(shape.strokeBorder(Color(hex: 0xD97706).opacity(0.28), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
