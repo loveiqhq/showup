@@ -41,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import com.showup.designsystem.ButtonPair
+import com.showup.imhere.FlexPair
 import com.showup.designsystem.shrinkToFit
 import com.showup.designsystem.PAIR_BUTTON_PADDING
 import androidx.compose.foundation.layout.offset
@@ -123,6 +124,7 @@ import com.showup.designsystem.PrimaryButtonVariant
 import com.showup.designsystem.ShowUpCount
 import com.showup.change.changeClock
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import com.showup.designsystem.ShowUpCountSize
 import com.showup.designsystem.ShowUpEasing
 import com.showup.designsystem.Success
@@ -601,11 +603,8 @@ private fun HoistedCoordinate(
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         InlineOrStack(gap = 8.dp) {
-                            Text(
-                                match.name,
-                                Modifier.cssLineBox((19 * 1.1).sp),
-                                style = SerifBold.copy(fontSize = 19.sp, lineHeight = (19 * 1.1).sp),
-                            )
+                            val nameStyle = SerifBold.copy(fontSize = 19.sp, lineHeight = (19 * 1.1).sp)
+                            Text(match.name, Modifier.blinkLineBox(nameStyle), style = nameStyle)
                             Row(
                                 Modifier
                                     .background(tone.bg, RoundedCornerShape(50))
@@ -998,12 +997,16 @@ private fun CallOffDeadline(name: String, deadline: String) {
     }
 }
 
-/** `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit a half, stacked where not ([ButtonPair]). */
+/** `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit their share, stacked where not ([FlexPair]). */
 @Composable
 private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> Unit) {
     val pill = RoundedCornerShape(50)
-    ButtonPair(
+    // The reference's two `flex: 1` siblings (`flex-basis: 0%`, border-box): Keep starts from its 1.5 border either side
+    // (3), Agree from nothing, and they share the rest equally: 151.5 and 148.5 in the 300 of a 343 column, not halves.
+    FlexPair(
         gap = 8.dp,
+        firstBase = 3.dp,
+        secondBase = 0.dp,
         first = {
             Row(
                 Modifier
@@ -1077,12 +1080,17 @@ private fun MatchAvatar(match: DateMatch, count: Int, tone: Color) {
             )
         }
         val digit = with(LocalDensity.current) { 10.5.dp.toSp() }
-        val line = with(LocalDensity.current) { 18.dp.toSp() }
+        // The reference's badge is `width: 18, height: 18, border: 2.5px solid #fff` in a border-box page: 18 across,
+        // the ring inside it, the tone's disc 13, the digit's line `lineHeight: 1`. (It was drawn 23 across with the ring
+        // outside, which put the disc 2.5 dp low and left of the pulse ring behind it: PIXEL-212.)
+        val mark = TextStyle(
+            color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = digit, lineHeight = digit,
+        )
         Box(
             Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 3.dp, y = (-3).dp)
-                .size(23.dp)
+                .size(18.dp)
                 .aboveWash("avatar-badge", CircleShape)
                 .background(Color.White, CircleShape)
                 .padding(2.5.dp)
@@ -1090,15 +1098,8 @@ private fun MatchAvatar(match: DateMatch, count: Int, tone: Color) {
             contentAlignment = Alignment.Center,
         ) {
             // A fixed-size mark, as the TabBar's badge: the count is spoken in the card's text.
-            Text(
-                count.toString(),
-                color = Color.White,
-                fontFamily = Manrope,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = digit,
-                style = TextStyle(lineHeight = line),
-                maxLines = 1,
-            )
+            // Unbounded: the digit's own line is taller than the 13 disc (as the TabBar's badge), centred in it, never cut.
+            Text(count.toString(), Modifier.wrapContentSize(unbounded = true).blinkLineBox(mark), style = mark, maxLines = 1)
         }
     }
 }
