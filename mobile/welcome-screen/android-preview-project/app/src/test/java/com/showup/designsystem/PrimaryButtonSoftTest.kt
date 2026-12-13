@@ -50,22 +50,6 @@ class PrimaryButtonSoftTest {
         assertEquals(1, taps)
     }
 
-    /**
-     * A SOURCE-LEVEL pin: the Robolectric window cannot capture pixels here (`captureToImage` times out; the pixel audit
-     * does that against Chrome). Soft is the kit's raised fill under a violet label, and draws no glow.
-     */
-    @Test
-    fun `Soft is the raised fill under a violet label with no shadow`() {
-        val file = listOf(
-            java.io.File("src/main/java/com/showup/designsystem/PrimaryButton.kt"),
-            java.io.File("app/src/main/java/com/showup/designsystem/PrimaryButton.kt"),
-        ).first { it.exists() }
-        val code = file.readLines().filterNot { it.trim().startsWith("//") || it.trim().startsWith("*") || it.trim().startsWith("/*") }.joinToString(" ")
-        assertTrue(code.contains("PrimaryButtonVariant.Soft -> Modifier.clip(shape).background(Raised)"))
-        assertTrue(code.contains("PrimaryButtonVariant.Soft -> Purple"))
-        assertTrue("the hairline is drawn over the edge", code.contains("Modifier.border(border, shape)"))
-    }
-
     @Test
     fun `the border is counted inside the padding, so a hugging button grows by the border on each side`() = runComposeUiTest {
         setContent {

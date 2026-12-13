@@ -97,6 +97,8 @@ import com.showup.change.ChangeSuggestion
 import com.showup.change.DeadlineBox
 import com.showup.chat.ReasonBadge
 import com.showup.chat.ReasonTone
+import com.showup.designsystem.AmberInk
+import com.showup.designsystem.AmberNote
 import com.showup.designsystem.BlushStops
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Card
@@ -332,10 +334,6 @@ const val DATE_TIME_TAG = "date:time-change-tag"
 const val DATE_PLACE_TAG = "date:place-change-tag"
 const val DATE_BINDING_NOTE_TAG = "date:binding-note"
 
-private val AmberInk = Color(0xFF78350F)
-private val AmberBody = Color(0xFF92400E)
-private val AmberIcon = Color(0xFFB45309)
-
 /**
  * The line under the time or place value while a change is live (`ChangeTag`). Waiting: the amber box (pad 9 11,
  * radius 12, `clock` 15 / 2.4, gap 9, 8 above), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
@@ -348,31 +346,12 @@ private val AmberIcon = Color(0xFFB45309)
 private fun ChangeTag(tag: ChangeTagText, name: String, testTag: String) {
     when (tag) {
         is ChangeTagText.Waiting -> {
-            val body = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = (12.5 * 1.4).sp, color = AmberBody)
             val text = buildAnnotatedString {
                 append(ChangeCopy.YOU_SUGGESTED)
                 append(" ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AmberInk)) { append(tag.value) }
             }
-            Row(
-                Modifier
-                    .padding(top = 8.dp)
-                    .fillMaxWidth()
-                    .testTag(testTag)
-                    .background(Color(0xFFF59E0B).copy(alpha = 0.09f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 11.dp, vertical = 9.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Box(Modifier.padding(top = 1.dp).clearAndSetSemantics {}) { Icon(BrandIcon.Clock, 15.dp, tint = AmberIcon, strokeWidth = 2.4f) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        ChangeCopy.WAITING_TO_AGREE.format(name),
-                        style = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = AmberInk),
-                    )
-                    Text(text, modifier = Modifier.prettyWrap(text, body).cssLineBox(body.lineHeight), style = body)
-                }
-            }
+            AmberNote(text, Modifier.padding(top = 8.dp).testTag(testTag), title = ChangeCopy.WAITING_TO_AGREE.format(name))
         }
         is ChangeTagText.Changed -> Row(
             Modifier.padding(top = 4.dp).fillMaxWidth().testTag(testTag),
@@ -786,7 +765,7 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
                     .heightIn(min = 48.dp)
                     .testTag(DATE_REQUEST_FIRST_TAG)
                     .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onFirst))
-                    .background(Color.White, pill)
+                    .background(Elevated, pill)
                     .border(1.5.dp, tone.chipBorder, pill)
                     .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -811,8 +790,8 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(BrandIcon.Check, 17.dp, tint = Color.White, strokeWidth = 2.6f)
-                Text(ChangeCopy.I_AGREE, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Icon(BrandIcon.Check, 17.dp, tint = Elevated, strokeWidth = 2.6f)
+                Text(ChangeCopy.I_AGREE, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         },
     )
@@ -901,7 +880,7 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
                 .heightIn(min = 46.dp)
                 .testTag(DATE_IM_HERE_SCAN_TAG)
                 .pressable(Role.Button, onClick = onScan)
-                .background(Color.White, pill)
+                .background(Elevated, pill)
                 .border(1.5.dp, tone.chipBorder, pill),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
@@ -984,23 +963,15 @@ private fun CallOffCoordinate(
     }
 }
 
-/** The amber row under the call-off panel: `No answer by {deadline} counts as {name}'s cancel.` (pad 9 11, radius 12, gap 9). */
+/** The amber row under the call-off panel: `No answer by {deadline} counts as {name}'s cancel.` */
 @Composable
 private fun CallOffDeadline(name: String, deadline: String) {
-    val body = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = (12.5 * 1.4).sp, color = AmberBody)
     val text = buildAnnotatedString {
         append(DateCopy.CALLOFF_DEADLINE_LEAD)
         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AmberInk)) { append(deadline) }
         append(DateCopy.CALLOFF_DEADLINE_TAIL.format(name))
     }
-    Row(
-        Modifier.fillMaxWidth().background(Color(0xFFF59E0B).copy(alpha = 0.09f), RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(Modifier.padding(top = 1.dp).clearAndSetSemantics {}) { Icon(BrandIcon.Clock, 15.dp, tint = AmberIcon, strokeWidth = 2.4f) }
-        Text(text, Modifier.weight(1f).prettyWrap(text, body).cssLineBox(body.lineHeight), style = body)
-    }
+    AmberNote(text)
 }
 
 /** `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit their share, stacked where not ([FlexPair]). */
@@ -1019,7 +990,7 @@ private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> 
                     .heightIn(min = 48.dp)
                     .testTag(DATE_CALLOFF_KEEP_TAG)
                     .pressable(Role.Button, onClick = onKeep)
-                    .background(Color.White, pill)
+                    .background(Elevated, pill)
                     .border(1.5.dp, tone.chipBorder, pill)
                     .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
@@ -1039,8 +1010,8 @@ private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> 
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(BrandIcon.Check, 17.dp, tint = Color.White, strokeWidth = 2.6f)
-                Text(DateCopy.AGREE_CALLOFF, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Icon(BrandIcon.Check, 17.dp, tint = Elevated, strokeWidth = 2.6f)
+                Text(DateCopy.AGREE_CALLOFF, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         },
     )

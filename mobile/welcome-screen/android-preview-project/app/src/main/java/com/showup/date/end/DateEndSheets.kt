@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.showup.change.changeClock
 import com.showup.date.DrawnSmall
 import com.showup.date.pressable
+import com.showup.designsystem.AmberIcon
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
@@ -113,7 +114,6 @@ const val END_NOTE_TAG = "end:note"
 // The kit's amber for the caution row, as ChangeSheets and the Date screen's change card draw it.
 private val Amber = Color(0xFFF59E0B)
 private val AmberBorder = Color(0xFFD97706)
-private val AmberIcon = Color(0xFFB45309)
 private val AmberTitle = Color(0xFF92400E)
 
 /** Every tap the sheets can send. The host binds them to the model; a test records them. */
