@@ -49,6 +49,40 @@ class ImHereRulesTest {
     }
 
     @Test
+    fun `the accuracy limit is 100 m, strictly worse is too inaccurate, 100 and none are not`() {
+        assertEquals(100, ACCURACY_LIMIT_METRES)
+        assertFalse(tooInaccurate(99.9))
+        assertFalse(tooInaccurate(100.0))
+        assertTrue(tooInaccurate(100.1))
+        assertFalse(tooInaccurate(null))
+    }
+
+    @Test
+    fun `approximate is coarse without fine, and no permission at all is not approximate`() {
+        assertTrue(approximateOf(fine = false, coarse = true))
+        assertFalse(approximateOf(fine = true, coarse = true))
+        assertFalse(approximateOf(fine = true, coarse = false))
+        assertFalse(approximateOf(fine = false, coarse = false))
+    }
+
+    @Test
+    fun `hereClosed flips one second after meet plus 30, from the date's own closing time`() {
+        val d = com.showup.date.ActiveDate(
+            id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = true,
+            place = com.showup.date.DatePlace("Cafe Krone", null),
+            match = com.showup.date.DateMatch("u2", "Leonie", 28, null, 1, null, com.showup.designsystem.ShowUpRecord(4, 5)),
+            motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
+            unread = null, chatTutorialSeen = true, imHere = hereAt(meet),
+        )
+        assertFalse(hereClosed(d, meet.minusSeconds(60)))
+        assertFalse(hereClosed(d, closesAt(meet).minusSeconds(1)))
+        // Both edges are open, as on the server and in the bar: at exactly meet + 30 I'm here is still offered.
+        assertFalse(hereClosed(d, closesAt(meet)))
+        assertTrue(hereClosed(d, closesAt(meet).plusSeconds(1)))
+        assertTrue(hereClosed(d, meet.plusSeconds(100 * 60)))
+    }
+
+    @Test
     fun `the date is over from meet plus 2 hours on, the server's own edge`() {
         // The server's rule is `now < meet + 2 h` (imHereActive): 20:59:59 Berlin is live, 21:00:00 is over.
         assertEquals(false, dateOver(meet, Instant.parse("2026-12-08T19:59:59Z")))

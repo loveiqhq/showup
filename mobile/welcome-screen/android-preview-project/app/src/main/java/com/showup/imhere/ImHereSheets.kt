@@ -140,21 +140,25 @@ data class ImHereActions(
     val onNotYet: () -> Unit = {},
     /** J's `Yes, {name} is here`. */
     val onConfirmPartner: () -> Unit = {},
+    /** The approximate-location sheet's primary, `Open settings`: closes the sheet and opens the app's settings page. */
+    val onOpenSettings: () -> Unit = {},
 )
 
 /** The host's wiring: every sheet button to its verb on [vm]. */
-fun ImHereViewModel.actions(): ImHereActions = ImHereActions(
+fun ImHereViewModel.actions(openSettings: () -> Unit = {}): ImHereActions = ImHereActions(
     onClose = ::close,
     onRetry = ::retry,
     onAlternative = ::alternative,
     onPartnerGuard = { openPartnerGuard() },
     onNotYet = ::notYet,
     onConfirmPartner = { confirmPartner() },
+    // The sheet closes and the person goes to Settings; back in the app they tap I'm here again (no auto-retry).
+    onOpenSettings = { close(); openSettings() },
 )
 
 /** The popups drawn as a sheet; the other two are the full-screen scanner. */
 val IM_HERE_SHEETS: Set<ImHerePopup> = setOf(
-    ImHerePopup.Locating, ImHerePopup.NoFix, ImHerePopup.NotSaved, ImHerePopup.TooFar,
+    ImHerePopup.Locating, ImHerePopup.NoFix, ImHerePopup.Approx, ImHerePopup.NotSaved, ImHerePopup.TooFar,
     ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrArrived, ImHerePopup.PartnerGuard, ImHerePopup.BothHere,
 )
 
@@ -224,6 +228,7 @@ fun ImHereSheetHost(ui: ImHereUi, name: String, place: String, question: String?
             when (popup) {
                 ImHerePopup.Locating -> ImHereLocatingSheet(place, actions.onClose)
                 ImHerePopup.NoFix -> ImHereErrorSheet(ErrorKind.NoFix, name, place, ui.partnerHere, actions)
+                ImHerePopup.Approx -> ImHereErrorSheet(ErrorKind.Approx, name, place, ui.partnerHere, actions)
                 ImHerePopup.NotSaved -> ImHereErrorSheet(ErrorKind.Save, name, place, ui.partnerHere, actions)
                 ImHerePopup.TooFar -> ImHereErrorSheet(ErrorKind.Far, name, place, ui.partnerHere, actions)
                 ImHerePopup.QrFirst -> ImHereQrSheet(QrKind.Confirmed, name, ui.code, actions)
@@ -242,6 +247,7 @@ fun sheetLabel(popup: ImHerePopup, name: String): String = ImHereCopy.named(
     when (popup) {
         ImHerePopup.Locating -> ImHereCopy.LOCATING_TITLE
         ImHerePopup.NoFix -> ImHereCopy.NO_FIX_TITLE
+        ImHerePopup.Approx -> ImHereCopy.APPROX_TITLE
         ImHerePopup.NotSaved -> ImHereCopy.NOT_SAVED_TITLE
         ImHerePopup.TooFar -> ImHereCopy.TOO_FAR_TITLE
         ImHerePopup.QrFirst -> ImHereCopy.QR_FIRST_TITLE
@@ -409,10 +415,10 @@ fun ImHereLocatingSheet(place: String, onCancel: () -> Unit) = SheetBody(bottom 
 
 // ── E · F · G · nothing is stored ───────────────────────────────────────────────────────────────
 
-enum class ErrorKind { NoFix, Far, Save }
+enum class ErrorKind { NoFix, Far, Save, Approx }
 
 /**
- * E, G and F: the danger hero (`rgba(251,50,59,.10)`, the icon in `--liq-danger`), then a
+ * E, G, F and the approximate-location sheet (`Approx`, addendum 1): the danger hero (`rgba(251,50,59,.10)`, the icon in `--liq-danger`), then a
  * column, gap 10: `Try again`; on E and G the secondary -- `Show your code instead` with `users`, or `Scan {name}'s
  * code` with `camera` once {name} is here ([partnerHere]); and `Not now`, centred. No distance anywhere.
  */
@@ -422,10 +428,12 @@ fun ImHereErrorSheet(kind: ErrorKind, name: String, place: String, partnerHere: 
         ErrorKind.NoFix -> Triple(BrandIcon.MapPin, ImHereCopy.NO_FIX_TITLE, ImHereCopy.NO_FIX_BODY)
         ErrorKind.Far -> Triple(BrandIcon.Navigation, ImHereCopy.TOO_FAR_TITLE, ImHereCopy.placed(ImHereCopy.TOO_FAR_BODY, place))
         ErrorKind.Save -> Triple(BrandIcon.AlertCircle, ImHereCopy.NOT_SAVED_TITLE, ImHereCopy.NOT_SAVED_BODY)
+        ErrorKind.Approx -> Triple(BrandIcon.MapPin, ImHereCopy.APPROX_TITLE, ImHereCopy.placed(ImHereCopy.APPROX_BODY, place))
     }
     ProofSheetHero(icon, AnnotatedString(title), body, tint = Danger.copy(alpha = 0.10f), color = Danger)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Primary(ImHereCopy.TRY_AGAIN, actions.onRetry)
+        // Precise off: Open settings takes Try again's place (the same primary pill); retrying would only fail again.
+        if (kind == ErrorKind.Approx) Primary(ImHereCopy.OPEN_SETTINGS, actions.onOpenSettings) else Primary(ImHereCopy.TRY_AGAIN, actions.onRetry)
         if (kind != ErrorKind.Save) {
             if (partnerHere) {
                 Secondary(ImHereCopy.named(ImHereCopy.SCAN_CODE, name), actions.onAlternative, leading = BrandIcon.Camera)

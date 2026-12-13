@@ -160,6 +160,10 @@ internal object LocationCopy {
         "No planning, no home advantage — a busy public spot that's neutral ground for both of you."
     const val ROW3 = "Walking directions on the day"
 
+    /** Addendum 1 (13 Dec 2026, A6): the fourth row. Philipp's text, apostrophes typographic like all product copy. */
+    const val ROW4 = "Tap I’m here at the meeting point"
+    const val ROW4_SUB = "Keep Precise on — you’ll need it to tap I’m here at your date."
+
     // A curly apostrophe (U+2019), per SHOWUP-188's acceptance criteria: the gate shows this note in
     // state A and asks for curly apostrophes throughout. Shared, so Profile 12 shows it curly too
     // (Esma, 1 Nov 2026); ticket 12's copy block types it straight.
@@ -249,16 +253,31 @@ private val LOCATION_BENEFITS = listOf(
     LocationBenefit(BrandIcon.Compass, LocationCopy.ROW1),
     LocationBenefit(BrandIcon.MapPin, LocationCopy.ROW2, LocationCopy.ROW2_SUB),
     LocationBenefit(BrandIcon.Navigation, LocationCopy.ROW3),
+    // Addendum 1 (SHOWUP-216, A6): prevention for the Precise-off sheet.
+    LocationBenefit(BrandIcon.ShieldCheck, LocationCopy.ROW4, LocationCopy.ROW4_SUB),
 )
 
 /**
  * The ticket's order of sacrifice, as levels. Each is tried in turn and the first that fits is
  * drawn: the full design, then the 120 radar, then the 10 row gap as well.
  */
-internal enum class LocationFit(val radar: Dp, val rowGap: Dp) {
+internal enum class LocationFit(val radar: Dp, val rowGap: Dp, val noteGap: Dp = 22.dp) {
     Full(160.dp, 14.dp),
     CompactRadar(120.dp, 14.dp),
     Tight(120.dp, 10.dp),
+
+    // The fourth row (addendum 1) costs about a row and a half of height, so the radar -- the illustration, the
+    // flexible element -- keeps shrinking past the ticket's 120 rather than the type, the gaps or the CTA's margin
+    // giving way, and nothing scrolls (CLAUDE.md layout rule).
+    Small(96.dp, 10.dp),
+    Smaller(72.dp, 10.dp),
+    Smallest(56.dp, 10.dp),
+    // Smallest radar still drawn: the 375 x 667 phone lands here (its note gap and row gap give a little too).
+    Tiny(40.dp, 8.dp, 14.dp),
+
+    /** The last resorts, on the narrowest and shortest phones only: no radar at all (a decoration), then a 6 row gap. */
+    NoRadar(0.dp, 10.dp),
+    NoRadarTight(0.dp, 6.dp, 14.dp),
 }
 
 /**
@@ -659,7 +678,7 @@ private fun LocationContent(state: LocationState, available: Dp) {
 @Composable
 private fun LocationColumn(state: LocationState, fit: LocationFit) {
     Column(Modifier.fillMaxWidth()) {
-        if (state == LocationState.Ask) {
+        if (state == LocationState.Ask && fit.radar > 0.dp) {
             // The radar block: `padding: 16px 28px 0`, then the hero's own 8 top margin. Decorative.
             Box(Modifier.padding(top = Spacing.xxl + Spacing.md).fillMaxWidth()) {
                 LocationRadar(height = fit.radar)
@@ -697,7 +716,7 @@ private fun LocationColumn(state: LocationState, fit: LocationFit) {
             ) {
                 LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) }
             }
-            PrivacyNote(Modifier.padding(top = 22.dp))
+            PrivacyNote(Modifier.padding(top = fit.noteGap))
         } else {
             Text(
                 recoveryBody(state),

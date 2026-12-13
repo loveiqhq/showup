@@ -117,6 +117,7 @@ import com.showup.chat.ChatSamples
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
 import com.showup.imhere.AndroidLocationFixReader
+import com.showup.imhere.AndroidPreciseLocation
 import com.showup.imhere.ApiImHereStore
 import com.showup.imhere.BothHereLedger
 import com.showup.imhere.DateStatusBar
@@ -132,6 +133,7 @@ import com.showup.imhere.ImHereViewModel
 import com.showup.imhere.InMemoryBothHereLedger
 import com.showup.imhere.SharedPrefsBothHereLedger
 import com.showup.imhere.actions
+import com.showup.imhere.appSettingsIntent
 import com.showup.imhere.barWindow
 import com.showup.imhere.chipTaps
 import com.showup.imhere.imHereClock
@@ -1074,6 +1076,8 @@ class MainActivity : ComponentActivity() {
                             ImHereViewModel(
                                 store = imHereStore,
                                 reader = dateDemo ?: AndroidLocationFixReader(applicationContext),
+                                // The REAL OS state even under the dev demo, so a recording can toggle Precise (A2).
+                                precise = AndroidPreciseLocation(applicationContext),
                                 ledger = bothHereLedger,
                                 analytics = AppAnalytics,
                                 clock = java.time.Instant::now,
@@ -1085,7 +1089,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val imHereUi by remember(imHere) { imHere?.ui ?: MutableStateFlow(ImHereUi()) }.collectAsStateWithLifecycle()
-            val imHereActions = remember(imHere) { imHere?.actions() ?: ImHereActions() }
+            val imHereActions = remember(imHere) { imHere?.actions(openSettings = { openAppSettings(this@MainActivity) }) ?: ImHereActions() }
             // An ended date stays held until its outcome is seen: nothing more is bound to it.
             LaunchedEffect(imHere, dateState.date, dateState.left, dateState.ended) {
                 if (!dateState.left && dateState.ended == null) dateState.date?.let { imHere?.bind(it) }
@@ -3988,9 +3992,6 @@ private fun DetailChoiceHost(
  * are two halves of one decision.
  */
 private fun openAppSettings(context: Context) {
-    val intent = Intent(
-        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-        Uri.fromParts("package", context.packageName, null),
-    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }
+    // One intent for both callers: the location gate's Open Settings and I'm here's `Open settings` (SHOWUP-216).
+    runCatching { context.startActivity(appSettingsIntent(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

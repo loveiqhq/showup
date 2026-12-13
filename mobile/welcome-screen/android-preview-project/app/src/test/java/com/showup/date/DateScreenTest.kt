@@ -435,6 +435,67 @@ class DateScreenTest {
         }
     }
 
+    // ── Addendum 1 (SHOWUP-216): the card from meet + 30 ───────────────────────────────────────
+
+    private val closedNow = meet.plusSeconds(31 * 60)
+
+    @Test
+    fun `N after meet plus 30 - no I'm here, the closed line, Scan filled in its place, then Open chat`() = runComposeUiTest {
+        var taps = 0
+        var scans = 0
+        var chat = 0
+        setContent {
+            DateScreen(
+                arrivalUi(closedNow, closedNow.minusSeconds(40 * 60)), zone = berlin,
+                onImHere = { taps++ }, onScan = { scans++ }, onOpenChat = { chat++ },
+            )
+        }
+        onAllNodesWithTag(DATE_IM_HERE_TAP_TAG).assertCountEquals(0)
+        onAllNodesWithText("I’m here").assertCountEquals(0)
+        onNodeWithText("The I’m here window has closed. If Leonie is with you, scan Leonie’s code.").assertExists()
+        val line = onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).top()
+        val scan = onNodeWithTag(DATE_IM_HERE_SCAN_TAG).top()
+        val open = onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).top()
+        assertTrue("line, then Scan, then Open chat", line < scan && scan < open)
+        onNodeWithText("Scan Leonie’s code").assertExists()
+        onNodeWithText("Open chat").assertExists()
+        onNodeWithTag(DATE_IM_HERE_SCAN_TAG).performClick()
+        onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).performClick()
+        assertEquals(0, taps)
+        assertEquals(1, scans)
+        assertEquals(1, chat)
+        // Scan is the main action's size (min 48), Open chat the secondary's (min 46).
+        val scanH = onNodeWithTag(DATE_IM_HERE_SCAN_TAG).fetchSemanticsNode().boundsInRoot.height
+        val chatH = onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).fetchSemanticsNode().boundsInRoot.height
+        assertEquals("Scan is 48 dp", with(density) { 48.dp.toPx() }, scanH, 1f)
+        assertEquals("Open chat is 46 dp", with(density) { 46.dp.toPx() }, chatH, 1f)
+    }
+
+    @Test
+    fun `N flips in place when the clock passes meet plus 30, and until then is unchanged`() = runComposeUiTest {
+        val before = meet.plusSeconds(30 * 60).minusSeconds(1)
+        var now by mutableStateOf(before)
+        setContent { DateScreen(DateUi(date = date().copy(imHere = hereAt(meet, partnerAt = meet.minusSeconds(60))), now = now, loading = false), zone = berlin) }
+        onNodeWithTag(DATE_IM_HERE_TAP_TAG).assertExists()
+        onAllNodesWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertCountEquals(0)
+        // The edge instant is still open (inclusive, like the bar and the server); one second later it is closed.
+        now = meet.plusSeconds(30 * 60)
+        waitForIdle()
+        onNodeWithTag(DATE_IM_HERE_TAP_TAG).assertExists()
+        now = meet.plusSeconds(30 * 60 + 1)
+        waitForIdle()
+        onAllNodesWithTag(DATE_IM_HERE_TAP_TAG).assertCountEquals(0)
+        onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
+    }
+
+    @Test
+    fun `N after meet plus 30 with this person's own I'm here is still just Open chat`() = runComposeUiTest {
+        setContent { DateScreen(arrivalUi(closedNow, closedNow.minusSeconds(40 * 60), you = true), zone = berlin) }
+        onAllNodesWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertCountEquals(0)
+        onAllNodesWithTag(DATE_IM_HERE_SCAN_TAG).assertCountEquals(0)
+        onNodeWithText("Open chat").assertExists()
+    }
+
     @Test
     fun `N - its time is the clock once past the minute`() = runComposeUiTest {
         val now = meet.minusSeconds(4 * 60)

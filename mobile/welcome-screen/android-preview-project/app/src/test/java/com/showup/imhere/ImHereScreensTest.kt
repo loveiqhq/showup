@@ -51,6 +51,7 @@ class ImHereScreensTest {
             onPartnerGuard = { made += "guard" },
             onNotYet = { made += "notYet" },
             onConfirmPartner = { made += "confirm" },
+            onOpenSettings = { made += "settings" },
         )
     }
 
@@ -200,6 +201,43 @@ class ImHereScreensTest {
         waitForIdle()
         onNodeWithText("Scan Leonie’s code").assertExists()
         onAllNodesWithText("Show your code instead").assertCountEquals(0)
+    }
+
+    @Test
+    fun `Approx - Precise location is off, Open settings in Try again's place, then the code and Not now`() = runComposeUiTest {
+        val calls = Calls()
+        var state by mutableStateOf(ui(ImHerePopup.Approx))
+        setContent { ImHereSheetHost(state, "Leonie", "Cafe Krone", null, calls.actions) }
+        assertText(
+            "Precise location is off",
+            "I’m here needs your precise location to check you’re at Cafe Krone. Turn it on for Show Up, or show your code instead.",
+            "Open settings", "Show your code instead", "Not now",
+        )
+        onAllNodesWithText("Try again").assertCountEquals(0)
+        // No "move closer", no distance, never "too far".
+        for (d in listOf("closer", "too far", "metre")) onAllNodesWithText(d, substring = true).assertCountEquals(0)
+        val primary = onNodeWithTag(IM_HERE_PRIMARY_TAG).top()
+        val instead = onNodeWithText("Show your code instead").top()
+        val notNow = onNodeWithText("Not now").top()
+        assertTrue(primary < instead && instead < notNow)
+        onNodeWithText("Open settings").performClick()
+        onNodeWithText("Show your code instead").performClick()
+        onNodeWithText("Not now").performClick()
+        assertEquals(listOf("settings", "alternative", "close"), calls.made)
+        assertTargets()
+        // {name} already here: the same E / G rule, the second button scans.
+        state = ui(ImHerePopup.Approx, partnerHere = true)
+        waitForIdle()
+        onNodeWithText("Scan Leonie’s code").assertExists()
+        onAllNodesWithText("Show your code instead").assertCountEquals(0)
+        assertEquals("Precise location is off", sheetLabel(ImHerePopup.Approx, "Leonie"))
+    }
+
+    @Test
+    fun `Approx - the app settings intent is the package's details page`() {
+        val intent = appSettingsIntent("com.showup")
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:com.showup", intent.data.toString())
     }
 
     @Test

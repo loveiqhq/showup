@@ -49,6 +49,8 @@ import com.showup.profile.DetailStep
 import com.showup.profile.DetailToast
 import com.showup.profile.DetailsUiState
 import com.showup.profile.LOCATION_BOTTOM_TAG
+import com.showup.profile.LOCATION_CONTENT_TAG
+import com.showup.profile.LOCATION_FOOTER_TAG
 import com.showup.profile.LOCATION_RADAR_TAG
 import com.showup.profile.locationRowTag
 import com.showup.profile.LocationState
@@ -369,10 +371,10 @@ class DetailsFitTest {
         val failures = mutableListOf<String>()
         for (d in DEVICES) for (scale in SCALES) {
             val s = shoot(d.width, d.safeHeight, scale) { ProfileLocationScreen(LocationState.Ask) }
-            val pips = (0..2).map { s.tag(locationRowTag(it, "pip")) }
-            val titles = (0..2).map { s.tag(locationRowTag(it, "title")) }
+            val pips = (0..3).map { s.tag(locationRowTag(it, "pip")) }
+            val titles = (0..3).map { s.tag(locationRowTag(it, "title")) }
             val sub = s.tag(locationRowTag(1, "sub"))
-            for (i in 0..2) {
+            for (i in 0..3) {
                 val off = abs((pips[i].top + pips[i].bottom) / 2 - (titles[i].top + titles[i].bottom) / 2)
                 if (off > 0.5f) failures += "$d @$scale  row ${i + 1}: pip centre is $off off its title's"
             }
@@ -381,8 +383,13 @@ class DetailsFitTest {
             if (abs(gapAboveRow2 - gapAboveRow3) > 0.5f) {
                 failures += "$d @$scale  paragraph gaps differ: $gapAboveRow2 above row 2, $gapAboveRow3 above row 3"
             }
+            // Addendum 1's fourth row (SHOWUP-216) sits the same distance below row 3's title.
+            val gapAboveRow4 = titles[3].top - titles[2].bottom
+            if (abs(gapAboveRow2 - gapAboveRow4) > 0.5f) {
+                failures += "$d @$scale  paragraph gaps differ: $gapAboveRow2 above row 2, $gapAboveRow4 above row 4"
+            }
             // Taking no height must never mean overlapping: each pip clears the next.
-            for (i in 0..1) {
+            for (i in 0..2) {
                 if (pips[i + 1].top - pips[i].bottom < 4f) failures += "$d @$scale  pips ${i + 1} and ${i + 2} crowd"
             }
         }
@@ -390,15 +397,49 @@ class DetailsFitTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /**
+     * SHOWUP-216, addendum 1 (A6): the fourth row -- `Tap I'm here at the meeting point` -- must still fit 375 x 667
+     * WITHOUT scrolling at default type, so the radar shrinks (the ticket's order of sacrifice), never the type and
+     * never the CTA's margin. Held on every phone at the default size; at 1.3x it is reported (DIAG), because the
+     * radar is already gone by then and the type may not give way.
+     */
+    @Test
+    fun `location's fourth row fits above the CTA on every phone, the radar giving way and nothing else`() {
+        val failures = mutableListOf<String>()
+        for (d in DEVICES) for (scale in listOf(1f, 1.3f)) {
+            val s = shoot(d.width, d.safeHeight, scale) { ProfileLocationScreen(LocationState.Ask) }
+            val content = s.tag(LOCATION_CONTENT_TAG)
+            val footer = s.tag(LOCATION_FOOTER_TAG)
+            val row4 = s.tag(locationRowTag(3, "sub"))
+            // At 1.3x type the fourth row costs about 80 more points than the screen had, so on the smaller phones
+            // nothing is left to give once the radar is gone: reported, not asserted (the largest-type behaviour).
+            if (scale > 1f) {
+                if (content.bottom > footer.top + 0.5f) println("DIAG location $d @$scale content ends ${content.bottom}, band starts ${footer.top}")
+                continue
+            }
+            if (row4.bottom > s.frame + 0.5f) failures += "$d @$scale  row 4 ends ${row4.bottom} > ${s.frame}"
+            if (content.bottom > footer.top + 0.5f) failures += "$d @$scale  content ends ${content.bottom}, the CTA band starts ${footer.top}"
+            if (s.lowest > s.frame + 0.5f) failures += "$d @$scale  overflows to ${s.lowest}"
+        }
+        println(if (failures.isEmpty()) "OK   location: four rows fit everywhere" else failures.joinToString("\n"))
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        // The smallest phone is where it is tight: the radar gave way, and by how much is reported.
+        val se = shoot(SE.first, SE.second) { ProfileLocationScreen(LocationState.Ask) }
+        println("DIAG location 375x667 radar ${se.tag(LOCATION_RADAR_TAG).height}")
+        assertTrue("the radar is still drawn, small, at 375 x 667", se.tag(LOCATION_RADAR_TAG).height >= 40f)
+    }
+
     @Test
     fun `location keeps the full 160 radar where it fits and gives it up only where it does not`() {
         val report = DEVICES.map { d ->
             val s = shoot(d.width, d.safeHeight) { ProfileLocationScreen(LocationState.Ask) }
-            "${d.name} ${d.width}x${d.safeHeight}: radar ${s.tag(LOCATION_RADAR_TAG).height}"
+            "${d.name} ${d.width}x${d.safeHeight}: radar ${s.tags[LOCATION_RADAR_TAG]?.height ?: 0f}"
         }
         report.forEach { println("DIAG location $it") }
         val mid = shoot(MID.first, MID.second) { ProfileLocationScreen(LocationState.Ask) }
-        assertEquals("the reference frame draws the full radar", 160f, mid.tag(LOCATION_RADAR_TAG).height, 0.5f)
+        // Four rows since addendum 1: the 390 x 844 frame less the system bars (this harness's 390 x 763) no longer
+        // leaves room for the full 160, so the radar -- the flexible element -- is the ticket's first sacrifice, 120.
+        assertEquals("the reference frame draws the 120 radar with four rows", 120f, mid.tag(LOCATION_RADAR_TAG).height, 0.5f)
     }
 
     // ── 6 · Embrace 2 ──────────────────────────────────────────────────────────

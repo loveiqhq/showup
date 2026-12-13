@@ -493,7 +493,7 @@ class PartnerEndedRoutingTest {
     // -- the switch closes every sheet, and sends nothing ------------------------------------
 
     private fun imHere(store: FakeImHereStore, reread: () -> Unit = {}) = ImHereViewModel(
-        store, { LocationFix(52.5, 13.4, 8.0) }, InMemoryBothHereLedger(), RecordingAnalytics(),
+        store, { LocationFix(52.5, 13.4, 8.0) }, { false }, InMemoryBothHereLedger(), RecordingAnalytics(),
         clock = { meet.minusSeconds(5 * 60) }, newId = { "id-1" }, reread = reread,
     )
 

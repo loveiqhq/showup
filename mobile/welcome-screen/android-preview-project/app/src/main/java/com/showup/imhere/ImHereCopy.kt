@@ -45,6 +45,12 @@ object ImHereCopy {
     const val TOO_FAR_TITLE = "You’re too far away from the meeting point"
     const val TOO_FAR_BODY = "Move closer to {place} and try again."
 
+    // ── Addendum 1 (13 Dec 2026) · the approximate-location sheet, after the too-far group ──
+    const val APPROX_TITLE = "Precise location is off"
+    const val APPROX_BODY =
+        "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
+    const val OPEN_SETTINGS = "Open settings"
+
     // ── H · your code, first to tap ──────────────────────────────────────────────────────────
     const val CONFIRMED = "Confirmed"
     const val QR_FIRST_TITLE = "You’re here"
@@ -112,6 +118,13 @@ object ImHereCopy {
         QR_ARRIVED_TITLE to "scan your code",
         BOTH_TITLE to "both here",
     )
+
+    /**
+     * Addendum 1's new strings, held OUT of [ALL] (which is checked against the ticket's *Copy — final strings* both
+     * ways) and checked against `03-addendum-1-comment.md` instead. The card's closed line is [BAR_CLOSED] and its
+     * buttons are [SCAN_CODE] and [OPEN_CHAT], already above.
+     */
+    val ADDENDUM: List<String> = listOf(APPROX_TITLE, APPROX_BODY, OPEN_SETTINGS)
 
     /** Every template, for the tests and the checker: no string a screen shows lives outside this list. */
     val ALL: List<String> = listOf(

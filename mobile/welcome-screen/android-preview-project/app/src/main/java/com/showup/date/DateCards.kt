@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.showup.imhere.ImHereCopy
+import com.showup.imhere.hereClosed
 import com.showup.change.BindingNote
 import com.showup.change.ChangeCopy
 import com.showup.change.ChangeKind
@@ -490,7 +491,7 @@ internal fun CoordinateModule(
     val unread = date.unread
     // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
     arrival?.let { at ->
-        ImHereCoordinate(date.match, at, now, zone, youHere, onImHere, onScan, onOpenChat, modifier)
+        ImHereCoordinate(date.match, at, now, zone, youHere, hereClosed(date, now), onImHere, onScan, onOpenChat, modifier)
         return
     }
     // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
@@ -813,6 +814,8 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
 
 const val DATE_IM_HERE_TAP_TAG = "date:im-here-tap"
 const val DATE_IM_HERE_SCAN_TAG = "date:im-here-scan"
+const val DATE_IM_HERE_OPEN_CHAT_TAG = "date:im-here-open-chat"
+const val DATE_IM_HERE_CLOSED_LINE_TAG = "date:im-here-closed-line"
 
 /**
  * Date 03 N (SHOWUP-211): the other person is here. The unread card's frame in orange with a count of 1 and the pulse
@@ -830,6 +833,8 @@ private fun ImHereCoordinate(
     now: Instant,
     zone: ZoneId,
     youHere: Boolean,
+    /** After meet + 30 ([hereClosed]): no I'm here, the scan in its place (addendum 1, A4). */
+    closed: Boolean,
     onImHere: () -> Unit,
     onScan: () -> Unit,
     onOpenChat: () -> Unit,
@@ -843,6 +848,9 @@ private fun ImHereCoordinate(
         footer = {
             if (youHere) {
                 ToneCta(tone, ImHereCopy.OPEN_CHAT, onOpenChat)
+            } else if (closed) {
+                Spacer(Modifier.height(14.dp))
+                ImHereClosedButtons(match.name, tone, onScan, onOpenChat)
             } else {
                 Spacer(Modifier.height(14.dp))
                 ImHereCardButtons(match.name, tone, onImHere, onScan)
@@ -866,43 +874,77 @@ private fun ImHereCoordinate(
 }
 
 /**
+ * N from meet + 30 (addendum 1, frame B): the window is closed, so `I'm here` is gone -- never a button that does
+ * nothing. The line `The I'm here window has closed. If {name} is with you, scan {name}'s code.` (12.5 / 1.45 muted,
+ * margin 0 2, pretty wrap), then `Scan {name}'s code` in the I'm here button's place and style (filled, full width,
+ * min 48, `camera` 18 / 2.2, 15 / 700, gap 8), then `Open chat` (white, 1.5 border in the tone's chip border, min 46,
+ * `message-circle` 17 / 2.2, 14.5 / 700); column gap 8. A scan still counts as the scanner's own I'm here.
+ */
+@Composable
+private fun ImHereClosedButtons(name: String, tone: ReasonTone, onScan: () -> Unit, onOpenChat: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val line = TextStyle(color = Muted, fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.45).sp)
+        val text = AnnotatedString(ImHereCopy.named(ImHereCopy.BAR_CLOSED, name))
+        Text(
+            text,
+            Modifier.padding(horizontal = 2.dp).testTag(DATE_IM_HERE_CLOSED_LINE_TAG).prettyWrap(text, line).blinkLineBox(line),
+            style = line,
+        )
+        ImHereFilledButton(BrandIcon.Camera, ImHereCopy.named(ImHereCopy.SCAN_CODE, name), tone, DATE_IM_HERE_SCAN_TAG, onScan)
+        ImHereOutlineButton(BrandIcon.MessageCircle, ImHereCopy.OPEN_CHAT, tone, DATE_IM_HERE_OPEN_CHAT_TAG, onOpenChat)
+    }
+}
+
+/** The card's main action: the tone's fill, the CTA shadow, min 48, the icon 18 / 2.2 and a 15 / 700 label, gap 8. */
+@Composable
+private fun ImHereFilledButton(icon: BrandIcon, label: String, tone: ReasonTone, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .testTag(tag)
+            .pressable(Role.Button, onClick = onClick)
+            .pillShadows(SolidColor(tone.fg), ShadowCta),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, 18.dp, tint = Elevated, strokeWidth = 2.2f)
+        val style = TextStyle(color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(label, Modifier.blinkLineBox(style), style = style)
+    }
+}
+
+/** The card's secondary action: white, a 1.5 border in the tone's chip border, min 46, the icon 17 / 2.2, 14.5 / 700. */
+@Composable
+private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone, tag: String, onClick: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .testTag(tag)
+            .pressable(Role.Button, onClick = onClick)
+            .background(Elevated, pill)
+            .border(1.5.dp, tone.chipBorder, pill),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, 17.dp, tint = tone.fg, strokeWidth = 2.2f)
+        val style = TextStyle(color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, textAlign = TextAlign.Center)
+        Text(label, Modifier.blinkLineBox(style), style = style)
+    }
+}
+
+/**
  * N's two buttons, the main action on top, their labels in Blink's line box (the pixel audit's). Each grows with its
  * label at the largest type, never cut. No padding of their own: the reference gives these buttons only a min-height, centring and the gap (Chrome's default 1 x 6 button
  * padding is not reproduced, as on every button ported from the kit).
  */
 @Composable
 private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Unit, onScan: () -> Unit) {
-    val pill = RoundedCornerShape(50)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .testTag(DATE_IM_HERE_TAP_TAG)
-                .pressable(Role.Button, onClick = onImHere)
-                .pillShadows(SolidColor(tone.fg), ShadowCta),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(BrandIcon.MapPin, 18.dp, tint = Elevated, strokeWidth = 2.2f)
-            val label = TextStyle(color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(ImHereCopy.IM_HERE, Modifier.blinkLineBox(label), style = label)
-        }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 46.dp)
-                .testTag(DATE_IM_HERE_SCAN_TAG)
-                .pressable(Role.Button, onClick = onScan)
-                .background(Elevated, pill)
-                .border(1.5.dp, tone.chipBorder, pill),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(BrandIcon.Camera, 17.dp, tint = tone.fg, strokeWidth = 2.2f)
-            val label = TextStyle(color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, textAlign = TextAlign.Center)
-            Text(ImHereCopy.named(ImHereCopy.SCAN_CODE, name), Modifier.blinkLineBox(label), style = label)
-        }
+        ImHereFilledButton(BrandIcon.MapPin, ImHereCopy.IM_HERE, tone, DATE_IM_HERE_TAP_TAG, onImHere)
+        ImHereOutlineButton(BrandIcon.Camera, ImHereCopy.named(ImHereCopy.SCAN_CODE, name), tone, DATE_IM_HERE_SCAN_TAG, onScan)
     }
 }
 

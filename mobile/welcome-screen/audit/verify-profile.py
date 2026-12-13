@@ -1779,6 +1779,30 @@ for label, text in (("kotlin", loc_kt), ("swift", loc_sw)):
         want = s.replace("’", "\\u{2019}") if label == "swift" else s
         check("165 copy (%s): %s" % (label, s[:44]), '"%s"' % want in text or want in text)
     check("165 no progress bar or header (%s)" % label, "StepProgress" not in text and "AppHeader" not in text)
+# SHOWUP-216 addendum 1 (A6): the fourth benefit row, Android. Philipp's text from the ticket's addendum comment, read
+# from it so a reworded line fails here; shield-check, after row 3, in the same row list as rows 1 to 3.
+_ADD = read(MOBILE, "..", "..", "design_handoff_showup", "date", "tickets", "03-addendum-1-comment.md")
+_ROW4 = ("Tap I’m here at the meeting point", "Keep Precise on — you’ll need it to tap I’m here at your date.")
+
+
+def row4_gaps(kt_text):
+    out = []
+    for s in _ROW4:
+        if s.replace("’", "'") not in _ADD:
+            out.append("not in the addendum comment: %r" % s)
+        if '"%s"' % s not in kt_text:
+            out.append("Android location copy lacks %r" % s)
+    i3, i4 = kt_text.find("LocationBenefit(BrandIcon.Navigation, LocationCopy.ROW3)"),         kt_text.find("LocationBenefit(BrandIcon.ShieldCheck, LocationCopy.ROW4, LocationCopy.ROW4_SUB)")
+    if not (0 <= i3 < i4):
+        out.append("the shield-check row does not follow row 3 in LOCATION_BENEFITS")
+    return out
+
+
+check("216 Android location step: the fourth row, shield-check, after row 3, Philipp's text", not row4_gaps(loc_kt))
+check("216 the fourth-row check fails when the row is removed (mutation)",
+      bool(row4_gaps(loc_kt.replace("LocationBenefit(BrandIcon.ShieldCheck, LocationCopy.ROW4, LocationCopy.ROW4_SUB)", ""))))
+check("216 the fourth-row check fails when its text is reworded (mutation)",
+      bool(row4_gaps(loc_kt.replace("Keep Precise on", "Keep Precise ON"))))
 # ONE PLATFORM SENTENCE EACH, and nothing else differs between the two.
 check("165 B path, Android", '"Permissions › Location"' in loc_kt)
 check("165 B path, iOS", '"Settings › Show Up › Location"' in loc_sw)
