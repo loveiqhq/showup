@@ -5,6 +5,7 @@
 //  shows, at today's times, and every tap then does what the real server would.
 
 #if DEBUG
+import os
 import XCTest
 @testable import ShowUpWelcome
 
@@ -47,6 +48,8 @@ final class DevDateDemoTests: XCTestCase {
         expected += CancelSamples.letters.map { "198\($0)=198\($0)" }
         // 199's and 200's keep their whole id: the chat variant of A is not a letter.
         expected += ["199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
+        // 211's rows are pictures here (Android's are live); 212's are live: A, B, G, J, H, I and D at the end of the scroll.
+        expected += ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"].map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
         XCTAssertNil(devLiveFrame(DevState(id: "199D", ticket: "SHOWUP-199", label: "D")))
         XCTAssertNil(devLiveFrame(DevState(id: "195A", ticket: "SHOWUP-195", label: "A")))
@@ -561,6 +564,140 @@ final class DevDateDemoTests: XCTestCase {
         _ = await d.partnerEnds(reason: .partnerNoShow)
         _ = await d.createTestDate(minutes: 60)
         _ = try await read(d)
+    }
+
+    // ── SHOWUP-212's frames, live: the kit props, and the server's rules for the pill and the link ──
+    // Android's `DevDateDemoTest` 212 block, case for case.
+
+    /// A demo whose clock the test can move, as Android's `now`.
+    private func movable(_ frame: String) -> (DevDateDemo, OSAllocatedUnfairLock<Date>) {
+        let clock = OSAllocatedUnfairLock(initialState: now)
+        return (DevDateDemo(frame: frame, clock: { clock.withLock { $0 } }, latencyMs: 0), clock)
+    }
+
+    func testThe212FramesOpenOnTheirKitProps() async throws {
+        XCTAssertTrue(dateUpdateFrames.allSatisfy { devLiveFrames.contains($0) })
+        XCTAssertEqual(dateUpdateFrames, ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"])
+        // A and D: locked, the pill, the link there. D is A at the end of the scroll (the host scrolls).
+        for f in ["212A", "212D-end"] {
+            let a = try await read(demo(f))
+            XCTAssertFalse(a.coordinateOpen, f)
+            XCTAssertTrue(a.changeAllowed, f)
+            XCTAssertNil(a.cancelLinkGone, f)
+            XCTAssertNil(a.callOff, f)
+            XCTAssertEqual(a.match.showUp, ShowUpRecord(confirmed: 4, counted: 5), f)
+        }
+        // B: window open at 18:56, the chat open, no pill (inside meet - 0:45), the link there.
+        let b = try await read(demo("212B"))
+        XCTAssertEqual(b.imHere.window, .open)
+        XCTAssertTrue(b.coordinateOpen)
+        XCTAssertFalse(b.changeAllowed)
+        XCTAssertNil(b.cancelLinkGone)
+        // G: your own I'm here, the link and the pill gone.
+        let g = try await read(demo("212G"))
+        XCTAssertEqual(g.imHere.state, .you)
+        XCTAssertFalse(g.changeAllowed)
+        // J: the chat open at 17:42, Leonie's call-off sent 17:39 with the meet time as its deadline.
+        let j = try await read(demo("212J"))
+        XCTAssertTrue(j.coordinateOpen)
+        let callOff = try XCTUnwrap(j.callOff)
+        XCTAssertEqual(now.timeIntervalSince(callOff.sentAt), 3 * 60)
+        XCTAssertEqual(callOff.deadline, j.meetAt)
+        // H: your own pending 19:30 at 15:55, chat locked, the link gone for suggesting; the pill stays.
+        let h = try await read(demo("212H"))
+        XCTAssertFalse(h.coordinateOpen)
+        XCTAssertEqual(h.cancelLinkGone, .suggestedTime)
+        XCTAssertTrue(h.changeAllowed)
+        XCTAssertEqual(h.change?.pending.filter(\.byYou).count, 1)
+        // I: the chat open at 17:42, your can't-make-it sent.
+        let i = try await read(demo("212I"))
+        XCTAssertTrue(i.coordinateOpen)
+        XCTAssertEqual(i.cancelLinkGone, .cantMakeIt)
+    }
+
+    func testSuggestingATimeFromATakesTheLinkAwayForGoodAndLeonieAgreeingLeavesItGone() async throws {
+        let d = demo("212A")
+        let before = try await read(d)
+        XCTAssertNil(before.cancelLinkGone)
+        let slot = try XCTUnwrap(before.change?.slots[1])
+        guard case .sent = await d.suggest(dateId: "demo-date", request: time(slot)) else { return XCTFail("not sent") }
+        let suggested = try await read(d)
+        XCTAssertEqual(suggested.cancelLinkGone, .suggestedTime)
+        let agreed = await d.matchAgrees()
+        XCTAssertTrue(agreed)
+        let after = try await read(d)
+        XCTAssertEqual(after.meetAt, slot)
+        XCTAssertEqual(after.cancelLinkGone, .suggestedTime)
+    }
+
+    func testAPlaceSuggestionLeoniesSuggestionAndAPlainMessageNeverTakeTheLinkAway() async throws {
+        let b = demo("212B")
+        guard case .success = await b.send(dateId: "demo-date", reason: nil, body: "See you soon", clientId: "m1") else {
+            return XCTFail("not sent")
+        }
+        let plain = try await read(b)
+        XCTAssertNil(plain.cancelLinkGone)
+        let a = demo("212A")
+        let theirTime = await a.matchSuggests(kind: .time)
+        let theirPlace = await a.matchSuggests(kind: .place)
+        XCTAssertTrue(theirTime && theirPlace)
+        let theirs = try await read(a)
+        XCTAssertNil(theirs.cancelLinkGone)
+        let request = SuggestRequest(kind: .place, time: nil, placeId: "p-nove", entry: .chatChip, fromSearch: false,
+                                     clientId: "c2", tz: "Europe/Berlin")
+        guard case .sent = await a.suggest(dateId: "demo-date", request: request) else { return XCTFail("not sent") }
+        let mine = try await read(a)
+        XCTAssertNil(mine.cancelLinkGone)
+    }
+
+    func testACantMakeItSendFlipsTheCauseAndItWinsOverASuggestedTime() async throws {
+        let h = demo("212H") // already suggested_time
+        _ = await h.send(dateId: "demo-date", reason: .cantMakeIt, body: ChatReason.cantMakeIt.label, clientId: "c1")
+        let first = try await read(h)
+        XCTAssertEqual(first.cancelLinkGone, .cantMakeIt)
+        let slot = try XCTUnwrap(first.change?.slots[2])
+        _ = await h.suggest(dateId: "demo-date", request: time(slot, clientId: "c9"))
+        let second = try await read(h)
+        XCTAssertEqual(second.cancelLinkGone, .cantMakeIt)
+        let b = demo("212B")
+        _ = await b.send(dateId: "demo-date", reason: .cantMakeIt, body: ChatReason.cantMakeIt.label, clientId: "c2")
+        let sent = try await read(b)
+        XCTAssertEqual(sent.cancelLinkGone, .cantMakeIt)
+    }
+
+    func testThePillsGateFollowsTheServersThreeConditions() async throws {
+        let (d, clock) = movable("212A")
+        let early = try await read(d)
+        XCTAssertTrue(early.changeAllowed)
+        // 18:25 on the kit's clock: inside meet - 0:45.
+        clock.withLock { $0 = $0.addingTimeInterval(150 * 60) }
+        let late = try await read(d)
+        XCTAssertFalse(late.changeAllowed)
+        let g = try await read(demo("212G"))
+        XCTAssertFalse(g.changeAllowed)
+        // Leonie's I'm here closes it too, on a frame that is otherwise open for it.
+        let a = demo("212A")
+        let arrived = await a.partnerChecksIn()
+        XCTAssertTrue(arrived)
+        let after = try await read(a)
+        XCTAssertFalse(after.changeAllowed)
+    }
+
+    func testEvery212FrameHasMatchMatesDeckStartingOnTheQuestionTheSheetShows() throws {
+        for f in dateUpdateFrames {
+            let deck = try XCTUnwrap(demoDeck(frame: f, dateId: DevDateDemo.demoDateId), f)
+            XCTAssertEqual(deck.order[deck.pos], "ib_017", f)
+            XCTAssertEqual(deck.order.count, MatchMateSamples.all.count, f)
+            XCTAssertEqual(deck.dateId, DevDateDemo.demoDateId, f)
+        }
+    }
+
+    func testTheyAreTheDateScreenItselfSoNoPickerOrSheetOpensOnLanding() {
+        for f in dateUpdateFrames {
+            XCTAssertEqual(demoLanding(f), .dateScreen, f)
+            XCTAssertEqual(demoSteps(f), [], f)
+            XCTAssertNil(demoPartnerEnd(f), f)
+        }
     }
 }
 #endif
