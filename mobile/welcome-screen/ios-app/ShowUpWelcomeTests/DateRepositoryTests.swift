@@ -53,7 +53,7 @@ final class DateRepositoryTests: XCTestCase {
         XCTAssertEqual(date.match.name, "Leonie")
         XCTAssertEqual(date.match.age, 28)
         XCTAssertEqual(date.match.distanceKm, 1)
-        XCTAssertEqual(date.match.attendedCount, 4)
+        XCTAssertEqual(date.match.showUp, ShowUpRecord(confirmed: 4, counted: 5))
         XCTAssertTrue(date.match.photoUrl?.absoluteString.hasSuffix("/uploads/leonie.jpg") == true,
                       "the photo path becomes a loadable URL")
         XCTAssertEqual(date.motivationYou, "long_term")
@@ -194,5 +194,35 @@ final class DateRepositoryTests: XCTestCase {
         }
         XCTAssertNil(date.place)
         XCTAssertNil(date.unread)
+    }
+
+    // MARK: - Date 01 update (SHOWUP-212): the new fields
+
+    func testTheNewFieldsMapChangeAllowedTheLinkGoneCauseAndTheCallOff() async {
+        let body = full
+            .replacingOccurrences(of: #""changeAllowed":false"#, with: #""changeAllowed":true"#)
+            .replacingOccurrences(of: #""cancelLinkGone":false,"cancelLinkGoneCause":null"#,
+                                  with: #""cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"sentAt":"2026-11-03T16:39:00Z","deadline":"2026-11-03T18:00:00Z"}"#)
+        guard case .success(.active(let date)) = await repo(status: 200, body: body).active(zone: "Europe/Berlin") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertTrue(date.changeAllowed)
+        XCTAssertEqual(date.cancelLinkGone, .suggestedTime)
+        XCTAssertEqual(date.callOff, CallOff(sentAt: Date(timeIntervalSince1970: 1_793_728_800 - 81 * 60),
+                                             deadline: Date(timeIntervalSince1970: 1_793_728_800)))
+    }
+
+    func testCantMakeItIsReadByItsWireValueAndTheDefaultsAreTheCalmOnes() async {
+        let cant = full.replacingOccurrences(of: #""cancelLinkGoneCause":null"#, with: #""cancelLinkGoneCause":"cant_make_it""#)
+        guard case .success(.active(let gone)) = await repo(status: 200, body: cant).active(zone: "Europe/Berlin") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertEqual(gone.cancelLinkGone, .cantMakeIt)
+        guard case .success(.active(let calm)) = await repo(status: 200, body: full).active(zone: "Europe/Berlin") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertFalse(calm.changeAllowed)
+        XCTAssertNil(calm.cancelLinkGone)
+        XCTAssertNil(calm.callOff)
     }
 }

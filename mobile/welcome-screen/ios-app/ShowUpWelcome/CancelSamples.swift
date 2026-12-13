@@ -41,9 +41,9 @@ enum CancelSamples {
 
     /// The Date screen, which comes to rest at the end of its scroll when `toEnd` (A and F: the red link, or its
     /// absence, sits last).
-    private static func dateScreen(_ date: ActiveDate, now: Date, showCancel: Bool, toEnd: Bool = false) -> some View {
+    private static func dateScreen(_ date: ActiveDate, now: Date, toEnd: Bool = false) -> some View {
         // Date 03's I'm here bar before this person's own I'm here, its status bar after: F draws K.
-        DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: zone, showCancel: showCancel,
+        DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: zone,
                    imHereBar: { ImHereSamples.bar(now: now, date: date) },
                    statusBar: { ImHereSamples.statusBar() })
             .environment(\.dateScrollsToEnd, toEnd)
@@ -54,7 +54,7 @@ enum CancelSamples {
     private static func sheet(_ ui: CancelUi, scrollToEnd: Bool) -> some View {
         DateEndOver(visible: true, name: name, zone: zone, ui: DateEndUi(), actions: EndActions(), cancelUi: ui,
                     cancelActions: CancelActions()) {
-            dateScreen(ui.date ?? date(chatOpen: ui.chatOpen), now: ui.now, showCancel: true)
+            dateScreen(ui.date ?? date(chatOpen: ui.chatOpen), now: ui.now)
         }
         .environment(\.sheetScrollsToEnd, scrollToEnd)
     }
@@ -64,14 +64,14 @@ enum CancelSamples {
     @ViewBuilder
     static func frame(_ id: String, scrollToEnd: Bool = false) -> some View {
         switch id {
-        case "A": dateScreen(date(chatOpen: false), now: DateSamples.aNow, showCancel: true, toEnd: true)
+        case "A": dateScreen(date(chatOpen: false), now: DateSamples.aNow, toEnd: true)
         case "B": sheet(ui(now: DateSamples.aNow, chatOpen: false), scrollToEnd: scrollToEnd)
         case "C": sheet(ui(now: DateSamples.bNow, chatOpen: true), scrollToEnd: scrollToEnd)
         case "D":
             sheet(ui(now: DateSamples.bNow, chatOpen: true, sent: SentRequest(kind: .time, label: "20:00")),
                   scrollToEnd: scrollToEnd)
         case "E": sheet(ui(now: DateSamples.bNow, chatOpen: true, failed: true), scrollToEnd: scrollToEnd)
-        case "F": dateScreen(date(chatOpen: true, youHere: true), now: DateSamples.bNow, showCancel: false, toEnd: true)
+        case "F": dateScreen(date(chatOpen: true, youHere: true), now: DateSamples.bNow, toEnd: true)
         case "H":
             DateEndedScreen(outcome: EndedOutcome(dateId: "sample-date", name: name, endedByYou: false, reason: .cancelled),
                             photoURL: nil, onFindNext: {})

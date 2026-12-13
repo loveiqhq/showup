@@ -874,7 +874,10 @@ enum BrandIcon { case phone, apple, google, facebook, calendar, chevronDown, che
                  hand, shieldAlert,
                  // Date 07 (SHOWUP-198): `smile` is the guard sheet's first reason, `user-x` the match's third row on H.
                  // The same strings as Android's `KitPaths`.
-                 smile, userX }
+                 smile, userX,
+                 // The show-up record's pill (SHOWUP-212): `info` trails the 4/5 and `New` pills. The same string as
+                 // Android's `KitPaths.info`.
+                 info }
 
 struct BrandIconView: View {
     let icon: BrandIcon
@@ -1527,6 +1530,9 @@ struct BrandIconView: View {
             case .userX:
                 filled = false
                 p = Self.userXPath
+            case .info:
+                filled = false
+                p = Self.infoPath
             case .phone:
                 filled = false
                 p = Self.phonePath
@@ -1649,6 +1655,8 @@ struct BrandIconView: View {
     static let smilePath = SVGPath.parse(
         "M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM8 14s1.5 2 4 2 4-2 4-2M9 9.2L9.01 9.2M15 9.2L15.01 9.2"
     )
+    /// `info`: `circle 12,12 r10`, `line 12,16 12,11`, `line 12,8 12.01,8` (a dot under a round cap).
+    static let infoPath = SVGPath.parse("M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12ZM12 16L12 11M12 8L12.01 8")
     /// `user-x`: the shoulders, the head (`circle 9,7 r4`) and the cross.
     static let userXPath = SVGPath.parse(
         "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 7A4 4 0 1 1 5 7A4 4 0 1 1 13 7ZM17 8L22 13M22 8L17 13"

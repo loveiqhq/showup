@@ -1429,9 +1429,9 @@ private struct TutorialFlow: View {
                 dateModel.leftFor(.searchProfile)
                 dateProfileModel.open()
             },
-            // A: this user's own I'm here only; the other person's does not hide it.
-            onCancel: { dateCancel.open() },
-            showCancel: shown.date.map(cancelLinkShown) ?? false,
+            // Date 01 update R6: the link's tap does nothing until Date 07's Cancel my date sheet ships (SHOWUP-214); the 198
+            // guard sheet is no longer opened from it. Whether the link or its quiet line shows is `cancelSlot`'s.
+            onCancel: {},
             // A · B · C until this person's own I'm here (R15: swapped on the state, never by Y).
             imHereBar: { imHereFooterBar(shown) },
             // K, then M. End date waits for the switch (R1): K keeps `{name} is here` without it; M, which is only End
@@ -1441,10 +1441,11 @@ private struct TutorialFlow: View {
             // needs a tab it switched from, and no tab is active here.
             onTab: { tab in if tab == .settings { go(to: .checkInSettings) } },
             onRetry: { dateModel.retry() },
-            // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`).
-            onChangeTile: { reason in
-                dateModel.changeTile(reason)
-                if let route = changePickerRoute(reason, surface: .coordinateCard) { openChangePicker(route) }
+            // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`). The call-off card's
+            // `Keep the date` / `Agree` stay unwired until Date 11 (SHOWUP-215).
+            onChangeMeetTime: {
+                dateModel.changeTile(.changeTime)
+                if let route = changePickerRoute(.changeTime, surface: .coordinateCard) { openChangePicker(route) }
             },
             onAgree: { dateModel.agreeRequest() },
             // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).

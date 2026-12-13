@@ -20,7 +20,7 @@ enum DateSamples {
         id: "sample-date", meetAt: meet, meetDay: "today", unlockAt: unlock, coordinateOpen: false,
         place: DatePlace(name: "Cafe Krone", address: "Oranienstrasse 42, Kreuzberg"),
         match: DateMatch(userId: "sample-leonie", name: "Leonie", age: 28, district: "Neukölln",
-                         distanceKm: 1, photoUrl: nil, attendedCount: 4),
+                         distanceKm: 1, photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
         motivationYou: "long_term", motivationThem: "long_term",
         sharedVibes: ["coffee_chat", "nature_walk", "playful", "deep_talk"],
         sharedInterests: ["reading", "brunch", "hiking"],

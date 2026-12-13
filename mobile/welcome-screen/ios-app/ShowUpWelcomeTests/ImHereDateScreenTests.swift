@@ -84,4 +84,61 @@ final class ImHereDateScreenTests: XCTestCase {
         XCTAssertEqual(ImHereCopy.named(ImHereCopy.cardBody, "Leonie"), "Leonie is here at your meeting point.")
         XCTAssertEqual(ImHereCopy.openChat, "Open chat")
     }
+
+    // MARK: - Date 01 update (SHOWUP-212): the pill, the link and its quiet line, the call-off card
+    //
+    // Android's `DateScreenTest` cases, laid out as the screen lays them: the anchors say what is drawn. The pill's hide
+    // at meet - 0:45 is `changePillShown`'s rule (`DateRulesTests`): by then the chat is open and A is no longer showing.
+
+    private func updated(allowed: Bool = false, gone: CancelLinkGone? = nil, callOff: CallOff? = nil) -> ActiveDate {
+        var d = DateSamples.date
+        d.endsEnabled = true
+        d.changeAllowed = allowed
+        d.cancelLinkGone = gone
+        d.callOff = callOff
+        return d
+    }
+
+    private func updatedScreen(_ date: ActiveDate, now: Date) -> ImHereShot {
+        imHereShot(DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: DateSamples.zone))
+    }
+
+    func testThePillIsFullWidthAndFortyEightHighWhileTheServerAllowsIt() throws {
+        let shot = updatedScreen(updated(allowed: true), now: DateSamples.aNow)
+        let pill = try XCTUnwrap(shot.frames["date:change-pill"], "the pill")
+        let card = try XCTUnwrap(shot.frames["date:coordinate"])
+        XCTAssertEqual(pill.height, 48, accuracy: 0.5)
+        XCTAssertEqual(pill.width, card.width - 2 * 19.5, accuracy: 0.75, "the card's padding and its border either side")
+    }
+
+    func testNoPillWhenTheServerSaysNoOrInB() {
+        XCTAssertFalse(updatedScreen(updated(allowed: false), now: DateSamples.aNow).has("date:change-pill"))
+        XCTAssertFalse(updatedScreen(updated(allowed: true), now: DateSamples.bNow).has("date:change-pill"),
+                       "B: the chat's chip does the job")
+    }
+
+    func testTheLinkIsTheLastItemAndAGoneLinkIsTheQuietLineInItsPlace() throws {
+        let link = updatedScreen(updated(), now: DateSamples.aNow)
+        let works = try XCTUnwrap(link.frames["date:works"])
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(link.frames["date:cancel"]).minY, works.maxY)
+        let quiet = updatedScreen(updated(gone: .suggestedTime), now: DateSamples.aNow)
+        let line = try XCTUnwrap(quiet.frames["date:cancel"], "the quiet line takes the link's place")
+        XCTAssertLessThanOrEqual(line.width, 320.5, "max-width 320 including the padding")
+    }
+
+    func testNothingAtTheEndOnceYourOwnImHereIsStored() {
+        var d = updated(gone: .cantMakeIt)
+        d.imHere = hereAt(d.meetAt, you: true)
+        XCTAssertFalse(updatedScreen(d, now: DateSamples.bNow).has("date:cancel"))
+    }
+
+    func testTheCallOffCardIsInTheHoistedSlotAboveTimeAndPlaceWithTwoFortyEightPills() throws {
+        let off = CallOff(sentAt: DateSamples.bNow.addingTimeInterval(-3 * 60), deadline: DateSamples.meet)
+        let shot = updatedScreen(updated(callOff: off), now: DateSamples.bNow)
+        let card = try XCTUnwrap(shot.frames["date:coordinate"])
+        let time = try XCTUnwrap(shot.frames["date:time-card"])
+        XCTAssertLessThan(card.maxY, time.minY, "hoisted above time + place")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(shot.frames["date:calloff-keep"]).height, 47.5)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(shot.frames["date:calloff-agree"]).height, 47.5)
+    }
 }

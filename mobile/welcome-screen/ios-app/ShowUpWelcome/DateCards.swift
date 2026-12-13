@@ -187,7 +187,7 @@ struct TimePlaceCard: View {
                 HStack(alignment: .top, spacing: 12) {
                     IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .mapPin, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                     VStack(alignment: .leading, spacing: 0) {
-                        BaselineWrap(label: DateCopy.meetingPlace, value: place.name)
+                        BaselineWrap(label: DateCopy.meetingPoint, value: place.name)
                         // The address wraps beside Copy while its widest word fits there; where it does not
                         // (the largest type on a narrow phone) Copy goes under it, rather than the address
                         // breaking inside a word -- `Oran` / `iens` / `tras` / `se` (the 4 Nov 2026 audit).
@@ -382,9 +382,13 @@ struct CoordinateModule: View {
     let now: Date
     let zone: TimeZone
     let onOpenChat: () -> Void
-    /// The change tiles under the locked line: `changeTilesFor`, empty when the payload hides them.
-    var changeTiles: [ChatReason] = []
-    var onChangeTile: (ChatReason) -> Void = { _ in }
+    /// The locked card's one `Change meet time` pill and the line over it (`changePillShown`); the host decides, this draws.
+    var changePill = false
+    /// The pill was tapped: Date 05's time picker opens (the host's route).
+    var onChangeMeetTime: () -> Void = {}
+    /// The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships.
+    var onKeepDate: () -> Void = {}
+    var onAgreeCallOff: () -> Void = {}
     /// Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does.
     var agreeing = false
     var agreeFailed = false
@@ -406,6 +410,10 @@ struct CoordinateModule: View {
         if let arrival {
             ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere, onImHere: onImHere,
                              onScan: onScan, onOpenChat: onOpenChat)
+        } else if let callOff = date.callOff {
+            // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
+            CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
+                              onKeep: onKeepDate, onAgree: onAgreeCallOff)
         } else if let request = date.changeRequest {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
             RequestCoordinate(date: date, request: request, locked: state == .locked, now: now, zone: zone,
@@ -436,7 +444,7 @@ struct CoordinateModule: View {
                         .foregroundColor(.liqPurple)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 14)
-                    if !changeTiles.isEmpty { ChangeTiles(tiles: changeTiles, onTap: onChangeTile) }
+                    if changePill { ChangePill(onTap: onChangeMeetTime) }
                 } else {
                     HStack(alignment: .top, spacing: 14) {
                         IconTile(size: 48, radius: 14, fill: Color.liqPurple, icon: .messageCircle,
@@ -782,41 +790,125 @@ private struct ImHereCoordinate: View {
     }
 }
 
-/// The locked card's change line and tiles (5 Nov 2026): `Request to change the location or meet time.` (13.5 /
-/// 1.4 muted, 4 below the locked line), then the tiles in two columns, gap 8, 14 below -- each white with a 1 px
-/// soft border, radius 16, pad 14 8, the violet icon 18 / 2 over the label 13 / 600. The card is still not
-/// tappable; only the tiles are, each opening the Date 05 picker. The two in a row are one height. Android's
-/// `ChangeTiles`.
-private struct ChangeTiles: View {
-    let tiles: [ChatReason]
-    let onTap: (ChatReason) -> Void
+/// The locked card's change line and its one pill (3 Dec 2026, replacing the two tiles): `Request to change the meet time.`
+/// (13.5 / 1.4 muted, 4 below the locked line), then, 14 below it, the kit's `Button variant="soft" size="md" fullWidth`
+/// with a 1.5 hairline of violet at .35 and the `clock` 18 / 2 leading: 48 tall, 15 / 700 violet on raised, gap 8, pill
+/// radius, press 0.98 -- all `PrimaryButton`'s. The card is still not tappable; only the pill is, and it opens the Date 05
+/// time picker. A label too wide at the largest type wraps and the pill grows: never cut. Android's `ChangePill`.
+///
+/// The memberwise init with a labelled `leading:` closure, not a convenience one: a parameter after a trailing
+/// `@ViewBuilder` closure made an unrelated call ambiguous before.
+private struct ChangePill: View {
+    let onTap: () -> Void
 
     var body: some View {
         PrettyText(DateCopy.coordChangeLine, font: uiFont(PS.manropeRegular, 13.5, .regular), lineHeight: 13.5 * 1.4,
                    color: .liqMuted)
             .padding(.top, 4)
-        HStack(spacing: 8) {
-            ForEach(tiles, id: \.self) { reason in
-                Button(action: { onTap(reason) }) {
-                    VStack(spacing: 6) {
-                        BrandIconView(icon: reason.icon, size: 18, stroke: 2, tint: .liqPurple)
-                        Text(reason.label).font(F.manrope(13, .semibold)).foregroundColor(.liqFg)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // Pad 14 8, plus the 1 px border, which CSS counts in the box.
-                    .padding(EdgeInsets(top: 15, leading: 9, bottom: 15, trailing: 9))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.liqElevated))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.liqBorderSoft, lineWidth: 1))
-                }
-                .buttonStyle(PressScale())
-                .fitTapArea()
+        PrimaryButton(label: ChatReason.changeTime.label, variant: .soft, height: 48, labelSize: 15,
+                      // Three words at the largest type on the narrowest phone: three lines, never an ellipsis.
+                      labelLineLimit: 3, horizontalPadding: 22, action: onTap,
+                      leading: { BrandIconView(icon: .clock, size: 18, stroke: 2, tint: .liqPurple).accessibilityHidden(true) },
+                      trailing: { EmptyView() },
+                      border: PillBorder(color: Color.liqPurple.opacity(0.35), width: 1.5))
+            .padding(.top, 14)
+            .fitTapArea()
+            .fitAnchor("date:change-pill")
+            .accessibilityIdentifier("date:change-pill")
+    }
+}
+
+/// Date 11 J (SHOWUP-212 R12, the reference's `calloff` branch): the other person asked to call the date off together. The
+/// hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
+/// the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
+/// deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
+/// fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215. Android's `CallOffCoordinate`.
+private struct CallOffCoordinate: View {
+    let match: DateMatch
+    let callOff: CallOff
+    let now: Date
+    let zone: TimeZone
+    let onKeep: () -> Void
+    let onAgree: () -> Void
+
+    var body: some View {
+        let tone = ReasonTone.orange
+        HoistedCoordinate(match: match, count: 1, tone: tone, tag: DateCopy.callOffTag,
+                          line: ChangeCopy.needsAnswer(unreadTime(sentAt: callOff.sentAt, now: now, zone: zone)),
+                          footer: {
+            VStack(alignment: .leading, spacing: 0) {
+                CallOffDeadline(name: match.name, deadline: changeClock(callOff.deadline, zone: zone)).padding(.top, 10)
+                CallOffButtons(tone: tone, onKeep: onKeep, onAgree: onAgree).padding(.top, 14)
             }
-            if tiles.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }) {
+            HStack(alignment: .top, spacing: 9) {
+                BrandIconView(icon: .calendar, size: 17, stroke: 2.2, tint: tone.fg)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                PrettyText(DateCopy.callOffBody(match.name), font: uiFont(PS.manropeSemi, 14, .semibold),
+                           lineHeight: 14 * 1.4, color: .liqFg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, 14)
+    }
+}
+
+/// The amber row under the call-off panel: `No answer by {deadline} counts as {name}'s cancel.` (pad 9 11, radius 12, gap 9),
+/// the deadline bold. Same inks as the request card's `DeadlineBox`.
+private struct CallOffDeadline: View {
+    let name: String
+    let deadline: String
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            BrandIconView(icon: .clock, size: 15, stroke: 2.4, tint: DeadlineBox.icon).padding(.top, 1)
+                .accessibilityHidden(true)
+            PrettyText(runs: [(DateCopy.callOffDeadlineLead, false), (deadline, true), (DateCopy.callOffDeadlineTail(name), false)],
+                       font: uiFont(PS.manropeMedium, 12.5, .medium), lineHeight: 12.5 * 1.4, color: DeadlineBox.bodyInk,
+                       emphasisFont: uiFont(PS.manropeBold, 12.5, .bold), emphasisColor: DeadlineBox.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xF59E0B).opacity(0.09)))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit a half, stacked where not (`ButtonPair`).
+private struct CallOffButtons: View {
+    let tone: ReasonTone
+    let onKeep: () -> Void
+    let onAgree: () -> Void
+
+    var body: some View {
+        ButtonPair(gap: 8) {
+            Button(action: onKeep) {
+                Text(DateCopy.keepTheDate).font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Capsule().fill(Color.white))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+            }
+            .buttonStyle(PressScale())
+            .fitTapArea()
+            .fitAnchor("date:calloff-keep")
+            .accessibilityIdentifier("date:calloff-keep")
+            Button(action: onAgree) {
+                HStack(spacing: 7) {
+                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .white)
+                    Text(DateCopy.agreeCallOff).font(F.manrope(15, .bold)).foregroundColor(.white)
+                }
+                .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+            }
+            .buttonStyle(PressScale())
+            .fitTapArea()
+            .fitAnchor("date:calloff-agree")
+            .accessibilityIdentifier("date:calloff-agree")
+        }
     }
 }
 
@@ -957,11 +1049,11 @@ struct IntentCard: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 12) {
                         intentLine(shared, fitted: false)
-                        ShowUpCount(count: date.match.attendedCount, size: .sm)
+                        ShowUpRecordCount(record: date.match.showUp, size: .sm)
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         intentLine(shared, fitted: true)
-                        ShowUpCount(count: date.match.attendedCount, size: .sm, fitWidth: .infinity)
+                        ShowUpRecordCount(record: date.match.showUp, size: .sm)
                     }
                 }
                 if !date.sharedVibes.isEmpty {
@@ -1079,8 +1171,8 @@ struct AboutCard: View {
                     if let line = aboutLine(district: match.district, distanceKm: match.distanceKm) {
                         Text(line).font(F.manrope(12, .medium)).foregroundColor(.liqSubtle)
                     }
-                    // Fitted to the column: one line where it fits, wrapped (or a long word shrunk) where not.
-                    ShowUpCount(count: match.attendedCount, size: .xs, fitWidth: .infinity)
+                    // The record pill, one line: its type steps down where the column is too narrow (`ShowUpRecordCount`).
+                    ShowUpRecordCount(record: match.showUp, size: .xs)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1129,7 +1221,7 @@ struct CommonCard: View {
 
 // MARK: - ⑭ How the date works
 
-/// ⑭ Rewritten 2 Nov 2026 to what the app does: no timer, no "halfway". Four rows, gap 14.
+/// ⑭ Four rows, gap 14. Rows 1, 2 and 4 rewritten 8 Dec 2026 for the proof rework: a fixed meeting point, I'm here, an end without a review.
 struct DateWorksCard: View {
     let date: ActiveDate
     let zone: TimeZone
@@ -1138,7 +1230,7 @@ struct DateWorksCard: View {
     var body: some View {
         let rows: [(BrandIcon, String, String)] = [
             (.mapPin, worksMeetLine(date, zone: zone), DateCopy.worksMeetSub),
-            (.navigation, DateCopy.worksCheckIn, DateCopy.worksCheckInSub(date.match.name)),
+            (.navigation, DateCopy.worksImHere, worksWindowLine(date: date, zone: zone)),
             (.clock, DateCopy.worksThirty, DateCopy.worksThirtySub),
             (.check, DateCopy.worksEnd, DateCopy.worksEndSub),
         ]
@@ -1173,9 +1265,38 @@ struct DateWorksCard: View {
     }
 }
 
-// MARK: - ⑱ Cancel this date
+// MARK: - ⑱ Cancel my date
 
-/// ⑱ The link at the end of the scroll: danger 13 / 600, centred, padding 10 0. Date 07's sheet.
+/// What sits at the end of the scroll where the red link was: the link, its quiet line once it is gone for good, or nothing
+/// (`cancelSlot`). Android's `CancelSlotView`.
+struct CancelSlotView: View {
+    let slot: CancelSlot
+    let onCancel: () -> Void
+
+    var body: some View {
+        switch slot {
+        case .link: CancelLink(onCancel: onCancel).fitAnchor("date:cancel")
+        case .quietLine(let text): QuietLine(text: text).fitAnchor("date:cancel")
+        case .none: EmptyView()
+        }
+    }
+}
+
+/// ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, centred, `max-width: 320` as a centred box, padding 10 28 0
+/// (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
+private struct QuietLine: View {
+    let text: String
+
+    var body: some View {
+        PrettyText(text, font: uiFont(PS.manropeRegular, 12.5, .regular), lineHeight: 12.5 * 1.5, color: .liqSubtle,
+                   centered: true)
+            .padding(EdgeInsets(top: 10, leading: 28, bottom: 0, trailing: 28))
+            .frame(maxWidth: 320)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// ⑦ The link: danger 13 / 600, centred, padding 10 0. Date 07's sheet (SHOWUP-214) gives its tap a meaning.
 struct CancelLink: View {
     let onCancel: () -> Void
 

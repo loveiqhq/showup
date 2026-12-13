@@ -23,7 +23,8 @@ struct DateMatch: Equatable, Sendable {
     var distanceKm: Int?
     /// A loadable URL.
     var photoUrl: URL?
-    var attendedCount: Int
+    /// Their last 5 counted dates (proof rules section 2): the intent card's and About's 4/5 pill. Replaces `attendedCount`.
+    var showUp: ShowUpRecord = ShowUpRecord(confirmed: 0, counted: 0)
 }
 
 /// The newest unread message from the match. `reason` is its chip, nil for a message sent with none.
@@ -32,6 +33,22 @@ struct DateUnread: Equatable, Sendable {
     var reason: ChatReason?
     var body: String?
     var sentAt: Date
+}
+
+/// Why Cancel my date is gone for good (R7): the quiet line says which. `cant_make_it` wins when both happened. The raw
+/// value is the wire value, as Android's `CancelLinkGone.wire`.
+enum CancelLinkGone: String, CaseIterable, Hashable, Sendable {
+    case suggestedTime = "suggested_time"
+    case cantMakeIt = "cant_make_it"
+
+    static func fromWire(_ wire: String?) -> CancelLinkGone? { wire.flatMap(CancelLinkGone.init(rawValue:)) }
+}
+
+/// The other person asked to call the date off together (Date 11, SHOWUP-215): when they asked and the time after which
+/// no answer counts as their cancel. Until Date 11 ships the server never sends one.
+struct CallOff: Equatable, Sendable {
+    var sentAt: Date
+    var deadline: Date
 }
 
 /// Everything the Date screen renders. Time and place are the latest AGREED values.
@@ -65,6 +82,13 @@ struct ActiveDate: Equatable, Sendable {
     /// The payload's Date 03 `imHere` block as read (SHOWUP-211); nil for a date built without one (samples, previews,
     /// tests). Read it through `imHere`.
     var imHereBlock: ImHere? = nil
+    /// Date 01 update (SHOWUP-212): the Change meet time pill may show (the server's three conditions; false from a
+    /// server with no `change` block).
+    var changeAllowed: Bool = false
+    /// Date 01 update: Cancel my date is gone for good, and why. Nil while the link is there.
+    var cancelLinkGone: CancelLinkGone? = nil
+    /// Date 11: the other person's call-off request, hoisted above the time + place card.
+    var callOff: CallOff? = nil
 
     /// Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here -- the
     /// one source for everything that used to read the arrival check-in (the footer, cancel, End date, the other
