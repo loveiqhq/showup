@@ -153,6 +153,19 @@ actor FakeImHereFixReader: LocationFixReading {
     }
 }
 
+/// Whether the phone gives precise location, and how often it was asked. Main-actor so the model reads it where
+/// `CLPreciseLocation` reads `CLLocationManager`.
+@MainActor
+final class FakePreciseLocation: PreciseLocation {
+    var approximate = false
+    private(set) var asked = 0
+
+    func isApproximate() -> Bool {
+        asked += 1
+        return approximate
+    }
+}
+
 // MARK: - the QR decoder on this runtime
 
 /// The decoder reads a known-good code exactly -- or, on a simulator whose runtime reads none, the case is SKIPPED,

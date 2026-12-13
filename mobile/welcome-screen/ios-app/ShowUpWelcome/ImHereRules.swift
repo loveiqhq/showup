@@ -41,6 +41,17 @@ let imHereRefreshMs = 5_000
 /// How long one location read may take before the person sees E (R14).
 let locationFixTimeoutMs = 10_000
 
+/// The worst reported accuracy, in metres, an I'm here fix may have (Date 03 addendum 1, A3). A fix reporting MORE than
+/// this is no fix: frame E, nothing sent. Exactly this is allowed, and so is a fix that reported no accuracy (nil).
+/// The server holds the same number (`ACCURACY_LIMIT_METRES`) and answers `inaccurate` past it.
+let accuracyLimitMetres: Double = 100
+
+/// Whether a fix's reported accuracy is good enough to send: nil (none reported) and exactly the limit pass.
+func accuracyAllowed(_ accuracyM: Double?) -> Bool {
+    guard let accuracyM else { return true }
+    return accuracyM <= accuracyLimitMetres
+}
+
 /// The oldest a location fix may be (R14), in seconds: a cached answer is not where the person is now. Android's
 /// `MAX_FIX_AGE_MS`; CoreLocation stamps a fix with a `Date`, so the age is a `TimeInterval` here.
 let maxFixAge: TimeInterval = 30

@@ -19,6 +19,8 @@ enum ImHereRefusal: String, CaseIterable, Sendable {
     case outsideWindow = "outside_window"
     /// More than 50 m from the meeting point. The answer never says how far.
     case tooFar = "too_far"
+    /// The fix reported an accuracy worse than 100 m (A3): the same sheet as no fix, nothing stored.
+    case inaccurate = "inaccurate"
     /// The date is over, cancelled, or not the viewer's.
     case notActive = "not_active"
     /// Not the other person's valid code for this date (malformed, forged, expired, your own, another date's).

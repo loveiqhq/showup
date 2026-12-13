@@ -810,7 +810,7 @@ check("161 android does not require a microphone",
       'android:name="android.hardware.microphone" android:required="false"' in manifest)
 check("161 ios declares NSMicrophoneUsageDescription",
       "NSMicrophoneUsageDescription" in plist)
-check("161 the camera string covers video too", "film your 10-second video" in plist)
+check("161 the camera string covers video too", "profile photos and video" in plist)
 
 # ── the step ids, which are the one thing two platforms get wrong separately ─
 for label, text in (("kotlin", prompts161_kt), ("swift", prompts161_sw)):
@@ -1787,9 +1787,60 @@ check("165 C body, Android -- the path sentence is dropped",
       'or finish your profile first and we\'ll ask again when you start searching."' in loc_kt)
 check("165 C body, iOS", '"Location Services is off for every app on this phone, not just Show Up. "' in loc_sw)
 check("165 C path, iOS", '"Settings › Privacy & Security › Location Services"' in loc_sw)
-check("165 iOS purpose string, exactly",
-      "<key>NSLocationWhenInUseUsageDescription</key>\n\t<string>We use your location to find people nearby "
-      "and choose a halfway meeting spot for your date.</string>" in INFO_PLIST)
+# THE TWO PURPOSE STRINGS ARE SHOWUP-216's (Date 03 addendum 1, 13 Dec 2026), which is the newer authority than
+# SHOWUP-165's ticket for the location key and the first to write the camera one for the date. Read from Philipp's
+# comment at run time, apostrophes made typographic as all product copy; the old SHOWUP-165 sentence must be gone.
+ADDENDUM = io.open(os.path.join(os.path.dirname(os.path.dirname(MOBILE)), "design_handoff_showup", "date",
+                                "tickets", "03-addendum-1-comment.md"), encoding="utf-8").read()
+OLD_LOCATION = "We use your location to find people nearby and choose a halfway meeting spot for your date."
+OLD_CAMERA = "Take a photo and film your 10-second video without leaving Show Up."
+
+
+def addendum_string(key):
+    m = re.search(r"`%s`\)?:\s*`([^`]+)`" % key, ADDENDUM)
+    return m.group(1).replace("'", "’") if m else None
+
+
+def purpose_gaps(plist, location, camera):
+    """What is wrong with the plist's two purpose strings against the addendum's: [] when both are exactly right."""
+    out = []
+    for key, want, old in (("NSLocationWhenInUseUsageDescription", location, OLD_LOCATION),
+                           ("NSCameraUsageDescription", camera, OLD_CAMERA)):
+        if not want:
+            out.append("%s: the addendum's string was not found" % key)
+            continue
+        m = re.search(r"<key>%s</key>\s*<string>([^<]*)</string>" % key, plist)
+        if not m:
+            out.append("%s: no string in Info.plist" % key)
+        elif m.group(1) != want:
+            out.append("%s: %r is not the addendum's %r" % (key, m.group(1), want))
+        if old in plist:
+            out.append("%s: the retired sentence is still in Info.plist" % key)
+    return out
+
+
+ADD_LOCATION = addendum_string("NSLocationWhenInUseUsageDescription")
+ADD_CAMERA = addendum_string("NSCameraUsageDescription")
+check("216 the addendum's two purpose strings were read",
+      ADD_LOCATION is not None and ADD_CAMERA is not None and "tap I’m here" in (ADD_LOCATION or "")
+      and "scan your date’s code" in (ADD_CAMERA or ""))
+check("216 iOS location and camera purpose strings, exactly, the old ones gone",
+      not purpose_gaps(INFO_PLIST, ADD_LOCATION, ADD_CAMERA))
+# Each group run once more against a deliberately broken input, and it must say so: the old location sentence, a camera
+# string off by one character, a straight apostrophe, and a missing key.
+check("216 mutation: the retired location sentence is reported",
+      purpose_gaps(INFO_PLIST.replace(ADD_LOCATION or "?", OLD_LOCATION), ADD_LOCATION, ADD_CAMERA) != [])
+check("216 mutation: a camera string one character off is reported",
+      purpose_gaps(INFO_PLIST.replace(ADD_CAMERA or "?", (ADD_CAMERA or "?")[:-1]), ADD_LOCATION, ADD_CAMERA) != [])
+check("216 mutation: a straight apostrophe is reported",
+      purpose_gaps(INFO_PLIST.replace("’", "'"), ADD_LOCATION, ADD_CAMERA) != [])
+check("216 mutation: a missing key is reported",
+      purpose_gaps(INFO_PLIST.replace("NSCameraUsageDescription", "NSCameraUsageDescriptionX"),
+                   ADD_LOCATION, ADD_CAMERA) != [])
+# Date 03 addendum 1 (A6): the location step's fourth row, iOS side.
+check("216 location step fourth row (swift)",
+      '"Tap I\\u{2019}m here at the meeting point"' in loc_sw
+      and '"Keep Precise on \\u{2014} you\\u{2019}ll need it to tap I\\u{2019}m here at your date."' in loc_sw)
 check("165 never Always (Info.plist)", "NSLocationAlways" not in INFO_PLIST)
 check("165 never Always (swift)", "requestAlwaysAuthorization" not in locacc_sw
       and "requestWhenInUseAuthorization()" in locacc_sw)

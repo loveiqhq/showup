@@ -13,6 +13,10 @@
 //  10 row gap as well — the first that fits is drawn — and past the last, a scroll under the pinned
 //  CTA, 09's recorded precedent (E20), so the button is never pushed off screen.
 //
+//  FOUR ROWS (Date 03 addendum 1, A6): the fourth row is the cost of keeping 375 x 667 free of a
+//  scroll, so the radar — the illustration, the flexible element — gives up more before the scroll
+//  does: 120, then 88, then 56, then none. Never the type, never the CTA's margin.
+//
 
 import SwiftUI
 
@@ -26,6 +30,10 @@ enum LocationCopy {
     static let row2 = "We pick a fair halfway venue for you both"
     static let row2Sub = "No planning, no home advantage — a busy public spot that's neutral ground for both of you."
     static let row3 = "Walking directions on the day"
+    /// Date 03 addendum 1 (A6, frame C): keeps Precise on, so I'm here can prove the person is at the meeting point.
+    /// Apostrophes are U+2019 as all product copy.
+    static let row4 = "Tap I\u{2019}m here at the meeting point"
+    static let row4Sub = "Keep Precise on \u{2014} you\u{2019}ll need it to tap I\u{2019}m here at your date."
 
     // A curly apostrophe (U+2019), per SHOWUP-188's acceptance criteria: the gate shows this note in
     // state A and asks for curly apostrophes throughout. Shared, so Profile 12 shows it curly too
@@ -136,9 +144,27 @@ struct LocationAppContext {
 
 /// The ticket's order of sacrifice, as levels.
 private enum LocationFit: CaseIterable {
-    case full, compactRadar, tight
-    var radar: CGFloat { self == .full ? 160 : 120 }
-    var rowGap: CGFloat { self == .tight ? 10 : 14 }
+    case full, compactRadar, tight, smallRadar, tinyRadar, noRadar
+
+    var radar: CGFloat {
+        switch self {
+        case .full: return 160
+        case .compactRadar, .tight: return 120
+        case .smallRadar: return 88
+        case .tinyRadar: return 56
+        case .noRadar: return 0
+        }
+    }
+
+    var rowGap: CGFloat { self == .full || self == .compactRadar ? 14 : 10 }
+}
+
+/// What the fit tests read: the scroll fallback is drawn only when no level fits, which at the default type on the
+/// evidence phones it must never be.
+enum LocationFitAnchor {
+    static let scroll = "location:scroll"
+    static let radar = "location:radar"
+    static let rows = "location:rows"
 }
 
 private struct LocationBenefit: Identifiable {
@@ -152,6 +178,7 @@ private let locationBenefits = [
     LocationBenefit(icon: .compass, title: LocationCopy.row1),
     LocationBenefit(icon: .mapPin, title: LocationCopy.row2, sub: LocationCopy.row2Sub),
     LocationBenefit(icon: .navigation, title: LocationCopy.row3),
+    LocationBenefit(icon: .shieldCheck, title: LocationCopy.row4, sub: LocationCopy.row4Sub),
 ]
 
 struct ProfileLocationView: View {
@@ -198,7 +225,11 @@ struct ProfileLocationView: View {
                 column(.full)
                 column(.compactRadar)
                 column(.tight)
-                ScrollView(.vertical, showsIndicators: false) { column(.tight) }
+                column(.smallRadar)
+                column(.tinyRadar)
+                column(.noRadar)
+                ScrollView(.vertical, showsIndicators: false) { column(.noRadar) }
+                    .fitAnchor(LocationFitAnchor.scroll)
             }
         }
         // No chevron, no swipe-back — as on 09 and 10.
@@ -208,10 +239,11 @@ struct ProfileLocationView: View {
     /// The content at one sacrifice level, ending in the one flexible spacer (min 12).
     private func column(_ fit: LocationFit) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if state == .ask {
+            if state == .ask, fit.radar > 0 {
                 // The radar block: `padding: 16px 28px 0`, then the hero's own 8 top margin.
                 LocationRadar(height: fit.radar)
                     .padding(.top, Spacing.xxl + Spacing.md)
+                    .fitAnchor(LocationFitAnchor.radar)
             }
             WashHeadline(parts: headlineParts, fontSize: 32, lineHeightMultiple: 1.1, trackingEm: -0.015,
                          balance: true)
@@ -226,6 +258,7 @@ struct ProfileLocationView: View {
                 VStack(alignment: .leading, spacing: fit.rowGap + LocationBenefitRow.pipOverhang) {
                     ForEach(locationBenefits) { LocationBenefitRow(benefit: $0) }
                 }
+                .fitAnchor(LocationFitAnchor.rows)
                 .padding(.top, Spacing.xs + 22)
                 .padding(.bottom, LocationBenefitRow.pipOverhang)
                 PrivacyNote().padding(.top, 22)

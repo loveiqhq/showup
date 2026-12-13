@@ -12,6 +12,7 @@
 
 import CoreLocation
 import Foundation
+import UIKit
 
 /// A position. `accuracyM` is nil when the platform reported none.
 struct LocationFix: Equatable, Sendable {
@@ -89,4 +90,33 @@ final class CLLocationFixReader: NSObject, LocationFixReading, CLLocationManager
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
         MainActor.assumeIsolated { self.deliver(nil) }
     }
+}
+
+// MARK: - precise or approximate (Date 03 addendum 1, A2)
+
+/// Whether the phone gives this app its PRECISE location. With only an approximate one the 50 m check can never pass, so
+/// I'm here asks this before anything else and shows `Precise location is off` instead of reading a fix. Android's
+/// `PreciseLocation`.
+///
+/// `@MainActor` because `CLLocationManager` is read on the main actor, as `CLLocationFixReader` creates its own there.
+protocol PreciseLocation: Sendable {
+    /// True when the person chose Approximate for Show Up (`accuracyAuthorization == .reducedAccuracy`).
+    @MainActor func isApproximate() -> Bool
+}
+
+/// The real reader. It is the ONLY one the app builds: the dev demo does not fake it, so a recording can switch Precise
+/// off in Settings and see frame A.
+struct CLPreciseLocation: PreciseLocation {
+    @MainActor func isApproximate() -> Bool {
+        // Not determined, denied or restricted report `.fullAccuracy`: those are the fix reader's nil (frame E), not this.
+        CLLocationManager().accuracyAuthorization == .reducedAccuracy
+    }
+}
+
+/// `Open settings` on frame A: the app's own page in Settings, where Precise is a switch under Location. The sheet closes
+/// and nothing is retried; the person taps I'm here again when they are back.
+@MainActor
+func openAppSettings() {
+    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+    UIApplication.shared.open(url)
 }

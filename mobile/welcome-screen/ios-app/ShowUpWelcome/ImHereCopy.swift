@@ -95,6 +95,11 @@ enum ImHereCopy {
     /// Outside the window.
     static let firstBodyClosed = "I’m here opens at {meet − 10}."
 
+    // MARK: A · precise location is off (Date 03 addendum 1, 13 Dec 2026; the addendum comment, not the ticket's section)
+    static let approxTitle = "Precise location is off"
+    static let approxBody = "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
+    static let openSettings = "Open settings"
+
     /// The italic run of each headline the reference wraps in `<em>` -- a plain `<em>` in an `h3`, so italic and no
     /// orange wash (the h3s are not `.su-underlined`): always the headline's end, so a screen styles it without
     /// re-typing a word. `ImHereCopyTests` checks each is the suffix of its title.
@@ -104,6 +109,11 @@ enum ImHereCopy {
         qrArrivedTitle: "scan your code",
         bothTitle: "both here",
     ]
+
+    /// The addendum's own strings, tested against `03-addendum-1-comment.md`. Kept out of `all`: that list is the ticket's
+    /// copy section, held to it in both directions by `ImHereCopyTests` and `verify-im-here.py`, and the section does not
+    /// carry the addendum.
+    static let addendum: [String] = [approxTitle, approxBody, openSettings]
 
     /// Every template, for the tests and the checker: no string a screen shows lives outside this list.
     static let all: [String] = [
