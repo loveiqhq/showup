@@ -2,7 +2,7 @@
 // ShowUp · I'm here's numbers, the window, the clock label, the footer and the registry sets (SHOWUP-211). Android's
 // `ImHereRulesTest.kt`, case for case.
 //
-// The registry sets are read from `design_handoff_showup/tracking/enums.json` (1.4.45), so a value added or retired
+// The registry sets are read from `design_handoff_showup/tracking/enums.json` (1.4.49), so a value added or retired
 // there fails here rather than in a dashboard.
 
 import XCTest
@@ -122,7 +122,7 @@ final class ImHereRulesTests: XCTestCase {
 
     func testTheRegistryIs1_4_44AndTheFourSetsAreItsOwnWrapupNowhere() throws {
         let enums = try handoffJSON("tracking/enums.json")
-        XCTAssertEqual(enums["registry_version"] as? String, "1.4.45")
+        XCTAssertEqual(enums["registry_version"] as? String, "1.4.49")
         XCTAssertEqual(try values("arrival_entry", in: enums), ImHereEntry.allCases.map(\.wire))
         XCTAssertEqual(try values("arrival_method", in: enums), ["gps", "scan", "partner"])
         XCTAssertEqual(try values("arrival_fail_reason", in: enums), ImHereFailReason.allCases.map(\.wire))

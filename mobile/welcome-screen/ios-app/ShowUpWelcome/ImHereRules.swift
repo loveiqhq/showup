@@ -77,6 +77,8 @@ enum ImHereFailReason: String, CaseIterable, Sendable {
     case tooFar = "too_far"
     case notSaved = "not_saved"
     case scanFailed = "scan_failed"
+    /// Precise location is off (Date 03 addendum 1, registry 1.4.49); sent by the approximate-location sheet.
+    case approximate = "approximate"
 
     var wire: String { rawValue }
 }

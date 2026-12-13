@@ -85,6 +85,8 @@ enum class ImHereFailReason(val wire: String) {
     TooFar("too_far"),
     NotSaved("not_saved"),
     ScanFailed("scan_failed"),
+    /** Precise location is off (Date 03 addendum 1, registry 1.4.49); sent by the approximate-location sheet. */
+    Approximate("approximate"),
 }
 
 /** §54 `arrival_code_reason`: why the viewer's code is shown. */
