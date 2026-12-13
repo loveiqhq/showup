@@ -137,6 +137,25 @@ class DateUpdateFitCase: XCTestCase {
                     } else if pill != nil {
                         failures.append("\(tag): a pill is drawn where the chat's chip does its job")
                     }
+                    // The 4/5 pills and the quiet line are never clipped: each sits wholly inside its card (the quiet line
+                    // inside the column's gutters and its own slot), whatever the width or the type size.
+                    func inside(_ id: String, _ outer: CGRect?, _ what: String) {
+                        guard let inner = f[id] else { failures.append("\(tag): \(id) is not drawn"); return }
+                        guard let outer else { return }
+                        if inner.width < 1 || inner.height < 1 { failures.append("\(tag): \(id) has no size") }
+                        if inner.minX < outer.minX - 0.5 || inner.maxX > outer.maxX + 0.5
+                            || inner.minY < outer.minY - 0.5 || inner.maxY > outer.maxY + 0.5 {
+                            failures.append("\(tag): \(id) \(inner) is clipped by \(what) \(outer)")
+                        }
+                    }
+                    inside("date:intent-record", f["date:intent"], "the intent card")
+                    inside("date:about-record", f["date:about"], "the About card")
+                    if f["date:cancel"] != nil, f["date:quiet-text"] != nil {
+                        inside("date:quiet-text", f["date:cancel"], "the quiet line's slot")
+                        if let q = f["date:quiet-text"], q.minX < 15.5 || q.maxX > device.width - 15.5 {
+                            failures.append("\(tag): the quiet line is outside the column's gutters (\(q.minX)...\(q.maxX))")
+                        }
+                    }
                     // Match Mate's card under How the date works, 8 below it, and above the link or its line.
                     if abs(mate.minY - (works.maxY + 8)) > 0.75 { failures.append("\(tag): the card is not 8 under How the date works") }
                     // A column: every card inside the 16 gutters, none on the next.

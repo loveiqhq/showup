@@ -404,11 +404,11 @@ struct CoordinateModule: View {
         if let arrival {
             ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere, onImHere: onImHere,
                              onScan: onScan, onOpenChat: onOpenChat)
-        } else if let callOff = date.callOff {
+        } else if callOffShown(date, arrival: arrival), let callOff = date.callOff {
             // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
             CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
                               onKeep: onKeepDate, onAgree: onAgreeCallOff)
-        } else if let request = date.changeRequest {
+        } else if requestShown(date, arrival: arrival), let request = date.changeRequest {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
             RequestCoordinate(date: date, request: request, locked: state == .locked, now: now, zone: zone,
                               agreeing: agreeing, agreeFailed: agreeFailed, onOpenChat: onOpenChat, onAgree: onAgree,
@@ -1046,11 +1046,11 @@ struct IntentCard: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 12) {
                         intentLine(shared, fitted: false)
-                        ShowUpRecordCount(record: date.match.showUp, size: .sm)
+                        ShowUpRecordCount(record: date.match.showUp, size: .sm).fitAnchor("date:intent-record")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         intentLine(shared, fitted: true)
-                        ShowUpRecordCount(record: date.match.showUp, size: .sm)
+                        ShowUpRecordCount(record: date.match.showUp, size: .sm).fitAnchor("date:intent-record")
                     }
                 }
                 if !date.sharedVibes.isEmpty {
@@ -1169,7 +1169,7 @@ struct AboutCard: View {
                         Text(line).font(F.manrope(12, .medium)).foregroundColor(.liqSubtle)
                     }
                     // The record pill, one line: its type steps down where the column is too narrow (`ShowUpRecordCount`).
-                    ShowUpRecordCount(record: match.showUp, size: .xs)
+                    ShowUpRecordCount(record: match.showUp, size: .xs).fitAnchor("date:about-record")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1264,7 +1264,8 @@ struct DateWorksCard: View {
 
 // MARK: - ⑱ Cancel my date
 
-/// ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, centred, `max-width: 320` as a centred box, padding 10 28 0
+/// ⑧ The quiet line in the link's place: 12.5 / 1.5 muted (the ticket draws subtle, 3.03:1 on cream, under AA for this size;
+/// Esma chose muted, 5.03:1, on 13 Dec 2026), centred, `max-width: 320` as a centred box, padding 10 28 0
 /// (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
 /// Drawn by `DateScreen`'s column under a bare `if case`, as the link is: a view that is present and draws nothing would
 /// take the column's 8 on both sides (the empty-slot trap).
@@ -1272,8 +1273,10 @@ struct QuietLine: View {
     let text: String
 
     var body: some View {
-        PrettyText(text, font: uiFont(PS.manropeRegular, 12.5, .regular), lineHeight: 12.5 * 1.5, color: .liqSubtle,
+        PrettyText(text, font: uiFont(PS.manropeRegular, 12.5, .regular), lineHeight: 12.5 * 1.5, color: .liqMuted,
                    centered: true)
+            // The text alone, before the padding: the fit sweep holds it inside the column and its slot.
+            .fitAnchor("date:quiet-text")
             .padding(EdgeInsets(top: 10, leading: 28, bottom: 0, trailing: 28))
             .frame(maxWidth: 320)
             .frame(maxWidth: .infinity)
