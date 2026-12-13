@@ -182,6 +182,27 @@ struct ChangeSuggestionCard: View {
     }
 }
 
+/// The one amber note: clock, then the content (pad 9 11, radius 12, gap 9). Every amber row on the Date screen, the
+/// request card and the change-suggestion card draws through this, so the numbers live in one place. Android's `AmberNote`.
+struct AmberNote<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 9) {
+            BrandIconView(icon: .clock, size: 15, stroke: 2.4, tint: DeadlineBox.icon)
+                .padding(.top, 1)
+                .accessibilityHidden(true)
+            content
+        }
+        .padding(EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color.liqAmberWash))
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// The amber box: `Answer by {deadline}` and what stays binding until then. Shared with the request card on the Date
 /// screen, which draws the same box (the ticket: "deadline box as on the card above").
 struct DeadlineBox: View {
@@ -194,8 +215,7 @@ struct DeadlineBox: View {
     static let icon = Color(hex: 0xB45309)
 
     var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            BrandIconView(icon: .clock, size: 15, stroke: 2.4, tint: Self.icon).padding(.top, 1)
+        AmberNote {
             VStack(alignment: .leading, spacing: 2) {
                 Text(ChangeCopy.answerBy(deadline)).font(F.manrope(13.5, .bold)).foregroundColor(Self.ink)
                 PrettyText(runs: [(ChangeCopy.untilYouAgree, false), (ChangeCopy.untilBinding(time: time, place: place), true),
@@ -205,8 +225,5 @@ struct DeadlineBox: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .padding(EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xF59E0B).opacity(0.09)))
-        .accessibilityElement(children: .combine)
     }
 }

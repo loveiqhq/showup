@@ -69,8 +69,9 @@ final class DateRulesTests: XCTestCase {
         XCTAssertEqual(dateState(now: unlock.addingTimeInterval(-600), unlockAt: unlock, unread: nil, coordinateOpen: false), .locked)
     }
 
-    func testACommittedCheckInOpensTheChatAtMeetMinusThreeHoursForThePartnerToo() {
-        // The server sets coordinateOpen once EITHER person's check-in is committed; the clock has no say (16 Nov).
+    func testTheServersOpenChatOpensTheCardWhateverTheDeviceClockSays() {
+        // The card follows the server's `coordinateOpen`, whatever the clock says: three hours before the meet it is
+        // still `available` when the server opened the chat, and `locked` when it did not.
         let threeHoursBefore = meet.addingTimeInterval(-3 * 3600)
         XCTAssertEqual(dateState(now: threeHoursBefore, unlockAt: unlock, unread: nil, coordinateOpen: true), .available)
         XCTAssertEqual(dateState(now: threeHoursBefore, unlockAt: unlock, unread: nil, coordinateOpen: false), .locked)
@@ -225,6 +226,15 @@ final class DateRulesTests: XCTestCase {
         XCTAssertTrue(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-(45 * 60 + 1))))
         XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-45 * 60)))
         XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet))
+    }
+
+    func testDateScreenViewedHasUnreadIsTrueWhileACallOffIsPresent() {
+        // The reference counts a call-off as `coordUnread`, though the request card is hidden under it.
+        let now = meet.addingTimeInterval(-3 * 3600)
+        let with = DateAnalytics.dateScreenViewed(updateDate(callOff: callOff), state: .locked, now: now, arrival: nil).1
+        XCTAssertEqual(with["has_unread"] as? Bool, true)
+        let without = DateAnalytics.dateScreenViewed(updateDate(), state: .locked, now: now, arrival: nil).1
+        XCTAssertEqual(without["has_unread"] as? Bool, false)
     }
 
     func testThePillIsAsAloneAndTheServersWord() {

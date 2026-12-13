@@ -12,6 +12,7 @@ import XCTest
 final class ShowUpCountTests: XCTestCase {
     func testNoCountedDateIsNewWhateverTheConfirmedCountSays() {
         XCTAssertEqual(showUpPill(ShowUpRecord(confirmed: 0, counted: 0)), ShowUpPill(isNew: true, total: 0, filled: 0))
+        XCTAssertEqual(showUpPill(ShowUpRecord(confirmed: 3, counted: 0)), ShowUpPill(isNew: true, total: 0, filled: 0))
     }
 
     func testFewerThanFiveCountedDatesDrawOnlyAsManyDotsAsDates() {

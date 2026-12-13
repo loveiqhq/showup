@@ -144,20 +144,18 @@ struct ShowUpPill: Equatable, Sendable {
 
 /// The reference's `ShowUpCount({count, of})` as a rule: `New` before the first counted date, else `min(5, counted)` dots.
 func showUpPill(_ r: ShowUpRecord) -> ShowUpPill {
-    if r.counted <= 0 && r.confirmed <= 0 { return ShowUpPill(isNew: true, total: 0, filled: 0) }
+    // New is decided by the counted dates alone, whatever `confirmed` says: a record with nothing counted has no dots.
+    if r.counted <= 0 { return ShowUpPill(isNew: true, total: 0, filled: 0) }
     let total = min(5, max(r.counted, 0))
     return ShowUpPill(isNew: false, total: total, filled: min(max(r.confirmed, 0), total))
 }
 
 /// What VoiceOver says: `{filled} of {total} dates confirmed`, `New` before the first counted date.
-func showUpPillDescription(_ p: ShowUpPill) -> String { p.isNew ? "New" : "\(p.filled) of \(p.total) dates confirmed" }
+func showUpPillDescription(_ p: ShowUpPill) -> String { p.isNew ? DateCopy.showUpRecordNew : String(format: DateCopy.datesConfirmedFormat, p.filled, p.total) }
 
 /// The scales the record pill tries, widest first: 1 is the reference's size, 0.6 the floor (`FitWords`' and Android's
 /// `SHOW_UP_RECORD_MIN_SCALE`). The first that fits the room is kept; where none does the last is drawn.
-let showUpRecordScales: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6]  // `body` lists the same nine
-
-/// The record pill's zero state: the first counted date has not happened.
-let showUpRecordNew = "New"
+let showUpRecordScales: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6]  // `body` builds its candidates from this
 
 /// The reference's `ShowUpCount` of 8 Dec 2026: `●●●●○ 4/5 ⓘ`, or `New ⓘ`. Android's `ShowUpCount(record, size)`. A NEW view
 /// beside `ShowUpCount` (a generic over its photo glass, which this has none of), which Search keeps as built (Esma: the
@@ -181,15 +179,9 @@ struct ShowUpRecordCount: View {
     var body: some View {
         let pill = showUpPill(record)
         ViewThatFits(in: .horizontal) {
-            content(pill, scale: 1).fixedSize()
-            content(pill, scale: 0.95).fixedSize()
-            content(pill, scale: 0.9).fixedSize()
-            content(pill, scale: 0.85).fixedSize()
-            content(pill, scale: 0.8).fixedSize()
-            content(pill, scale: 0.75).fixedSize()
-            content(pill, scale: 0.7).fixedSize()
-            content(pill, scale: 0.65).fixedSize()
-            content(pill, scale: 0.6).fixedSize()
+            ForEach(showUpRecordScales, id: \.self) { scale in
+                content(pill, scale: scale).fixedSize()
+            }
         }
         // One element for VoiceOver: the sentence, not dots, a glyph and two runs of text.
         .accessibilityElement(children: .ignore)
@@ -205,7 +197,7 @@ struct ShowUpRecordCount: View {
         return HStack(spacing: 6) {
             if pill.isNew {
                 BrandIconView(icon: .sparkles, size: (fs + 1) * typeScale, stroke: 2.2, tint: ink)
-                Text(showUpRecordNew).font(F.manrope(fs, .bold)).foregroundColor(ink)
+                Text(DateCopy.showUpRecordNew).font(F.manrope(fs, .bold)).foregroundColor(ink)
                     .lineLimit(1).fixedSize()
                     // `line-height: 1` as CSS lays it out: the pill is the glyph and its padding, not Manrope's line.
                     .cssLineBox(fs * typeScale)

@@ -392,8 +392,14 @@ final class EvidenceShots: XCTestCase {
         try shoot(toEnd("I"), "ios-I-you-cant-make-it", on: phone, into: dir)
         try shoot(DateUpdateSamples.frame("I"), "ios-I-top", on: phone, into: dir)
         for device in frames { try shoot(toEnd("D-end"), "ios-D-end", on: device, into: dir) }
+        // D as a full-page capture (the ticket): ONE tall image of the whole column, hero to the end, the footer and the
+        // TabBar at its bottom and nothing scrolling -- the frame is taller than the content, as the sheet's tall D draws it.
+        for device in frames {
+            let tall = FitDevice(name: "full page", width: device.width, height: 2800, top: device.top, bottom: device.bottom)
+            try shoot(DateUpdateSamples.frame("D-end"), "ios-D-full", on: tall, into: dir)
+        }
         let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
-        XCTAssertEqual(written.count, 12, "A, A-pill-visible, B, G, J, H, H-top, I, I-top and D at the three frames")
+        XCTAssertEqual(written.count, 15, "A, A-pill-visible, B, G, J, H, H-top, I, I-top, D-end at the three frames and D-full at the three")
     }
 
     /// SHOWUP-211's evidence, Date 03 I'm here, named as Android's with `ios-` for `android-`: A, E, H, J, K, N, O and Q at
