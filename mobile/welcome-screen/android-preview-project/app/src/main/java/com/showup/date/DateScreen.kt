@@ -161,7 +161,7 @@ fun DateScreen(
     onCopy: () -> Unit = {},
     onSeeProfile: () -> Unit = {},
     /** The red `Cancel my date` link's tap: Date 07's sheet (SHOWUP-214). Whether the link or its quiet line shows is [cancelSlot]'s. */
-    onCancel: () -> Unit = {},
+    onCancel: (() -> Unit)? = null,
     onTab: (Tab) -> Unit = {},
     /** ⑯ The footer until this user's own I'm here: Date 03's `ImHereBar` (A · B · C). */
     imHereBar: @Composable () -> Unit = {},
@@ -180,8 +180,8 @@ fun DateScreen(
     /** The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by [changePillShown]. */
     onChangeMeetTime: () -> Unit = {},
     /** `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships. */
-    onKeepDate: () -> Unit = {},
-    onAgreeCallOff: () -> Unit = {},
+    onKeepDate: (() -> Unit)? = null,
+    onAgreeCallOff: (() -> Unit)? = null,
     /** `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`. */
     onAgree: () -> Unit = {},
     /** `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`. */
@@ -293,11 +293,11 @@ private fun DateContent(
     onCalendar: () -> Unit,
     onCopy: () -> Unit,
     onSeeProfile: () -> Unit,
-    onCancel: () -> Unit,
+    onCancel: (() -> Unit)?,
     matchMate: @Composable () -> Unit,
     onChangeMeetTime: () -> Unit,
-    onKeepDate: () -> Unit,
-    onAgreeCallOff: () -> Unit,
+    onKeepDate: (() -> Unit)?,
+    onAgreeCallOff: (() -> Unit)?,
     onAgree: () -> Unit,
     onSuggestAnother: (com.showup.change.ChangeKind) -> Unit,
     onImHere: () -> Unit,

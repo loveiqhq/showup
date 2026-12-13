@@ -71,9 +71,9 @@ html,body{margin:0;background:#FFFBF7}
 #stage{position:relative;overflow:hidden;background:var(--liq-bg)}
 #host{position:absolute;left:-9999px;top:0;width:390px}
 </style>
-<script src="https://unpkg.com/react@18.3.1/umd/react.development.js"></script>
-<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"></script>
-<script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js"></script>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.26.4/babel.min.js" integrity="sha384-x/ilTFv/u/eu6YSmkFDZl5V5Mm/pkxxcVv2cVJOrr1J0rvILhMvRBCy6yA75wYBj" crossorigin="anonymous"></script>
 </head><body><div id="stage" class="su-app"></div><div id="host" class="su-app"></div>
 <script type="text/babel" src="shared.jsx" data-presets="react"></script>
 <script type="text/babel" src="deps.jsx" data-presets="react"></script>
@@ -87,6 +87,7 @@ html,body{margin:0;background:#FFFBF7}
 // passes data, not functions, into a page. Nothing from outside the repository is ever evaluated. The page itself is a
 // throwaway local render (a loopback server, closed after the run) loading pinned React / Babel versions from unpkg,
 // exactly as pixel-201's and pixel-211's harnesses do.
+// Each CDN script carries a sha384 SRI hash of its exact pinned file plus crossorigin, so a swapped file is refused, not run.
 //
 // render: the element, built in the page. A case with `extract` renders the WHOLE Date screen (ScreenMatchCoord, on the
 // offscreen #host, 390 wide) and moves the one element it finds into the stage, a flex column 343 wide: the Date

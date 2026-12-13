@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.showup.date.pressable
+import com.showup.designsystem.AmberFill
 import com.showup.designsystem.Border
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
@@ -283,7 +284,7 @@ fun BindingNote(
     Row(
         modifier
             .fillMaxWidth()
-            .background(Color(0xFFF59E0B).copy(alpha = 0.09f), shape)
+            .background(AmberFill, shape)
             .border(1.dp, Color(0xFFD97706).copy(alpha = 0.28f), shape)
             // Pad 12 14 (compact 9 11) plus the 1 px border.
             .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = if (compact) 10.dp else 13.dp),

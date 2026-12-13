@@ -176,6 +176,16 @@ internal fun Modifier.pressable(role: Role, label: String? = null, onClick: () -
 }
 
 /**
+ * [pressable] for a control whose action may not exist yet (SHOWUP-214 / 215): with a null [onClick] the drawing and the
+ * touch area stay exactly as drawn (no dimming, no press scale) but the node has no click and says it is disabled, so a
+ * screen reader does not announce a live button that does nothing.
+ */
+@Composable
+internal fun Modifier.pressableOrInert(role: Role, onClick: (() -> Unit)?): Modifier =
+    if (onClick != null) pressable(role, onClick = onClick)
+    else semantics(mergeDescendants = true) { this.role = role; disabled() }
+
+/**
  * A button DRAWN at the reference's size that ANSWERS at the 44 floor: the touch area is laid over the
  * drawing ([OverflowTapTarget]) instead of growing the row it sits in. `minTapTarget` on these pushed the
  * time card 18 taller than the sheet (the Copy pill). 44 on Android as on iOS, the app's one floor: it
@@ -188,19 +198,22 @@ internal fun Modifier.pressable(role: Role, label: String? = null, onClick: () -
 @Composable
 internal fun DrawnSmall(
     label: String,
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     touch: Modifier = Modifier,
     content: @Composable (press: Modifier) -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
+    // A null [onClick] is drawn as it is, answers nothing and says so: no click, no press scale, a disabled node.
     OverflowTapTarget(
-        touch = touch
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .semantics { text = AnnotatedString(label) },
+        touch = (if (onClick != null) touch.clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick) else touch)
+            .semantics {
+                text = AnnotatedString(label)
+                if (onClick == null) { role = Role.Button; disabled() }
+            },
         modifier = modifier,
     ) {
-        Box(Modifier.clearAndSetSemantics {}) { content(Modifier.press(interaction)) }
+        Box(Modifier.clearAndSetSemantics {}) { content(if (onClick != null) Modifier.press(interaction) else Modifier) }
     }
 }
 
@@ -236,7 +249,7 @@ internal fun DateHero(photoUrl: String?, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxWidth().padding(top = 14.dp).semantics { heading() },
             textAlign = TextAlign.Center,
             style = SerifBold.copy(
-                color = Color.White,
+                color = Elevated,
                 fontStyle = FontStyle.Italic,
                 fontSize = 30.sp,
                 letterSpacing = (-0.02 * 30).sp,
@@ -283,7 +296,7 @@ internal fun TimePlaceCard(
         contentPadding = PaddingValues(horizontal = 15.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 13.dp)) {
-            IconTile(26.dp, 9.dp, SolidColor(Purple), BrandIcon.HeartFilled, 14.dp, Color.White, 2f)
+            IconTile(26.dp, 9.dp, SolidColor(Purple), BrandIcon.HeartFilled, 14.dp, Elevated, 2f)
             Spacer(Modifier.width(9.dp))
             val (lead, day) = meetingHeadline(date.match.name, date.meetDay)
             Text(
@@ -417,9 +430,9 @@ private fun CoordinateCta(label: String, fill: Color, shadows: List<com.showup.d
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(BrandIcon.MessageCircle, 18.dp, tint = Color.White, strokeWidth = 2.2f)
+        Icon(BrandIcon.MessageCircle, 18.dp, tint = Elevated, strokeWidth = 2.2f)
         Spacer(Modifier.width(8.dp))
-        Text(label, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(label, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     }
 }
 
@@ -454,8 +467,8 @@ internal fun CoordinateModule(
     /** The pill was tapped: Date 05's time picker opens (the host's route). */
     onChangeMeetTime: () -> Unit = {},
     /** The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. */
-    onKeepDate: () -> Unit = {},
-    onAgreeCallOff: () -> Unit = {},
+    onKeepDate: (() -> Unit)? = null,
+    onAgreeCallOff: (() -> Unit)? = null,
     /** Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does. */
     agreeing: Boolean = false,
     agreeFailed: Boolean = false,
@@ -521,7 +534,7 @@ internal fun CoordinateModule(
             if (changePill) ChangePill(onChangeMeetTime)
         } else {
             Row(verticalAlignment = Alignment.Top) {
-                IconTile(48.dp, 14.dp, SolidColor(Purple), BrandIcon.MessageCircle, 22.dp, Color.White, 2.1f)
+                IconTile(48.dp, 14.dp, SolidColor(Purple), BrandIcon.MessageCircle, 22.dp, Elevated, 2.1f)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -870,8 +883,8 @@ private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Un
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(BrandIcon.MapPin, 18.dp, tint = Color.White, strokeWidth = 2.2f)
-            val label = TextStyle(color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Icon(BrandIcon.MapPin, 18.dp, tint = Elevated, strokeWidth = 2.2f)
+            val label = TextStyle(color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text(ImHereCopy.IM_HERE, Modifier.blinkLineBox(label), style = label)
         }
         Row(
@@ -927,7 +940,7 @@ const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
  * hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
  * the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
  * deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
- * fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215.
+ * fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215: the host passes null and they are drawn as they are, disabled for a screen reader.
  */
 @Composable
 private fun CallOffCoordinate(
@@ -935,8 +948,8 @@ private fun CallOffCoordinate(
     callOff: CallOff,
     now: Instant,
     zone: ZoneId,
-    onKeep: () -> Unit,
-    onAgree: () -> Unit,
+    onKeep: (() -> Unit)?,
+    onAgree: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
@@ -976,7 +989,7 @@ private fun CallOffDeadline(name: String, deadline: String) {
 
 /** `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit their share, stacked where not ([FlexPair]). */
 @Composable
-private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> Unit) {
+private fun CallOffButtons(tone: ReasonTone, onKeep: (() -> Unit)?, onAgree: (() -> Unit)?) {
     val pill = RoundedCornerShape(50)
     // The reference's two `flex: 1` siblings (`flex-basis: 0%`, border-box): Keep starts from its 1.5 border either side
     // (3), Agree from nothing, and they share the rest equally: 151.5 and 148.5 in the 300 of a 343 column, not halves.
@@ -989,7 +1002,7 @@ private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> 
                 Modifier
                     .heightIn(min = 48.dp)
                     .testTag(DATE_CALLOFF_KEEP_TAG)
-                    .pressable(Role.Button, onClick = onKeep)
+                    .pressableOrInert(Role.Button, onKeep)
                     .background(Elevated, pill)
                     .border(1.5.dp, tone.chipBorder, pill)
                     .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
@@ -1004,7 +1017,7 @@ private fun CallOffButtons(tone: ReasonTone, onKeep: () -> Unit, onAgree: () -> 
                 Modifier
                     .heightIn(min = 48.dp)
                     .testTag(DATE_CALLOFF_AGREE_TAG)
-                    .pressable(Role.Button, onClick = onAgree)
+                    .pressableOrInert(Role.Button, onAgree)
                     .pillShadows(SolidColor(tone.fg), ShadowCta)
                     .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -1061,7 +1074,7 @@ private fun MatchAvatar(match: DateMatch, count: Int, tone: Color) {
         // the ring inside it, the tone's disc 13, the digit's line `lineHeight: 1`. (It was drawn 23 across with the ring
         // outside, which put the disc 2.5 dp low and left of the pulse ring behind it: PIXEL-212.)
         val mark = TextStyle(
-            color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = digit, lineHeight = digit,
+            color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = digit, lineHeight = digit,
         )
         Box(
             Modifier
@@ -1069,7 +1082,7 @@ private fun MatchAvatar(match: DateMatch, count: Int, tone: Color) {
                 .offset(x = 3.dp, y = (-3).dp)
                 .size(18.dp)
                 .aboveWash("avatar-badge", CircleShape)
-                .background(Color.White, CircleShape)
+                .background(Elevated, CircleShape)
                 .padding(2.5.dp)
                 .background(tone, CircleShape),
             contentAlignment = Alignment.Center,
@@ -1523,7 +1536,7 @@ const val DATE_QUIET_CONTENT_TAG = "date:quiet-content"
 
 /** What sits at the end of the scroll where the red link was: the link, its quiet line once it is gone for good, or nothing ([cancelSlot]). */
 @Composable
-internal fun CancelSlotView(slot: CancelSlot, onCancel: () -> Unit) {
+internal fun CancelSlotView(slot: CancelSlot, onCancel: (() -> Unit)?) {
     when (slot) {
         CancelSlot.Link -> CancelLink(onCancel, Modifier.testTag(DATE_CANCEL_TAG))
         is CancelSlot.QuietLine -> QuietLine(slot.text, Modifier.testTag(DATE_QUIET_LINE_TAG))
@@ -1533,7 +1546,7 @@ internal fun CancelSlotView(slot: CancelSlot, onCancel: () -> Unit) {
 
 /** ⑦ The link: danger 13 / 600, centred, padding 10 0. Date 07's sheet (SHOWUP-214) gives its tap a meaning. */
 @Composable
-internal fun CancelLink(onCancel: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CancelLink(onCancel: (() -> Unit)?, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         DrawnSmall(DateCopy.CANCEL_DATE, onCancel) { press ->
             Text(

@@ -11,7 +11,12 @@ import com.showup.designsystem.ShowUpRecord
 
 import com.showup.imhere.hereAt
 import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.showup.chat.ChatReason
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -209,6 +214,34 @@ class DateScreenTest {
         onNodeWithTag(DATE_CALLOFF_AGREE_TAG).performClick()
         assertEquals(1, keep)
         assertEquals(1, agree)
+    }
+
+    @Test
+    fun `with no host callbacks Keep the date and Agree keep their look but are disabled and do nothing`() = runComposeUiTest {
+        setContent { DateScreen(callOffDate, zone = berlin, onKeepDate = null, onAgreeCallOff = null) }
+        onNodeWithTag(DATE_CALLOFF_KEEP_TAG).assertIsNotEnabled().assertHasNoClickAction()
+        onNodeWithTag(DATE_CALLOFF_AGREE_TAG).assertIsNotEnabled().assertHasNoClickAction()
+        onNodeWithText("Keep the date").assertExists()
+        onNodeWithText("Agree").assertExists()
+    }
+
+    @Test
+    fun `with callbacks Keep the date and Agree are enabled buttons`() = runComposeUiTest {
+        setContent { DateScreen(callOffDate, zone = berlin, onKeepDate = {}, onAgreeCallOff = {}) }
+        onNodeWithTag(DATE_CALLOFF_KEEP_TAG).assertIsEnabled().assertHasClickAction()
+        onNodeWithTag(DATE_CALLOFF_AGREE_TAG).assertIsEnabled().assertHasClickAction()
+    }
+
+    @Test
+    fun `Cancel my date with no host callback is disabled and does nothing, with one it fires once`() = runComposeUiTest {
+        var cancels = 0
+        var host: (() -> Unit)? by androidx.compose.runtime.mutableStateOf(null)
+        setContent { DateScreen(ui(), zone = berlin, onCancel = host) }
+        onNodeWithText("Cancel my date").assertIsNotEnabled().assertHasNoClickAction()
+        host = { cancels++ }
+        waitForIdle()
+        onNodeWithText("Cancel my date").assertIsEnabled().assertHasClickAction().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        assertEquals(1, cancels)
     }
 
     @Test

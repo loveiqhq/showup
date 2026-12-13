@@ -3071,7 +3071,7 @@ class MainActivity : ComponentActivity() {
                                     showReport = endsOn,
                                     // Date 01 update R6: the link's tap does nothing until Date 07's Cancel my date sheet ships (SHOWUP-214);
                                     // the 198 guard sheet is no longer opened from it. Whether the link or its quiet line shows is `cancelSlot`'s.
-                                    onCancel = {},
+                                    onCancel = null, // SHOWUP-214: drawn, disabled for a screen reader until the sheet ships
                                     onOpenChat = ::openChatFromCard,
                                     onAgree = date::agreeRequest,
                                     // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
@@ -3079,7 +3079,9 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate(com.showup.change.counterCardRoute(kind)) { launchSingleTop = true }
                                     },
                                     // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`).
-                                    // The call-off card's `Keep the date` / `Agree` stay unwired until Date 11 (SHOWUP-215).
+                                    // The call-off card's `Keep the date` / `Agree` stay unwired until Date 11 (SHOWUP-215): null draws them, disabled.
+                                    onKeepDate = null,
+                                    onAgreeCallOff = null,
                                     onChangeMeetTime = {
                                         date.changeTile(com.showup.chat.ChatReason.ChangeTime)
                                         changePickerRoute(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChipSurface.CoordinateCard)?.let {
