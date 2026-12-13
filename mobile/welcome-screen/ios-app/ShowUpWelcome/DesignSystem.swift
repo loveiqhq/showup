@@ -33,6 +33,11 @@ extension Color {
     /// suggestion card, and the binding-time note in the change sheets -- one token so they cannot drift apart.
     static let liqAmber      = Color(hex: 0xF59E0B)                  // the amber note's base, for the washes that are not .09
     static let liqAmberWash  = Color.liqAmber.opacity(0.09)
+    // The amber note's ink ramp, once, so the change sheets and the request card stop carrying their own literals.
+    static let liqAmberTitle   = Color(hex: 0x78350F)
+    static let liqAmberBody    = Color(hex: 0x92400E)
+    static let liqAmberIcon    = Color(hex: 0xB45309)
+    static let liqAmberBorder  = Color(hex: 0xD97706)
     static let liqElevated   = Color(hex: 0xFFFFFF)                  // input and slot fills
     static let liqRaised     = Color(hex: 0xF7F2FA)                  // --liq-bg-raised, the notice
     static let liqBorderSoft = Color(hex: 0x1D1129).opacity(0.06)    // --liq-border-soft

@@ -210,9 +210,9 @@ struct DeadlineBox: View {
     let time: String
     let place: String
 
-    static let ink = Color(hex: 0x78350F)
-    static let bodyInk = Color(hex: 0x92400E)
-    static let icon = Color(hex: 0xB45309)
+    static let ink = Color.liqAmberTitle
+    static let bodyInk = Color.liqAmberBody
+    static let icon = Color.liqAmberIcon
 
     var body: some View {
         AmberNote {
