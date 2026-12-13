@@ -103,6 +103,41 @@ final class ImHereDateScreenTests: XCTestCase {
         imHereShot(DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: DateSamples.zone))
     }
 
+    /// Walks the accessibility tree SwiftUI publishes for `root`, as VoiceOver does, to the element labelled `label`.
+    private func accessibilityElement(labelled label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
+        if depth > 40 { return nil }
+        if root.accessibilityLabel == label { return root }
+        var children: [NSObject] = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+        if let view = root as? UIView { children += view.subviews }
+        let count = root.accessibilityElementCount()
+        if count != NSNotFound && count > 0 {
+            children += (0..<count).compactMap { root.accessibilityElement(at: $0) as? NSObject }
+        }
+        for child in children {
+            if let found = accessibilityElement(labelled: label, in: child, depth: depth + 1) { return found }
+        }
+        return nil
+    }
+
+    /// Activating `Cancel my date` calls `onCancel` once (SHOWUP-214 wires the sheet to it; the component fires already).
+    /// Android's `DateScreenTest`.
+    func testTappingCancelMyDateCallsOnCancelExactlyOnce() throws {
+        var calls = 0
+        let screen = DateScreen(ui: DateUi(date: updated(), now: DateSamples.aNow, loading: false), zone: DateSamples.zone,
+                                onCancel: { calls += 1 })
+        let controller = UIHostingController(rootView: screen)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = controller
+        window.isHidden = false
+        window.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        let link = try XCTUnwrap(accessibilityElement(labelled: DateCopy.cancelDate, in: controller.view), "the link")
+        XCTAssertTrue(link.accessibilityActivate())
+        window.isHidden = true
+        window.rootViewController = nil
+        XCTAssertEqual(calls, 1)
+    }
+
     func testThePillIsFullWidthAndFortyEightHighWhileTheServerAllowsIt() throws {
         let shot = updatedScreen(updated(allowed: true), now: DateSamples.aNow)
         let pill = try XCTUnwrap(shot.frames["date:change-pill"], "the pill")
