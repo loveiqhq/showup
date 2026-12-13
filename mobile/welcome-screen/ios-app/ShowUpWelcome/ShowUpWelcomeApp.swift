@@ -1521,7 +1521,8 @@ private struct TutorialFlow: View {
 
     private var scrollsToMatchMate: Bool {
         #if DEBUG
-        if let devDate { return matchMateFrames.contains(devDate.frame) }
+        // 212D-end opens scrolled to the end, following the footer as it lengthens the scroll (`DateScreen.rest`).
+        if let devDate { return matchMateFrames.contains(devDate.frame) || devDate.frame == "212D-end" }
         #endif
         return false
     }

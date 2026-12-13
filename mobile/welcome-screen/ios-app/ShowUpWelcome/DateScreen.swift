@@ -120,11 +120,25 @@ private struct DateScrollsToEndKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// The id of the Coordinate card, for `dateScrollsToCoordinate`.
+private let dateScrollCoordinate = "date.scroll.coordinate"
+
+private struct DateScrollsToCoordinateKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// EVIDENCE ONLY, false in the app (see `DateScreen.scrollsToEnd`). Android's sample frames scroll the screen.
     var dateScrollsToEnd: Bool {
         get { self[DateScrollsToEndKey.self] }
         set { self[DateScrollsToEndKey.self] = newValue }
+    }
+
+    /// EVIDENCE ONLY, false in the app: the scroll comes to rest with the Coordinate card at its top, so the Change meet
+    /// time pill and the line above it clear the pinned bar (SHOWUP-212's `A-pill-visible`; Android scrolls 150 dp).
+    var dateScrollsToCoordinate: Bool {
+        get { self[DateScrollsToCoordinateKey.self] }
+        set { self[DateScrollsToCoordinateKey.self] = newValue }
     }
 }
 
@@ -181,6 +195,7 @@ struct DateScreen: View {
     @State private var heights: [String: CGFloat] = [:]
     /// EVIDENCE ONLY, false in the app: the scroll comes to rest at its end, where the red link sits (Date 07's A and F).
     @Environment(\.dateScrollsToEnd) private var scrollsToEnd
+    @Environment(\.dateScrollsToCoordinate) private var scrollsToCoordinate
 
 
     var body: some View {
@@ -214,8 +229,8 @@ struct DateScreen: View {
                 }
                 .fitAnchor("date:screen")
                 // Follows the measured footer: its reserve lengthens the scroll after the first layout.
-                .onAppear { if scrollsToEnd { proxy.scrollTo(dateScrollEnd, anchor: .bottom) } }
-                .onChange(of: heights) { _, _ in if scrollsToEnd { proxy.scrollTo(dateScrollEnd, anchor: .bottom) } }
+                .onAppear { rest(proxy) }
+                .onChange(of: heights) { _, _ in rest(proxy) }
                 }
                 VStack(spacing: 0) {
                     if !barInFlow { barView(date) }
@@ -246,6 +261,15 @@ struct DateScreen: View {
         .measuredHeight("frame")
         .background(Color.liqCream.ignoresSafeArea())
         .onPreferenceChange(DateHeightsKey.self) { heights = $0 }
+    }
+
+    /// Where an evidence or dev frame comes to rest; neither flag is ever set in the app.
+    private func rest(_ proxy: ScrollViewProxy) {
+        if scrollsToEnd {
+            proxy.scrollTo(dateScrollEnd, anchor: .bottom)
+        } else if scrollsToCoordinate {
+            proxy.scrollTo(dateScrollCoordinate, anchor: .top)
+        }
     }
 
     private var tabBar: some View {
@@ -313,5 +337,6 @@ struct DateScreen: View {
                          onAgree: onAgree, onSuggestAnother: onSuggestAnother, arrival: ui.arrival,
                          youHere: date.youHere, onImHere: onImHere, onScan: onScan)
             .fitAnchor(ui.arrival != nil ? "date:arrival-card" : "date:coordinate")
+            .id(dateScrollCoordinate)
     }
 }

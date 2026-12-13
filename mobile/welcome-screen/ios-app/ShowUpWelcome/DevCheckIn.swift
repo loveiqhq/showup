@@ -212,6 +212,14 @@ let devStates: [DevState] = [
     DevState(id: "211Q", ticket: "SHOWUP-211 I'm here", label: "Q · You're both here"),
     DevState(id: "211-first", ticket: "SHOWUP-211 I'm here", label: "Report · Tap I'm here first (dev only)"),
     DevState(id: "211-first-closed", ticket: "SHOWUP-211 I'm here", label: "Report · Tap I'm here first, before the window (dev only)"),
+    // Date 01 update (R16): live on the demo date, every button walks on. Android's rows under the same ticket.
+    DevState(id: "212A", ticket: "SHOWUP-212 Date screen update", label: "A · Locked, one Change meet time pill"),
+    DevState(id: "212B", ticket: "SHOWUP-212 Date screen update", label: "B · Available, I'm here bar"),
+    DevState(id: "212G", ticket: "SHOWUP-212 Date screen update", label: "G · After your I'm here"),
+    DevState(id: "212J", ticket: "SHOWUP-212 Date screen update", label: "J · Call-off request received"),
+    DevState(id: "212H", ticket: "SHOWUP-212 Date screen update", label: "H · You suggested another time"),
+    DevState(id: "212I", ticket: "SHOWUP-212 Date screen update", label: "I · You can't make it today"),
+    DevState(id: "212D-end", ticket: "SHOWUP-212 Date screen update", label: "D · Scrolled to the end"),
     DevState(id: "211-gate", ticket: "SHOWUP-211 I'm here", label: "Location off · the date location gate"),
 ]
 
@@ -241,6 +249,7 @@ enum DevFrame: Equatable, CaseIterable {
     case matchMate, matchMateLong, matchMateThree, matchMateNone
     case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
     case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
+    case dateUpdateA, dateUpdateB, dateUpdateG, dateUpdateJ, dateUpdateH, dateUpdateI, dateUpdateEnd
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -350,6 +359,13 @@ enum DevFrame: Equatable, CaseIterable {
         case "211-first": return .imHereFirst
         case "211-first-closed": return .imHereFirstClosed
         case "211-gate": return .imHereGate
+        case "212A": return .dateUpdateA
+        case "212B": return .dateUpdateB
+        case "212G": return .dateUpdateG
+        case "212J": return .dateUpdateJ
+        case "212H": return .dateUpdateH
+        case "212I": return .dateUpdateI
+        case "212D-end": return .dateUpdateEnd
         default: return nil
         }
     }
@@ -462,6 +478,14 @@ struct CheckInGalleryFrame: View {
              .imHereJ?, .imHereK?, .imHereL?, .imHereM?, .imHereN?, .imHereO?, .imHereP?, .imHereQ?, .imHereFirst?,
              .imHereFirstClosed?, .imHereGate?:
             ImHereSamples.frame(imHereFrameId(state), leave: leave)
+        // 212's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
+        case .dateUpdateA?: DateUpdateSamples.frame("A")
+        case .dateUpdateB?: DateUpdateSamples.frame("B")
+        case .dateUpdateG?: DateUpdateSamples.frame("G")
+        case .dateUpdateJ?: DateUpdateSamples.frame("J")
+        case .dateUpdateH?: DateUpdateSamples.frame("H")
+        case .dateUpdateI?: DateUpdateSamples.frame("I")
+        case .dateUpdateEnd?: DateUpdateSamples.frame("D-end").environment(\.dateScrollsToEnd, true)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

@@ -371,6 +371,31 @@ final class EvidenceShots: XCTestCase {
         }
     }
 
+    /// SHOWUP-212's evidence, the Date 01 update, named as Android's `SHOWUP-212` block with `ios-` for `android-`, twelve
+    /// images: A (the Change meet time pill; the pinned bar covers the card from its line down, as the sheet's A has it),
+    /// A with the pill, its line and the Report card clear of the bar, B, G and J at 390 x 844; H and I at 390 x 844
+    /// scrolled to the end, where the quiet line and the card are, and again at the top (`-top`); D, A at the end of its
+    /// scroll, at 375 x 667, 390 x 844 and 430 x 932. The frames are the States page's (`DateUpdateSamples.frame`), Match
+    /// Mate's card on ib_017.
+    func testDateUpdateEvidence() throws {
+        let dir = try folder("212-date-update")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        let phone = try XCTUnwrap(frames.first { ($0.width, $0.height) == (390, 844) })
+        let toEnd: (String) -> AnyView = { AnyView(DateUpdateSamples.frame($0).environment(\.dateScrollsToEnd, true)) }
+        try shoot(DateUpdateSamples.frame("A"), "ios-A-locked-pill", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("A-pill"), "ios-A-pill-visible", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("B"), "ios-B-available-im-here-bar", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("G"), "ios-G-after-your-im-here", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("J"), "ios-J-call-off-request", on: phone, into: dir)
+        try shoot(toEnd("H"), "ios-H-you-suggested-another-time", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("H"), "ios-H-top", on: phone, into: dir)
+        try shoot(toEnd("I"), "ios-I-you-cant-make-it", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("I"), "ios-I-top", on: phone, into: dir)
+        for device in frames { try shoot(toEnd("D-end"), "ios-D-end", on: device, into: dir) }
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 12, "A, A-pill-visible, B, G, J, H, H-top, I, I-top and D at the three frames")
+    }
+
     /// SHOWUP-211's evidence, Date 03 I'm here, named as Android's with `ios-` for `android-`: A, E, H, J, K, N, O and Q at
     /// the three frames the ticket names (24); A and K at the largest text on 375 x 667 and 390 x 844 -- at AX2, the size
     /// nearest Android's 200 % and so the pair to compare, and at AX5, iOS's own largest (8); and A at both scrolled to
