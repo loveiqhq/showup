@@ -85,10 +85,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.showup.date.pressable
-import com.showup.designsystem.AmberFill
-import com.showup.designsystem.AmberInk
-import com.showup.designsystem.AmberIcon
 import com.showup.designsystem.AmberBorder
+import com.showup.designsystem.AmberFill
+import com.showup.designsystem.AmberIcon
+import com.showup.designsystem.AmberInk
 import com.showup.designsystem.Border
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
@@ -254,7 +254,6 @@ private fun currentValue(label: String, value: String) = buildAnnotatedString {
 }
 
 // ── the binding note and the error ──────────────────────────────────────────────────────────────
-
 
 /**
  * The binding rule (A, B, C, D): the amber box 12 14 (compact 9 11), radius 14, `alert-circle` 17 (15), the
