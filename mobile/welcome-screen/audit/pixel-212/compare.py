@@ -28,19 +28,21 @@ from PIL import Image, ImageChops
 
 BOX_DP, BASELINE_DP, COLOUR = 1.0, 0.5, 2
 RUN_SHARE = 0.02  # a glyph run's x / width: max(BOX_DP, 2 % of the run) -- Robolectric's hinted advances
+HINT_CAP_DP = 2.0  # ... but never more than this
 HINT_PER_GLYPH = 0.125  # ... or a quarter device pixel (0.125 dp at xhdpi) a glyph
 TIGHT_FILL = 0.985  # a block whose widest line fills this share of its box breaks differently under hinted advances
 
 # Reference part name -> the Android test tag it is read from.
 PILL = {"pill": "pixel:pill"}
+QUIET = {"line": "date:quiet-box", "content": "date:quiet-content"}
 PARTS = {
     "coord-locked": {"card": "pixel:card", "pill": "date:change-pill"},
     "timeplace": {"card": "pixel:card"},
     "works": {"card": "pixel:card"},
     "showup-sm": PILL, "showup-xs": PILL, "showup-new": PILL,
     "cancel-link": {"link": "date:cancel"},
-    "quiet-H": {}, "quiet-I": {},
-    "calloff-J": {"card": "pixel:card", "keep": "date:calloff-keep", "agree": "date:calloff-agree"},
+    "quiet-H": QUIET, "quiet-I": QUIET,
+    "calloff-J": {"card": "pixel:card", "panel": "date:calloff-panel", "panel-content": "date:calloff-panel-content", "keep": "date:calloff-keep", "agree": "date:calloff-agree"},
 }
 NOT_COMPARED = {
     "rail": "the hoisted card's 4 px rail has no semantics node; it is sampled for colour and its height shows in every box under it",
@@ -148,7 +150,9 @@ def main(out):
             atexts.remove(at)
             # A glyph run's width: 1 dp, 2 % of the run, or a quarter of a device pixel (0.125 dp at xhdpi) a glyph -- the
             # hinted advances round each glyph to a whole device pixel, which a short run at small type shows as more than 2 %.
-            run = max(BOX_DP, RUN_SHARE * t["glyph"]["w"], HINT_PER_GLYPH * len(t["text"]))
+            # the longest line's glyphs (the text split evenly over its lines), the term capped at 2 dp
+            per_line = -(-len(t["text"]) // max(t.get("lines", 1), 1))
+            run = max(BOX_DP, RUN_SHARE * t["glyph"]["w"], min(HINT_CAP_DP, HINT_PER_GLYPH * per_line))
             x_tol = BOX_DP if t.get("anchored") else run
             # A run that follows another on its line starts where that one ends: it inherits that run's advance error.
             mates = [u["glyph"]["x"] for u in r["texts"] if u is not t and abs(u["baseline"] - t["baseline"]) < 1 and u["glyph"]["x"] < t["glyph"]["x"] - 1]

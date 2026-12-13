@@ -8,7 +8,7 @@ the Date screen's cream in the kit's 343 column: the locked Coordinate card with
 make it today"), and the call-off card (J).
 
 **Verdict: `compare.py` exits 0 -- every box within 1 dp, every first baseline within 0.5 dp, every colour sample within
-2 per channel, every string drawn on both sides.** 10 cases: 11 boxes, 35 texts, 42 colour samples gated. Largest
+2 per channel, every string drawn on both sides.** 10 cases: 17 boxes, 35 texts, 42 colour samples gated. Largest
 deltas: boxes 0.78 (How the date works' card, 0.2 dp a line short on the 13 / 1.4 lines), baselines 0.50 (the pill label,
 the last two rows of D, J's call-off lines), colours 1. Each threshold is an enforced check in `compare.py`; its exit code
 is the gate, not these tables.
@@ -28,11 +28,12 @@ commands under "How to re-run".
 | showup-xs | 1 | 1 | 0.52 | 0.00 | 0.52 | 4, 1 |
 | showup-new | 1 | 1 | 0.23 | 0.00 | 0.47 | 2, 1 |
 | cancel-link | 1 | 1 | 0.00 | 0.00 | 1.02 | 1, 0 |
-| quiet-H | 0 | 1 | 0.25 | 0.00 | 0.00 | 1, 1 |
-| quiet-I | 0 | 1 | 0.00 | 0.00 | 0.00 | 1, 1 |
-| calloff-J | 3 | 8 | 0.30 | 0.50 | 1.62 | 11, 0 |
+| quiet-H | 2 | 1 | 0.25 | 0.00 | 0.00 | 1, 1 |
+| quiet-I | 2 | 1 | 0.00 | 0.00 | 0.00 | 1, 1 |
+| calloff-J | 5 | 8 | 0.30 | 0.50 | 1.62 | 11, 0 |
 
-Boxes: the card (or pill, link), the Change meet time pill, J's Keep the date and Agree. Texts: x and width of the glyph
+Boxes: the card (or pill, link), the Change meet time pill, J's Keep the date and Agree and its panel and the panel's
+content box, and each quiet line's 320 box with its padding and the text box inside the padding. Texts: x and width of the glyph
 run, the first baseline, and for a block of its own (a heading, a paragraph) the top and height of its content box -- the
 height is the line count times the line height, so a different line break fails it. (The glyph run width column is the
 largest raw difference, before the tolerance below; it is Robolectric's hinted advances, not a layout error.) Colours: the
@@ -78,23 +79,27 @@ hinted ExtraBold 10 sp advances; covered by the per-glyph allowance below.
   every card and pill with a 1.5 border measured 1 dp short in height and 0.5 on every inner offset, and the audit would
   have held Android to a border the designer did not draw. PIXEL-211's tables, taken under emulation, are not re-run.
 - **A block's box is its CONTENT box** (padding and border taken off), what Android's line-box layer reports.
-- **A glyph run's WIDTH is held to 1 dp, 2 % of the run, or 0.125 dp a glyph** (a quarter device pixel at xhdpi), whichever
-  is largest: Robolectric draws text with hinted advances, rounded to a whole device pixel a glyph. PIXEL-211's 2 % is
-  too tight for a short run at small type (`CALL IT OFF?`, 12 glyphs at 10 sp, +2.3 %). A wrong size or weight is still well
-  over it. A run that follows another on its line (`19:00` after `Meeting time:`, `Copy` after the address) inherits that
-  run's error on x: its x is held to 2 % of the distance from the line's start.
+- **A glyph run's WIDTH is held to 1 dp, 2 % of the run, or 0.125 dp a glyph of its LONGEST LINE capped at 2 dp**,
+  whichever is largest: Robolectric draws text with hinted advances, rounded to a whole device pixel a glyph. PIXEL-211's
+  2 % is too tight for a short run at small type (`CALL IT OFF?`, 12 glyphs at 10 sp, +2.3 %). A wrong size or weight is
+  still well over it. A run that follows another on its line (`19:00` after `Meeting time:`, `Copy` after the address)
+  inherits that run's error on x: its x is held to 2 % of the distance from the line's start.
 - **A block whose widest reference line fills 98.5 % or more of its box, over two lines or more ("tight")** is not gated on
-  x and width, only on its line count and first baseline. Its widest line is on the very edge in Chrome (quiet line I:
-  263.66 of 264); hinted advances are about 1.2 % wider (266.8), so Robolectric breaks one word earlier (widest line 251)
-  where a device, with exact advances, breaks as Chrome does. The line count (height) is still gated and matches. Three
-  runs are tight: both quiet lines and J's panel text.
+  its own x and width, only on its line count and first baseline: its widest line is on the very edge in Chrome (quiet
+  line I: 263.66 of 264); hinted advances are about 1.2 % wider (266.8), so Robolectric breaks one word earlier (widest line
+  251) where a device, with exact advances, breaks as Chrome does. **Its x is gated through its container instead:** both
+  sides tag the quiet line's 320 box (max-width, padding 10 28 0) and the text box inside the padding, and J's panel
+  (padding 11 13, radius 14) and its content box, and those four-sided boxes are held to 1 dp like every part. A padding or
+  max-width slip moves them (the mutations below). Three runs are tight: both quiet lines and J's panel text.
 - **The painted baseline is on the device-pixel grid.** Chrome snaps text to whole device pixels as Android does, so the
   reference's first baseline is snapped to 0.5 dp before the 0.5 dp check (the layout value 182.95 paints at 183.0; Android's
-  183.5 is one device pixel off). Android quantises line boxes to the grid too: How the date works' 13 / 1.4 lines are 18.2
+  183.5 is one device pixel off). Snapping can add up to 0.25 dp on the reference side, so the effective baseline tolerance is at most 0.75 dp (0.5 plus the
+  snap). Android quantises line boxes to the grid too: How the date works' 13 / 1.4 lines are 18.2
   in Chrome and 18.0 here, which stacks to 0.6 dp by the last row. The boxes stay at the strict 1 dp.
 - **Apostrophes** are compared normalised (`’` and `'`): the reference's source has the straight one and Chrome draws it
   with Manrope's own glyph, which is curled; the app's copy mixes both. Nothing is changed in the copy.
-- **Quiet lines are compared against the column** (the line is a 320 box centred in it): their texts only, no part box.
+- **Quiet lines are measured from the column** (the line is a 320 box centred in it): the reference's `p` and its content
+  box are measured from the stage, and Android's two tags from the stage-wide box, so x is the line's real place in it.
 - **Not compared:** the avatar's initial `L` (the reference draws Leonie's photo, the sample has none), the hoisted card's
   4 px rail (no semantics node; sampled for colour), shadows (rasteriser), glyph shapes (Chromium against Skia), motion
   (the pulse ring is hidden in Chrome and off on Android), and the pieces this ticket does not own: the binding note on the
@@ -102,17 +107,20 @@ hinted ExtraBold 10 sp advances; covered by the per-glyph allowance below.
 
 ## Mutation proof
 
-Two values broken in the app, the probe rerun into its own folder, `compare.py` run on the result:
+Four mutations in the app, the probe rerun into its own folder each time, `compare.py` run on the result; every one
+exited 1, and `DateCards.kt` was restored from a copy and `cmp`-confirmed byte-identical after each (the final run above
+is on the restored code). Outputs kept (gitignored) as `out/compare-mutation*.txt`.
 
-- the Change meet time pill's top margin 14 made 16 (`DateCards.kt` `ChangePill`), and
-- the pill's border at 35 % violet made 20 %.
-
-`compare.py` exited 1: **FAIL, 5 checks over tolerance** -- the card 2.30 dp tall, the pill 2.30 dp low, its label's
-baseline 2.50 and top 2.55 off, and the pill border 29 per channel off. The file was restored from a copy and `cmp`
-confirmed it byte-identical; the final run above is on the restored code. The mutated run's output was kept as
-`out/compare-mutation.txt` (gitignored).
+| mutation | compare.py | what failed |
+|---|---|---|
+| Change meet time pill's top margin 14 to 16 and its border at 35 % violet to 20 % (`ChangePill`) | exit 1, 5 checks | card +2.30, pill y +2.30, label baseline 2.50 and top 2.55, pill border 29 per channel |
+| quiet line horizontal padding 28 to 30 (`QuietLine`) | exit 1, 2 checks | the text box inside the padding on H and I: x 41.5 / 39.5, width 260 / 264 (the tight run's own x is skipped; its container is not) |
+| quiet line max-width 320 to 316 | exit 1, 4 checks | the 320 box 316 wide, x 13.5 / 11.5, and the content box, on H and I |
+| call-off panel vertical padding 11 to 13 (`HoistedCoordinate`) | exit 1, 11 checks | the panel 104.50 / 100.38 tall, its content 2 dp low, the card and both buttons 4.1 dp low, the paragraph, deadline and button baselines |
 
 ## How to re-run
+Needs Node with Playwright and the installed Chrome, and Python 3 with Pillow (`pip install pillow`; `compare.py` imports
+`PIL`). Nothing else.
 ```
 PW=<node_modules holding playwright>           # the npx cache's playwright; Chrome is the installed one
 PLAYWRIGHT_DIR=$PW node audit/pixel-212/render_reference.js <repo>/design_handoff_showup <tmp work dir> audit/pixel-212/out
@@ -127,6 +135,15 @@ python -P audit/pixel-212/compare.py audit/pixel-212/out     # tables, sidebysid
 
 ## iOS
 
-Nothing on iOS was measured against Chrome (no Mac here, as in PIXEL-211). The Swift twins of findings 1 to 3 -- the
-call-off pair's flex widths, the 18-across badge, the name's Blink baseline -- are for the iOS task to check by reading
-the same reference values; CI renders are what a person compares by eye.
+Nothing on iOS was measured against Chrome (no Mac here, as in PIXEL-211). The three fixes are ported by reading, in the
+same commit as Android's (parity), and held by CI's build and tests, not by a measurement:
+
+- **The badge** (`DateCards.swift` `MatchAvatar`): the disc is `frame(13)` with the 2.5 white ring inside, 18 across (was
+  18 + 2.5 outside, 23), and the pulse ring's offset is now `(3, -3)`, concentric with the badge, as Android's.
+- **The call-off buttons** (`CallOffButtons`): `StatusFlexPair(gap: 8, firstBase: 3, secondBase: 0)`, the K bar's layout
+  made internal, so 151.5 and 148.5 of a 308 row; `ImHereBarsTests.testCallOffButtonsShareTheRowAsCssFlexDoes` holds the
+  numbers.
+- **The hoisted name's baseline: not ported.** iOS has no equivalent of `blinkLineBox` (PIXEL-211 already listed Blink's
+  line box as not carried over); `cssLineBox` places the first baseline from SwiftUI's own metrics, and where that sits
+  against Chrome's has never been measured. Inventing a rounding rule without a Mac would be a guess; it stays the first
+  thing to look at in the CI pictures (the name over the tag, J and the request card).

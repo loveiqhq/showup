@@ -94,6 +94,14 @@ html,body{margin:0;background:#FFFBF7}
 // origin: the surface boxes are measured from. parts: named elements, found from the origin.
 const SCREEN = (props) => `React.createElement(ScreenMatchCoord, ${props})`;
 const byText = (tag, text) => `(h) => [...h.querySelectorAll('${tag}')].find((e) => e.textContent.trim().startsWith(${JSON.stringify(text)}))`;
+// An element's content box (padding and border taken off) as a measurable part: the line a container's padding sets, which
+// a centred or tightly filled run does not show. CONTENT is source text for the page, like every other part function.
+const CONTENT = `(e) => { const cs = getComputedStyle(e), r = e.getBoundingClientRect(), px = (v) => parseFloat(v) || 0;
+  const l = px(cs.borderLeftWidth) + px(cs.paddingLeft), t = px(cs.borderTopWidth) + px(cs.paddingTop);
+  const w = r.width - l - px(cs.borderRightWidth) - px(cs.paddingRight), h = r.height - t - px(cs.borderBottomWidth) - px(cs.paddingBottom);
+  return { getBoundingClientRect: () => ({ x: r.x + l, y: r.y + t, width: w, height: h }) }; }`;
+// The quiet line: its 320 box (max-width, padding 10 28 0) and its text box inside the padding.
+const QUIET_PARTS = `(o) => { const content = ${CONTENT}; return { line: o.firstElementChild, content: content(o.firstElementChild) }; }`;
 const CASES = {
   // A: the locked card, with the change line and the one Change meet time pill.
   'coord-locked': { w: 343, h: 240, render: `React.createElement(CoordinateModule, {open: false})`,
@@ -114,13 +122,14 @@ const CASES = {
   // H (a time of your own waiting, chat locked) and I (after I can't make it today): the quiet line. The surface is the
   // stage (the line is a 320 box centred in the column); only its text is compared.
   'quiet-H': { w: 343, h: 100, render: SCREEN(`{checkInFlow: true, earlyChange: true, change: {kind: 'time', value: '19:30', was: '19:00', status: 'pending', by: 'you'}}`),
-    extract: byText('p', 'You suggested'), origin: `(s) => s`, parts: `(o) => ({})` },
+    extract: byText('p', 'You suggested'), origin: `(s) => s`, parts: QUIET_PARTS },
   'quiet-I': { w: 343, h: 100, render: SCREEN(`{coordOpen: true, checkInFlow: true, cancelGone: 'calloff'}`),
-    extract: byText('p', 'You told'), origin: `(s) => s`, parts: `(o) => ({})` },
+    extract: byText('p', 'You told'), origin: `(s) => s`, parts: QUIET_PARTS },
   // J: the call-off card, in the sheet's own props.
   'calloff-J': { w: 343, h: 420, render: `React.createElement(CoordinateModule, {open: true, unread: {calloff: true, time: '17:39', deadline: '19:00'}})`,
     origin: `(s) => s.firstElementChild`,
-    parts: `(o) => { const b = o.querySelectorAll('button'); return { card: o, rail: o.firstElementChild, keep: b[0], agree: b[1] }; }` },
+    parts: `(o) => { const b = o.querySelectorAll('button'); const panel = o.children[1].children[1];
+      return { card: o, rail: o.firstElementChild, panel, 'panel-content': panel.firstElementChild, keep: b[0], agree: b[1] }; }` },
 };
 
 // ── measuring, in the page ───────────────────────────────────────────────────────────────────────────────────────

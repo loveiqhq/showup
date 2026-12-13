@@ -875,14 +875,17 @@ private struct CallOffDeadline: View {
     }
 }
 
-/// `Keep the date` and `Agree` (min-h 48, pills, gap 8): side by side where both fit a half, stacked where not (`ButtonPair`).
+/// `Keep the date` and `Agree` (min-h 48, pills, gap 8) as CSS lays out two `flex: 1` siblings (`flex-basis: 0%`,
+/// border-box): Keep starts from its 1.5 border either side (3), Agree from nothing, and they share the rest equally --
+/// 151.5 and 148.5 of the 300 in a 343 column, not halves (Android's `FlexPair`, PIXEL-212). Stacked where a label does
+/// not fit its share, as `StatusFlexPair` does.
 private struct CallOffButtons: View {
     let tone: ReasonTone
     let onKeep: () -> Void
     let onAgree: () -> Void
 
     var body: some View {
-        ButtonPair(gap: 8) {
+        StatusFlexPair(gap: 8, firstBase: 3, secondBase: 0) {
             Button(action: onKeep) {
                 Text(DateCopy.keepTheDate).font(F.manrope(15, .bold)).foregroundColor(tone.fg)
                     .multilineTextAlignment(.center)
@@ -918,7 +921,8 @@ private struct PulseRing {
     var opacity: Double = 0.55
 }
 
-/// The kit's `Avatar` at 46 with the unread count badge (18, the tone's fill, a 2.5 white ring) and the
+/// The kit's `Avatar` at 46 with the unread count badge (18 across in the border-box kit: a 2.5 white ring INSIDE it, the
+/// tone's disc 13; Android's, PIXEL-212 -- it was drawn 23 across with the ring outside) and the
 /// pulsing ring behind it (`su-pulse-ring`: 1 → 2.6 scale, .55 → 0 by 70%, 1.8 s, the brand curve).
 /// Under reduced motion the ring is not drawn.
 private struct MatchAvatar: View {
@@ -950,7 +954,7 @@ private struct MatchAvatar: View {
                             LinearKeyframe(0, duration: Motion.pulseRing - rise)
                         }
                     }
-                    .offset(x: 3 - 2.5, y: -3 + 2.5)
+                    .offset(x: 3, y: -3)
                     .accessibilityHidden(true)
             }
             // A fixed-size mark, as the TabBar's badge: the count is spoken in the card's text.
@@ -958,7 +962,7 @@ private struct MatchAvatar: View {
                 .font(F.manrope(10.5, .heavy))
                 .foregroundColor(.white)
                 .lineLimit(1)
-                .frame(width: 18, height: 18)
+                .frame(width: 13, height: 13)
                 .background(Circle().fill(tone))
                 .padding(2.5)
                 .background(Circle().fill(Color.white))

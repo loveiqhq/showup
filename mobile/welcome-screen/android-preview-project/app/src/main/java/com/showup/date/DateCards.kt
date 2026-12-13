@@ -588,6 +588,8 @@ private fun HoistedCoordinate(
     modifier: Modifier,
     /** What sits under the panel: the single CTA of the unread and arrival cards, the request's answers. */
     footer: @Composable ColumnScope.() -> Unit,
+    /** The panel's test tag (the pixel audit measures its box); the panel is the same without one. */
+    panelTag: String? = null,
     snippet: @Composable ColumnScope.() -> Unit,
 ) {
     // The rail and the body sit inside the 1.5 border, as CSS's `overflow: hidden` card has them.
@@ -641,6 +643,7 @@ private fun HoistedCoordinate(
                     Modifier
                         .padding(top = 13.dp)
                         .fillMaxWidth()
+                        .then(if (panelTag != null) Modifier.testTag(panelTag) else Modifier)
                         .background(tone.bg, RoundedCornerShape(14.dp))
                         .padding(horizontal = 13.dp, vertical = 11.dp),
                     verticalArrangement = Arrangement.spacedBy(7.dp),
@@ -937,6 +940,8 @@ private fun ChangePill(onTap: () -> Unit) {
 
 const val DATE_CALLOFF_KEEP_TAG = "date:calloff-keep"
 const val DATE_CALLOFF_AGREE_TAG = "date:calloff-agree"
+const val DATE_CALLOFF_PANEL_TAG = "date:calloff-panel"
+const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
 
 /**
  * Date 11 J (SHOWUP-212 R12, the reference's `calloff` branch): the other person asked to call the date off together. The
@@ -966,8 +971,9 @@ private fun CallOffCoordinate(
             Spacer(Modifier.height(14.dp))
             CallOffButtons(tone, onKeep, onAgree)
         },
+        panelTag = DATE_CALLOFF_PANEL_TAG,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.testTag(DATE_CALLOFF_PANEL_CONTENT_TAG), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.padding(top = 1.dp).clearAndSetSemantics {}) { Icon(BrandIcon.Calendar, 17.dp, tint = tone.fg, strokeWidth = 2.2f) }
             val style = TextStyle(
                 color = Fg, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = (14 * 1.4).sp,
@@ -1540,6 +1546,9 @@ internal fun DateWorksCard(date: ActiveDate, zone: ZoneId, modifier: Modifier = 
 // ── ⑱ Cancel my date ────────────────────────────────────────────────────────
 
 const val DATE_QUIET_LINE_TAG = "date:cancel-quiet-line"
+/** The quiet line's 320 box with its padding, and its text box inside the padding (the pixel audit measures both). */
+const val DATE_QUIET_BOX_TAG = "date:quiet-box"
+const val DATE_QUIET_CONTENT_TAG = "date:quiet-content"
 
 /** What sits at the end of the scroll where the red link was: the link, its quiet line once it is gone for good, or nothing ([cancelSlot]). */
 @Composable
@@ -1577,10 +1586,12 @@ private fun QuietLine(text: String, modifier: Modifier = Modifier) {
     val style = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = FgSubtle, textAlign = TextAlign.Center)
     val annotated = AnnotatedString(text)
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Text(
-            annotated,
-            Modifier.widthIn(max = 320.dp).padding(start = 28.dp, end = 28.dp, top = 10.dp).prettyWrap(annotated, style).cssLineBox(style.lineHeight),
-            style = style,
-        )
+        // Two boxes, two tags (one layout node holds one test tag): the 320 box with its padding, and the text's own box
+        // inside the padding. The pixel audit gates both, so a padding or max-width slip cannot hide in a centred run.
+        Box(Modifier.widthIn(max = 320.dp).testTag(DATE_QUIET_BOX_TAG)) {
+            Box(Modifier.padding(start = 28.dp, end = 28.dp, top = 10.dp).testTag(DATE_QUIET_CONTENT_TAG)) {
+                Text(annotated, Modifier.prettyWrap(annotated, style).cssLineBox(style.lineHeight), style = style)
+            }
+        }
     }
 }
