@@ -42,14 +42,20 @@ export function dateRecordFor(
     case DateStatus.Ended:
     case DateStatus.TimedOut:
       return { counts: true, confirmed: false };
-    default: {
-      // Legacy completed / no_show_reported / disputed: the person's own flag.
+    case DateStatus.Completed:
+    case DateStatus.NoShowReported:
+    case DateStatus.Disputed: {
+      // Legacy: the person's own flag.
       const mine =
         row.userAId === userId
           ? row.aConfirmedHappened
           : row.bConfirmedHappened;
       return { counts: true, confirmed: mine };
     }
+    default:
+      // A status this code does not know (a future one, a bad row) is no fact, so it is no record: no user claim, and
+      // no guess, may cost anybody a counted date (proof rules §1).
+      return { counts: false, confirmed: false };
   }
 }
 

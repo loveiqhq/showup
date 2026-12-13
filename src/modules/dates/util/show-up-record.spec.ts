@@ -78,6 +78,16 @@ describe('dateRecordFor (R10, proof rules §2)', () => {
     }
   });
 
+  it('an unrecognised or future status counts for nobody: no fact, no record (proof rules §1)', () => {
+    const unknown = 'rescheduled_by_ops' as unknown as DateStatus;
+    expect(
+      dateRecordFor(row({ status: unknown, aConfirmedHappened: true }), P),
+    ).toEqual({ counts: false, confirmed: false });
+    expect(
+      dateRecordFor(row({ status: unknown, bConfirmedHappened: true }), OTHER),
+    ).toEqual({ counts: false, confirmed: false });
+  });
+
   it('a still-confirmed date is not finished, so it never counts', () => {
     expect(dateRecordFor(row({ status: DateStatus.Confirmed }), P).counts).toBe(
       false,
