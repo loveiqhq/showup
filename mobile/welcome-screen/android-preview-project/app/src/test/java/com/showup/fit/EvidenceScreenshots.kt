@@ -303,10 +303,14 @@ class EvidenceScreenshots {
                 }
 
                 if (scrolled != null) {
-                    scrolled.dispatchRawDelta(100_000f)
-                    settle()
-                    view.layout(0, 0, widthPx, heightPx)
-                    settle()
+                    // Twice: the pinned footer's measured height lengthens the scroll after the first layout, so the
+                    // second push follows the scroll's final maxValue rather than the first one's.
+                    repeat(2) {
+                        scrolled.dispatchRawDelta(100_000f)
+                        settle()
+                        view.layout(0, 0, widthPx, heightPx)
+                        settle()
+                    }
                 }
 
                 val shotPx = if (trimToContent) contentPx.coerceIn(1, heightPx) else heightPx
@@ -1453,6 +1457,27 @@ class EvidenceScreenshots {
         }
         val images = written.drop(before)
         assertEquals("eight frames at the three sizes, A and K at the largest type on two, A's end on one", 29, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
+
+    /**
+     * SHOWUP-212's evidence (Date 01 update, R17): A, B, G, J, H and I at 390 x 844 (six images) and D, the full scroll,
+     * at 375 x 667, 390 x 844 and 430 x 932, scrolled to its end (three). The kit props are the spec sheet's, in
+     * [com.showup.date.DateUpdateSamples].
+     */
+    @Test
+    fun `SHOWUP-212 the Date screen update, A B G J H I and the end of D`() {
+        val phone = DEVICES.filter { it.width == 390 && it.height == 844 }
+        val before = written.size
+        for ((letter, name) in listOf("A" to "locked-pill", "B" to "available-im-here-bar", "G" to "after-your-im-here", "J" to "call-off-request", "H" to "you-suggested-another-time", "I" to "you-cant-make-it")) {
+            shoot("SHOWUP-212", "$letter-$name", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
+        }
+        val three = DEVICES.filter { (it.width == 375 && it.height == 667) || (it.width == 390 && it.height == 844) || (it.width == 430 && it.height == 932) }
+        assertEquals("the three frames exist", 3, three.size)
+        val end = ScrollState(0)
+        shoot("SHOWUP-212", "D-end", devices = three, scrolled = end) { com.showup.date.DateUpdateSamples.frame("D-end", end) }
+        val images = written.drop(before)
+        assertEquals("six frames on one phone and D on three", 9, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }

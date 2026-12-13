@@ -108,6 +108,14 @@ class DateFitTest {
         "A change pill" to DateUi(date.copy(changeAllowed = true), stateA, loading = false),
         // H, I and J of the Date 01 update: the quiet lines in the link's place, and the call-off card in the hoisted slot.
         "H quiet line" to DateUi(date.copy(cancelLinkGone = CancelLinkGone.SuggestedTime), stateA, loading = false),
+        // H as the sheet draws it: your own 19:30 waiting, the pill still on, the link gone for suggesting (the demo's 212H).
+        "H waiting" to DateUi(
+            date.copy(
+                changeAllowed = true, cancelLinkGone = CancelLinkGone.SuggestedTime,
+                change = com.showup.change.ChangeSamples.DATE.change!!.copy(pending = listOf(com.showup.change.ChangeSamples.MINE_TIME)),
+            ),
+            stateA, loading = false,
+        ),
         "I quiet line" to DateUi(date.copy(cancelLinkGone = CancelLinkGone.CantMakeIt), unlock, loading = false),
         "J call-off" to DateUi(
             date.copy(callOff = CallOff(Instant.parse("2026-11-03T16:39:00Z"), meet)),

@@ -1000,7 +1000,7 @@ class MainActivity : ComponentActivity() {
             }
             // Match Mate's frames open scrolled to the card: once, so Next card's taller panel never yanks the page.
             // ONLY for those frames: every other Date screen keeps the scroll it always had (DateScreen's own default).
-            val matchMateScroll = if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES) rememberScrollState() else null
+            val matchMateScroll = if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES || dateDemo?.frame == "212D-end") rememberScrollState() else null
             var matchMateScrolled by remember { mutableStateOf(false) }
             val matchMate: MatchMateViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
@@ -1034,6 +1034,12 @@ class MainActivity : ComponentActivity() {
                 ) {
                     matchMateScroll.scrollTo(matchMateScroll.maxValue)
                     matchMateScrolled = true
+                }
+            }
+            // 212D-end opens scrolled to the end and follows the scroll's final length: the pinned footer lengthens it after the first layout.
+            LaunchedEffect(matchMateScroll?.maxValue) {
+                if (dateDemo?.frame == "212D-end" && matchMateScroll != null && matchMateScroll.maxValue > 0) {
+                    matchMateScroll.scrollTo(matchMateScroll.maxValue)
                 }
             }
             // The date ended or went away: the kept deck goes with it.
@@ -3080,6 +3086,9 @@ class MainActivity : ComponentActivity() {
                                             navController.navigate(it) { launchSingleTop = true }
                                         }
                                     },
+                                    // Demo frames only (212J): the real answers are SHOWUP-215's, so a real date wires nothing.
+                                    onKeepDate = dateDemo?.let { d -> { dateScope.launch { d.keepDate(); date.foreground() } } } ?: {},
+                                    onAgreeCallOff = dateDemo?.let { d -> { dateScope.launch { d.agreeCallOff(); date.foreground() } } } ?: {},
                                     onDirections = {
                                         shown.date?.place?.let {
                                             date.quickAction(QuickAction.Directions)
