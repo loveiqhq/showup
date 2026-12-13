@@ -18,6 +18,9 @@ class ImHereModelHarness: XCTestCase {
     let analytics = RecordingAnalytics()
     let store = FakeImHereStore()
     let reader = FakeImHereFixReader()
+    let precise = FakePreciseLocation()
+    /// How many times `Open settings` reached the injected opener.
+    var settingsOpened = 0
     let ledger = InMemoryBothHereLedger()
     let sleeper = StepSleeper()
     let gate = ReadGate()
@@ -29,7 +32,9 @@ class ImHereModelHarness: XCTestCase {
     func makeModel(fixTimeoutMs: Int = 2_000) -> ImHereModel {
         let sleeper = self.sleeper
         return ImHereModel(
-            store: store, reader: reader, ledger: ledger, analytics: analytics,
+            store: store, reader: reader, ledger: ledger, precise: precise,
+            settings: { [unowned self] in self.settingsOpened += 1 },
+            analytics: analytics,
             clock: { [unowned self] in self.now },
             newId: { [unowned self] in
                 self.ids += 1

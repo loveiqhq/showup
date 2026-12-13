@@ -35,6 +35,8 @@ struct ImHereActions {
     var onRetry: () -> Void = {}
     /// E's and G's second button: `Show your code instead`, or `Scan {name}'s code` once {name} is here.
     var onAlternative: () -> Void = {}
+    /// A's `Open settings`.
+    var onOpenSettings: () -> Void = {}
     /// H's and L's link `Confirm {name} is here instead`.
     var onPartnerGuard: () -> Void = {}
     /// J's `Not yet` and its scrim.
@@ -48,6 +50,7 @@ struct ImHereActions {
         case .close: onClose()
         case .retry: onRetry()
         case .alternative: onAlternative()
+        case .openSettings: onOpenSettings()
         case .partnerGuard: onPartnerGuard()
         case .notYet: onNotYet()
         case .confirmPartner: onConfirmPartner()
@@ -63,6 +66,7 @@ func imHereActions(_ model: ImHereModel?) -> ImHereActions {
         onClose: { model?.close() },
         onRetry: { model?.retry() },
         onAlternative: { model?.alternative() },
+        onOpenSettings: { model?.openSettings() },
         onPartnerGuard: { model?.openPartnerGuard() },
         onNotYet: { model?.notYet() },
         onConfirmPartner: { model?.confirmPartner() })
@@ -70,7 +74,7 @@ func imHereActions(_ model: ImHereModel?) -> ImHereActions {
 
 /// What a sheet's button runs.
 enum ImHereVerb: Equatable, Sendable {
-    case close, retry, alternative, partnerGuard, notYet, confirmPartner
+    case close, retry, alternative, openSettings, partnerGuard, notYet, confirmPartner
 }
 
 /// How a sheet's button is drawn: `PROOF_BTN.primary`, `.secondary` or `.quiet`.
@@ -88,9 +92,9 @@ struct ImHereButtonSpec: Equatable {
     var muted = false
 }
 
-/// E (no fix), G (too far) and F (not saved).
+/// E (no fix), G (too far), F (not saved) and A (precise location is off, addendum 1).
 enum ImHereErrorKind: Equatable, Sendable {
-    case noFix, far, save
+    case noFix, far, save, approx
 }
 
 /// H (first to tap, confirmed), I (Show your code instead, not confirmed) and L (from K's `{name} is here`).
@@ -103,10 +107,12 @@ func imHereLocatingButtons() -> [ImHereButtonSpec] {
     [ImHereButtonSpec(kind: .secondary, label: ImHereCopy.cancel, verb: .close)]
 }
 
-/// E, G and F: `Try again`; on E and G the secondary -- `Show your code instead` with `users`, or `Scan {name}’s code`
+/// E, G, F and A: `Try again` -- on A, `Open settings` in its place (the same primary pill); on E, G and A the secondary -- `Show your code instead` with `users`, or `Scan {name}’s code`
 /// with `camera` once {name} is here; and `Not now`. F has no secondary. No distance anywhere.
 func imHereErrorButtons(_ kind: ImHereErrorKind, name: String, partnerHere: Bool) -> [ImHereButtonSpec] {
-    var buttons = [ImHereButtonSpec(kind: .primary, label: ImHereCopy.tryAgain, verb: .retry)]
+    var buttons = [kind == .approx
+        ? ImHereButtonSpec(kind: .primary, label: ImHereCopy.openSettings, verb: .openSettings)
+        : ImHereButtonSpec(kind: .primary, label: ImHereCopy.tryAgain, verb: .retry)]
     if kind != .save {
         buttons.append(partnerHere
             ? ImHereButtonSpec(kind: .secondary, label: ImHereCopy.named(ImHereCopy.scanCode, name), verb: .alternative,
@@ -140,7 +146,7 @@ func imHereBothButtons() -> [ImHereButtonSpec] {
 
 /// The popups drawn as a sheet; the other two are the full-screen scanner.
 let imHereSheetPopups: Set<ImHerePopup> = [
-    .locating, .noFix, .notSaved, .tooFar, .qrFirst, .qrFallback, .qrArrived, .partnerGuard, .bothHere,
+    .locating, .noFix, .notSaved, .tooFar, .approx, .qrFirst, .qrFallback, .qrArrived, .partnerGuard, .bothHere,
 ]
 
 /// O and P.
@@ -164,6 +170,7 @@ func imHereSheetLabel(_ popup: ImHerePopup, name: String) -> String {
     case .noFix: template = ImHereCopy.noFixTitle
     case .notSaved: template = ImHereCopy.notSavedTitle
     case .tooFar: template = ImHereCopy.tooFarTitle
+    case .approx: template = ImHereCopy.approxTitle
     case .qrFirst: template = ImHereCopy.qrFirstTitle
     case .qrFallback: template = ImHereCopy.qrFallbackTitle
     case .qrArrived: template = ImHereCopy.qrArrivedTitle
@@ -310,6 +317,8 @@ struct ImHereSheetHost: View {
             ImHereErrorSheet(kind: .save, name: name, place: place, partnerHere: ui.partnerHere, actions: actions)
         case .tooFar:
             ImHereErrorSheet(kind: .far, name: name, place: place, partnerHere: ui.partnerHere, actions: actions)
+        case .approx:
+            ImHereErrorSheet(kind: .approx, name: name, place: place, partnerHere: ui.partnerHere, actions: actions)
         case .qrFirst:
             ImHereQrSheet(kind: .confirmed, name: name, code: ui.code, actions: actions)
         case .qrFallback:
@@ -533,6 +542,9 @@ struct ImHereErrorSheet: View {
         case .far:
             return ProofSheetHero(icon: .navigation, title: [(ImHereCopy.tooFarTitle, false)],
                                   text: ImHereCopy.placed(ImHereCopy.tooFarBody, place), tint: tint, color: .liqDanger)
+        case .approx:
+            return ProofSheetHero(icon: .mapPin, title: [(ImHereCopy.approxTitle, false)],
+                                  text: ImHereCopy.placed(ImHereCopy.approxBody, place), tint: tint, color: .liqDanger)
         case .save:
             return ProofSheetHero(icon: .alertCircle, title: [(ImHereCopy.notSavedTitle, false)],
                                   text: ImHereCopy.notSavedBody, tint: tint, color: .liqDanger)

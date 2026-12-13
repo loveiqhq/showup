@@ -57,6 +57,8 @@ enum ImHerePopup: Hashable, Sendable {
     case notSaved
     /// G: more than 50 m away.
     case tooFar
+    /// A (addendum 1): the phone shares only an approximate location, so the 50 m check cannot work.
+    case approx
     /// H: your code, first to tap (confirmed).
     case qrFirst
     /// I: Show your code instead (not confirmed yet).
@@ -161,6 +163,10 @@ final class ImHereModel {
     @ObservationIgnored private let store: any ImHereStoring
     @ObservationIgnored private let reader: any LocationFixReading
     @ObservationIgnored private let ledger: any BothHereLedger
+    /// Whether the phone gives precise location; asked FIRST on every tap (A2). Always the real reader in the app.
+    @ObservationIgnored private let precise: any PreciseLocation
+    /// `Open settings` on the approximate-location sheet. Injected so a test sees it run; the app's is `openAppSettings`.
+    @ObservationIgnored private let settings: @MainActor () -> Void
     @ObservationIgnored private let analytics: (any AnalyticsTracking)?
     @ObservationIgnored private let clock: () -> Date
     /// A new tap id (a UUID string).
@@ -184,6 +190,8 @@ final class ImHereModel {
     init(store: any ImHereStoring,
          reader: any LocationFixReading,
          ledger: any BothHereLedger,
+         precise: any PreciseLocation = CLPreciseLocation(),
+         settings: @escaping @MainActor () -> Void = { openAppSettings() },
          analytics: (any AnalyticsTracking)? = nil,
          clock: @escaping () -> Date = { Date() },
          newId: @escaping () -> String = { UUID().uuidString.lowercased() },
@@ -196,6 +204,8 @@ final class ImHereModel {
         self.store = store
         self.reader = reader
         self.ledger = ledger
+        self.precise = precise
+        self.settings = settings
         self.analytics = analytics
         self.clock = clock
         self.newId = newId
@@ -288,15 +298,23 @@ final class ImHereModel {
         }
     }
 
-    /// E's and G's second button: `Show your code instead` (I, not confirmed) -- or `Scan {name}’s code` (O) once the
+    /// E's, G's and A's second button: `Show your code instead` (I, not confirmed) -- or `Scan {name}’s code` (O) once the
     /// other person is here, because then the scan is the way to both.
     func alternative() {
-        guard ui.popup == .noFix || ui.popup == .tooFar else { return }
+        guard ui.popup == .noFix || ui.popup == .tooFar || ui.popup == .approx else { return }
         if ui.partnerHere {
             ui.popup = .scanner
         } else {
             showCode(.qrFallback, .fallback)
         }
+    }
+
+    /// A's primary, `Open settings`: the sheet closes and the app's page in Settings opens. Nothing is retried: back in the
+    /// app the person taps I'm here again (A2).
+    func openSettings() {
+        guard ui.popup == .approx else { return }
+        close()
+        settings()
     }
 
     // MARK: - the code (H, I, L) and "{name} is here" (J)
@@ -402,6 +420,12 @@ final class ImHereModel {
         analytics?.report(ImHereAnalytics.confirmSubmitted(dateId: id, entry: entry, minutesVsStart: minutes()))
         last = .tap(entry: entry, clientId: clientId, at: tapAt)
         work?.cancel()
+        // PRECISE FIRST (A2): approximate location can never prove 50 m, so no fix is read and nothing is sent.
+        if precise.isApproximate() {
+            ui.window = window
+            failed(.approx)
+            return true
+        }
         ui.popup = .locating
         ui.window = window
         let reader = self.reader
@@ -410,7 +434,8 @@ final class ImHereModel {
         work = Task { [weak self] in
             let fix = await Self.fixWithin(reader, ms: timeout)
             guard !Task.isCancelled, self != nil else { return }
-            guard let fix else {
+            // A fix reporting worse than `accuracyLimitMetres` is no fix (A3): E, and the server is not asked.
+            guard let fix, accuracyAllowed(fix.accuracyM) else {
                 self?.failed(.noFix)
                 return
             }
@@ -434,6 +459,8 @@ final class ImHereModel {
         case .refused(let refusal):
             switch refusal {
             case .tooFar: failed(.tooFar)
+            // The server's own accuracy rule (A3): the same sheet as no fix.
+            case .inaccurate: failed(.noFix)
             case .outsideWindow, .notActive: quietly()
             default: failed(.notSaved)
             }
@@ -486,6 +513,7 @@ final class ImHereModel {
         switch sheet {
         case .noFix: reason = .noFix
         case .tooFar: reason = .tooFar
+        case .approx: reason = .approximate
         case .scanFailed: reason = .scanFailed
         default: reason = .notSaved
         }
@@ -595,7 +623,7 @@ final class ImHereModel {
         ui = ImHereUi()
     }
 
-    private static let errorSheets: Set<ImHerePopup> = [.noFix, .notSaved, .tooFar]
+    private static let errorSheets: Set<ImHerePopup> = [.noFix, .notSaved, .tooFar, .approx]
     private static let codeSheets: Set<ImHerePopup> = [.qrFirst, .qrFallback, .qrArrived]
 
     /// The reader's fix, or nil when none came within `ms`. The first of the two to finish wins; the other is cancelled

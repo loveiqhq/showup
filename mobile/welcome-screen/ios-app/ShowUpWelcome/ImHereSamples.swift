@@ -103,7 +103,8 @@ enum ImHereSamples {
     /// States the app draws between the table's frames, for the fit sweep (no States row: they are not the ticket's): G
     /// once Leonie is here, H while the code loads, J while Yes is on its way, K with the end routes off, N once this
     /// person is here too, Q with no list.
-    static let variants = ["G-partner", "H-loading", "J-busy", "K-no-end", "N-you-here", "Q-no-list"]
+    static let variants = ["G-partner", "H-loading", "J-busy", "K-no-end", "N-you-here", "Q-no-list", "approx",
+                           "approx-partner", "N-closed"]
 
     /// The date every frame draws: the kit's `coordOpen` (the chat open, its tutorial seen), the end routes on, at the
     /// viewer's `state`; `partnerAt` Leonie's I'm here.
@@ -174,6 +175,9 @@ enum ImHereSamples {
         case "G": over(ui(.tooFar), actions: acts) { screen(none, now: openNow) }
         case "G-partner": over(ui(.tooFar, partnerHere: true), actions: acts) { screen(partner, now: openNow) }
         case "I": over(ui(.qrFallback), actions: acts) { screen(none, now: openNow) }
+        // Addendum 1: frame A (Precise location is off) over the bar, and with Leonie here (Scan replaces Show your code).
+        case "approx": over(ui(.approx), actions: acts) { screen(none, now: openNow) }
+        case "approx-partner": over(ui(.approx, partnerHere: true), actions: acts) { screen(partner, now: openNow) }
         // H, J, L over K: your own I'm here stored, Leonie not confirmed.
         case "H": over(ui(.qrFirst, state: .you), actions: acts) { screen(you, now: openNow) }
         case "H-loading": over(ui(.qrFirst, state: .you, code: .loading), actions: acts) { screen(you, now: openNow) }
@@ -187,6 +191,8 @@ enum ImHereSamples {
         // N: Leonie's I'm here, hoisted under the hero, while this person is not here yet -- and once they are.
         case "N": screen(partner, now: openNow)
         case "N-you-here": screen(frameDate(.both, partnerAt: partnerAt), now: openNow)
+        // Addendum 1 frame B: the same card after meet + 30, no I'm here.
+        case "N-closed": screen(partner, now: closedNow)
         // O and P, the scanner, full screen.
         case "O": over(ui(.scanner, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
         case "P": over(ui(.scanFailed, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
