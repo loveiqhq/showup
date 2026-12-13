@@ -273,11 +273,10 @@ check("each italic run ends its headline (both apps)",
 # These are outside SHOWUP-211's scope and were NOT edited by it: they are open for Esma / Philipp (the SHOWUP-211 SDD
 # ledger, .superpowers/sdd/2026-12-08-date-03-im-here/progress.md, Task 4 and Task 6b notes; local to Esma's machine).
 # Each entry must still match: once the wording is fixed, delete its line here.
+# (Date 01's two How the date works rows, `Check in when you arrive` and `Tap Check-in at the spot`, were deleted from
+# here when SHOWUP-212 retired them: they are no longer ALLOWED, so either coming back in any file is a hit, and a
+# mutation below proves it.)
 ALLOWED = {
-    "Check in when you arrive": (("DateCopy.kt", "DateCopy.swift"),
-                                 "Date 01's How the date works row (WORKS_CHECK_IN / worksCheckIn); Date 01's update"),
-    "Tap Check-in at the spot": (("DateCopy.kt", "DateCopy.swift"),
-                                 "Date 01's How the date works row (WORKS_CHECK_IN_SUB / worksCheckInSub); Date 01's update"),
     "check in when you": (("ProfileLocationScreen.kt", "ProfileLocation.swift"),
                           "Search 04 / Profile 12's location gate, context date: consumed by I'm here, not rebuilt"),
     "did you both check in": (("PartnerEndedCopy.kt", "PartnerEndedCopy.swift"), "Date 08's partner-ended copy"),
@@ -775,9 +774,16 @@ some_kt = next(p for p in APP_SOURCES if p.endswith("DateCopy.kt"))
 mut = dict(APP_SOURCES)
 mut[some_kt] = APP_SOURCES[some_kt] + '\nval x = "Tap check in when you get there"\n'
 check("the app-wide scan reports a new check-in string (mutation)", bool(check_in_hits(mut)[0]))
-mut[some_kt] = APP_SOURCES[some_kt].replace("Check in when you arrive", "I’m here when you arrive")
+partner_kt = next(p for p in APP_SOURCES if p.endswith("PartnerEndedCopy.kt"))
+mut_p = dict(APP_SOURCES)
+mut_p[partner_kt] = APP_SOURCES[partner_kt].replace("did you both check in", "did you both meet")
 check("the app-wide scan reports an ALLOWED entry that no longer matches (mutation)",
-      ("Check in when you arrive", "DateCopy.kt") in ALLOWED_PAIRS - check_in_hits(mut)[1])
+      ("did you both check in", "PartnerEndedCopy.kt") in ALLOWED_PAIRS - check_in_hits(mut_p)[1])
+for retired in ("Check in when you arrive", "Tap Check-in at the spot"):
+    mut_r = dict(APP_SOURCES)
+    mut_r[some_kt] = APP_SOURCES[some_kt] + '\nval y = "%s"\n' % retired
+    check("the app-wide scan reports %r coming back to the Date copy, now not ALLOWED (mutation)" % retired,
+          any(retired in lit for _, lit in check_in_hits(mut_r)[0]))
 mut[some_kt] = APP_SOURCES[some_kt] + "\n// a comment may say check-in\n"
 check("the app-wide scan ignores a comment (mutation)", not check_in_hits(mut)[0])
 # 4. retired names: sent from code, a test that names one without asserting it absent, an enum case
