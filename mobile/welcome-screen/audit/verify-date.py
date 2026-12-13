@@ -230,7 +230,9 @@ def literal_words(src):
 
 kt_words = literal_words(kt_copy)
 sw_words = literal_words(sw_copy)
-only_kt = [w for w in kt_words if w not in sw_words]
+# Android-only words: the system clipboard's label for the copied address (Android 13 names it in its confirmation); iOS has none.
+ANDROID_ONLY = {"Your meeting point"}
+only_kt = [w for w in kt_words if w not in sw_words and w not in ANDROID_ONLY]
 only_sw = [w for w in sw_words if w not in kt_words]
 check("DateCopy holds the same strings on both (only Android: %s; only iOS: %s)" % (only_kt[:4], only_sw[:4]),
       not only_kt and not only_sw)
@@ -305,13 +307,41 @@ check("Android's Date wiring of Change meet time opens the time picker only", "C
 check("iOS's Date wiring of Change meet time opens the time picker only", ".changeTime" in sw_wire and "changePlace" not in sw_wire.lower().replace("changepicker", ""))
 
 # No pronoun in the update's strings, and none in either app's DateCopy: `{name}` is repeated.
-PRONOUN = re.compile(r"\b(he|she|him|her|his|hers|himself|herself)\b", re.I)
+PRONOUN = re.compile(r"\b(he|she|him|her|his|hers|himself|herself|they|them|their|theirs|themselves)\b", re.I)
 update_literals = [norm(q) for q in update_quoted]
 check("no pronoun in the update's copy (%s)" % [q for q in update_literals if PRONOUN.search(q)],
       not any(PRONOUN.search(q) for q in update_literals))
 check("no pronoun in the Android DateCopy", not any(PRONOUN.search(w) for w in kt_words))
 check("no pronoun in the iOS DateCopy", not any(PRONOUN.search(w) for w in sw_words))
 check("the pronoun check reports one (mutation)", PRONOUN.search("Enjoy your date with her.") is not None)
+for word in ("they", "them", "their", "theirs", "themselves", "she", "his"):
+    check("the pronoun check reports %r (mutation)" % word, PRONOUN.search("Tell %s you are late." % word) is not None)
+check("the pronoun check leaves 'there', 'then' and 'other' alone", PRONOUN.search("Then there is the other person.") is None)
+
+# Every string literal in the Date screen's OWN files, on both apps (not only DateCopy): a pronoun written straight into a
+# card or a sample is as much a pronoun in copy. Tags and wire values hold none of these words, so nothing is exempt.
+# The record pill's and the change flow's words are the update's too.
+extra_kt = [os.path.join(KT, "designsystem", "ShowUpCount.kt"), os.path.join(KT, "designsystem", "AmberNote.kt"),
+            os.path.join(KT, "change", "ChangeCopy.kt")]
+extra_sw = [p for p in (os.path.join(SW, n) for n in ("ShowUpCount.swift", "ShowUpRecordCount.swift", "ChangeCopy.swift")) if os.path.exists(p)]
+
+
+def literals_of(files):
+    out = []
+    for p in files:
+        out += re.findall(r'"((?:[^"\\]|\\.)*)"', without_comments(read(p)))
+    return [norm(q) for q in out]
+
+
+kt_all = literals_of(kt_screen_files + [p for p in extra_kt if os.path.exists(p)])
+sw_all = literals_of(sw_screen_files + extra_sw)
+check("the Date screen's own literals were found on both apps", len(kt_all) > 100 and len(sw_all) > 100)
+check("no pronoun in any string literal of the Android Date screen's files (%s)" % [q for q in kt_all if PRONOUN.search(q)][:4],
+      not any(PRONOUN.search(q) for q in kt_all))
+check("no pronoun in any string literal of the iOS Date screen's files (%s)" % [q for q in sw_all if PRONOUN.search(q)][:4],
+      not any(PRONOUN.search(q) for q in sw_all))
+check("the literal scan reaches a pronoun written into a card (mutation)",
+      any(PRONOUN.search(q) for q in [norm(x) for x in re.findall(r'"((?:[^"\\]|\\.)*)"', 'Text("Ask her about it")')]))
 
 print("date screen conformance: %d checks" % count)
 if failures:
