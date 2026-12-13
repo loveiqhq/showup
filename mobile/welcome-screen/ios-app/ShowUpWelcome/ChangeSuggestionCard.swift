@@ -170,7 +170,7 @@ struct ChangeSuggestionCard: View {
     /// `agreeing`.
     private var agreeButton: some View {
         Button(action: onAgree) {
-            Text(ChangeCopy.iAgree).font(F.manrope(14, .bold)).foregroundColor(.white)
+            Text(ChangeCopy.iAgree).font(F.manrope(14, .bold)).foregroundColor(.liqElevated)
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(SunsetFill(shape: Capsule(), shadows: shadowCta))

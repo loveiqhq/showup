@@ -164,7 +164,8 @@ struct DateScreen: View {
     var onSeeProfile: () -> Void = {}
     /// The red `Cancel my date` link's tap: Date 07's sheet (SHOWUP-214). Whether the link or its quiet line shows is
     /// `cancelSlot`'s.
-    var onCancel: () -> Void = {}
+    /// Nil until then: the link is drawn but not actionable (`CancelLink`).
+    var onCancel: (() -> Void)? = nil
     /// ⑯ The footer until this user's own I'm here: Date 03's `ImHereBar` (A · B · C).
     var imHereBar: () -> AnyView = { AnyView(EmptyView()) }
     /// ⑯ The footer after it: Date 03's `DateStatusBar` (K, then M once both are here).
@@ -176,8 +177,8 @@ struct DateScreen: View {
     /// `changePillShown`, evaluated with `DateUi.now` so it hides in place at the cutoff.
     var onChangeMeetTime: () -> Void = {}
     /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships.
-    var onKeepDate: () -> Void = {}
-    var onAgreeCallOff: () -> Void = {}
+    var onKeepDate: (() -> Void)? = nil
+    var onAgreeCallOff: (() -> Void)? = nil
     /// `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`.
     var onAgree: () -> Void = {}
     /// `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`.
