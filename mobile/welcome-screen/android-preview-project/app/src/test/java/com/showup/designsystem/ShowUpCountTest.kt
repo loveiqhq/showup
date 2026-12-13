@@ -42,6 +42,8 @@ class ShowUpCountTest {
     @Test
     fun `no counted date is New, whatever the confirmed count says`() {
         assertEquals(ShowUpPill(isNew = true, total = 0, filled = 0), showUpPill(ShowUpRecord(0, 0)))
+        // Nothing counted is New whatever `confirmed` claims: a record with no counted date has no fact to show (R3).
+        assertEquals(ShowUpPill(isNew = true, total = 0, filled = 0), showUpPill(ShowUpRecord(3, 0)))
     }
 
     @Test
@@ -68,11 +70,11 @@ class ShowUpCountTest {
             ShowUpCount(ShowUpRecord(0, 0), ShowUpCountSize.Xs, Modifier.testTag("new"))
         }
         val count = onNodeWithTag("count", useUnmergedTree = true).fetchSemanticsNode().config
-        assertEquals(listOf("4 of 5 dates confirmed"), count.getOrNull(SemanticsProperties.ContentDescription))
+        assertEquals(listOf(ShowUpCountCopy.CONFIRMED_OF.format(4, 5)), count.getOrNull(SemanticsProperties.ContentDescription))
         assertNull("not a button: its info sheet is Search 01's", count.getOrNull(SemanticsProperties.Role))
         assertFalse(count.contains(SemanticsActions.OnClick))
         val new = onNodeWithTag("new", useUnmergedTree = true).fetchSemanticsNode().config
-        assertEquals(listOf("New"), new.getOrNull(SemanticsProperties.ContentDescription))
+        assertEquals(listOf(ShowUpCountCopy.NEW), new.getOrNull(SemanticsProperties.ContentDescription))
     }
 
     @Test
@@ -94,6 +96,9 @@ class ShowUpCountTest {
         assertEquals(1f, showUpRecordScale(null, 300, 200), 0f)
         assertEquals(0.75f, showUpRecordScale(450, 300, 200), 0.001f)
         assertEquals(SHOW_UP_RECORD_MIN_SCALE, showUpRecordScale(100, 300, 200), 0f)
+        // The width it is measured to is `fixed + scale * scalable`: it must never exceed the room (R5).
+        val scale = showUpRecordScale(451, 300, 200)
+        assertTrue("scaled width ${300 + scale * 200} fits the 451 room", 300 + scale * 200 <= 451f)
     }
 
     @Test
@@ -109,7 +114,7 @@ class ShowUpCountTest {
         rowDp = (room / 2f).dp
         waitForIdle()
         val squeezed = onNodeWithTag("pill").fetchSemanticsNode().size.width
-        assertTrue("not cut: $squeezed fits the $room px row", squeezed <= room + 1)
+        assertTrue("not cut: $squeezed fits the $room px row", squeezed <= room)
         assertTrue("shrunk: $squeezed under the natural $natural", squeezed < natural)
         assertTrue("never under 60 percent of the pill", squeezed > natural * 0.6f)
     }

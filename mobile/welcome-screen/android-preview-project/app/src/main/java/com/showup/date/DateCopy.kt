@@ -16,6 +16,9 @@ object DateCopy {
     const val MEETING_LEAD = "You and %s are meeting "
     const val MEETING_TIME = "Meeting time:"
     const val MEETING_POINT = "Your meeting point:"
+
+    /** The clipboard entry's label (Android 13 names it in its confirmation), the heading without its colon. */
+    const val MEETING_POINT_CLIP = "Your meeting point"
     const val COPY = "Copy"
     const val COPIED = "Copied"
 

@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.ceil
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -171,13 +172,21 @@ data class ShowUpPill(val isNew: Boolean, val total: Int, val filled: Int)
 
 /** The reference's `ShowUpCount({count, of})` as a rule: `New` before the first counted date, else `min(5, counted)` dots. */
 fun showUpPill(r: ShowUpRecord): ShowUpPill {
-    if (r.counted <= 0 && r.confirmed <= 0) return ShowUpPill(isNew = true, total = 0, filled = 0)
-    val total = minOf(5, maxOf(r.counted, 0))
+    // New is "no counted date", and nothing else: a `confirmed` with no `counted` behind it is not a fact to draw.
+    if (r.counted <= 0) return ShowUpPill(isNew = true, total = 0, filled = 0)
+    val total = minOf(5, r.counted)
     return ShowUpPill(isNew = false, total = total, filled = minOf(maxOf(r.confirmed, 0), total))
 }
 
 /** What a screen reader says: `{filled} of {total} dates confirmed`, `New` before the first counted date. */
-fun showUpPillDescription(p: ShowUpPill): String = if (p.isNew) "New" else "${p.filled} of ${p.total} dates confirmed"
+fun showUpPillDescription(p: ShowUpPill): String =
+    if (p.isNew) ShowUpCountCopy.NEW else ShowUpCountCopy.CONFIRMED_OF.format(p.filled, p.total)
+
+/** The record pill's words, in one place so localisation finds them: the visible `New` and the spoken sentence. */
+object ShowUpCountCopy {
+    const val NEW = "New"
+    const val CONFIRMED_OF = "%d of %d dates confirmed"
+}
 
 /** The least the record pill's type shrinks to: 60 %, as [fitWords] and the count above. */
 const val SHOW_UP_RECORD_MIN_SCALE = 0.6f
@@ -224,13 +233,14 @@ fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier 
     val full = size.fontSize
     val scale = remember(pill, size, density, constraints.maxWidth) {
         val measureStyle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = full)
-        val label = if (pill.isNew) "New" else "${pill.filled}/${pill.total}"
+        val label = if (pill.isNew) ShowUpCountCopy.NEW else "${pill.filled}/${pill.total}"
+        // Rounded UP, so the squeezed pill can never come out a pixel wider than the room it was fitted to.
         val textPx = measurer.measure(label, measureStyle, maxLines = 1, softWrap = false).size.width
         val glyphPx = with(density) { (full.value + 2).sp.toPx() + if (pill.isNew) (full.value + 1).sp.toPx() else 0f }
         val dotsPx = with(density) { if (pill.isNew) 0f else (pill.total * dot.toPx() + (pill.total - 1).coerceAtLeast(0) * 3.dp.toPx()) }
         val fixedPx = with(density) { (start + end).toPx() + 12.dp.toPx() + 1.dp.toPx() } + dotsPx
         val room = if (constraints.hasBoundedWidth) constraints.maxWidth else null
-        showUpRecordScale(room, fixedPx.toInt(), (textPx + glyphPx).toInt())
+        showUpRecordScale(room, ceil(fixedPx).toInt(), ceil(textPx + glyphPx).toInt())
     }
     val fs = size.fontSize * scale
     val iconSize = with(density) { (fs.value + 1).sp.toDp() }
@@ -246,7 +256,7 @@ fun ShowUpCount(record: ShowUpRecord, size: ShowUpCountSize, modifier: Modifier 
         val text = TextStyle(color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fs, lineHeight = fs)
         if (pill.isNew) {
             Icon(BrandIcon.Sparkles, iconSize, tint = ink, strokeWidth = 2.2f)
-            Text("New", Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false)
+            Text(ShowUpCountCopy.NEW, Modifier.cssLineBox(fs), style = text, maxLines = 1, softWrap = false)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(pill.total) { i ->

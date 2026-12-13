@@ -45,11 +45,8 @@ fun addToCalendar(context: Context, event: CalendarEvent) {
 /** Copy: `{place}, {address}` on the clipboard. The pill's `Copied` is the confirmation -- no toast. */
 fun copyAddress(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java)
-        ?.setPrimaryClip(ClipData.newPlainText(CLIP_LABEL, text))
+        ?.setPrimaryClip(ClipData.newPlainText(DateCopy.MEETING_POINT_CLIP, text))
 }
-
-/** What the clipboard calls the copied place (the system shows it on Android 13+). */
-private const val CLIP_LABEL = "Your meeting point"
 
 /** Starts [intent]; false when no app answers it. From an Application context it needs a new task. */
 private fun start(context: Context, intent: Intent): Boolean = try {
