@@ -1527,7 +1527,9 @@ class EvidenceScreenshots {
         val before = written.size
         shoot("SHOWUP-216", "A-precise-off", devices = both) { com.showup.imhere.ImHereSamples.addendum("A") }
         shoot("SHOWUP-216", "A-partner", devices = phone) { com.showup.imhere.ImHereSamples.addendum("A-partner") }
-        shoot("SHOWUP-216", "B-after-meet-30", devices = both) { com.showup.imhere.ImHereSamples.addendum("B") }
+        // B scrolled until the card clears the pinned bar (as 212's H and I were), so Scan and Open chat are in view on both.
+        val closedCard = ScrollState(0)
+        shoot("SHOWUP-216", "B-after-meet-30", devices = both, scrolled = closedCard) { com.showup.imhere.ImHereSamples.addendum("B", scroll = closedCard) }
         shoot("SHOWUP-216", "C-location-step", devices = both) { com.showup.imhere.ImHereSamples.addendum("C") }
         val images = written.drop(before)
         assertEquals("A at two sizes, A-partner at one, B and C at two", 7, images.size)

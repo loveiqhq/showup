@@ -363,4 +363,33 @@ class DateFitTest {
             DATE_ACTIONS_TAG, DATE_ABOUT_TAG, DATE_COMMON_TAG, DATE_WORKS_TAG, DATE_MATCH_MATE_TAG,
         )
     }
+    /**
+     * SHOWUP-216 B at 375 x 667, default type: the closed card's Open chat (and Scan) can be scrolled fully above the pinned
+     * bar's top. The sheet's frame has the bar over the card's lower half; the card must still be reachable by scrolling.
+     */
+    @Test
+    fun `at 375 by 667 the closed card's Scan and Open chat scroll fully above the pinned bar`() {
+        val device = DEVICES.first { it.width == 375 && it.height == 667 }
+        val scroll = ScrollState(0)
+        val rule: (FitFrame) -> List<Violation> = { f ->
+            val found = mutableListOf<Violation>()
+            f.settle { scroll.dispatchRawDelta(1e7f) }
+            val chat = f.tagged(com.showup.date.DATE_IM_HERE_OPEN_CHAT_TAG)
+            val scan = f.tagged(com.showup.date.DATE_IM_HERE_SCAN_TAG)
+            val bar = f.tagged(DATE_FOOTER_BAR_TAG) ?: f.tagged(TAB_BAR_TAG)
+            if (chat == null || scan == null || bar == null) {
+                found += Violation(f.device, f.screen, "the closed card", "MISSING", "chat=$chat scan=$scan bar=$bar")
+            } else {
+                if (chat.bottom > bar.top + SLACK) found += Violation(f.device, f.screen, "Open chat", "BEHIND THE PINNED BAR", "%.1fdp at the end of the scroll".format(chat.bottom - bar.top))
+                if (scan.bottom > bar.top + SLACK) found += Violation(f.device, f.screen, "Scan", "BEHIND THE PINNED BAR", "%.1fdp at the end of the scroll".format(scan.bottom - bar.top))
+            }
+            found
+        }
+        val findings = measureFit(device, "Date/216B closed card", 1f, 0, extra = rule) {
+            com.showup.imhere.ImHereSamples.addendum("B", scroll = scroll)
+        }.filterNot { it.advisory }.map { "$it" }
+        assertTrue("the closed card is not reachable above the pinned bar:
+" + findings.joinToString("
+"), findings.isEmpty())
+    }
 }

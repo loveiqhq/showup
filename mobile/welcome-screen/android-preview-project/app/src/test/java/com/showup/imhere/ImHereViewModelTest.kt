@@ -969,4 +969,34 @@ class ImHereViewModelTest {
         assertFalse(values.any { it.contains("52.5186") || it.contains("13.3761") || it == "8.0" })
         assertFalse(values.any { it == "u2" })
     }
+
+    @Test
+    fun `the dev seam raises Approx, emits nothing, and is a no-op while a check is running or a sheet is up`() = runTest(dispatcher) {
+        val vm = ready()
+        vm.devShowApproxSheet()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        assertEquals(emptyList<String>(), analytics.names())
+        // A sheet already up stays as it is.
+        vm.close()
+        readAnswer = { null }
+        assertTrue(vm.tap(ImHereEntry.DateScreen)); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        vm.devShowApproxSheet()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        // A check in flight (the read never answers) keeps its Locating sheet.
+        vm.close()
+        readAnswer = { kotlinx.coroutines.awaitCancellation() }
+        assertTrue(vm.tap(ImHereEntry.DateScreen)); runCurrent()
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        vm.devShowApproxSheet()
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        // A confirm on its way (busy, its guard sheet still up): the request's own sheet stays.
+        val busy = ready(imHereBlock(ImHereState.You))
+        busy.partnerArrived(); runCurrent()
+        busy.openPartnerGuard()
+        busy.confirmPartner()
+        assertTrue(busy.ui.value.busy)
+        busy.devShowApproxSheet()
+        assertEquals(ImHerePopup.PartnerGuard, busy.popup)
+    }
 }

@@ -30,7 +30,9 @@ the copy table, and every constant of the table is a ticket string. Then:
   - the precise-location reader is never faked (SHOWUP-216, addendum 1): MainActivity builds the I'm here model with
     `AndroidPreciseLocation` (never the dev demo or a lambda), no other main source implements `PreciseLocation`, the
     iOS model's default `precise:` is `CLPreciseLocation()`, and ShowUpWelcomeApp passes no `precise:` -- so a recording
-    can switch Precise off in the system settings and see the sheet, and no dev path can answer for the OS.
+    can switch Precise off in the system settings and see the sheet, and no dev path can answer for the OS. Android's
+    `src/debug` is scanned for implementers too, no `ImHereModel(` call anywhere in the iOS app passes `precise:`, and the
+    dev seam `devShowApproxSheet` has exactly one caller, inside MainActivity's `dateDemo`-gated frame check.
 
 Every group is run once more against a deliberately broken input and must report it.
 """
@@ -885,19 +887,43 @@ def body_of_call(code, at):
     return code[start + 1:]
 
 
-def sw_precise_gaps(model_src, app_src):
-    """iOS: the model's default `precise:` is CLPreciseLocation(); the app's ImHereModel(...) calls never pass `precise:`."""
+def sw_precise_gaps(model_src, app_sources):
+    """iOS: the model's default `precise:` is CLPreciseLocation(); no `ImHereModel(` call in ANY app file passes `precise:`.
+    [app_sources] is {name: source} for every Swift file of the app target (the tests may pass fakes; the app never)."""
     gaps = []
     code = lex(model_src, "sw")[0]
     if not re.search(r"precise:\s*any PreciseLocation\s*=\s*CLPreciseLocation\(\)", code):
         gaps.append("ImHereModel's default precise: is not CLPreciseLocation()")
-    app = lex(app_src, "sw")[0]
-    calls = [m.start() for m in re.finditer(r"\bImHereModel\(", app)]
-    if not calls:
-        gaps.append("ShowUpWelcomeApp.swift builds no ImHereModel")
-    for at in calls:
-        if re.search(r"\bprecise\s*:", body_of_call(app, at)):
-            gaps.append("ShowUpWelcomeApp.swift passes precise: to ImHereModel")
+    built = 0
+    for name, src in app_sources.items():
+        app = lex(src, "sw")[0]
+        for m in re.finditer(r"\bImHereModel\(", app):
+            built += 1
+            if re.search(r"\bprecise\s*:", body_of_call(app, m.start())):
+                gaps.append("%s passes precise: to ImHereModel" % name)
+    if not built:
+        gaps.append("the iOS app builds no ImHereModel")
+    return gaps
+
+
+def seam_gaps(main_sources):
+    """The dev seam: exactly one call of devShowApproxSheet in all of main, in MainActivity, with `dateDemo` in the same
+    LaunchedEffect (so a real date can never raise the sheet by itself)."""
+    gaps, calls = [], []
+    for name, src in main_sources.items():
+        code = lex(src, "kt")[0]
+        for m in re.finditer(r"\bdevShowApproxSheet\s*\(", code):
+            if re.search(r"\bfun\s+$", code[:m.start()]):
+                continue
+            calls.append((name, code, m.start()))
+    if len(calls) != 1:
+        return ["devShowApproxSheet has %d callers (want exactly 1)" % len(calls)]
+    name, code, at = calls[0]
+    if not name.endswith("MainActivity.kt"):
+        gaps.append("devShowApproxSheet is called from %s, not MainActivity.kt" % name)
+    effect = code.rfind("LaunchedEffect", 0, at)
+    if effect < 0 or "dateDemo" not in code[effect:at]:
+        gaps.append("the devShowApproxSheet call is not inside a dateDemo-gated LaunchedEffect")
     return gaps
 
 
@@ -906,9 +932,13 @@ kt_others = {os.path.relpath(f, KT_ROOT): read(f) for f in files_under(KT_ROOT, 
 kt_others.pop(os.path.join("imhere", "PreciseLocation.kt"), None)  # the real reader's own file
 sw_model = read(os.path.join(SW, "ImHereModel.swift"))
 sw_app = read(os.path.join(SW, "ShowUpWelcomeApp.swift"))
+sw_app_files = {os.path.relpath(f, SW): read(f) for f in files_under(SW, (".swift",))}
+kt_debug = {"debug/" + os.path.relpath(f, os.path.join(APP, "debug")): read(f) for f in files_under(os.path.join(APP, "debug"), (".kt",))}
+kt_all_main = dict(kt_others, **{"MainActivity.kt": kt_main})
 check("Android passes the real AndroidPreciseLocation to the I'm here model, and no other main file implements the reader",
-      not kt_precise_gaps(kt_main, kt_others))
-check("iOS defaults the model's precise to CLPreciseLocation and the app passes none", not sw_precise_gaps(sw_model, sw_app))
+      not kt_precise_gaps(kt_main, dict(kt_others, **kt_debug)))
+check("the dev seam devShowApproxSheet has one caller, in MainActivity's dateDemo-gated effect", not seam_gaps(kt_all_main))
+check("iOS defaults the model's precise to CLPreciseLocation and the app passes none", not sw_precise_gaps(sw_model, sw_app_files))
 check("the precise check reports a dev stand-in passed on Android (mutation)",
       bool(kt_precise_gaps(kt_main.replace("precise = AndroidPreciseLocation(applicationContext)", "precise = dateDemo ?: AndroidPreciseLocation(applicationContext)"), kt_others)))
 check("the precise check reports a lambda passed on Android (mutation)",
@@ -916,9 +946,18 @@ check("the precise check reports a lambda passed on Android (mutation)",
 check("the precise check reports a second implementer in main (mutation)",
       bool(kt_precise_gaps(kt_main, dict(kt_others, **{"dev/Fake.kt": "class FakePrecise : PreciseLocation { override fun isApproximate() = false }"}))))
 check("the precise check reports the iOS default swapped (mutation)",
-      bool(sw_precise_gaps(sw_model.replace("= CLPreciseLocation()", "= NeverApproximate()"), sw_app)))
+      bool(sw_precise_gaps(sw_model.replace("= CLPreciseLocation()", "= NeverApproximate()"), sw_app_files)))
 check("the precise check reports a fake passed from ShowUpWelcomeApp (mutation)",
-      bool(sw_precise_gaps(sw_model, sw_app.replace("ledger: InMemoryBothHereLedger(),", "ledger: InMemoryBothHereLedger(), precise: DemoPrecise(),", 1))))
+      bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"ShowUpWelcomeApp.swift": sw_app.replace("ledger: InMemoryBothHereLedger(),", "ledger: InMemoryBothHereLedger(), precise: DemoPrecise(),", 1)}))))
+check("the precise check reports a fake passed from another iOS app file (mutation)",
+      bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"DevThing.swift": "let m = ImHereModel(store: s, reader: r, ledger: l, precise: NeverApproximate())"}))))
+check("the precise check reports an implementer in Android src/debug (mutation)",
+      bool(kt_precise_gaps(kt_main, dict(kt_others, **dict(kt_debug, **{"debug/Fake.kt": "object : PreciseLocation { override fun isApproximate() = false }"})))))
+check("the seam check reports a second caller (mutation)",
+      bool(seam_gaps(dict(kt_all_main, **{"dev/X.kt": "fun f(vm: ImHereViewModel) { vm.devShowApproxSheet() }"}))))
+check("the seam check reports a caller outside the dateDemo gate (mutation)",
+      bool(seam_gaps({"MainActivity.kt": "LaunchedEffect(imHere) { imHere?.devShowApproxSheet() }"})))
+check("the seam check reports no caller at all (mutation)", bool(seam_gaps({"MainActivity.kt": "val x = 1"})))
 
 print("I'm here conformance: %d checks" % count)
 if failures:

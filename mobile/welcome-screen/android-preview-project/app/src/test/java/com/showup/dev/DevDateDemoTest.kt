@@ -812,6 +812,7 @@ class DevDateDemoTest {
         val p = demo("216A-partner").read()
         assertEquals(ImHereWindow.Open, p.imHere.window)
         assertTrue(p.imHere.partnerHere)
+        assertEquals(Duration.ofMinutes(8), Duration.between(p.imHere.partnerHereAt!!, p.meetAt))
         val b = demo("216B").read()
         assertEquals(ImHereWindow.Closed, b.imHere.window)
         assertEquals(ImHereState.None, b.imHere.state)

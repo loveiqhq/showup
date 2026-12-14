@@ -195,11 +195,14 @@ class ImHereViewModel(
     }
 
     /**
-     * The dev States rows 216A open with the Precise location is off sheet already up (the reference's `initialHerePopup`).
-     * Only the dev host calls this: the real precise reader is the OS and is never faked, so a phone with Precise on could
-     * not otherwise reach the sheet from a tap. It is the same popup [check] shows, so its buttons are the real ones.
+     * DEV ONLY (States row 216A, the one caller, inside MainActivity's `dateDemo` block): the Precise location is off sheet
+     * is up from the first frame (the reference's `initialHerePopup`). The real precise reader is the OS and is never
+     * faked, so a phone with Precise on could not otherwise reach the sheet. It shows the same popup [check] shows. A no-op
+     * while a tap or request is in flight or any popup is up, so it can never cover a real answer.
      */
-    fun showApproxSheet() = _ui.update { it.copy(popup = ImHerePopup.Approx) }
+    fun devShowApproxSheet() {
+        _ui.update { if (it.busy || it.popup != null) it else it.copy(popup = ImHerePopup.Approx) }
+    }
 
     /** The clock moved: the bar follows it in place (B → A at meet − 10, A → C after meet + 30). Nothing is reported. */
     fun tick() = _ui.update { it.copy(window = windowNow(it)) }
