@@ -113,10 +113,6 @@ struct CLPreciseLocation: PreciseLocation {
     }
 }
 
-/// `Open settings` on frame A: the app's own page in Settings, where Precise is a switch under Location. The sheet closes
-/// and nothing is retried; the person taps I'm here again when they are back.
-@MainActor
-func openAppSettings() {
-    guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
-    UIApplication.shared.open(url)
-}
+// `Open settings` on frame A uses the app's one shared `openAppSettings()` (PhotoPicker.swift): the app's own page in
+// Settings, where Precise is a switch under Location. A second module-level copy made every call site ambiguous and
+// broke the build (SHOWUP-216, CI on 0028e13).
