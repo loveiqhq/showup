@@ -492,7 +492,10 @@ final class EvidenceShots: XCTestCase {
         let phone = try XCTUnwrap(frames.first { ($0.width, $0.height) == (390, 844) })
         for device in [small, phone] {
             try shoot(ImHereSamples.frame("approx"), "ios-A-precise-off", on: device, into: dir)
-            try shoot(ImHereSamples.frame("N-closed"), "ios-B-after-meet-30", on: device, into: dir)
+            // Scrolled to rest with the card at the top: unscrolled, Scan and Open chat sit under the pinned footer at
+            // 375 x 667 (the same device-size trap as SHOWUP-212's A-pill-visible).
+            try shoot(ImHereSamples.frame("N-closed").environment(\.dateScrollsToCoordinate, true),
+                      "ios-B-after-meet-30", on: device, into: dir)
             try shoot(ImHereSamples.locationStep(), "ios-C-location-step", on: device, into: dir)
         }
         try shoot(ImHereSamples.frame("approx-partner"), "ios-A-partner", on: phone, into: dir)
