@@ -90,12 +90,14 @@ func arrivalCard(_ date: ActiveDate, seenAt: Date?) -> Date? {
     return at
 }
 
-/// Date 03 addendum 1 (A4), frame B: the I'm here window is closed on `now`: `now >= imHere.closesAt`, the ruling's own
-/// edge (the bar's `windowAt` keeps meet + 30 itself open; the card gives the button up from that instant, which is the
-/// safe side: a card that offers nothing the server might still take for one second). The "{name} is here" card then has
-/// no `I'm here`: it would be a button the server refuses. Evaluated with the screen's clock (`DateUi.now`), so the card flips in place while it is open.
+/// Date 03 addendum 1 (A4), frame B: the I'm here window is closed on `now`. Derived from the bar's own `windowAt`, which
+/// keeps meet + 30 itself open: closed strictly after `imHere.closesAt`, so the bar and the card never disagree about a
+/// second the server would still take. The "{name} is here" card then has no `I'm here`: it would be a button the server
+/// refuses. Evaluated with the screen's clock (`DateUi.now`), so the card flips in place while it is open.
 /// Android's `hereClosed`.
-func hereClosed(date: ActiveDate, now: Date) -> Bool { now >= date.imHere.closesAt }
+func hereClosed(date: ActiveDate, now: Date) -> Bool {
+    windowAt(date.imHere.opensAt, date.imHere.closesAt, now) == .closed
+}
 
 /// Whole minutes from `now` to the latest agreed meet time, negative after it, rounded toward zero --
 /// the server's `minutesBeforeStart`, so the client's and the server's events agree.

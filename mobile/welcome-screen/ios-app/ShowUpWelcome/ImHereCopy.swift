@@ -41,6 +41,11 @@ enum ImHereCopy {
     static let tooFarTitle = "You’re too far away from the meeting point"
     static let tooFarBody = "Move closer to {place} and try again."
 
+    // MARK: A · precise location is off (Date 03 addendum 1, 13 Dec 2026; the addendum comment, not the ticket's section)
+    static let approxTitle = "Precise location is off"
+    static let approxBody = "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
+    static let openSettings = "Open settings"
+
     // MARK: H · your code, first to tap
     static let confirmed = "Confirmed"
     static let qrFirstTitle = "You’re here"
@@ -94,11 +99,6 @@ enum ImHereCopy {
     static let firstBody = "So we know you made it to the meeting point."
     /// Outside the window.
     static let firstBodyClosed = "I’m here opens at {meet − 10}."
-
-    // MARK: A · precise location is off (Date 03 addendum 1, 13 Dec 2026; the addendum comment, not the ticket's section)
-    static let approxTitle = "Precise location is off"
-    static let approxBody = "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
-    static let openSettings = "Open settings"
 
     /// The italic run of each headline the reference wraps in `<em>` -- a plain `<em>` in an `h3`, so italic and no
     /// orange wash (the h3s are not `.su-underlined`): always the headline's end, so a screen styles it without

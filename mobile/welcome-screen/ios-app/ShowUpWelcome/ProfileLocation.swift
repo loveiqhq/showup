@@ -9,13 +9,14 @@
 //  THE CTA SITS AT THE SAME Y IN ALL THREE STATES: the footer is pinned at the bottom of the
 //  scaffold in every state, and the content above it is top-anchored with one flexible spacer.
 //
-//  THE TICKET'S ORDER OF SACRIFICE, as `ViewThatFits`: the full design, then the 120 radar, then the
-//  10 row gap as well — the first that fits is drawn — and past the last, a scroll under the pinned
-//  CTA, 09's recorded precedent (E20), so the button is never pushed off screen.
+//  THE ORDER OF SACRIFICE, as `ViewThatFits`: the radar gives way ENTIRELY (160, 120, 88, 56, none) with every
+//  gap at its ticket value, only then the row gap drops to 10 (never below), and past the last, a scroll under the
+//  pinned CTA, 09's recorded precedent (E20), so the button is never pushed off screen. The radar is the
+//  illustration, the flexible element, so it goes before any spacing does.
 //
 //  FOUR ROWS (Date 03 addendum 1, A6): the fourth row is the cost of keeping 375 x 667 free of a
 //  scroll, so the radar — the illustration, the flexible element — gives up more before the scroll
-//  does: 120, then 88, then 56, then none. Never the type, never the CTA's margin.
+//  does: 120, then 88, then 56, then none, then the 10 gap. Never the type, never the CTA's margin.
 //
 
 import SwiftUI
@@ -142,21 +143,23 @@ struct LocationAppContext {
     var backLabel: String = LocationCopy.App.back
 }
 
-/// The ticket's order of sacrifice, as levels.
-private enum LocationFit: CaseIterable {
-    case full, compactRadar, tight, smallRadar, tinyRadar, noRadar
+/// The order of sacrifice, as levels, first that fits wins. Declaration order IS the ladder (`CaseIterable`), and the
+/// ask draws exactly `allCases`: the radar shrinks to nothing before the row gap is touched.
+enum LocationFit: CaseIterable {
+    case full, compactRadar, smallRadar, tinyRadar, noRadar, tightGap
 
     var radar: CGFloat {
         switch self {
         case .full: return 160
-        case .compactRadar, .tight: return 120
+        case .compactRadar: return 120
         case .smallRadar: return 88
         case .tinyRadar: return 56
-        case .noRadar: return 0
+        case .noRadar, .tightGap: return 0
         }
     }
 
-    var rowGap: CGFloat { self == .full || self == .compactRadar ? 14 : 10 }
+    /// 14 at every level until the radar is gone; 10 is the floor and only ever follows `noRadar`.
+    var rowGap: CGFloat { self == .tightGap ? 10 : 14 }
 }
 
 /// What the fit tests read: the scroll fallback is drawn only when no level fits, which at the default type on the
@@ -224,11 +227,11 @@ struct ProfileLocationView: View {
             ViewThatFits(in: .vertical) {
                 column(.full)
                 column(.compactRadar)
-                column(.tight)
                 column(.smallRadar)
                 column(.tinyRadar)
                 column(.noRadar)
-                ScrollView(.vertical, showsIndicators: false) { column(.noRadar) }
+                column(.tightGap)
+                ScrollView(.vertical, showsIndicators: false) { column(.tightGap) }
                     .fitAnchor(LocationFitAnchor.scroll)
             }
         }

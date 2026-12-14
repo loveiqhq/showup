@@ -165,7 +165,7 @@ final class ImHereAddendumRulesTests: XCTestCase {
         XCTAssertFalse(hereClosed(date: date, now: imHereMeet.addingTimeInterval(-3_600)))
         XCTAssertFalse(hereClosed(date: date, now: imHereMeet))
         XCTAssertFalse(hereClosed(date: date, now: closes.addingTimeInterval(-1)))
-        XCTAssertTrue(hereClosed(date: date, now: closes))
+        XCTAssertFalse(hereClosed(date: date, now: closes))
         XCTAssertTrue(hereClosed(date: date, now: closes.addingTimeInterval(1)))
         XCTAssertTrue(hereClosed(date: date, now: closes.addingTimeInterval(3_600)))
     }
@@ -175,7 +175,8 @@ final class ImHereAddendumRulesTests: XCTestCase {
         block.closesAt = imHereMeet.addingTimeInterval(45 * 60)
         let date = imHereDate(imHere: block)
         XCTAssertFalse(hereClosed(date: date, now: imHereMeet.addingTimeInterval(31 * 60)))
-        XCTAssertTrue(hereClosed(date: date, now: imHereMeet.addingTimeInterval(45 * 60)))
+        XCTAssertFalse(hereClosed(date: date, now: imHereMeet.addingTimeInterval(45 * 60)))
+        XCTAssertTrue(hereClosed(date: date, now: imHereMeet.addingTimeInterval(45 * 60 + 1)))
     }
 
     func testASheetsButtonsOpenSettingsFirstInPlaceOfTryAgainThenTheAlternativeThenNotNow() {
@@ -300,6 +301,13 @@ final class LocationFourthRowTests: ImHereFitCase {
     func testTheRadarOnlyShrinksNeverTheTypeAtTheLargestSizeTheScrollIsStillThere() {
         let shot = layout(AnyView(ProfileLocationView(state: .ask)), on: fitDevices[0], type: .accessibility5)
         XCTAssertNotNil(shot.frames[LocationFitAnchor.scroll], "at AX5 on the smallest phone the scroll is the last resort")
+    }
+
+    /// Controller ruling: the radar gives way entirely before any gap shrinks; a 10 gap exists only after `noRadar`.
+    func testTheLadderGivesTheRadarUpEntirelyBeforeAnyGapShrinks() {
+        XCTAssertEqual(LocationFit.allCases.map(\.radar), [160, 120, 88, 56, 0, 0])
+        XCTAssertEqual(LocationFit.allCases.map(\.rowGap), [14, 14, 14, 14, 14, 10])
+        XCTAssertEqual(LocationFit.allCases.last, .tightGap)
     }
 
     func testTheOtherTwoStatesAreUnchangedByTheRow() {
