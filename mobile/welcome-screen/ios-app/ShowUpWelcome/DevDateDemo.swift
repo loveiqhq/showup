@@ -102,10 +102,17 @@ func demoDeck(frame: String, dateId: String) -> Deck? {
 /// Android's `DATE_UPDATE_FRAMES`.
 let dateUpdateFrames: Set<String> = ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"]
 
+/// SHOWUP-216's frames (Date 03 addendum 1), live on the demo date. A and A-partner are the Date screen at 18:56 with the
+/// "Precise location is off" sheet seeded over it (the real precise reader is the phone's own setting and is never
+/// faked, so a recording of Precise off uses the ordinary tap); A-partner has Leonie here already. B is the card after
+/// meet + 30: now 19:34, Leonie here at 18:58, this person not. Android's `ADDENDUM_FRAMES`.
+let imHereAddendumFrames: Set<String> = ["216A", "216A-partner", "216B"]
+
 /// Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
 let devLiveFrames: Set<String> =
     Set(ChangeSamples.letters + DateEndSamples.letters.map { "197" + $0 } + CancelSamples.letters.map { "198" + $0 })
         .union(partnerEndFrames).union(matchMateFrames).union(dateUpdateFrames)
+        .union(imHereAddendumFrames)
 
 /// The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. Android's `demoQuery`.
 func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
@@ -122,6 +129,8 @@ func devLiveFrame(_ state: DevState) -> String? {
     if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
     // 212's frames are live too: the pill, the call-off card and the link's quiet lines all answer on the demo date.
     if state.id.hasPrefix("212") { return dateUpdateFrames.contains(state.id) ? state.id : nil }
+    // 216's A and B rows are live too; C is the location step itself, a picture here.
+    if state.id.hasPrefix("216") { return imHereAddendumFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
     if state.id.hasPrefix("196") { return ChangeSamples.letters.contains(letter) ? letter : nil }
     if state.id.hasPrefix("197") { return DateEndSamples.letters.contains(letter) ? state.id : nil }
@@ -208,7 +217,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         case "198I": kitNow = Self.kitMeet.addingTimeInterval(-25 * Self.minute)
         // SHOWUP-212: A, H and D at 15:55 (chat locked), B and G at 18:56 (window open), I and J at 17:42 (the default).
         case "212A", "212H", "212D-end": kitNow = DateSamples.aNow
-        case "212B", "212G": kitNow = Self.kitMeet.addingTimeInterval(-4 * Self.minute)
+        case "212B", "212G", "216A", "216A-partner": kitNow = Self.kitMeet.addingTimeInterval(-4 * Self.minute)
+        // SHOWUP-216 B: 19:34, four minutes past the window's close (meet + 30).
+        case "216B": kitNow = Self.kitMeet.addingTimeInterval(34 * Self.minute)
         default: kitNow = DateSamples.bNow
         }
         // The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent).
@@ -231,6 +242,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         // H: your own 19:30 is waiting, so the link is gone already. I: your own "I can't make it today" is sent.
         if frame == "212H" { cancelGone = .suggestedTime }
         if frame == "212I" { cancelGone = .cantMakeIt }
+        // 216: Leonie is here already -- 18:52 under A-partner's open window, 18:58 on B (this person never tapped).
+        if frame == "216A-partner" { partnerArrivedAt = kit(Self.kitMeet.addingTimeInterval(-8 * Self.minute)) }
+        if frame == "216B" { partnerArrivedAt = kit(Self.kitMeet.addingTimeInterval(-2 * Self.minute)) }
         if frame == "212J" {
             callOff = CallOff(sentAt: kit(Self.kitMeet.addingTimeInterval(-81 * Self.minute)), deadline: kit(Self.kitMeet))
         }

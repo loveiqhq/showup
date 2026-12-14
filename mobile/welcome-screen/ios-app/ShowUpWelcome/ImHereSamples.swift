@@ -45,6 +45,11 @@ enum ImHereSamples {
     /// When Leonie's I'm here was stored: 18:52 (N's `is here · 18:52`).
     static let partnerAt = DateSamples.meet.addingTimeInterval(-8 * 60)
 
+    /// Addendum 1 frame B (216B): 19:34, Leonie here at 18:58. Its own pair, so the other variants keep 19:31 and 18:52;
+    /// `DevDateDemo`'s live 216B uses the same two offsets.
+    static let addendumClosedNow = DateSamples.meet.addingTimeInterval(34 * 60)
+    static let addendumPartnerAt = DateSamples.meet.addingTimeInterval(-2 * 60)
+
     /// `18:50`, the window's opening as the bar prints it.
     static let opens = imHereClock(opensAt(DateSamples.meet), zone: DateSamples.zone)
 
@@ -152,6 +157,12 @@ enum ImHereSamples {
             now: openNow, zone: zone, onTab: { _ in })))
     }
 
+    /// Addendum 1 frame C: the real location step asking, with its four rows (the fourth keeps Precise on). Every tap
+    /// leaves the frame; the screen is the shipped `ProfileLocationView`, not a copy.
+    static func locationStep(leave: @escaping () -> Void = {}) -> some View {
+        ProfileLocationView(state: .ask, onAllow: leave, onOpenSettings: leave, onNotNow: leave)
+    }
+
     /// Frame `id` -- a letter of `letters`, an `extras` or a `variants` name -- drawn as the ticket's kit props draw it
     /// (`ScreenMatchCoord`): A to C and N the bar at 18:56, 17:42 or 19:31; K and the sheets from it (H, J, L) after
     /// this person's own I'm here; M and Q both here; D to G, I, O and P over A; O and P with Leonie here. `leave` is what
@@ -192,7 +203,7 @@ enum ImHereSamples {
         case "N": screen(partner, now: openNow)
         case "N-you-here": screen(frameDate(.both, partnerAt: partnerAt), now: openNow)
         // Addendum 1 frame B: the same card after meet + 30, no I'm here.
-        case "N-closed": screen(partner, now: closedNow)
+        case "N-closed": screen(frameDate(partnerAt: addendumPartnerAt), now: addendumClosedNow)
         // O and P, the scanner, full screen.
         case "O": over(ui(.scanner, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
         case "P": over(ui(.scanFailed, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
@@ -273,4 +284,38 @@ enum ImHereSamples {
         ImHereFirstSheet(canTap: true, opens: "18:50", onImHere: {}, onNotNow: {})
     }
     .frame(width: 430, height: 932)
+}
+
+// SHOWUP-216: the approximate-location sheet with each second button, the closed card, and the four-row step, at the
+// smallest and the largest phone.
+#Preview("I'm here · approx, Show your code · 320") {
+    ImHereSamples.frame("approx").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · approx, Show your code · 430") {
+    ImHereSamples.frame("approx").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · approx, Scan · 320") {
+    ImHereSamples.frame("approx-partner").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · approx, Scan · 430") {
+    ImHereSamples.frame("approx-partner").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · closed card · 320") {
+    ImHereSamples.frame("N-closed").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · closed card · 430") {
+    ImHereSamples.frame("N-closed").frame(width: 430, height: 932)
+}
+
+#Preview("Location step · four rows · 320") {
+    ImHereSamples.locationStep().frame(width: 320, height: 568)
+}
+
+#Preview("Location step · four rows · 430") {
+    ImHereSamples.locationStep().frame(width: 430, height: 932)
 }

@@ -2487,6 +2487,14 @@ private struct TutorialFlow: View {
                 }
             }
         }
+        // SHOWUP-216 A: the "Precise location is off" sheet over the Date screen, put up once the model has read the date
+        // (so Leonie's I'm here, when she is here, is merged and the second button reads Scan).
+        if frame.hasPrefix("216A") {
+            for _ in 0..<50 where imHereModel?.ui.opensAt == nil {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+            }
+            imHereModel?.devShow(.approx)
+        }
         switch demoLanding(frame) {
         case .dateScreen: return
         case .chat: openChat()
