@@ -103,87 +103,44 @@ final class ImHereDateScreenTests: XCTestCase {
         imHereShot(DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: DateSamples.zone))
     }
 
-    /// Walks the accessibility tree SwiftUI publishes for `root`, as VoiceOver does, to the element labelled `label`.
-    private func accessibilityElement(labelled label: String, in root: NSObject, depth: Int = 0) -> NSObject? {
-        if depth > 40 { return nil }
-        if root.accessibilityLabel == label { return root }
-        var children: [NSObject] = (root.accessibilityElements ?? []).compactMap { $0 as? NSObject }
-        if let view = root as? UIView { children += view.subviews }
-        let count = root.accessibilityElementCount()
-        if count != NSNotFound && count > 0 {
-            children += (0..<count).compactMap { root.accessibilityElement(at: $0) as? NSObject }
-        }
-        for child in children {
-            if let found = accessibilityElement(labelled: label, in: child, depth: depth + 1) { return found }
-        }
-        return nil
-    }
-
-    /// Activating `Cancel my date` calls `onCancel` once (SHOWUP-214 wires the sheet to it; the component fires already).
-    /// Android's `DateScreenTest`.
-    func testTappingCancelMyDateCallsOnCancelExactlyOnce() throws {
+    func testCancelMyDateActionCallsOnCancelExactlyOnce() throws {
         var calls = 0
-        let screen = DateScreen(ui: DateUi(date: updated(), now: DateSamples.aNow, loading: false), zone: DateSamples.zone,
-                                onCancel: { calls += 1 })
-        let controller = UIHostingController(rootView: screen)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.rootViewController = controller
-        window.isHidden = false
-        window.layoutIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        let link = try XCTUnwrap(accessibilityElement(labelled: DateCopy.cancelDate, in: controller.view), "the link")
-        XCTAssertTrue(link.accessibilityActivate())
-        window.isHidden = true
-        window.rootViewController = nil
+        let shot = imHereShot(DateScreen(ui: DateUi(date: updated(), now: DateSamples.aNow, loading: false),
+                                         zone: DateSamples.zone, onCancel: { calls += 1 }))
+        let link = try XCTUnwrap(shot.buttons[DateCopy.cancelDate])
+        XCTAssertTrue(link.isEnabled)
+        XCTAssertEqual(calls, 0)
+        link.action()
         XCTAssertEqual(calls, 1)
     }
 
-    /// The element VoiceOver reaches for `label` in `screen`, with the window kept alive for the caller's closure.
-    private func withElement(labelled label: String, in screen: DateScreen, _ body: (NSObject) throws -> Void) throws {
-        let controller = UIHostingController(rootView: screen)
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
-        window.rootViewController = controller
-        window.isHidden = false
-        window.layoutIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
-        defer { window.isHidden = true; window.rootViewController = nil }
-        let element = try XCTUnwrap(accessibilityElement(labelled: label, in: controller.view), label)
-        try body(element)
-    }
-
-    /// With no `onCancel` (until SHOWUP-214) the link is drawn the same but VoiceOver hears it as not enabled; with one it
-    /// is enabled. Android's twin asserts the node's disabled semantics.
-    func testCancelMyDateIsNotEnabledWithoutACallbackAndEnabledWithOne() throws {
+    /// SHOWUP-214 supplies the callback. Until then the link stays visible and disabled.
+    func testCancelMyDateIsVisibleButDisabledWithoutACallback() {
         let ui = DateUi(date: updated(), now: DateSamples.aNow, loading: false)
-        try withElement(labelled: DateCopy.cancelDate, in: DateScreen(ui: ui, zone: DateSamples.zone, onCancel: nil)) {
-            XCTAssertTrue($0.accessibilityTraits.contains(.notEnabled), "no callback: not enabled for VoiceOver")
-        }
-        try withElement(labelled: DateCopy.cancelDate, in: DateScreen(ui: ui, zone: DateSamples.zone, onCancel: {})) {
-            XCTAssertFalse($0.accessibilityTraits.contains(.notEnabled), "a callback: enabled")
-        }
+        let inert = imHereShot(DateScreen(ui: ui, zone: DateSamples.zone, onCancel: nil))
+        XCTAssertTrue(inert.has("date:cancel"))
+        XCTAssertEqual(inert.buttons[DateCopy.cancelDate]?.isEnabled, false)
     }
 
-    /// The call-off card's two pills, as above (SHOWUP-215): not enabled with nil, each firing its own callback once.
     func testCallOffPillsAreNotEnabledWithoutCallbacksAndFireOnceWithThem() throws {
         let off = CallOff(sentAt: DateSamples.bNow.addingTimeInterval(-3 * 60), deadline: DateSamples.meet)
         let ui = DateUi(date: updated(callOff: off), now: DateSamples.bNow, loading: false)
-        for label in [DateCopy.keepTheDate, DateCopy.agreeCallOff] {
-            try withElement(labelled: label, in: DateScreen(ui: ui, zone: DateSamples.zone)) {
-                XCTAssertTrue($0.accessibilityTraits.contains(.notEnabled), "\(label): no callback, not enabled")
-            }
-        }
-        var keep = 0, agree = 0
-        let live = DateScreen(ui: ui, zone: DateSamples.zone, onKeepDate: { keep += 1 }, onAgreeCallOff: { agree += 1 })
-        try withElement(labelled: DateCopy.keepTheDate, in: live) {
-            XCTAssertFalse($0.accessibilityTraits.contains(.notEnabled))
-            XCTAssertTrue($0.accessibilityActivate())
-        }
-        try withElement(labelled: DateCopy.agreeCallOff, in: live) {
-            XCTAssertFalse($0.accessibilityTraits.contains(.notEnabled))
-            XCTAssertTrue($0.accessibilityActivate())
-        }
-        XCTAssertEqual(keep, 1)
-        XCTAssertEqual(agree, 1)
+        let inert = imHereShot(DateScreen(ui: ui, zone: DateSamples.zone))
+        XCTAssertEqual(inert.buttons[DateCopy.keepTheDate]?.isEnabled, false)
+        XCTAssertEqual(inert.buttons[DateCopy.agreeCallOff]?.isEnabled, false)
+
+        var calls: [String] = []
+        let live = imHereShot(DateScreen(ui: ui, zone: DateSamples.zone,
+                                         onKeepDate: { calls.append("keep") }, onAgreeCallOff: { calls.append("agree") }))
+        let keep = try XCTUnwrap(live.buttons[DateCopy.keepTheDate])
+        let agree = try XCTUnwrap(live.buttons[DateCopy.agreeCallOff])
+        XCTAssertTrue(keep.isEnabled)
+        XCTAssertTrue(agree.isEnabled)
+        XCTAssertTrue(calls.isEmpty)
+        keep.action()
+        XCTAssertEqual(calls, ["keep"])
+        agree.action()
+        XCTAssertEqual(calls, ["keep", "agree"])
     }
 
     func testThePillIsFullWidthAndFortyEightHighWhileTheServerAllowsIt() throws {
@@ -205,8 +162,10 @@ final class ImHereDateScreenTests: XCTestCase {
         let works = try XCTUnwrap(link.frames["date:works"])
         XCTAssertGreaterThanOrEqual(try XCTUnwrap(link.frames["date:cancel"]).minY, works.maxY)
         let quiet = updatedScreen(updated(gone: .suggestedTime), now: DateSamples.aNow)
-        let line = try XCTUnwrap(quiet.frames["date:cancel"], "the quiet line takes the link's place")
+        let slot = try XCTUnwrap(quiet.frames["date:cancel"], "the quiet line takes the link's place")
+        let line = try XCTUnwrap(quiet.frames["date:quiet-box"], "the quiet line's 320 box")
         XCTAssertLessThanOrEqual(line.width, 320.5, "max-width 320 including the padding")
+        XCTAssertEqual(line.midX, slot.midX, accuracy: 0.5, "centred in the slot")
     }
 
     /// THE EMPTY-SLOT TRAP: a slot that is present and draws nothing is still a child of the 8-spaced column. The link adds

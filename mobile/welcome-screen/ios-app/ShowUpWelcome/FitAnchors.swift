@@ -109,6 +109,35 @@ extension View {
     }
 }
 
+#if DEBUG
+/// A hosted unit test has no VoiceOver tree to activate (FitDevices.swift). Capture the same
+/// title and action passed to Button, along with SwiftUI's resolved enabled state.
+@MainActor
+struct FitButton {
+    let isEnabled: Bool
+    let action: () -> Void
+}
+
+struct FitButtonKey: PreferenceKey {
+    static let defaultValue: [String: FitButton] = [:]
+
+    static func reduce(value: inout [String: FitButton], nextValue: () -> [String: FitButton]) {
+        value.merge(nextValue()) { _, new in new }
+    }
+}
+
+/// Apply inside `.disabled` so its environment change reaches the probe.
+struct FitButtonProbe: ViewModifier {
+    let title: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content.preference(key: FitButtonKey.self, value: [title: FitButton(isEnabled: enabled, action: action)])
+    }
+}
+#endif
+
 /// The ids, one place, so the screens and the tests cannot spell one differently.
 enum FitAnchorID {
     static let searchTopBar = "search-top-bar"

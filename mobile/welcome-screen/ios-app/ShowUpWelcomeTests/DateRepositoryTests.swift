@@ -213,7 +213,9 @@ final class DateRepositoryTests: XCTestCase {
     }
 
     func testCantMakeItIsReadByItsWireValueAndTheDefaultsAreTheCalmOnes() async {
-        let cant = full.replacingOccurrences(of: #""cancelLinkGoneCause":null"#, with: #""cancelLinkGoneCause":"cant_make_it""#)
+        // The server derives cancelLinkGone from the presence of a cause.
+        let cant = full.replacingOccurrences(of: #""cancelLinkGone":false,"cancelLinkGoneCause":null"#,
+                                             with: #""cancelLinkGone":true,"cancelLinkGoneCause":"cant_make_it""#)
         guard case .success(.active(let gone)) = await repo(status: 200, body: cant).active(zone: "Europe/Berlin") else {
             return XCTFail("expected an active date")
         }
