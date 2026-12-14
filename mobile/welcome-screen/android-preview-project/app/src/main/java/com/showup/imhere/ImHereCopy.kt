@@ -47,8 +47,7 @@ object ImHereCopy {
 
     // ── Addendum 1 (13 Dec 2026) · the approximate-location sheet, after the too-far group ──
     const val APPROX_TITLE = "Precise location is off"
-    const val APPROX_BODY =
-        "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
+    const val APPROX_BODY = "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
     const val OPEN_SETTINGS = "Open settings"
 
     // ── H · your code, first to tap ──────────────────────────────────────────────────────────

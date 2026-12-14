@@ -49,6 +49,7 @@ import com.showup.profile.DetailStep
 import com.showup.profile.DetailToast
 import com.showup.profile.DetailsUiState
 import com.showup.profile.LOCATION_BOTTOM_TAG
+import com.showup.profile.LOCATION_SCROLL_TAG
 import com.showup.profile.LOCATION_CONTENT_TAG
 import com.showup.profile.LOCATION_FOOTER_TAG
 import com.showup.profile.LOCATION_RADAR_TAG
@@ -400,33 +401,36 @@ class DetailsFitTest {
     /**
      * SHOWUP-216, addendum 1 (A6): the fourth row -- `Tap I'm here at the meeting point` -- must still fit 375 x 667
      * WITHOUT scrolling at default type, so the radar shrinks (the ticket's order of sacrifice), never the type and
-     * never the CTA's margin. Held on every phone at the default size; at 1.3x it is reported (DIAG), because the
-     * radar is already gone by then and the type may not give way.
+     * never the CTA's margin. At the default size nothing scrolls; at every size the CTA band stays in frame and the
+     * content scrolls above it rather than overlap.
      */
     @Test
     fun `location's fourth row fits above the CTA on every phone, the radar giving way and nothing else`() {
         val failures = mutableListOf<String>()
-        for (d in DEVICES) for (scale in listOf(1f, 1.3f)) {
+        for (d in DEVICES) for (scale in SCALES) {
             val s = shoot(d.width, d.safeHeight, scale) { ProfileLocationScreen(LocationState.Ask) }
             val content = s.tag(LOCATION_CONTENT_TAG)
             val footer = s.tag(LOCATION_FOOTER_TAG)
             val row4 = s.tag(locationRowTag(3, "sub"))
-            // At 1.3x type the fourth row costs about 80 more points than the screen had, so on the smaller phones
-            // nothing is left to give once the radar is gone: reported, not asserted (the largest-type behaviour).
-            if (scale > 1f) {
-                if (content.bottom > footer.top + 0.5f) println("DIAG location $d @$scale content ends ${content.bottom}, band starts ${footer.top}")
-                continue
-            }
-            if (row4.bottom > s.frame + 0.5f) failures += "$d @$scale  row 4 ends ${row4.bottom} > ${s.frame}"
-            if (content.bottom > footer.top + 0.5f) failures += "$d @$scale  content ends ${content.bottom}, the CTA band starts ${footer.top}"
+            val scroll = s.tag(LOCATION_SCROLL_TAG)
+            val cta = s.tag(LOCATION_BOTTOM_TAG)
+            // Every size: the CTA band is wholly in the frame, and the scroll region ends above the band, so large
+            // type scrolls the content under a reachable CTA and never overlaps it.
+            if (cta.bottom > s.frame + 0.5f) failures += "$d @$scale  CTA ends ${cta.bottom} > ${s.frame}"
+            if (cta.top < 0f) failures += "$d @$scale  CTA starts above the frame (${cta.top})"
+            if (scroll.bottom > footer.top + 0.5f) failures += "$d @$scale  scroll region ends ${scroll.bottom}, the band starts ${footer.top}"
             if (s.lowest > s.frame + 0.5f) failures += "$d @$scale  overflows to ${s.lowest}"
+            // Default type: it fits, nothing scrolls.
+            if (scale == 1f) {
+                if (row4.bottom > s.frame + 0.5f) failures += "$d @$scale  row 4 ends ${row4.bottom} > ${s.frame}"
+                if (content.bottom > footer.top + 0.5f) failures += "$d @$scale  content ends ${content.bottom}, the CTA band starts ${footer.top}: it scrolls"
+            }
         }
         println(if (failures.isEmpty()) "OK   location: four rows fit everywhere" else failures.joinToString("\n"))
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
         // The smallest phone is where it is tight: the radar gave way, and by how much is reported.
         val se = shoot(SE.first, SE.second) { ProfileLocationScreen(LocationState.Ask) }
-        println("DIAG location 375x667 radar ${se.tag(LOCATION_RADAR_TAG).height}")
-        assertTrue("the radar is still drawn, small, at 375 x 667", se.tag(LOCATION_RADAR_TAG).height >= 40f)
+        println("DIAG location 375x667 radar ${se.tags[LOCATION_RADAR_TAG]?.height ?: 0f}")
     }
 
     @Test

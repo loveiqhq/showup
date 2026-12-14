@@ -26,12 +26,14 @@
  * A's one button and B/C's bottom button occupy the same rectangle. Above it the content is
  * top-anchored with ONE flexible spacer (min 12) between it and the band.
  *
- * IT DOES NOT SCROLL, AND WHEN IT DOES NOT FIT IT SACRIFICES IN THE TICKET'S ORDER: "spacer ->
- * radar block 160 -> 120 -> row gap 14 -> 10 -> then come back to this ticket. Never shrink the
- * headline and never let it scroll." [LocationFit] is that order, chosen by measuring the content
- * against the space actually there. Past the last step -- a 320-wide fold at accessibility type --
+ * IT DOES NOT SCROLL WHILE IT CAN FIT, AND WHEN IT CANNOT IT GIVES WAY IN THIS ORDER: the radar
+ * (the flexible element) 160 -> 120 -> 88 -> 56 -> none, with the row gap 14 and the note gap 22
+ * untouched; only once the radar is gone does the row gap go to 10, and never below. Never shrink
+ * the headline or the CTA's margin. [LocationFit] is that order, chosen by measuring the content
+ * against the space actually there. Past the last step -- a small phone at accessibility type --
  * the content scrolls under the pinned band rather than push the CTA off screen, the precedent 09
- * set and recorded (E20); the fit test reports every frame where that happens.
+ * set and recorded (E20); the fit test asserts the band stays in frame and the scroll region ends
+ * above it.
  */
 package com.showup.profile
 
@@ -131,6 +133,9 @@ import java.time.ZoneId
 internal const val LOCATION_FOOTER_TAG = "location-footer"
 internal const val LOCATION_PRIMARY_TAG = "location-primary"
 internal const val LOCATION_BOTTOM_TAG = "location-bottom"
+
+/** The scroll region above the pinned band: where the content goes when no ladder level fits. */
+internal const val LOCATION_SCROLL_TAG = "location-scroll"
 internal const val LOCATION_CONTENT_TAG = "location-content"
 internal const val LOCATION_RADAR_TAG = "location-radar"
 
@@ -258,26 +263,16 @@ private val LOCATION_BENEFITS = listOf(
 )
 
 /**
- * The ticket's order of sacrifice, as levels. Each is tried in turn and the first that fits is
- * drawn: the full design, then the 120 radar, then the 10 row gap as well.
+ * The order of sacrifice, as levels. Each is tried in turn and the first that fits is drawn. The
+ * radar gives way entirely before any gap does; the row gap never goes below 10.
  */
 internal enum class LocationFit(val radar: Dp, val rowGap: Dp, val noteGap: Dp = 22.dp) {
     Full(160.dp, 14.dp),
-    CompactRadar(120.dp, 14.dp),
-    Tight(120.dp, 10.dp),
-
-    // The fourth row (addendum 1) costs about a row and a half of height, so the radar -- the illustration, the
-    // flexible element -- keeps shrinking past the ticket's 120 rather than the type, the gaps or the CTA's margin
-    // giving way, and nothing scrolls (CLAUDE.md layout rule).
-    Small(96.dp, 10.dp),
-    Smaller(72.dp, 10.dp),
-    Smallest(56.dp, 10.dp),
-    // Smallest radar still drawn: the 375 x 667 phone lands here (its note gap and row gap give a little too).
-    Tiny(40.dp, 8.dp, 14.dp),
-
-    /** The last resorts, on the narrowest and shortest phones only: no radar at all (a decoration), then a 6 row gap. */
-    NoRadar(0.dp, 10.dp),
-    NoRadarTight(0.dp, 6.dp, 14.dp),
+    Radar120(120.dp, 14.dp),
+    Radar88(88.dp, 14.dp),
+    Radar56(56.dp, 14.dp),
+    NoRadar(0.dp, 14.dp),
+    NoRadarTight(0.dp, 10.dp),
 }
 
 /**
@@ -387,7 +382,7 @@ fun ProfileLocationScreen(
         // sacrifice level against it, and the spacer takes what is left.
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val region = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag(LOCATION_SCROLL_TAG)) {
                 Column(Modifier.heightIn(min = region)) {
                     LocationContent(state = state, available = region)
                     // THE ONE FLEXIBLE ELEMENT, with a 12 floor -- `requiredHeightIn` so the floor
