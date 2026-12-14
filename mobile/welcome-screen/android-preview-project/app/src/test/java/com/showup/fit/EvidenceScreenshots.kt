@@ -62,12 +62,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.provider.Settings
+import android.view.Choreographer
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -75,11 +77,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.AndroidUiFrameClock
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -202,6 +208,7 @@ class EvidenceScreenshots {
      * is what makes the result real pixels rather than a no-op canvas -- the same annotation the
      * fit harness needs for font metrics, and for the same reason.
      */
+    @OptIn(ExperimentalComposeUiApi::class)
     private fun shoot(
         ticket: String,
         state: String,
@@ -262,6 +269,12 @@ class EvidenceScreenshots {
                 val activity = controller.get()
                 val view = ComposeView(activity)
                 activity.setContentView(view)
+                // Robolectric resets Choreographer between tests, but Compose caches its main
+                // frame clock. Use this test's clock so footer measurements and scrolls redraw.
+                val frameClock = AndroidUiFrameClock(Choreographer.getInstance())
+                view.setParentCompositionContext(
+                    view.createLifecycleAwareWindowRecomposer(Dispatchers.Main.immediate + frameClock),
+                )
                 var widthPx = 0
                 var heightPx = 0
                 var contentPx = 0
@@ -308,9 +321,11 @@ class EvidenceScreenshots {
                 }
 
                 if (scrolled != null) {
-                    // Twice: the pinned footer's measured height lengthens the scroll after the first layout, so the
-                    // second push follows the scroll's final maxValue rather than the first one's.
+                    // A pending footer measurement changes maxValue. Flush it before scrolling:
+                    // View.layout with the same bounds can defer the work until the bitmap draw.
+                    val root = view.getChildAt(0) as RootForTest
                     repeat(2) {
+                        root.measureAndLayoutForTest()
                         scrolled.dispatchRawDelta(100_000f)
                         settle()
                         view.layout(0, 0, widthPx, heightPx)
@@ -1482,6 +1497,7 @@ class EvidenceScreenshots {
         for ((letter, name) in listOf("H" to "you-suggested-another-time", "I" to "you-cant-make-it")) {
             val tail = ScrollState(0)
             shoot("SHOWUP-212", "$letter-$name", devices = phone, scrolled = tail) { com.showup.date.DateUpdateSamples.frame(letter, tail) }
+            assertEquals("$letter must reach the quiet line above the footer", tail.maxValue, tail.value)
             shoot("SHOWUP-212", "$letter-top", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
         }
 
@@ -1511,5 +1527,9 @@ class EvidenceScreenshots {
         val images = written.drop(before)
         assertEquals("six frames, H and I again at their tops, A with its pill in view, D's end on three and D's full page on three", 15, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+        // Both files pass the size check even when the scroll never reaches the drawn frame.
+        val locked = File(out, images.single { it.contains("_A-locked-pill_") })
+        val scrolled = File(out, images.single { it.contains("_A-pill-visible_") })
+        assertTrue("A must scroll to reveal Change meet time", !locked.readBytes().contentEquals(scrolled.readBytes()))
     }
 }
