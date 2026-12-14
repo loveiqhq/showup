@@ -45,6 +45,11 @@ enum ImHereSamples {
     /// When Leonie's I'm here was stored: 18:52 (N's `is here · 18:52`).
     static let partnerAt = DateSamples.meet.addingTimeInterval(-8 * 60)
 
+    /// Addendum 1 frame B (216B): 19:34, Leonie here at 18:58. Its own pair, so the other variants keep 19:31 and 18:52;
+    /// `DevDateDemo`'s live 216B uses the same two offsets.
+    static let addendumClosedNow = DateSamples.meet.addingTimeInterval(34 * 60)
+    static let addendumPartnerAt = DateSamples.meet.addingTimeInterval(-2 * 60)
+
     /// `18:50`, the window's opening as the bar prints it.
     static let opens = imHereClock(opensAt(DateSamples.meet), zone: DateSamples.zone)
 
@@ -198,7 +203,7 @@ enum ImHereSamples {
         case "N": screen(partner, now: openNow)
         case "N-you-here": screen(frameDate(.both, partnerAt: partnerAt), now: openNow)
         // Addendum 1 frame B: the same card after meet + 30, no I'm here.
-        case "N-closed": screen(partner, now: closedNow)
+        case "N-closed": screen(frameDate(partnerAt: addendumPartnerAt), now: addendumClosedNow)
         // O and P, the scanner, full screen.
         case "O": over(ui(.scanner, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
         case "P": over(ui(.scanFailed, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }

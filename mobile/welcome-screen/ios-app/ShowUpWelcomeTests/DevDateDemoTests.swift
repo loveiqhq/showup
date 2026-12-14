@@ -638,6 +638,9 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertEqual(b.imHere.partnerHereAt.map { b.meetAt.timeIntervalSince($0) }, 2 * 60)
         XCTAssertEqual(now.timeIntervalSince(b.meetAt), 34 * 60)
         XCTAssertTrue(b.coordinateOpen)
+        // The picture's clock and Leonie's time are the live frame's, so the two cannot drift apart.
+        XCTAssertEqual(ImHereSamples.addendumClosedNow.timeIntervalSince(DateSamples.meet), now.timeIntervalSince(b.meetAt))
+        XCTAssertEqual(DateSamples.meet.timeIntervalSince(ImHereSamples.addendumPartnerAt), b.meetAt.timeIntervalSince(try XCTUnwrap(b.imHere.partnerHereAt)))
         // Their own tap is refused outside the window, as the server does; the scan still works after it.
         let d = demo("216B")
         guard case .refused(.outsideWindow) = await d.tap(dateId: "demo-date", fix: LocationFix(latitude: 52.5008, longitude: 13.4194, accuracyM: 12),
