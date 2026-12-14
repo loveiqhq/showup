@@ -152,6 +152,12 @@ enum ImHereSamples {
             now: openNow, zone: zone, onTab: { _ in })))
     }
 
+    /// Addendum 1 frame C: the real location step asking, with its four rows (the fourth keeps Precise on). Every tap
+    /// leaves the frame; the screen is the shipped `ProfileLocationView`, not a copy.
+    static func locationStep(leave: @escaping () -> Void = {}) -> some View {
+        ProfileLocationView(state: .ask, onAllow: leave, onOpenSettings: leave, onNotNow: leave)
+    }
+
     /// Frame `id` -- a letter of `letters`, an `extras` or a `variants` name -- drawn as the ticket's kit props draw it
     /// (`ScreenMatchCoord`): A to C and N the bar at 18:56, 17:42 or 19:31; K and the sheets from it (H, J, L) after
     /// this person's own I'm here; M and Q both here; D to G, I, O and P over A; O and P with Leonie here. `leave` is what
@@ -273,4 +279,38 @@ enum ImHereSamples {
         ImHereFirstSheet(canTap: true, opens: "18:50", onImHere: {}, onNotNow: {})
     }
     .frame(width: 430, height: 932)
+}
+
+// SHOWUP-216: the approximate-location sheet with each second button, the closed card, and the four-row step, at the
+// smallest and the largest phone.
+#Preview("I'm here · approx, Show your code · 320") {
+    ImHereSamples.frame("approx").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · approx, Show your code · 430") {
+    ImHereSamples.frame("approx").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · approx, Scan · 320") {
+    ImHereSamples.frame("approx-partner").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · approx, Scan · 430") {
+    ImHereSamples.frame("approx-partner").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · closed card · 320") {
+    ImHereSamples.frame("N-closed").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · closed card · 430") {
+    ImHereSamples.frame("N-closed").frame(width: 430, height: 932)
+}
+
+#Preview("Location step · four rows · 320") {
+    ImHereSamples.locationStep().frame(width: 320, height: 568)
+}
+
+#Preview("Location step · four rows · 430") {
+    ImHereSamples.locationStep().frame(width: 430, height: 932)
 }

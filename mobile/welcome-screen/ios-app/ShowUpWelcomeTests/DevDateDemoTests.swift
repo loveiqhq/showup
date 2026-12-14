@@ -50,6 +50,8 @@ final class DevDateDemoTests: XCTestCase {
         expected += ["199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
         // 211's rows are pictures here (Android's are live); 212's are live: A, B, G, J, H, I and D at the end of the scroll.
         expected += ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"].map { "\($0)=\($0)" }
+        // 216's A rows and B are live; C is the location step, a picture.
+        expected += ["216A", "216A-partner", "216B"].map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
         XCTAssertNil(devLiveFrame(DevState(id: "199D", ticket: "SHOWUP-199", label: "D")))
         XCTAssertNil(devLiveFrame(DevState(id: "195A", ticket: "SHOWUP-195", label: "A")))
@@ -613,6 +615,35 @@ final class DevDateDemoTests: XCTestCase {
         let i = try await read(demo("212I"))
         XCTAssertTrue(i.coordinateOpen)
         XCTAssertEqual(i.cancelLinkGone, .cantMakeIt)
+    }
+
+    // ── SHOWUP-216's frames (Date 03 addendum 1), live ──
+
+    func testThe216FramesOpenOnTheirKitProps() async throws {
+        XCTAssertEqual(imHereAddendumFrames, ["216A", "216A-partner", "216B"])
+        XCTAssertTrue(imHereAddendumFrames.allSatisfy { devLiveFrames.contains($0) })
+        // A: 18:56, the window open, nobody here; A-partner has Leonie here already.
+        let a = try await read(demo("216A"))
+        XCTAssertEqual(a.imHere.window, .open)
+        XCTAssertEqual(a.imHere.state, ImHereState.none)
+        XCTAssertFalse(a.imHere.partnerHere)
+        let ap = try await read(demo("216A-partner"))
+        XCTAssertEqual(ap.imHere.window, .open)
+        XCTAssertTrue(ap.imHere.partnerHere)
+        // B: 19:34, four minutes after the window closed; Leonie here since 18:58, this person never was.
+        let b = try await read(demo("216B"))
+        XCTAssertEqual(b.imHere.window, .closed)
+        XCTAssertEqual(b.imHere.state, ImHereState.none)
+        XCTAssertTrue(b.imHere.partnerHere)
+        XCTAssertEqual(b.imHere.partnerHereAt.map { b.meetAt.timeIntervalSince($0) }, 2 * 60)
+        XCTAssertEqual(now.timeIntervalSince(b.meetAt), 34 * 60)
+        XCTAssertTrue(b.coordinateOpen)
+        // Their own tap is refused outside the window, as the server does; the scan still works after it.
+        let d = demo("216B")
+        guard case .refused(.outsideWindow) = await d.tap(dateId: "demo-date", fix: LocationFix(latitude: 52.5008, longitude: 13.4194, accuracyM: 12),
+                                                         entry: .dateScreen, clientTime: now, clientId: "c1") else {
+            return XCTFail("a tap after meet + 30 is stored")
+        }
     }
 
     func testSuggestingATimeFromATakesTheLinkAwayForGoodAndLeonieAgreeingLeavesItGone() async throws {

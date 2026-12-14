@@ -383,6 +383,12 @@ final class ImHereModel {
         return true
     }
 
+    #if DEBUG
+    /// The States page's 216A rows: the sheet is put up directly, because the real precise reader is the phone's own
+    /// setting and is never faked. Debug builds only; nothing is sent and nothing is reported.
+    func devShow(_ popup: ImHerePopup) { ui.popup = popup }
+    #endif
+
     // MARK: - closing
 
     /// Cancel on D, Not now on E / F / G, Done on H / I / L, Let's go on Q, the scanner's Cancel, and every scrim: the

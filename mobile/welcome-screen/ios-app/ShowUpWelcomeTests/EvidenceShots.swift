@@ -480,4 +480,23 @@ final class EvidenceShots: XCTestCase {
         let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
         XCTAssertEqual(written.count, 34, "24 at the three frames, 8 at the largest text, 2 scrolled to the end")
     }
+
+    /// SHOWUP-216's evidence (Date 03 addendum 1), named as Android's with `ios-`: A, Precise location is off, at 375 x 667
+    /// and 390 x 844; A-partner (Leonie here, `Scan` as the second button) at 390 x 844; B, the card after meet + 30, and C,
+    /// the four-row location step, at 375 x 667 and 390 x 844. Seven in all. The frames are the States page's pictures
+    /// (`ImHereSamples.frame`, `locationStep`).
+    func testAddendumEvidence() throws {
+        let dir = try folder("216-addendum")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        let small = try XCTUnwrap(frames.first { ($0.width, $0.height) == (375, 667) })
+        let phone = try XCTUnwrap(frames.first { ($0.width, $0.height) == (390, 844) })
+        for device in [small, phone] {
+            try shoot(ImHereSamples.frame("approx"), "ios-A-precise-off", on: device, into: dir)
+            try shoot(ImHereSamples.frame("N-closed"), "ios-B-after-meet-30", on: device, into: dir)
+            try shoot(ImHereSamples.locationStep(), "ios-C-location-step", on: device, into: dir)
+        }
+        try shoot(ImHereSamples.frame("approx-partner"), "ios-A-partner", on: phone, into: dir)
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 7, "A at two frames, A-partner at one, B and C at two each")
+    }
 }
