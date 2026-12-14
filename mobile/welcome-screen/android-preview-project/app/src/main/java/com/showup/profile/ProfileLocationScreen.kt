@@ -28,8 +28,9 @@
  *
  * IT DOES NOT SCROLL WHILE IT CAN FIT, AND WHEN IT CANNOT IT GIVES WAY IN THIS ORDER: the radar
  * (the flexible element) 160 -> 120 -> 88 -> 56 -> none, with the row gap 14 and the note gap 22
- * untouched; only once the radar is gone does the row gap go to 10, and never below. Never shrink
- * the headline or the CTA's margin. [LocationFit] is that order, chosen by measuring the content
+ * untouched; only once the radar is gone does the row gap go to 10 (note 22), then to 6 (note 14),
+ * and never below. 6 / 14 is what the three-row screen already used on the Fold cover, and without
+ * it 320 x 686 and 360 x 640 would scroll at default type. Never shrink the headline or the CTA's margin. [LocationFit] is that order, chosen by measuring the content
  * against the space actually there. Past the last step -- a small phone at accessibility type --
  * the content scrolls under the pinned band rather than push the CTA off screen, the precedent 09
  * set and recorded (E20); the fit test asserts the band stays in frame and the scroll region ends
@@ -264,7 +265,9 @@ private val LOCATION_BENEFITS = listOf(
 
 /**
  * The order of sacrifice, as levels. Each is tried in turn and the first that fits is drawn. The
- * radar gives way entirely before any gap does; the row gap never goes below 10.
+ * radar gives way entirely before any gap does; then the row gap goes 14 -> 10 -> 6 and the note gap
+ * 22 -> 22 -> 14. The last level exists so the Fold cover (320 x 686) and 360 x 640 fit without a
+ * scroll at default type (CLAUDE.md: never into a scroll); the scroll is only for enlarged type.
  */
 internal enum class LocationFit(val radar: Dp, val rowGap: Dp, val noteGap: Dp = 22.dp) {
     Full(160.dp, 14.dp),
@@ -273,6 +276,7 @@ internal enum class LocationFit(val radar: Dp, val rowGap: Dp, val noteGap: Dp =
     Radar56(56.dp, 14.dp),
     NoRadar(0.dp, 14.dp),
     NoRadarTight(0.dp, 10.dp),
+    NoRadarTightest(0.dp, 6.dp, 14.dp),
 }
 
 /**

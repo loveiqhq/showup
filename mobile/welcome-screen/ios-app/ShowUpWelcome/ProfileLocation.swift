@@ -146,7 +146,7 @@ struct LocationAppContext {
 /// The order of sacrifice, as levels, first that fits wins. Declaration order IS the ladder (`CaseIterable`), and the
 /// ask draws exactly `allCases`: the radar shrinks to nothing before the row gap is touched.
 enum LocationFit: CaseIterable {
-    case full, compactRadar, smallRadar, tinyRadar, noRadar, tightGap
+    case full, compactRadar, smallRadar, tinyRadar, noRadar, tightGap, tightestGap
 
     var radar: CGFloat {
         switch self {
@@ -154,12 +154,22 @@ enum LocationFit: CaseIterable {
         case .compactRadar: return 120
         case .smallRadar: return 88
         case .tinyRadar: return 56
-        case .noRadar, .tightGap: return 0
+        case .noRadar, .tightGap, .tightestGap: return 0
         }
     }
 
-    /// 14 at every level until the radar is gone; 10 is the floor and only ever follows `noRadar`.
-    var rowGap: CGFloat { self == .tightGap ? 10 : 14 }
+    /// 14 at every level until the radar is gone, then 10, then 6 (the floor: what the three-row screen used on the
+    /// Fold cover, so 320 x 686 and 360 x 640 never scroll at default type).
+    var rowGap: CGFloat {
+        switch self {
+        case .tightGap: return 10
+        case .tightestGap: return 6
+        default: return 14
+        }
+    }
+
+    /// 22 until the last level, which takes 14 with the 6 row gap.
+    var noteGap: CGFloat { self == .tightestGap ? 14 : 22 }
 }
 
 /// What the fit tests read: the scroll fallback is drawn only when no level fits, which at the default type on the
@@ -231,7 +241,8 @@ struct ProfileLocationView: View {
                 column(.tinyRadar)
                 column(.noRadar)
                 column(.tightGap)
-                ScrollView(.vertical, showsIndicators: false) { column(.tightGap) }
+                column(.tightestGap)
+                ScrollView(.vertical, showsIndicators: false) { column(.tightestGap) }
                     .fitAnchor(LocationFitAnchor.scroll)
             }
         }
@@ -264,7 +275,7 @@ struct ProfileLocationView: View {
                 .fitAnchor(LocationFitAnchor.rows)
                 .padding(.top, Spacing.xs + 22)
                 .padding(.bottom, LocationBenefitRow.pipOverhang)
-                PrivacyNote().padding(.top, 22)
+                PrivacyNote().padding(.top, fit.noteGap)
             } else {
                 recoveryBody
                     .font(F.manrope(15, .medium))

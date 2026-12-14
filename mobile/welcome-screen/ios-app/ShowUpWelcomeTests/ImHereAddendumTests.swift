@@ -305,9 +305,10 @@ final class LocationFourthRowTests: ImHereFitCase {
 
     /// Controller ruling: the radar gives way entirely before any gap shrinks; a 10 gap exists only after `noRadar`.
     func testTheLadderGivesTheRadarUpEntirelyBeforeAnyGapShrinks() {
-        XCTAssertEqual(LocationFit.allCases.map(\.radar), [160, 120, 88, 56, 0, 0])
-        XCTAssertEqual(LocationFit.allCases.map(\.rowGap), [14, 14, 14, 14, 14, 10])
-        XCTAssertEqual(LocationFit.allCases.last, .tightGap)
+        XCTAssertEqual(LocationFit.allCases.map(\.radar), [160, 120, 88, 56, 0, 0, 0])
+        XCTAssertEqual(LocationFit.allCases.map(\.rowGap), [14, 14, 14, 14, 14, 10, 6])
+        XCTAssertEqual(LocationFit.allCases.map(\.noteGap), [22, 22, 22, 22, 22, 22, 14])
+        XCTAssertEqual(LocationFit.allCases.last, .tightestGap)
     }
 
     func testTheOtherTwoStatesAreUnchangedByTheRow() {

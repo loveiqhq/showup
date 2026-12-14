@@ -138,7 +138,7 @@ class DetailsFitTest {
                 // one, and the first test to tag something inside the rows read nonsense.
                 tag?.let { if (n.layoutInfo.isPlaced) tags[it] = r }
                 if (n.config.getOrNull(SemanticsProperties.CollectionItemInfo) != null) rows += r
-                val inside = scrolled || tag == DETAILS_REGION_TAG
+                val inside = scrolled || tag == DETAILS_REGION_TAG || tag == LOCATION_SCROLL_TAG
                 n.children.forEach { walk(it, inside) }
             }
             walk(root, false)
@@ -431,6 +431,15 @@ class DetailsFitTest {
         // The smallest phone is where it is tight: the radar gave way, and by how much is reported.
         val se = shoot(SE.first, SE.second) { ProfileLocationScreen(LocationState.Ask) }
         println("DIAG location 375x667 radar ${se.tags[LOCATION_RADAR_TAG]?.height ?: 0f}")
+    }
+
+    /** Controller ruling: radar first (160 -> 0), then the gaps 14 -> 10 -> 6 with the note 22 -> 14; same as iOS. */
+    @Test
+    fun `location ladder gives the radar up entirely before any gap shrinks`() {
+        val l = com.showup.profile.LocationFit.entries
+        assertEquals(listOf(160f, 120f, 88f, 56f, 0f, 0f, 0f), l.map { it.radar.value })
+        assertEquals(listOf(14f, 14f, 14f, 14f, 14f, 10f, 6f), l.map { it.rowGap.value })
+        assertEquals(listOf(22f, 22f, 22f, 22f, 22f, 22f, 14f), l.map { it.noteGap.value })
     }
 
     @Test
