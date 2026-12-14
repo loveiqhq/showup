@@ -1512,4 +1512,25 @@ class EvidenceScreenshots {
         assertEquals("six frames, H and I again at their tops, A with its pill in view, D's end on three and D's full page on three", 15, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
+    /**
+     * SHOWUP-216's evidence (Date 03 addendum 1): frame A (Precise location is off) at 375 x 667 and 390 x 844, its partner
+     * variant (`Scan {name}'s code`) at 390 x 844, B (the {name}-is-here card after meet + 30) and C (the location step
+     * with its fourth row) at both -- seven images. The frames are [com.showup.imhere.ImHereSamples.addendum].
+     */
+    @Test
+    fun `SHOWUP-216 the I'm here addendum, A A-partner B and C`() {
+        val small = DEVICES.filter { it.width == 375 && it.height == 667 }
+        val phone = DEVICES.filter { it.width == 390 && it.height == 844 }
+        val both = small + phone
+        assertEquals(1, small.size)
+        assertEquals(1, phone.size)
+        val before = written.size
+        shoot("SHOWUP-216", "A-precise-off", devices = both) { com.showup.imhere.ImHereSamples.addendum("A") }
+        shoot("SHOWUP-216", "A-partner", devices = phone) { com.showup.imhere.ImHereSamples.addendum("A-partner") }
+        shoot("SHOWUP-216", "B-after-meet-30", devices = both) { com.showup.imhere.ImHereSamples.addendum("B") }
+        shoot("SHOWUP-216", "C-location-step", devices = both) { com.showup.imhere.ImHereSamples.addendum("C") }
+        val images = written.drop(before)
+        assertEquals("A at two sizes, A-partner at one, B and C at two", 7, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
 }

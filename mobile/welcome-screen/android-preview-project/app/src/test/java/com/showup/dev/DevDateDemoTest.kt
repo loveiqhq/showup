@@ -76,7 +76,8 @@ class DevDateDemoTest {
                 CancelSamples.LETTERS.map { "198$it" to "198$it" } +
                 listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
                 ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it } +
-                listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it },
+                listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it } +
+                listOf("216A", "216A-partner", "216B").map { it to it },
             live,
         )
         assertNull(devLiveFrame(DevState("195A", "SHOWUP-195", "A")))
@@ -797,6 +798,37 @@ class DevDateDemoTest {
         assertFalse(d.read().changeAllowed)
         val g = demo("212G")
         assertFalse(g.read().changeAllowed)
+    }
+
+    // ── SHOWUP-216's frames (Date 03 addendum 1) ──
+
+    @Test
+    fun `216's A frames open inside the window at 18-56 and B after meet plus 30 with Leonie here since 18-58`() = runTest {
+        assertTrue(ADDENDUM_FRAMES.all { it in DEV_LIVE_FRAMES })
+        val a = demo("216A").read()
+        assertEquals(ImHereWindow.Open, a.imHere.window)
+        assertEquals(ImHereState.None, a.imHere.state)
+        assertFalse(a.imHere.partnerHere)
+        val p = demo("216A-partner").read()
+        assertEquals(ImHereWindow.Open, p.imHere.window)
+        assertTrue(p.imHere.partnerHere)
+        val b = demo("216B").read()
+        assertEquals(ImHereWindow.Closed, b.imHere.window)
+        assertEquals(ImHereState.None, b.imHere.state)
+        assertTrue(b.imHere.partnerHere)
+        assertEquals(Duration.ofMinutes(34), Duration.between(b.meetAt, now))
+        assertEquals(Duration.ofMinutes(2), Duration.between(b.imHere.partnerHereAt!!, b.meetAt))
+    }
+
+    @Test
+    fun `216B's Scan on the demo takes Leonie's code and confirms both, and a tap is refused after the window`() = runTest {
+        val d = demo("216B")
+        assertEquals(
+            ImHereResult.Refused(ImHereRefusal.OutsideWindow),
+            d.tap("demo-date", d.fix()!!, ImHereEntry.DateScreen, now, "t1"),
+        )
+        assertTrue(d.scan("demo-date", DevDateDemo.DEMO_PARTNER_CODE) is ImHereResult.Stored)
+        assertEquals(ImHereState.Both, d.read().imHere.state)
     }
 
     @Test

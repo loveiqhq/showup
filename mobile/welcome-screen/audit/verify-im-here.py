@@ -27,6 +27,11 @@ the copy table, and every constant of the table is a ticket string. Then:
     (docs/superpowers/specs/kit/2026-11-10-date-gate-kit-excerpt.jsx), run by run, in both apps' location screens.
     Carried over from verify-arrival.py, which retired with the arrival check-in.
 
+  - the precise-location reader is never faked (SHOWUP-216, addendum 1): MainActivity builds the I'm here model with
+    `AndroidPreciseLocation` (never the dev demo or a lambda), no other main source implements `PreciseLocation`, the
+    iOS model's default `precise:` is `CLPreciseLocation()`, and ShowUpWelcomeApp passes no `precise:` -- so a recording
+    can switch Precise off in the system settings and see the sheet, and no dev path can answer for the OS.
+
 Every group is run once more against a deliberately broken input and must report it.
 """
 import io
@@ -844,6 +849,76 @@ check("the gate-copy check reports a run removed from the Android source (mutati
       any("Open Settings" in m for m in gate_missing(kit_strings, kt_gate.replace("Open Settings", ""), sw_gate)))
 check("the gate-copy check reports a pill removed from the iOS source (mutation)",
       any("pill" in m for m in gate_missing(kit_strings, kt_gate, sw_gate.replace("min ago", ""))))
+
+# 10. the precise reader is the OS's, never a stand-in (SHOWUP-216, addendum 1 A2)
+def kt_precise_gaps(main_src, other_sources):
+    """Android: the one `ImHereViewModel(` call passes `AndroidPreciseLocation(`; nothing else in main implements the reader."""
+    gaps = []
+    calls = [m.start() for m in re.finditer(r"\bImHereViewModel\(", lex(main_src, "kt")[0])]
+    code = lex(main_src, "kt")[0]
+    if len(calls) != 1:
+        gaps.append("MainActivity.kt builds %d ImHereViewModel (want exactly 1)" % len(calls))
+    for at in calls:
+        args = body_of_call(code, at)
+        m = re.search(r"\bprecise\s*=\s*([^,\n]+)", args)
+        if not m:
+            gaps.append("the ImHereViewModel call passes no precise argument")
+        elif not re.match(r"AndroidPreciseLocation\(", m.group(1).strip()):
+            gaps.append("precise = %s (want AndroidPreciseLocation(...))" % m.group(1).strip())
+    for name, src in other_sources.items():
+        if re.search(r"\bclass\s+\w+\s*:\s*PreciseLocation\b|\bobject\s*:\s*PreciseLocation\b|\)\s*:\s*PreciseLocation\b|\bPreciseLocation\s*\{", lex(src, "kt")[0]):
+            gaps.append("%s implements PreciseLocation" % name)
+    return gaps
+
+
+def body_of_call(code, at):
+    """The text between the parentheses of the call whose name starts at [at] (balanced)."""
+    start = code.index("(", at)
+    depth = 0
+    for i in range(start, len(code)):
+        if code[i] == "(":
+            depth += 1
+        elif code[i] == ")":
+            depth -= 1
+            if depth == 0:
+                return code[start + 1:i]
+    return code[start + 1:]
+
+
+def sw_precise_gaps(model_src, app_src):
+    """iOS: the model's default `precise:` is CLPreciseLocation(); the app's ImHereModel(...) calls never pass `precise:`."""
+    gaps = []
+    code = lex(model_src, "sw")[0]
+    if not re.search(r"precise:\s*any PreciseLocation\s*=\s*CLPreciseLocation\(\)", code):
+        gaps.append("ImHereModel's default precise: is not CLPreciseLocation()")
+    app = lex(app_src, "sw")[0]
+    calls = [m.start() for m in re.finditer(r"\bImHereModel\(", app)]
+    if not calls:
+        gaps.append("ShowUpWelcomeApp.swift builds no ImHereModel")
+    for at in calls:
+        if re.search(r"\bprecise\s*:", body_of_call(app, at)):
+            gaps.append("ShowUpWelcomeApp.swift passes precise: to ImHereModel")
+    return gaps
+
+
+kt_main = read(os.path.join(KT_ROOT, "MainActivity.kt"))
+kt_others = {os.path.relpath(f, KT_ROOT): read(f) for f in files_under(KT_ROOT, (".kt",)) if not f.endswith("MainActivity.kt")}
+kt_others.pop(os.path.join("imhere", "PreciseLocation.kt"), None)  # the real reader's own file
+sw_model = read(os.path.join(SW, "ImHereModel.swift"))
+sw_app = read(os.path.join(SW, "ShowUpWelcomeApp.swift"))
+check("Android passes the real AndroidPreciseLocation to the I'm here model, and no other main file implements the reader",
+      not kt_precise_gaps(kt_main, kt_others))
+check("iOS defaults the model's precise to CLPreciseLocation and the app passes none", not sw_precise_gaps(sw_model, sw_app))
+check("the precise check reports a dev stand-in passed on Android (mutation)",
+      bool(kt_precise_gaps(kt_main.replace("precise = AndroidPreciseLocation(applicationContext)", "precise = dateDemo ?: AndroidPreciseLocation(applicationContext)"), kt_others)))
+check("the precise check reports a lambda passed on Android (mutation)",
+      bool(kt_precise_gaps(kt_main.replace("precise = AndroidPreciseLocation(applicationContext)", "precise = PreciseLocation { false }"), kt_others)))
+check("the precise check reports a second implementer in main (mutation)",
+      bool(kt_precise_gaps(kt_main, dict(kt_others, **{"dev/Fake.kt": "class FakePrecise : PreciseLocation { override fun isApproximate() = false }"}))))
+check("the precise check reports the iOS default swapped (mutation)",
+      bool(sw_precise_gaps(sw_model.replace("= CLPreciseLocation()", "= NeverApproximate()"), sw_app)))
+check("the precise check reports a fake passed from ShowUpWelcomeApp (mutation)",
+      bool(sw_precise_gaps(sw_model, sw_app.replace("ledger: InMemoryBothHereLedger(),", "ledger: InMemoryBothHereLedger(), precise: DemoPrecise(),", 1))))
 
 print("I'm here conformance: %d checks" % count)
 if failures:

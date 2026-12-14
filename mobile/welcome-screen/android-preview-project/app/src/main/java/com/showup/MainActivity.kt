@@ -1094,6 +1094,10 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(imHere, dateState.date, dateState.left, dateState.ended) {
                 if (!dateState.left && dateState.ended == null) dateState.date?.let { imHere?.bind(it) }
             }
+            // SHOWUP-216 A (dev States row): the approx sheet is up from the first frame, once the date is bound.
+            LaunchedEffect(imHere, dateState.date?.id) {
+                if (dateDemo?.frame == "216A" || dateDemo?.frame == "216A-partner") imHere?.showApproxSheet()
+            }
             LaunchedEffect(imHere, dateState.now) { imHere?.tick() }
             // The date ended or went away: every sheet closes and nothing more is sent.
             LaunchedEffect(imHere, dateState.left, dateState.ended) {

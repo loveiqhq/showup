@@ -194,6 +194,13 @@ class ImHereViewModel(
         if (ui.code == QrCode.Failed && ui.popup in CODE_SHEETS) loadCode()
     }
 
+    /**
+     * The dev States rows 216A open with the Precise location is off sheet already up (the reference's `initialHerePopup`).
+     * Only the dev host calls this: the real precise reader is the OS and is never faked, so a phone with Precise on could
+     * not otherwise reach the sheet from a tap. It is the same popup [check] shows, so its buttons are the real ones.
+     */
+    fun showApproxSheet() = _ui.update { it.copy(popup = ImHerePopup.Approx) }
+
     /** The clock moved: the bar follows it in place (B → A at meet − 10, A → C after meet + 30). Nothing is reported. */
     fun tick() = _ui.update { it.copy(window = windowNow(it)) }
 
