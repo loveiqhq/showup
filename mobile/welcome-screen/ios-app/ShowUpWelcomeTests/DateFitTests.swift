@@ -3,7 +3,7 @@
 //
 // Android's `DateFitTest.kt`: the sheet's three states, after check-in, tomorrow, a date with nothing
 // optional (no venue, no age, no district, no distance), the longest names, and the failed first read
-// -- each must keep its cards inside the 16 gutters, in the ticket's order (C's Coordinate card above
+// -- each must keep its cards inside the 16 gutters, in the ticket's order (C and J above
 // time + place), and the footer bar on the screen.
 //
 // THE 4 NOV 2026 DEVICE AUDIT widened it to every phone and every type size there is -- the shared
@@ -130,6 +130,9 @@ final class DateFitTests: XCTestCase {
         ]
     }
 
+    /// The ticket places C and J above time + place. Keep this expectation independent of `hoisted()`.
+    private let hoistedFrames: Set<String> = ["C unread", "J call-off"]
+
     private let cards = ["date:hero", "date:time-card", "date:coordinate", "date:report", "date:intent",
                          "date:actions", "date:about", "date:common", "date:works"]
 
@@ -185,9 +188,8 @@ final class DateFitTests: XCTestCase {
                           let footer = f["date:footer"], let content = f["date:content"] else {
                         failures.append("\(tag): an anchor is missing"); continue
                     }
-                    // The ticket's order: C's Coordinate card above time + place, below it otherwise.
-                    if name == "C unread" {
-                        if coordinate.maxY > time.minY + 0.5 { failures.append("\(tag): C's card is not above time + place") }
+                    if hoistedFrames.contains(name) {
+                        if coordinate.maxY > time.minY + 0.5 { failures.append("\(tag): the hoisted card is not above time + place") }
                     } else if coordinate.minY < time.maxY - 0.5 {
                         failures.append("\(tag): Coordinate is not under time + place")
                     }

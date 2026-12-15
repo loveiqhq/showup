@@ -846,10 +846,11 @@ private struct ChangePill: View {
                       leading: { BrandIconView(icon: .clock, size: 18, stroke: 2, tint: .liqPurple).accessibilityHidden(true) },
                       trailing: { EmptyView() },
                       border: PillBorder(color: Color.liqPurple.opacity(0.35), width: 1.5))
-            .padding(.top, 14)
             .fitTapArea()
             .fitAnchor("date:change-pill")
             .accessibilityIdentifier("date:change-pill")
+            // The gap above the pill is outside its 48-point touch area.
+            .padding(.top, 14)
     }
 }
 
@@ -905,6 +906,21 @@ private struct CallOffDeadline: View {
     }
 }
 
+/// These controls keep their styling while their destination is unavailable (SHOWUP-214 and SHOWUP-215).
+@MainActor
+private func dateActionButton<Label: View>(_ title: String, action: (() -> Void)?,
+                                          @ViewBuilder label: (Text) -> Label) -> some View {
+    let perform = action ?? {}
+    let text = Text(title)
+    return Button(action: perform) { label(text) }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(text)
+        #if DEBUG
+        .modifier(FitButtonProbe(title: title, action: perform))
+        #endif
+        .disabled(action == nil)
+}
+
 /// `Keep the date` and `Agree` (min-h 48, pills, gap 8) as CSS lays out two `flex: 1` siblings (`flex-basis: 0%`,
 /// border-box): Keep starts from its 1.5 border either side (3), Agree from nothing, and they share the rest equally --
 /// 151.5 and 148.5 of the 300 in a 343 column, not halves (Android's `FlexPair`, PIXEL-212). Stacked where a label does
@@ -918,31 +934,27 @@ private struct CallOffButtons: View {
 
     var body: some View {
         StatusFlexPair(gap: 8, firstBase: 3, secondBase: 0) {
-            Button(action: { onKeep?() }) {
-                Text(DateCopy.keepTheDate).font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+            dateActionButton(DateCopy.keepTheDate, action: onKeep) { title in
+                title.font(F.manrope(15, .bold)).foregroundColor(tone.fg)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
             }
-            .buttonStyle(PressScale())
             .fitTapArea()
-            .disabled(onKeep == nil)
             .fitAnchor("date:calloff-keep")
             .accessibilityIdentifier("date:calloff-keep")
-            Button(action: { onAgree?() }) {
+            dateActionButton(DateCopy.agreeCallOff, action: onAgree) { title in
                 HStack(spacing: 7) {
                     BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
-                    Text(DateCopy.agreeCallOff).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                    title.font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                 }
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 48)
                 .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
             }
-            .buttonStyle(PressScale())
             .fitTapArea()
-            .disabled(onAgree == nil)
             .fitAnchor("date:calloff-agree")
             .accessibilityIdentifier("date:calloff-agree")
         }
@@ -1320,6 +1332,8 @@ struct QuietLine: View {
             .fitAnchor("date:quiet-text")
             .padding(EdgeInsets(top: 10, leading: 28, bottom: 0, trailing: 28))
             .frame(maxWidth: 320)
+            // Measure the padded box before the full-width slot centres it.
+            .fitAnchor("date:quiet-box")
             .frame(maxWidth: .infinity)
     }
 }
@@ -1331,15 +1345,13 @@ struct CancelLink: View {
     let onCancel: (() -> Void)?
 
     var body: some View {
-        Button(action: { onCancel?() }) {
-            Text(DateCopy.cancelDate)
+        dateActionButton(DateCopy.cancelDate, action: onCancel) { title in
+            title
                 .font(F.manrope(13, .semibold))
                 .foregroundColor(.liqDanger)
                 .padding(.vertical, 10)
                 .overflowTapTarget()
         }
-        .buttonStyle(PressScale())
-        .disabled(onCancel == nil)
         .frame(maxWidth: .infinity)
     }
 }
