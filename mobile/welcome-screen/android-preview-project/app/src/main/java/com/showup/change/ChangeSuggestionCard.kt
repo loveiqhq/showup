@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.showup.chat.messageTime
 import com.showup.date.pressable
+import com.showup.designsystem.AmberInk
+import com.showup.designsystem.AmberNote
 import com.showup.designsystem.BaselineWrap
 import com.showup.designsystem.ButtonPair
 import com.showup.designsystem.PAIR_BUTTON_PADDING
@@ -84,9 +86,6 @@ const val CHANGE_CARD_RETRY_TAG = "change-card-retry"
 const val CHANGE_CARD_VALUE_TAG = "change-card-value"
 const val CHANGE_CARD_WAS_TAG = "change-card-was"
 
-private val AmberInk = Color(0xFF78350F)
-private val AmberBody = Color(0xFF92400E)
-private val AmberIcon = Color(0xFFB45309)
 
 private val HeaderText = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 0.06.sp, color = Purple)
 private val ValueText = TextStyle(fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = (24 * 1.1).sp, color = Fg)
@@ -193,27 +192,12 @@ private fun StatusLine(icon: BrandIcon, size: Int, stroke: Float, text: String, 
  */
 @Composable
 fun DeadlineBox(deadline: String, time: String, place: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(12.dp)
-    val body = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = (12.5 * 1.4).sp, color = AmberBody)
     val text = buildAnnotatedString {
         append(ChangeCopy.UNTIL_YOU_AGREE)
         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AmberInk)) { append(ChangeCopy.UNTIL_BINDING.format(time, place)) }
         append(ChangeCopy.UNTIL_REST)
     }
-    Row(
-        modifier.fillMaxWidth().background(Color(0xFFF59E0B).copy(alpha = 0.09f), shape).padding(horizontal = 11.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.Clock, 15.dp, tint = AmberIcon, strokeWidth = 2.4f) }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                ChangeCopy.ANSWER_BY.format(deadline),
-                style = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, color = AmberInk),
-            )
-            Text(text, modifier = Modifier.prettyWrap(text, body).cssLineBox(body.lineHeight), style = body)
-        }
-    }
+    AmberNote(text, modifier, title = ChangeCopy.ANSWER_BY.format(deadline))
 }
 
 /**
@@ -268,6 +252,6 @@ private fun AgreePill(agreeing: Boolean, inert: Modifier, onAgree: () -> Unit, m
             .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(ChangeCopy.I_AGREE, style = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White))
+        Text(ChangeCopy.I_AGREE, style = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Elevated))
     }
 }

@@ -20,6 +20,7 @@ import com.showup.change.ChangeKind
 import com.showup.change.toChange
 import com.showup.change.toSuggestion
 import com.showup.chat.ChatReason
+import com.showup.designsystem.ShowUpRecord
 import com.showup.imhere.ImHere
 import com.showup.imhere.toImHere
 import com.showup.search.SearchProfile
@@ -181,7 +182,7 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
             district = match.district,
             distanceKm = match.distanceKm,
             photoUrl = match.photoUrl?.let(api::absoluteUrl),
-            attendedCount = match.attendedCount,
+            showUp = ShowUpRecord(match.showUp.confirmed, match.showUp.counted),
         ),
         motivationYou = motivations.you,
         motivationThem = motivations.them,
@@ -194,5 +195,16 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         endsEnabled = endsEnabled,
         cancelPenaltyPoints = cancelPenaltyPoints,
         imHere = here,
+        changeAllowed = changeAllowed,
+        cancelLinkGone = linkGone(cancelLinkGone, cancelLinkGoneCause?.value),
+        callOff = callOff?.let { CallOff(it.sentAt.toInstant(), it.deadline.toInstant()) },
     )
 }
+
+/**
+ * The boolean is the server's word that Cancel my date is gone for good; the cause only says which quiet line.
+ * A true with a cause this build cannot name keeps the link gone and falls to the generic line, so a newer
+ * server can never bring the red link back; a false wins over any cause.
+ */
+internal fun linkGone(gone: Boolean, cause: String?): CancelLinkGone? =
+    if (!gone) null else CancelLinkGone.fromWire(cause) ?: CancelLinkGone.SuggestedTime

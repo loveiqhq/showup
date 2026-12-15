@@ -5,6 +5,8 @@
  */
 package com.showup.date.cancel
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.imhere.hereAt
 import com.showup.change.ChangeKind
 import com.showup.change.DateChange
@@ -31,7 +33,7 @@ class CancelRulesTest {
 
     private fun date(checkedIn: Boolean = false, endsEnabled: Boolean = true, chatOpen: Boolean = false, place: DatePlace? = DatePlace("Cafe Krone", null)) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
-        place = place, match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        place = place, match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
     )

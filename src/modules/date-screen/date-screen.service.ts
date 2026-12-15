@@ -4,6 +4,8 @@ import { DataSource, In, IsNull, Not } from 'typeorm';
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
 import { ImHereService } from '../dates/im-here.service';
+import { ShowUpRecordService } from '../dates/show-up-record.service';
+import { ChatReason } from '../dates/util/pre-date-chat';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
@@ -41,6 +43,7 @@ export class DateScreenService {
     private readonly changes: ChangeSuggestionsService,
     private readonly config: ConfigService,
     private readonly imHere: ImHereService,
+    private readonly showUp: ShowUpRecordService,
   ) {}
 
   /** The `DATE_ENDS_ENABLED` switch (R1), read per request so a changed variable needs no rebuild. */
@@ -75,18 +78,26 @@ export class DateScreenService {
     const viewerIsA = date.userAId === viewerId;
     const partnerId = viewerIsA ? date.userBId : date.userAId;
 
-    const [windows, viewerProfile, venue, meters, messages, imHere] =
-      await Promise.all([
-        this.latestWindows([viewerId, partnerId]),
-        this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
-        this.venueOf(date.venueId),
-        this.metersBetween(viewerId, partnerId),
-        this.db.getRepository(DateChatMessage).find({
-          where: { dateId: date.id },
-          order: { createdAt: 'ASC' },
-        }),
-        this.imHere.blockFor(date, viewerId, now),
-      ]);
+    const [
+      windows,
+      viewerProfile,
+      venue,
+      meters,
+      messages,
+      imHere,
+      partnerShowUp,
+    ] = await Promise.all([
+      this.latestWindows([viewerId, partnerId]),
+      this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
+      this.venueOf(date.venueId),
+      this.metersBetween(viewerId, partnerId),
+      this.db.getRepository(DateChatMessage).find({
+        where: { dateId: date.id },
+        order: { createdAt: 'ASC' },
+      }),
+      this.imHere.blockFor(date, viewerId, now),
+      this.showUp.recordFor(partnerId),
+    ]);
     const partner = await this.search.profileFor(
       partnerId,
       windows.get(partnerId) ?? null,
@@ -99,12 +110,8 @@ export class DateScreenService {
     const own = windows.get(viewerId);
     // Either person confirmed (a stored I'm here) closes new change suggestions (Date 05, R3).
     const anyConfirmed = imHere.state !== 'none' || imHere.partnerHere;
-    const { change, changeRequest } = await this.changes.payloadFor(
-      date,
-      viewerId,
-      tz,
-      anyConfirmed,
-    );
+    const { change, changeRequest, suggestedTime } =
+      await this.changes.payloadFor(date, viewerId, tz, anyConfirmed);
 
     return toActiveDate({
       dateId: date.id,
@@ -130,6 +137,12 @@ export class DateScreenService {
       chatTutorialSeen:
         (viewerIsA ? date.aChatTutorialAt : date.bChatTutorialAt) !== null,
       imHere,
+      partnerShowUp,
+      suggestedTime,
+      // Read the same history as the card. A separate query could see a different send.
+      cantMakeIt: messages.some(
+        (m) => m.senderId === viewerId && m.reason === ChatReason.CantMakeIt,
+      ),
       coordinateUnlockedAt: date.coordinateUnlockedAt,
       change,
       changeRequest,

@@ -85,6 +85,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.showup.date.pressable
+import com.showup.designsystem.AmberBorder
+import com.showup.designsystem.AmberFill
+import com.showup.designsystem.AmberIcon
+import com.showup.designsystem.AmberInk
 import com.showup.designsystem.Border
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
@@ -251,9 +255,6 @@ private fun currentValue(label: String, value: String) = buildAnnotatedString {
 
 // ── the binding note and the error ──────────────────────────────────────────────────────────────
 
-private val NoteInk = Color(0xFF78350F)
-private val NoteIcon = Color(0xFFB45309)
-
 /**
  * The binding rule (A, B, C, D): the amber box 12 14 (compact 9 11), radius 14, `alert-circle` 17 (15), the
  * first sentence bold. [youDecide]: the match suggested it, so the binding holds until YOU agree. Strings in,
@@ -274,7 +275,7 @@ fun BindingNote(
 ) {
     val shape = RoundedCornerShape(14.dp)
     val size = if (compact) 12.sp else 13.sp
-    val style = TextStyle(fontFamily = Manrope, fontSize = size, lineHeight = size * 1.45f, color = NoteInk)
+    val style = TextStyle(fontFamily = Manrope, fontSize = size, lineHeight = size * 1.45f, color = AmberInk)
     val bold = if (youDecide) ChangeCopy.BINDING_BOLD_YOU.format(time, place, deadline) else ChangeCopy.BINDING_BOLD.format(time, place, name, deadline)
     val text = buildAnnotatedString {
         withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }
@@ -283,14 +284,14 @@ fun BindingNote(
     Row(
         modifier
             .fillMaxWidth()
-            .background(Color(0xFFF59E0B).copy(alpha = 0.09f), shape)
-            .border(1.dp, Color(0xFFD97706).copy(alpha = 0.28f), shape)
+            .background(AmberFill, shape)
+            .border(1.dp, AmberBorder.copy(alpha = 0.28f), shape)
             // Pad 12 14 (compact 9 11) plus the 1 px border.
             .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = if (compact) 10.dp else 13.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.AlertCircle, if (compact) 15.dp else 17.dp, tint = NoteIcon, strokeWidth = 2.2f) }
+        Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.AlertCircle, if (compact) 15.dp else 17.dp, tint = AmberIcon, strokeWidth = 2.2f) }
         Text(text, modifier = Modifier.weight(1f).prettyWrap(text, style).cssLineBox(style.lineHeight), style = style)
     }
 }
@@ -400,7 +401,7 @@ private fun SlotGrid(ctx: ChangeSheetContext, selected: Instant?, enabled: Boole
                             .padding(horizontal = SlotCellPadding),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(changeClock(slot, ctx.zone), style = SlotText, color = if (on) Color.White else Fg, maxLines = 1)
+                        Text(changeClock(slot, ctx.zone), style = SlotText, color = if (on) Elevated else Fg, maxLines = 1)
                     }
                 }
                 // A short last row keeps its columns: the grid is equal tracks, not a stretched row.
@@ -587,7 +588,7 @@ private fun PlaceRow(place: PlaceOption, on: Boolean, enabled: Boolean, onClick:
                 .then(if (on) Modifier else Modifier.border(1.5.dp, Border, CircleShape)),
             contentAlignment = Alignment.Center,
         ) {
-            if (on) Icon(BrandIcon.Check, 13.dp, tint = Color.White, strokeWidth = 3f)
+            if (on) Icon(BrandIcon.Check, 13.dp, tint = Elevated, strokeWidth = 3f)
         }
     }
 }

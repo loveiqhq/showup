@@ -167,7 +167,7 @@ private fun InfoBesideEnd(modifier: Modifier, info: @Composable () -> Unit, end:
  * the same order, [gap] apart, as [com.showup.designsystem.ButtonPair] does.
  */
 @Composable
-private fun FlexPair(gap: Dp, firstBase: Dp, secondBase: Dp, first: @Composable () -> Unit, second: @Composable () -> Unit) {
+internal fun FlexPair(gap: Dp, firstBase: Dp, secondBase: Dp, first: @Composable () -> Unit, second: @Composable () -> Unit) {
     Layout(contents = listOf(first, second)) { (a, b), constraints ->
         val w = constraints.maxWidth
         val space = gap.roundToPx()

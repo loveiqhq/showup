@@ -7,6 +7,8 @@
  */
 package com.showup.change
 
+import com.showup.designsystem.ShowUpRecord
+
 import androidx.lifecycle.SavedStateHandle
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
@@ -94,7 +96,7 @@ class ChangePickerViewModelTest {
     private fun date() = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(5400), coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null, chatTutorialSeen = false,
         change = DateChange(

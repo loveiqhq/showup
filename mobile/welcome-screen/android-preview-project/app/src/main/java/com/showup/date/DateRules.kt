@@ -15,6 +15,7 @@ import com.showup.change.ChangeSuggestion
 import com.showup.change.changeClock
 import com.showup.change.changeDeadline
 import com.showup.chat.ChatReason
+import com.showup.date.cancel.cancelLinkShown
 import com.showup.search.interestLabel
 import com.showup.search.meetTime
 import com.showup.search.motivationOf
@@ -42,15 +43,67 @@ fun dateState(now: Instant, unlockAt: Instant, unread: DateUnread?, coordinateOp
 }
 
 /**
- * Whether a card is hoisted under the hero: the other person's "{name} is here" (Date 03 N), the match's change
- * request (Date 05) or an unread message, in that order (R11, R8: the request has a deadline, a message does not).
+ * Whether a card is hoisted under the hero: the other person's "{name} is here" (Date 03 N), the other person's call-off
+ * request (Date 11, SHOWUP-212 R12), the match's change request (Date 05) or an unread message, in that order (the
+ * reference's `CoordinateModule`: a call-off ends the date, a request has a deadline, a message does not).
  * The slot holds one. [arrival] is [arrivalCard]'s answer.
  */
-fun hoisted(state: DateState, arrival: Instant?, request: ChangeSuggestion? = null): Boolean =
-    arrival != null || request != null || state == DateState.Unread
+fun hoisted(state: DateState, arrival: Instant?, request: ChangeSuggestion? = null, callOff: CallOff? = null): Boolean =
+    arrival != null || callOff != null || request != null || state == DateState.Unread
 
-/** The request card shows: the server sent one and N, which outranks it, is not in the slot. */
-fun requestShown(date: ActiveDate, arrival: Instant?): Boolean = arrival == null && date.changeRequest != null
+/** The call-off card shows: the server sent one and N, which outranks it, is not in the slot. */
+fun callOffShown(date: ActiveDate, arrival: Instant?): Boolean = arrival == null && date.callOff != null
+
+/** The request card shows: the server sent one and neither N nor a call-off, which outrank it, is in the slot. */
+fun requestShown(date: ActiveDate, arrival: Instant?): Boolean =
+    arrival == null && date.callOff == null && date.changeRequest != null
+
+/** Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). */
+const val CHANGE_PILL_CLOSES_MIN = 45L
+
+/**
+ * The locked card's one `Change meet time` pill, and the line over it (R3): in A only (nothing hoisted: a request or a
+ * call-off takes the slot), while the server says a change is allowed (no stored I'm here, a later slot exists) and the
+ * device clock is before meet - 0:45, so it hides in place as the clock passes. In B and C the chat's chip does the job.
+ */
+fun changePillShown(date: ActiveDate, state: DateState, now: Instant): Boolean =
+    state == DateState.Locked &&
+        date.changeRequest == null && date.callOff == null &&
+        date.changeAllowed &&
+        now < date.meetAt.minusSeconds(CHANGE_PILL_CLOSES_MIN * 60)
+
+/** What the end of the scroll holds in place of Date 07's old link (R6 to R8). */
+sealed interface CancelSlot {
+    /** The red `Cancel my date` link. */
+    data object Link : CancelSlot
+
+    /** The link is gone for good: the quiet line says why and where to go instead. */
+    data class QuietLine(val text: String) : CancelSlot
+
+    /** Nothing: the ends are off, or the viewer's own I'm here is stored (G). */
+    data object None : CancelSlot
+}
+
+/**
+ * The link or its quiet line, from the date (R6 to R8). Shown only while the ends are on and the viewer's own I'm here is
+ * not stored (being confirmed counts: `youHere`); `cancelLinkGone` swaps the link for the line. `{meet - 1:30}` is the
+ * `unlockAt`; the chat-open variant follows [state], which already honours the server's `coordinateOpen`.
+ */
+fun cancelSlot(date: ActiveDate, state: DateState, zone: ZoneId): CancelSlot {
+    if (!cancelLinkShown(date)) return CancelSlot.None
+    return when (date.cancelLinkGone) {
+        null -> CancelSlot.Link
+        CancelLinkGone.CantMakeIt -> CancelSlot.QuietLine(DateCopy.QUIET_CANT_MAKE_IT.format(date.match.name))
+        CancelLinkGone.SuggestedTime -> CancelSlot.QuietLine(
+            if (state == DateState.Locked) DateCopy.QUIET_SUGGESTED_LOCKED.format(meetTime(date.unlockAt, zone))
+            else DateCopy.QUIET_SUGGESTED_OPEN,
+        )
+    }
+}
+
+/** How the date works, row 2's `From {meet - 10} to {meet + 30}.`: the I'm here window the bar reads, one source. */
+fun worksWindowLine(date: ActiveDate, zone: ZoneId): String =
+    DateCopy.WORKS_IM_HERE_SUB.format(meetTime(date.imHere.opensAt, zone), meetTime(date.imHere.closesAt, zone))
 
 /**
  * Date 03 N, the other person's "{name} is here" card: when their I'm here was stored (`imHere.partnerHereAt`), unless

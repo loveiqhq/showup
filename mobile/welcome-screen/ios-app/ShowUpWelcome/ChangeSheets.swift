@@ -147,8 +147,8 @@ struct BindingNote: View {
     var compact = false
     var youDecide = false
 
-    private static let ink = Color(hex: 0x78350F)
-    private static let icon = Color(hex: 0xB45309)
+    private static let ink = Color.liqAmberTitle
+    private static let icon = Color.liqAmberIcon
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14)
@@ -167,8 +167,8 @@ struct BindingNote: View {
         }
         // Pad 12 14 (compact 9 11) plus the 1 pt border.
         .padding(EdgeInsets(top: compact ? 10 : 13, leading: compact ? 12 : 15, bottom: compact ? 10 : 13, trailing: compact ? 12 : 15))
-        .background(shape.fill(Color(hex: 0xF59E0B).opacity(0.09)))
-        .overlay(shape.strokeBorder(Color(hex: 0xD97706).opacity(0.28), lineWidth: 1))
+        .background(shape.fill(Color.liqAmberWash))
+        .overlay(shape.strokeBorder(Color.liqAmberBorder.opacity(0.28), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }
@@ -272,7 +272,7 @@ struct TimeChangeSheet: View {
         return Button { onSelect(slot) } label: {
             Text(changeClock(slot, zone: ctx.zone))
                 .font(F.manrope(15, .bold)).monospacedDigit()
-                .foregroundColor(on ? .white : .liqFg)
+                .foregroundColor(on ? .liqElevated : .liqFg)
                 .lineLimit(1).fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 6)
                 .frame(maxWidth: .infinity, minHeight: 44)
@@ -472,7 +472,7 @@ private struct PlaceRow: View {
                 ZStack {
                     Circle().fill(on ? Color.liqPurple : Color.liqElevated)
                     if !on { Circle().strokeBorder(Color.liqBorder, lineWidth: 1.5) }
-                    if on { BrandIconView(icon: .check, size: 13, stroke: 3, tint: .white) }
+                    if on { BrandIconView(icon: .check, size: 13, stroke: 3, tint: .liqElevated) }
                 }
                 .frame(width: 22, height: 22)
             }

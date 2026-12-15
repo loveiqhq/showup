@@ -92,6 +92,14 @@ final class ImHereBarsTests: XCTestCase {
         XCTAssertEqual(widths.first + 8 + widths.second, 347, accuracy: 0.001)
     }
 
+    func testCallOffButtonsShareTheRowAsCssFlexDoes() {
+        // The call-off card's row is 308 wide in the 343 column (the card's border and 16 padding); Keep the date has a
+        // 1.5 border each side and Agree none, so 3 and 0 -- 151.5 and 148.5 as Chrome draws them (PIXEL-212).
+        let widths = flexPairWidths(width: 308, gap: 8, firstBase: 3, secondBase: 0)
+        XCTAssertEqual(widths.first, 151.5, accuracy: 0.001)
+        XCTAssertEqual(widths.second, 148.5, accuracy: 0.001)
+    }
+
     func testMEndDateOnlyBesideItsLine() throws {
         XCTAssertEqual(ImHereCopy.statusBothLine, "Tap End date when your date is finished.")
         let shot = imHereShot(DateStatusBar(name: "Leonie", onEnd: {}))

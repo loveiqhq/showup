@@ -84,4 +84,116 @@ final class ImHereDateScreenTests: XCTestCase {
         XCTAssertEqual(ImHereCopy.named(ImHereCopy.cardBody, "Leonie"), "Leonie is here at your meeting point.")
         XCTAssertEqual(ImHereCopy.openChat, "Open chat")
     }
+
+    // MARK: - Date 01 update (SHOWUP-212): the pill, the link and its quiet line, the call-off card
+    //
+    // Android's `DateScreenTest` cases, laid out as the screen lays them: the anchors say what is drawn. The pill's hide
+    // at meet - 0:45 is `changePillShown`'s rule (`DateRulesTests`): by then the chat is open and A is no longer showing.
+
+    private func updated(allowed: Bool = false, gone: CancelLinkGone? = nil, callOff: CallOff? = nil) -> ActiveDate {
+        var d = DateSamples.date
+        d.endsEnabled = true
+        d.changeAllowed = allowed
+        d.cancelLinkGone = gone
+        d.callOff = callOff
+        return d
+    }
+
+    private func updatedScreen(_ date: ActiveDate, now: Date) -> ImHereShot {
+        imHereShot(DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: DateSamples.zone))
+    }
+
+    func testCancelMyDateActionCallsOnCancelExactlyOnce() throws {
+        var calls = 0
+        let shot = imHereShot(DateScreen(ui: DateUi(date: updated(), now: DateSamples.aNow, loading: false),
+                                         zone: DateSamples.zone, onCancel: { calls += 1 }))
+        let link = try XCTUnwrap(shot.buttons[DateCopy.cancelDate])
+        XCTAssertTrue(link.isEnabled)
+        XCTAssertEqual(calls, 0)
+        link.action()
+        XCTAssertEqual(calls, 1)
+    }
+
+    /// SHOWUP-214 supplies the callback. Until then the link stays visible and disabled.
+    func testCancelMyDateIsVisibleButDisabledWithoutACallback() {
+        let ui = DateUi(date: updated(), now: DateSamples.aNow, loading: false)
+        let inert = imHereShot(DateScreen(ui: ui, zone: DateSamples.zone, onCancel: nil))
+        XCTAssertTrue(inert.has("date:cancel"))
+        XCTAssertEqual(inert.buttons[DateCopy.cancelDate]?.isEnabled, false)
+    }
+
+    func testCallOffPillsAreNotEnabledWithoutCallbacksAndFireOnceWithThem() throws {
+        let off = CallOff(sentAt: DateSamples.bNow.addingTimeInterval(-3 * 60), deadline: DateSamples.meet)
+        let ui = DateUi(date: updated(callOff: off), now: DateSamples.bNow, loading: false)
+        let inert = imHereShot(DateScreen(ui: ui, zone: DateSamples.zone))
+        XCTAssertEqual(inert.buttons[DateCopy.keepTheDate]?.isEnabled, false)
+        XCTAssertEqual(inert.buttons[DateCopy.agreeCallOff]?.isEnabled, false)
+
+        var calls: [String] = []
+        let live = imHereShot(DateScreen(ui: ui, zone: DateSamples.zone,
+                                         onKeepDate: { calls.append("keep") }, onAgreeCallOff: { calls.append("agree") }))
+        let keep = try XCTUnwrap(live.buttons[DateCopy.keepTheDate])
+        let agree = try XCTUnwrap(live.buttons[DateCopy.agreeCallOff])
+        XCTAssertTrue(keep.isEnabled)
+        XCTAssertTrue(agree.isEnabled)
+        XCTAssertTrue(calls.isEmpty)
+        keep.action()
+        XCTAssertEqual(calls, ["keep"])
+        agree.action()
+        XCTAssertEqual(calls, ["keep", "agree"])
+    }
+
+    func testThePillIsFullWidthAndFortyEightHighWhileTheServerAllowsIt() throws {
+        let shot = updatedScreen(updated(allowed: true), now: DateSamples.aNow)
+        let pill = try XCTUnwrap(shot.frames["date:change-pill"], "the pill")
+        let card = try XCTUnwrap(shot.frames["date:coordinate"])
+        XCTAssertEqual(pill.height, 48, accuracy: 0.5)
+        XCTAssertEqual(pill.width, card.width - 2 * 19.5, accuracy: 0.75, "the card's padding and its border either side")
+    }
+
+    func testNoPillWhenTheServerSaysNoOrInB() {
+        XCTAssertFalse(updatedScreen(updated(allowed: false), now: DateSamples.aNow).has("date:change-pill"))
+        XCTAssertFalse(updatedScreen(updated(allowed: true), now: DateSamples.bNow).has("date:change-pill"),
+                       "B: the chat's chip does the job")
+    }
+
+    func testTheLinkIsTheLastItemAndAGoneLinkIsTheQuietLineInItsPlace() throws {
+        let link = updatedScreen(updated(), now: DateSamples.aNow)
+        let works = try XCTUnwrap(link.frames["date:works"])
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(link.frames["date:cancel"]).minY, works.maxY)
+        let quiet = updatedScreen(updated(gone: .suggestedTime), now: DateSamples.aNow)
+        let slot = try XCTUnwrap(quiet.frames["date:cancel"], "the quiet line takes the link's place")
+        let line = try XCTUnwrap(quiet.frames["date:quiet-box"], "the quiet line's 320 box")
+        XCTAssertLessThanOrEqual(line.width, 320.5, "max-width 320 including the padding")
+        XCTAssertEqual(line.midX, slot.midX, accuracy: 0.5, "centred in the slot")
+    }
+
+    /// THE EMPTY-SLOT TRAP: a slot that is present and draws nothing is still a child of the 8-spaced column. The link adds
+    /// exactly its own height and one 8; if the empty slot were a child too, the difference would be one 8 short.
+    func testAnEmptyCancelSlotAddsNothingToTheColumn() throws {
+        var off = updated()
+        off.endsEnabled = false
+        let withLink = updatedScreen(updated(), now: DateSamples.aNow)
+        let without = updatedScreen(off, now: DateSamples.aNow)
+        XCTAssertNil(without.frames["date:cancel"])
+        let link = try XCTUnwrap(withLink.frames["date:cancel"])
+        let grown = try XCTUnwrap(withLink.frames["date:content"]).height - (try XCTUnwrap(without.frames["date:content"])).height
+        XCTAssertEqual(grown, link.height + 8, accuracy: 0.75)
+    }
+
+    func testNothingAtTheEndOnceYourOwnImHereIsStored() {
+        var d = updated(gone: .cantMakeIt)
+        d.imHere = hereAt(d.meetAt, you: true)
+        XCTAssertFalse(updatedScreen(d, now: DateSamples.bNow).has("date:cancel"))
+    }
+
+    func testTheCallOffCardIsInTheHoistedSlotAboveTimeAndPlaceWithTwoFortyEightPills() throws {
+        let off = CallOff(sentAt: DateSamples.bNow.addingTimeInterval(-3 * 60), deadline: DateSamples.meet)
+        let shot = updatedScreen(updated(callOff: off), now: DateSamples.bNow)
+        let card = try XCTUnwrap(shot.frames["date:coordinate"])
+        let time = try XCTUnwrap(shot.frames["date:time-card"])
+        XCTAssertLessThan(card.maxY, time.minY, "hoisted above time + place")
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(shot.frames["date:calloff-keep"]).height, 47.5)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(shot.frames["date:calloff-agree"]).height, 47.5)
+    }
 }

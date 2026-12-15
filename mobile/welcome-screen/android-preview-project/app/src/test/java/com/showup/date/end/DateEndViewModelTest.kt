@@ -5,6 +5,8 @@
  */
 package com.showup.date.end
 
+import com.showup.designsystem.ShowUpRecord
+
 import androidx.lifecycle.SavedStateHandle
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
@@ -82,7 +84,7 @@ class DateEndViewModelTest {
     private fun date(checkedIn: Boolean = true, endsEnabled: Boolean = true, id: String = "d1", chatOpen: Boolean = true) = ActiveDate(
         id = id, meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
-        match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
     )

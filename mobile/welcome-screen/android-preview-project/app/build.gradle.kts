@@ -176,10 +176,13 @@ android {
                 it.filter.includeTestsMatching("com.showup.fit.MatchMatePixelProbe")
                 // The I'm here pixel probe (SHOWUP-211, audit/pixel-211), likewise.
                 it.filter.includeTestsMatching("com.showup.fit.ImHerePixelProbe")
+                // The Date 01 update's pixel probe (SHOWUP-212, audit/pixel-212), likewise.
+                it.filter.includeTestsMatching("com.showup.date.DatePixelProbe")
             } else {
                 it.filter.excludeTestsMatching("com.showup.fit.EvidenceScreenshots")
                 it.filter.excludeTestsMatching("com.showup.fit.MatchMatePixelProbe")
                 it.filter.excludeTestsMatching("com.showup.fit.ImHerePixelProbe")
+                it.filter.excludeTestsMatching("com.showup.date.DatePixelProbe")
             }
         }
     }

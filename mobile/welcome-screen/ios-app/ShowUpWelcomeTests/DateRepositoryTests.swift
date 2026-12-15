@@ -33,12 +33,12 @@ final class DateRepositoryTests: XCTestCase {
     {"date":{"id":"d1","meetAt":"2026-11-03T18:00:00Z","meetDay":"today","unlockAt":"2026-11-03T16:30:00Z",\
     "coordinateOpen":false,"place":{"name":"Cafe Krone","address":"Oranienstrasse 42, Kreuzberg"},\
     "match":{"userId":"u2","name":"Leonie","age":28,"district":"Neukölln","distanceKm":1,\
-    "photoUrl":"/uploads/leonie.jpg","attendedCount":4},"motivations":{"you":"long_term","them":"long_term"},\
+    "photoUrl":"/uploads/leonie.jpg","attendedCount":4,"showUp":{"confirmed":4,"counted":5}},"motivations":{"you":"long_term","them":"long_term"},\
     "sharedVibes":["coffee_chat","playful"],"sharedInterests":["reading"],\
     "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00Z"},\
     "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00Z","closesAt":"2026-11-03T18:30:00Z",\
     "partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00Z","iceBreakerId":null},\
-    "chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
+    "chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
     """
 
     func testADateMapsFieldForField() async {
@@ -53,7 +53,7 @@ final class DateRepositoryTests: XCTestCase {
         XCTAssertEqual(date.match.name, "Leonie")
         XCTAssertEqual(date.match.age, 28)
         XCTAssertEqual(date.match.distanceKm, 1)
-        XCTAssertEqual(date.match.attendedCount, 4)
+        XCTAssertEqual(date.match.showUp, ShowUpRecord(confirmed: 4, counted: 5))
         XCTAssertTrue(date.match.photoUrl?.absoluteString.hasSuffix("/uploads/leonie.jpg") == true,
                       "the photo path becomes a loadable URL")
         XCTAssertEqual(date.motivationYou, "long_term")
@@ -194,5 +194,45 @@ final class DateRepositoryTests: XCTestCase {
         }
         XCTAssertNil(date.place)
         XCTAssertNil(date.unread)
+    }
+
+    // MARK: - Date 01 update (SHOWUP-212): the new fields
+
+    func testTheNewFieldsMapChangeAllowedTheLinkGoneCauseAndTheCallOff() async {
+        let body = full
+            .replacingOccurrences(of: #""changeAllowed":false"#, with: #""changeAllowed":true"#)
+            .replacingOccurrences(of: #""cancelLinkGone":false,"cancelLinkGoneCause":null"#,
+                                  with: #""cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"sentAt":"2026-11-03T16:39:00Z","deadline":"2026-11-03T18:00:00Z"}"#)
+        guard case .success(.active(let date)) = await repo(status: 200, body: body).active(zone: "Europe/Berlin") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertTrue(date.changeAllowed)
+        XCTAssertEqual(date.cancelLinkGone, .suggestedTime)
+        XCTAssertEqual(date.callOff, CallOff(sentAt: Date(timeIntervalSince1970: 1_793_728_800 - 81 * 60),
+                                             deadline: Date(timeIntervalSince1970: 1_793_728_800)))
+    }
+
+    func testCantMakeItIsReadByItsWireValueAndTheDefaultsAreTheCalmOnes() async {
+        // The server derives cancelLinkGone from the presence of a cause.
+        let cant = full.replacingOccurrences(of: #""cancelLinkGone":false,"cancelLinkGoneCause":null"#,
+                                             with: #""cancelLinkGone":true,"cancelLinkGoneCause":"cant_make_it""#)
+        guard case .success(.active(let gone)) = await repo(status: 200, body: cant).active(zone: "Europe/Berlin") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertEqual(gone.cancelLinkGone, .cantMakeIt)
+        guard case .success(.active(let calm)) = await repo(status: 200, body: full).active(zone: "Europe/Berlin") else {
+            return XCTFail("expected an active date")
+        }
+        XCTAssertFalse(calm.changeAllowed)
+        XCTAssertNil(calm.cancelLinkGone)
+        XCTAssertNil(calm.callOff)
+    }
+
+    func testAGoneLinkWithAnUnnamedCauseStaysGoneAndAFalseOneNeverIs() {
+        XCTAssertEqual(CancelLinkGone.resolve(gone: true, cause: "something_new"), .suggestedTime)
+        XCTAssertEqual(CancelLinkGone.resolve(gone: true, cause: nil), .suggestedTime)
+        XCTAssertEqual(CancelLinkGone.resolve(gone: true, cause: "cant_make_it"), .cantMakeIt)
+        XCTAssertNil(CancelLinkGone.resolve(gone: false, cause: "cant_make_it"))
+        XCTAssertNil(CancelLinkGone.resolve(gone: false, cause: nil))
     }
 }

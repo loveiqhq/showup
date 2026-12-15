@@ -122,7 +122,7 @@ enum ImHereSamples {
     private static func screen(_ date: ActiveDate, now: Date, cleared: Bool = false) -> some View {
         var ui = DateUi(date: date, now: now, loading: false)
         ui.arrivalSeenAt = cleared ? date.imHere.partnerHereAt : nil
-        return DateScreen(ui: ui, zone: zone, showReport: date.endsEnabled, showCancel: cancelLinkShown(date),
+        return DateScreen(ui: ui, zone: zone, showReport: date.endsEnabled,
                           imHereBar: { bar(now: now, date: date) },
                           statusBar: { status(date) })
     }

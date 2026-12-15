@@ -38,7 +38,18 @@ import SwiftUI
 /// `orange` is the kit's own `Button variant="primary"`: flat `--liq-orange-500` under `--liq-shadow-cta`.
 /// First drawn as a recovery too -- `Try again` when the Date screen or the chat could not load (SHOWUP-193 /
 /// 194, 9 Nov 2026).
-enum PrimaryButtonVariant { case sunset, violet, orange, ghost, plain, apple, google, facebook }
+///
+/// `soft` is the kit's `Button variant="soft"`: `liqRaised` under a violet label, no glow. The Date screen's `Change meet
+/// time` pill, with a hairline border (SHOWUP-212). Android's `PrimaryButtonVariant.Soft`.
+enum PrimaryButtonVariant { case sunset, violet, orange, ghost, plain, apple, google, facebook, soft }
+
+/// A hairline over a button's edge, for any variant. CSS counts a border inside the box (`box-sizing: border-box`), so the
+/// button adds its width to the side padding and the height stays `height`: the label gets the room the reference's does.
+/// Android's `border: BorderStroke?`.
+struct PillBorder: Equatable, Sendable {
+    var color: Color
+    var width: CGFloat
+}
 
 /// `Button` from components/shared.jsx at `size="lg"`: height 56, padding 0/28, radius 9999,
 /// Manrope 700 16, gap 8.
@@ -97,6 +108,9 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
     /// centre, its ends on the corners), not `Gradients.sunset`'s corner to corner, which differs on a wide pill
     /// (the SHOWUP-201 pixel audit found it on Android). False for every existing caller so no other pixel moves.
     var cssGradient: Bool = false
+    /// A hairline over the edge, inside the box: first the Date screen's `Change meet time` pill, `.soft` with a 1.5 violet
+    /// hairline (SHOWUP-212). Last and defaulted, so no existing call changes.
+    var border: PillBorder? = nil
 
     var body: some View {
         Button(action: { if enabled { action() } }) {
@@ -132,7 +146,8 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
             // phone numb...". Letting the pill grow keeps the type size, the padding and the
             // copy the design specifies.
             .frame(minHeight: height)
-            .padding(.horizontal, horizontalPadding)
+            // CSS counts the border inside the box, so its width is added here: the label keeps the room the reference gives it.
+            .padding(.horizontal, horizontalPadding + (border?.width ?? 0))
             .background(background)
             .clipShape(Capsule())
             .overlay(
@@ -140,6 +155,9 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
                 : variant == .google ? Capsule().strokeBorder(Color(hex: 0x747775), lineWidth: 1)
                 : nil
             )
+            .overlay {
+                if let border { Capsule().strokeBorder(border.color, lineWidth: border.width) }
+            }
             // `--liq-shadow-violet`, BOTH layers, since 14 Oct 2026 -- Android's `pillShadows`.
             // It was one `.shadow` at the first layer's values on sunset only; violet had none,
             // though Android has always drawn it there. Behind the clipped capsule, so each layer
@@ -164,6 +182,7 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
         case .sunset, .violet, .orange, .apple, .facebook: return .white
         case .google: return Color(hex: 0x1F1F1F)     // Google's specified label colour
         case .ghost: return .liqFg
+        case .soft: return .liqPurple
         case .plain: return .liqMuted
         }
     }
@@ -213,6 +232,9 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
             Color.liqOrange
         case .ghost, .plain:
             Color.clear
+        // The kit's `variant="soft"`: raised fill, no shadow (`glow` draws none for it).
+        case .soft:
+            Color.liqRaised
         // Black is one of the three appearances Apple's guidelines allow.
         case .apple:
             Color.black

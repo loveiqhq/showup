@@ -79,7 +79,7 @@ func imHereDate(id: String = "d1", imHere: ImHere = imHereBlock(), meetAt: Date 
     ActiveDate(id: id, meetAt: meetAt, meetDay: "today", unlockAt: meetAt.addingTimeInterval(-90 * 60), coordinateOpen: true,
                place: DatePlace(name: "Cafe Krone", address: nil),
                match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: nil, distanceKm: 1, photoUrl: nil,
-                                attendedCount: 4),
+                                showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                motivationYou: nil, motivationThem: nil, sharedVibes: [], sharedInterests: [], unread: nil,
                chatTutorialSeen: true, change: change,
                endsEnabled: endsEnabled, imHereBlock: imHere)

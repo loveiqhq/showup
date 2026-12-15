@@ -52,11 +52,11 @@ class DateRepositoryTest {
          "unlockAt":"2026-11-03T16:30:00.000Z","coordinateOpen":false,
          "place":{"name":"Cafe Krone","address":"Oranienstrasse 42, Kreuzberg"},
          "match":{"userId":"u2","name":"Leonie","age":28,"district":"Neukölln","distanceKm":1,
-                  "photoUrl":"/uploads/p1.jpg","attendedCount":4},
+                  "photoUrl":"/uploads/p1.jpg","attendedCount":4,"showUp":{"confirmed":4,"counted":5}},
          "motivations":{"you":"long_term","them":"long_term"},
          "sharedVibes":["coffee_chat","playful"],"sharedInterests":["reading"],
          "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00.000Z"},
-         "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00.000Z","iceBreakerId":null},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}
+         "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00.000Z","iceBreakerId":null},"chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
     """.trimIndent()
 
     @Test
@@ -77,7 +77,10 @@ class DateRepositoryTest {
         assertEquals("Neukölln", date.match.district)
         assertEquals(1, date.match.distanceKm)
         assertEquals(server.url("/uploads/p1.jpg").toString(), date.match.photoUrl)
-        assertEquals(4, date.match.attendedCount)
+        assertEquals(com.showup.designsystem.ShowUpRecord(4, 5), date.match.showUp)
+        assertEquals(false, date.changeAllowed)
+        assertNull(date.cancelLinkGone)
+        assertNull(date.callOff)
         assertEquals("long_term", date.motivationYou)
         assertEquals("long_term", date.motivationThem)
         assertEquals(listOf("coffee_chat", "playful"), date.sharedVibes)
@@ -91,13 +94,40 @@ class DateRepositoryTest {
     }
 
     @Test
+    fun `the Date 01 update's fields map, the pill's gate and why the link is gone and the call-off request`() = runTest {
+        json(
+            full.replace(""""changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null""",
+                """"changeAllowed":true,"cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"sentAt":"2026-11-03T16:39:00.000Z","deadline":"2026-11-03T18:00:00.000Z"}"""),
+        )
+        val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(true, date.changeAllowed)
+        assertEquals(CancelLinkGone.SuggestedTime, date.cancelLinkGone)
+        assertEquals(CallOff(Instant.parse("2026-11-03T16:39:00Z"), Instant.parse("2026-11-03T18:00:00Z")), date.callOff)
+        json(full.replace(""""cancelLinkGone":false,"cancelLinkGoneCause":null""", """"cancelLinkGone":true,"cancelLinkGoneCause":"cant_make_it" """))
+        val other = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(CancelLinkGone.CantMakeIt, other.cancelLinkGone)
+    }
+
+    @Test
+    fun `the link is gone whenever the server says so, even for a cause this build does not know`() = runTest {
+        assertEquals(CancelLinkGone.SuggestedTime, linkGone(true, "something_new"))
+        assertEquals(CancelLinkGone.SuggestedTime, linkGone(true, null))
+        assertEquals(CancelLinkGone.CantMakeIt, linkGone(true, "cant_make_it"))
+        assertNull(linkGone(false, "cant_make_it"))
+        assertNull(linkGone(false, null))
+        json(full.replace(""""cancelLinkGone":false,"cancelLinkGoneCause":null""", """"cancelLinkGone":true,"cancelLinkGoneCause":null"""))
+        val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
+        assertEquals(CancelLinkGone.SuggestedTime, date.cancelLinkGone)
+    }
+
+    @Test
     fun `what the match hid or never gave arrives as null`() = runTest {
         json(
             """{"date":{"id":"d1","meetAt":"2026-11-03T18:00:00.000Z","meetDay":"tomorrow",
                "unlockAt":"2026-11-03T16:30:00.000Z","coordinateOpen":true,"place":null,
-               "match":{"userId":"u2","name":"Leonie","attendedCount":0},
+               "match":{"userId":"u2","name":"Leonie","attendedCount":0,"showUp":{"confirmed":0,"counted":0}},
                "motivations":{"you":null,"them":"casual"},"sharedVibes":[],"sharedInterests":[],
-               "unread":null,"imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10},"ended":null}""",
+               "unread":null,"imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00.000Z","closesAt":"2026-11-03T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}""",
         )
         val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertNull(date.place)

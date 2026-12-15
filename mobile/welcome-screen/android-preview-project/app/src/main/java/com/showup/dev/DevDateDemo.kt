@@ -57,6 +57,8 @@ import com.showup.date.DatePlace
 import com.showup.date.DateRead
 import com.showup.date.DateSamples
 import com.showup.date.DateStore
+import com.showup.date.CallOff
+import com.showup.date.CancelLinkGone
 import com.showup.date.DateUnread
 import com.showup.date.EndDateResult
 import com.showup.date.EndEntry
@@ -136,15 +138,28 @@ val MATCH_MATE_FRAMES: Set<String> = setOf("201", "201-long", "201-three", "201-
  */
 val IM_HERE_FRAMES: Set<String> = ('A'..'Q').map { "211$it" }.toSet() - "211D"
 
+/**
+ * SHOWUP-212's frames (Date 01 update), live like 211's. A the locked chat at 15:55, B the window open at 18:56, G your own
+ * I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons are inert until SHOWUP-215), H your own
+ * pending 19:30 and I your "I can't make it today" sent, D (`212D-end`) A scrolled to the end. The server's rules for the
+ * link and the pill are mirrored in the demo itself, so suggesting a time from A takes the link away as the server would.
+ */
+val DATE_UPDATE_FRAMES: Set<String> = setOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end")
+
 /** Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES).toSet()
+    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES).toSet()
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
  * the frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo.
  */
 fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
+    // 212's frames carry the question the sheet shows first (ib_017), as a real date's deck would hold one.
+    if (frame in DATE_UPDATE_FRAMES) {
+        val all = com.showup.date.matchmate.MatchMateSamples.ALL.map { it.id }
+        return com.showup.date.matchmate.Deck(dateId, listOf("ib_017") + all.filter { it != "ib_017" }, 0)
+    }
     if (frame != "201-long") return null
     val ids = com.showup.date.matchmate.MatchMateSamples.ALL.map { it.id }
     val order = listOf("ib_024") + ids.filter { it != "ib_024" }
@@ -194,10 +209,13 @@ class DevDateDemo(
         "211B" -> KIT_MEET.minusSeconds(30 * 60)
         "211C", "211O", "211P" -> KIT_MEET.plusSeconds(40 * 60)
         in IM_HERE_FRAMES -> KIT_MEET.minusSeconds(5 * 60)
+        // SHOWUP-212: A, H and D at 15:55 (chat locked), B and G at 18:56 (window open), I and J at 17:42 (the default).
+        "212A", "212H", "212D-end" -> DateSamples.A_NOW
+        "212B", "212G" -> KIT_MEET.minusSeconds(4 * 60)
         else -> DateSamples.B_NOW
     }
     /** The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent). */
-    private val chatLocked = frame in setOf("I", "J", "198B")
+    private val chatLocked = frame in setOf("I", "J", "198B", "212A", "212H", "212D-end")
     private val shift: Duration = Duration.between(kitNow, start)
 
     /** A kit time, moved to today. */
@@ -223,7 +241,7 @@ class DevDateDemo(
     private var tutorialSeen = true
     /** Date 06's frames except D and Date 07's F are drawn after this person's own I'm here (SHOWUP-211). */
     private var myHereAt: Instant? =
-        if (frame.startsWith("197") && frame != "197D" || frame == "198F" || frame in setOf("211K", "211L", "211Q")) start else null
+        if (frame.startsWith("197") && frame != "197D" || frame == "198F" || frame in setOf("211K", "211L", "211Q", "212G")) start else null
     private var partnerArrivedAt: Instant? = if (frame == "211M") start else null
     /** N and Q: Leonie taps four seconds in, so the card and the both-here sheet appear by themselves. */
     private val partnerLate: Boolean = frame in setOf("211N", "211Q")
@@ -242,6 +260,22 @@ class DevDateDemo(
     private var endSeen = false
     private var gone = false
     private var discomfortFlagged = false
+
+    /** Why Cancel my date is gone for good: the server sets it on the first own time suggestion or "I can't make it today". */
+    private var cancelGone: CancelLinkGone? = when (frame) {
+        "212H" -> CancelLinkGone.SuggestedTime
+        "212I" -> CancelLinkGone.CantMakeIt
+        else -> null
+    }
+
+    /** J: Leonie asked at 17:39 to call the date off together; no answer by the meet time counts as her cancel. */
+    private var callOff: CallOff? =
+        if (frame == "212J") CallOff(sentAt = kit(KIT_MEET.minusSeconds(81 * 60)), deadline = kit(KIT_MEET)) else null
+
+    /** `cant_make_it` wins when both happened; a later suggestion never downgrades it. */
+    private fun markGone(cause: CancelLinkGone) {
+        if (cancelGone != CancelLinkGone.CantMakeIt) cancelGone = cause
+    }
     private var nextId = 0
 
     // The failure frames fail once, so the retry is walked too.
@@ -259,7 +293,15 @@ class DevDateDemo(
         if (frame in setOf("E", "L")) {
             messages += ChatMessage("demo-unread", ChatReason.RunningLate, DateSamples.UNREAD_BODY, fromYou = false, sentAt = start.minusSeconds(60), read = null)
         }
+        // I: your own "I can't make it today", sent at 17:40. J: Leonie's, sent 17:39 with the call-off request.
+        if (frame == "212I") {
+            messages += ChatMessage("demo-cant", ChatReason.CantMakeIt, ChatReason.CantMakeIt.label, fromYou = true, sentAt = kit(KIT_MEET.minusSeconds(80 * 60)), read = false)
+        }
+        if (frame == "212J") {
+            messages += ChatMessage("demo-cant-leonie", ChatReason.CantMakeIt, com.showup.chat.ChatSamples.MATCH_CANT_MAKE_IT, fromYou = false, sentAt = kit(KIT_MEET.minusSeconds(81 * 60)), read = null)
+        }
         when (frame) {
+            "212H" -> suggestions += ChangeSamples.MINE_TIME.moved()
             "C" -> suggestions += ChangeSamples.MINE_TIME.moved()
             "D" -> suggestions += listOf(ChangeSamples.MINE_TIME.moved(), ChangeSamples.MINE_PLACE.moved())
             "E", "F", "J", "L" -> suggestions += ChangeSamples.THEIRS_TIME.moved()
@@ -333,6 +375,10 @@ class DevDateDemo(
             change = DateChange(cutoff, allowed(now), slots(), timeWas, placeWas, pending),
             changeRequest = pending.filter { !it.byYou }.minByOrNull { it.deadline },
             imHere = imHere(now),
+            // The server's three conditions for the Change meet time pill (SHOWUP-212): before meet - 0:45, nobody here, a slot left.
+            changeAllowed = now.isBefore(meetAt.minusSeconds(45 * 60)) && myHereAt == null && partnerArrivedAt == null && slots().isNotEmpty(),
+            cancelLinkGone = cancelGone,
+            callOff = callOff,
         )
     }
 
@@ -551,7 +597,10 @@ class DevDateDemo(
             locked { now ->
                 messages.firstOrNull { it.clientId == clientId }
                     ?: ChatMessage(id("m"), reason, body.trim(), fromYou = true, sentAt = now, read = false, clientId = clientId)
-                        .also { messages += it }
+                        .also {
+                            messages += it
+                            if (reason == ChatReason.CantMakeIt) markGone(CancelLinkGone.CantMakeIt)
+                        }
             },
         )
     }
@@ -671,6 +720,7 @@ class DevDateDemo(
                 }
             }
             clientIds[request.clientId] = s.id
+            if (s.kind == ChangeKind.Time) markGone(CancelLinkGone.SuggestedTime)
             SuggestResult.Sent(s)
         }
     }

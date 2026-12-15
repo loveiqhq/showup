@@ -4,6 +4,8 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
 import com.showup.api.InMemoryTokenStore
@@ -70,7 +72,7 @@ class DateChangeLogicTest {
     ) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term", sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = unread, chatTutorialSeen = true,
         change = DateChange(meet.minusSeconds(1800), true, listOf(later), timeWas, null, pending), changeRequest = request,
@@ -127,6 +129,14 @@ class DateChangeLogicTest {
         assertEquals(true, with["has_unread"])
         val without = DateAnalytics.dateScreenViewed(date(), DateState.Locked, now, null).second
         assertEquals(false, without["has_unread"])
+    }
+
+    @Test
+    fun `date_screen_viewed has_unread is true while the other person's call-off request is present`() {
+        // The reference sends a call-off as an unread (`coordUnread`); requestShown() is false under one, so it counts on its own.
+        val callOff = date().copy(callOff = CallOff(now, meet))
+        assertEquals(true, DateAnalytics.dateScreenViewed(callOff, DateState.Locked, now, null).second["has_unread"])
+        assertEquals(true, DateAnalytics.dateScreenViewed(callOff, DateState.Available, now, null).second["has_unread"])
     }
 
     @Test

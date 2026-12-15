@@ -326,6 +326,14 @@ val DEV_STATES: List<DevState> = listOf(
     // R15: built here, shown only in these frames until Date 06 wires it to Report.
     DevState("211-first", "SHOWUP-211 I'm here", "Report · Tap I'm here first (dev only)"),
     DevState("211-first-closed", "SHOWUP-211 I'm here", "Report · Tap I'm here first, before the window (dev only)"),
+    // Date 01 update (R16): live on the demo date, every button walks on.
+    DevState("212A", "SHOWUP-212 Date screen update", "A · Locked, one Change meet time pill"),
+    DevState("212B", "SHOWUP-212 Date screen update", "B · Available, I'm here bar"),
+    DevState("212G", "SHOWUP-212 Date screen update", "G · After your I'm here"),
+    DevState("212J", "SHOWUP-212 Date screen update", "J · Call-off request received"),
+    DevState("212H", "SHOWUP-212 Date screen update", "H · You suggested another time"),
+    DevState("212I", "SHOWUP-212 Date screen update", "I · You can't make it today"),
+    DevState("212D-end", "SHOWUP-212 Date screen update", "D · Scrolled to the end"),
     // Not this ticket's (Search 04 / Profile 12): what location off shows instead of every frame above.
     DevState("211-gate", "SHOWUP-211 I'm here", "Location off · the date location gate"),
 )
@@ -391,5 +399,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("201") -> state.id.takeIf { it in MATCH_MATE_FRAMES }
     // 211's frames, the letters but D, are live too: every button walks to the next screen.
     state.id.startsWith("211") -> state.id.takeIf { it in IM_HERE_FRAMES }
+    // 212's frames are live too: the pill, the call-off buttons and the link's quiet lines all answer on the demo date.
+    state.id.startsWith("212") -> state.id.takeIf { it in DATE_UPDATE_FRAMES }
     else -> null
 }

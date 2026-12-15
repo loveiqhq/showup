@@ -65,6 +65,10 @@ final class DateModel {
     /// N's I'm here this phone cleared, by date: a read that brings no newer one never shows the card again.
     @ObservationIgnored private var cleared: (id: String, at: Date)?
     @ObservationIgnored private var poll: Task<Void, Never>?
+    // A poll started before a suggestion may finish after the foreground refresh.
+    // Order successful reads so the old response cannot restore Cancel my date.
+    @ObservationIgnored private var issuedRead = 0
+    @ObservationIgnored private var appliedRead = 0
     /// How often the screen re-reads while it is up: `datePollSeconds`. Short in tests.
     private let pollEvery: TimeInterval
 
@@ -160,6 +164,8 @@ final class DateModel {
 
     /// G or H has been seen and left: no date is held, so Search, Likes and Instant open again.
     func outcomeShown() {
+        appliedRead = nextRead()
+        pendingVisit = nil
         state.date = nil
         state.ended = nil
         state.left = false
@@ -169,6 +175,8 @@ final class DateModel {
     /// The launch read already found `date`: draw it at once rather than a blank frame while the
     /// screen reads it again. Reports nothing -- the visit is `arrived`'s, from its own read.
     func seed(_ date: ActiveDate) {
+        appliedRead = nextRead()
+        pendingVisit = nil
         // Replaces a stale date (the one before, after it went away): the seed is the newer read.
         state.left = false
         state.date = date
@@ -225,7 +233,7 @@ final class DateModel {
             guard let self else { return }
             switch result {
             case .agreed, .stale:
-                await self.readNow()
+                await self.readNow(self.nextRead())
             case .failed:
                 self.state.agreeFailed = true
             }
@@ -233,13 +241,21 @@ final class DateModel {
         }
     }
 
-    private func read() {
-        Task { [weak self] in await self?.readNow() }
+    private func nextRead() -> Int {
+        issuedRead += 1
+        return issuedRead
     }
 
-    private func readNow() async {
+    private func read() {
+        let request = nextRead()
+        Task { [weak self] in await self?.readNow(request) }
+    }
+
+    private func readNow(_ request: Int) async {
         let zone = self.zone().identifier
         let answer = await store.active(zone: zone)
+        guard request > appliedRead else { return }
+        if case .success = answer { appliedRead = request }
         let now = self.clock()
         self.state.now = now
         self.state.loading = false

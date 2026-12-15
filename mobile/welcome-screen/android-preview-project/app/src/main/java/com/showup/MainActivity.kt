@@ -102,7 +102,6 @@ import com.showup.date.CancelStore
 import com.showup.date.cancel.CancelActions
 import com.showup.date.cancel.CancelDateSheetHost
 import com.showup.date.cancel.CancelViewModel
-import com.showup.date.cancel.cancelLinkShown
 import com.showup.date.cancel.EndedRoute
 import com.showup.date.cancel.endedRoute
 import com.showup.date.cancel.sentLabel
@@ -1001,7 +1000,7 @@ class MainActivity : ComponentActivity() {
             }
             // Match Mate's frames open scrolled to the card: once, so Next card's taller panel never yanks the page.
             // ONLY for those frames: every other Date screen keeps the scroll it always had (DateScreen's own default).
-            val matchMateScroll = if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES) rememberScrollState() else null
+            val matchMateScroll = if (dateDemo?.frame in com.showup.dev.MATCH_MATE_FRAMES || dateDemo?.frame == "212D-end") rememberScrollState() else null
             var matchMateScrolled by remember { mutableStateOf(false) }
             val matchMate: MatchMateViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
@@ -1035,6 +1034,12 @@ class MainActivity : ComponentActivity() {
                 ) {
                     matchMateScroll.scrollTo(matchMateScroll.maxValue)
                     matchMateScrolled = true
+                }
+            }
+            // 212D-end opens scrolled to the end and follows the scroll's final length: the pinned footer lengthens it after the first layout.
+            LaunchedEffect(matchMateScroll?.maxValue) {
+                if (dateDemo?.frame == "212D-end" && matchMateScroll != null && matchMateScroll.maxValue > 0) {
+                    matchMateScroll.scrollTo(matchMateScroll.maxValue)
                 }
             }
             // The date ended or went away: the kept deck goes with it.
@@ -3064,9 +3069,9 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onReport = dateEnd::openReport,
                                     showReport = endsOn,
-                                    // A: this user's own I'm here only; the other person's does not hide it.
-                                    onCancel = dateCancel::open,
-                                    showCancel = shownDate != null && cancelLinkShown(shownDate),
+                                    // Date 01 update R6: the link's tap does nothing until Date 07's Cancel my date sheet ships (SHOWUP-214);
+                                    // the 198 guard sheet is no longer opened from it. Whether the link or its quiet line shows is `cancelSlot`'s.
+                                    onCancel = null, // SHOWUP-214: drawn, disabled for a screen reader until the sheet ships
                                     onOpenChat = ::openChatFromCard,
                                     onAgree = date::agreeRequest,
                                     // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
@@ -3074,9 +3079,12 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate(com.showup.change.counterCardRoute(kind)) { launchSingleTop = true }
                                     },
                                     // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`).
-                                    onChangeTile = { reason ->
-                                        date.changeTile(reason)
-                                        changePickerRoute(reason, com.showup.chat.ChipSurface.CoordinateCard)?.let {
+                                    // The call-off card's `Keep the date` / `Agree` stay unwired until Date 11 (SHOWUP-215): null draws them, disabled.
+                                    onKeepDate = null,
+                                    onAgreeCallOff = null,
+                                    onChangeMeetTime = {
+                                        date.changeTile(com.showup.chat.ChatReason.ChangeTime)
+                                        changePickerRoute(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChipSurface.CoordinateCard)?.let {
                                             navController.navigate(it) { launchSingleTop = true }
                                         }
                                     },

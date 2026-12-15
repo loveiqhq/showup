@@ -21,7 +21,7 @@ final class DateRulesTests: XCTestCase {
         ActiveDate(id: "d1", meetAt: meet, meetDay: meetDay, unlockAt: unlock, coordinateOpen: false,
                    place: place ?? self.place,
                    match: DateMatch(userId: "u2", name: name, age: 28, district: "Neukölln", distanceKm: 1,
-                                    photoUrl: nil, attendedCount: 4),
+                                    photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                    motivationYou: "long_term", motivationThem: "long_term",
                    sharedVibes: [], sharedInterests: [], unread: nil, chatTutorialSeen: false)
     }
@@ -69,8 +69,9 @@ final class DateRulesTests: XCTestCase {
         XCTAssertEqual(dateState(now: unlock.addingTimeInterval(-600), unlockAt: unlock, unread: nil, coordinateOpen: false), .locked)
     }
 
-    func testACommittedCheckInOpensTheChatAtMeetMinusThreeHoursForThePartnerToo() {
-        // The server sets coordinateOpen once EITHER person's check-in is committed; the clock has no say (16 Nov).
+    func testTheServersOpenChatOpensTheCardWhateverTheDeviceClockSays() {
+        // The card follows the server's `coordinateOpen`, whatever the clock says: three hours before the meet it is
+        // still `available` when the server opened the chat, and `locked` when it did not.
         let threeHoursBefore = meet.addingTimeInterval(-3 * 3600)
         XCTAssertEqual(dateState(now: threeHoursBefore, unlockAt: unlock, unread: nil, coordinateOpen: true), .available)
         XCTAssertEqual(dateState(now: threeHoursBefore, unlockAt: unlock, unread: nil, coordinateOpen: false), .locked)
@@ -192,5 +193,145 @@ final class DateRulesTests: XCTestCase {
     func testTheDateScreenIsNotACheckInScreenAndAMatchFromSearchReadsForward() {
         XCTAssertFalse(FlowScreen.date.isCheckIn, "the Check-In foreground re-read must not cover it")
         XCTAssertTrue(FlowScreen.date > FlowScreen.checkInSearch)
+    }
+
+    // MARK: - Date 01 update (SHOWUP-212): the pill, the link or its quiet line, the call-off slot
+    //
+    // Android's `DateRulesTest`, the same cases and values: meet 19:00 Berlin, unlock 17:30.
+
+    private func updateDate(changeAllowed: Bool = false, endsEnabled: Bool = true, you: Bool = false,
+                            gone: CancelLinkGone? = nil, callOff: CallOff? = nil, coordinateOpen: Bool = false) -> ActiveDate {
+        var d = date()
+        d.changeAllowed = changeAllowed
+        d.endsEnabled = endsEnabled
+        d.cancelLinkGone = gone
+        d.callOff = callOff
+        d.coordinateOpen = coordinateOpen
+        d.imHere = hereAt(meet, you: you)
+        return d
+    }
+
+    private var request: ChangeSuggestion {
+        ChangeSuggestion(id: "s1", kind: .time, byYou: false, time: meet.addingTimeInterval(1800), place: nil, wasTime: meet,
+                         wasPlaceName: nil, deadline: meet.addingTimeInterval(-45 * 60), createdAt: unlock)
+    }
+
+    private var callOff: CallOff {
+        CallOff(sentAt: Date(timeIntervalSince1970: 1_793_728_800 - 81 * 60), deadline: meet)
+    }
+
+    func testThePillShowsInAWhileTheServerAllowsItUpToButNotAtMeetMinus45() {
+        let d = updateDate(changeAllowed: true)
+        XCTAssertEqual(changePillClosesMin, 45)
+        XCTAssertTrue(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-(45 * 60 + 1))))
+        XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-45 * 60)))
+        XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet))
+    }
+
+    func testDateScreenViewedHasUnreadIsTrueWhileACallOffIsPresent() {
+        // The reference counts a call-off as `coordUnread`, though the request card is hidden under it.
+        let now = meet.addingTimeInterval(-3 * 3600)
+        let with = DateAnalytics.dateScreenViewed(updateDate(callOff: callOff), state: .locked, now: now, arrival: nil).1
+        XCTAssertEqual(with["has_unread"] as? Bool, true)
+        let without = DateAnalytics.dateScreenViewed(updateDate(), state: .locked, now: now, arrival: nil).1
+        XCTAssertEqual(without["has_unread"] as? Bool, false)
+    }
+
+    func testThePillIsAsAloneAndTheServersWord() {
+        let now = meet.addingTimeInterval(-3 * 3600)
+        XCTAssertFalse(changePillShown(date: updateDate(changeAllowed: true), state: .available, now: now))
+        XCTAssertFalse(changePillShown(date: updateDate(changeAllowed: true), state: .unread, now: now))
+        XCTAssertFalse(changePillShown(date: updateDate(changeAllowed: false), state: .locked, now: now))
+    }
+
+    func testAHoistedRequestOrCallOffTakesTheSlotAndThePillWithIt() {
+        let now = meet.addingTimeInterval(-3 * 3600)
+        var asked = updateDate(changeAllowed: true)
+        asked.changeRequest = request
+        XCTAssertFalse(changePillShown(date: asked, state: .locked, now: now))
+        XCTAssertFalse(changePillShown(date: updateDate(changeAllowed: true, callOff: callOff), state: .locked, now: now))
+    }
+
+    func testTheLinkShowsWhileTheEndsAreOnNobodyIsYetHereForYouAndItIsNotGone() {
+        XCTAssertEqual(cancelSlot(date: updateDate(), state: .locked, zone: berlin), CancelSlot.link)
+        XCTAssertEqual(cancelSlot(date: updateDate(), state: .available, zone: berlin), CancelSlot.link)
+    }
+
+    func testNoLinkAndNoLineOnceYourOwnImHereIsStored() {
+        for d in [updateDate(you: true), updateDate(you: true, gone: .cantMakeIt)] {
+            XCTAssertEqual(cancelSlot(date: d, state: .available, zone: berlin), CancelSlot.none)
+        }
+    }
+
+    func testNoLinkAndNoLineWhileTheEndsAreOff() {
+        XCTAssertEqual(cancelSlot(date: updateDate(endsEnabled: false), state: .locked, zone: berlin), CancelSlot.none)
+        XCTAssertEqual(cancelSlot(date: updateDate(endsEnabled: false, gone: .suggestedTime), state: .locked, zone: berlin),
+                       CancelSlot.none)
+    }
+
+    func testIYouToldTheMatchYouCannotMakeIt() {
+        XCTAssertEqual(
+            cancelSlot(date: updateDate(gone: .cantMakeIt), state: .available, zone: berlin),
+            CancelSlot.quietLine("You told Leonie you can't make it today. To end the date, call it off together in the chat."))
+    }
+
+    func testHYouSuggestedAnotherTimeBeforeAndAfterTheChatOpens() {
+        XCTAssertEqual(
+            cancelSlot(date: updateDate(gone: .suggestedTime), state: .locked, zone: berlin),
+            CancelSlot.quietLine("You suggested another time. If you can't make it after all, call it off together in the chat once it opens at 17:30."))
+        let open = "You suggested another time. If you can't make it after all, call it off together in the chat."
+        XCTAssertEqual(cancelSlot(date: updateDate(gone: .suggestedTime), state: .available, zone: berlin), CancelSlot.quietLine(open))
+        XCTAssertEqual(cancelSlot(date: updateDate(gone: .suggestedTime), state: .unread, zone: berlin), CancelSlot.quietLine(open))
+    }
+
+    func testTheServersOpenChatGivesTheChatOpenLineEvenWhileThePhonesClockIsBeforeTheUnlock() {
+        let d = updateDate(gone: .suggestedTime, coordinateOpen: true)
+        let state = dateState(now: unlock.addingTimeInterval(-60), unlockAt: unlock, unread: nil, coordinateOpen: d.coordinateOpen)
+        XCTAssertEqual(state, .available)
+        XCTAssertEqual(
+            cancelSlot(date: d, state: state, zone: berlin),
+            CancelSlot.quietLine("You suggested another time. If you can't make it after all, call it off together in the chat."))
+    }
+
+    func testHowTheDateWorksRow2ReadsTheImHereWindowTheBarReads() {
+        XCTAssertEqual(worksWindowLine(date: date(), zone: berlin), "From 18:50 to 19:30.")
+    }
+
+    func testTheCallOffRanksAfterTheOtherPersonsImHereAndBeforeTheRequest() {
+        XCTAssertTrue(hoisted(DateState.available, nil, nil, callOff))
+        XCTAssertTrue(hoisted(DateState.locked, Date(timeIntervalSince1970: 0), nil, callOff))
+        XCTAssertTrue(hoisted(DateState.locked, nil, request, callOff))
+        XCTAssertFalse(hoisted(DateState.available, nil, nil, nil))
+        var both = updateDate(callOff: callOff)
+        both.changeRequest = request
+        XCTAssertTrue(callOffShown(both, arrival: nil))
+        XCTAssertFalse(callOffShown(updateDate(callOff: callOff), arrival: Date(timeIntervalSince1970: 0)))
+        XCTAssertFalse(callOffShown(updateDate(), arrival: nil))
+        XCTAssertFalse(requestShown(both, arrival: nil))
+        var asked = updateDate()
+        asked.changeRequest = request
+        XCTAssertTrue(requestShown(asked, arrival: nil))
+    }
+
+    func testEveryDate01StringIsTheTickets() {
+        XCTAssertEqual(DateCopy.meetingPoint, "Your meeting point:")
+        XCTAssertEqual(DateCopy.coordChangeLine, "Request to change the meet time.")
+        XCTAssertEqual(DateCopy.cancelDate, "Cancel my date")
+        XCTAssertEqual(DateCopy.worksMeetSub, "Halfway between you.")
+        XCTAssertEqual(DateCopy.worksImHere, "Tap I'm here at the meeting point")
+        XCTAssertEqual(DateCopy.worksImHereSub("18:50", "19:30"), "From 18:50 to 19:30.")
+        XCTAssertEqual(DateCopy.worksThirty, "30 minutes, no pressure")
+        XCTAssertEqual(DateCopy.worksThirtySub, "Stay if you're vibing, leave with a smile.")
+        XCTAssertEqual(DateCopy.worksEnd, "End the date in the app when you\u{2019}re done")
+        XCTAssertEqual(DateCopy.worksEndSub, "Tap End date when your date is over.")
+        XCTAssertEqual(DateCopy.callOffTag, "Call it off?")
+        XCTAssertEqual(DateCopy.keepTheDate, "Keep the date")
+        XCTAssertEqual(DateCopy.agreeCallOff, "Agree")
+        XCTAssertEqual(
+            DateCopy.callOffBody("Leonie"),
+            "Leonie can't make it today and asks to call the date off together. If you agree, it won't count for either of you, and your chat with Leonie closes.")
+        XCTAssertEqual(DateCopy.callOffDeadlineLead + "19:00" + DateCopy.callOffDeadlineTail("Leonie"),
+                       "No answer by 19:00 counts as Leonie's cancel.")
+        XCTAssertEqual(ChatReason.changeTime.label, "Change meet time")
     }
 }

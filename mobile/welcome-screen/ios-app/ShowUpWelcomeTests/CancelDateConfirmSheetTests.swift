@@ -231,14 +231,14 @@ final class CancelDateConfirmSheetTests: XCTestCase {
     }
 
     func testAIsTheLastItemOfTheScrollBelowTheAboutCards() {
-        let f = anchors(DateScreen(ui: dateUi(checkedIn: false), zone: berlin, showCancel: true), height: 844)
+        let f = anchors(DateScreen(ui: dateUi(checkedIn: false), zone: berlin), height: 844)
         let link = f["date:cancel"]
         XCTAssertNotNil(link)
         XCTAssertGreaterThanOrEqual(link?.minY ?? 0, f["date:works"]?.maxY ?? .infinity)
     }
 
     func testAIsGoneAfterThisUsersCheckIn() {
-        let f = anchors(DateScreen(ui: dateUi(checkedIn: true), zone: berlin, showCancel: false), height: 844)
+        let f = anchors(DateScreen(ui: dateUi(checkedIn: true), zone: berlin), height: 844)
         XCTAssertNil(f["date:cancel"])
     }
 

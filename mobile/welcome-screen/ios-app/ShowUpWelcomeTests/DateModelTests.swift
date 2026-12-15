@@ -11,6 +11,15 @@ import XCTest
 actor FakeDateStore: DateStoring {
     private(set) var read: Result<DateRead, CallFailure> = .success(.none)
     private(set) var reads = 0
+    private var pauseNext = false
+    private var paused: CheckedContinuation<Result<DateRead, CallFailure>, Never>?
+
+    func pauseNextRead() { pauseNext = true }
+
+    func resumeRead(_ answer: Result<DateRead, CallFailure>) {
+        paused?.resume(returning: answer)
+        paused = nil
+    }
     private(set) var profile: Result<SearchProfile, CallFailure> = .failure(.server)
     private(set) var seen: [String] = []
     private(set) var partnerCheckIns = 0
@@ -21,6 +30,10 @@ actor FakeDateStore: DateStoring {
 
     func active(zone: String) async -> Result<DateRead, CallFailure> {
         reads += 1
+        if pauseNext {
+            pauseNext = false
+            return await withCheckedContinuation { paused = $0 }
+        }
         return read
     }
 
@@ -64,7 +77,7 @@ final class DateModelTests: XCTestCase {
         ActiveDate(id: "d1", meetAt: meet, meetDay: "today", unlockAt: unlock, coordinateOpen: false,
                    place: DatePlace(name: "Cafe Krone", address: "Oranienstrasse 42, Kreuzberg"),
                    match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: "Neukölln", distanceKm: 1,
-                                    photoUrl: nil, attendedCount: 4),
+                                    photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                    motivationYou: "long_term", motivationThem: "long_term",
                    sharedVibes: [], sharedInterests: [], unread: unread, chatTutorialSeen: false,
                    imHereBlock: hereAt(meet, you: checkedIn, partnerAt: partnerAt))
@@ -86,6 +99,61 @@ final class DateModelTests: XCTestCase {
         analytics.entries.first { $0.event == name }?.properties ?? [:]
     }
 
+    func testALatePollCannotBringCancelMyDateBackAfterASuggestion() async {
+        let store = FakeDateStore()
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+        await store.pauseNextRead()
+        m.arrived(referrer: nil)
+        await settle()
+        var updated = date()
+        updated.cancelLinkGone = .suggestedTime
+        await store.setRead(.success(.active(updated)))
+        m.foreground()
+        await settle()
+        XCTAssertEqual(m.state.date?.cancelLinkGone, .suggestedTime)
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertEqual(m.state.date?.cancelLinkGone, .suggestedTime)
+        XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
+    }
+
+    func testANewSeedSupersedesADelayedVisitAndLetsTheNextVisitLoad() async {
+        let store = FakeDateStore()
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet))
+        await store.pauseNextRead()
+        m.arrived(referrer: nil)
+        await settle()
+        var current = date()
+        current.cancelLinkGone = .cantMakeIt
+        m.seed(current)
+        await store.resumeRead(.success(.none))
+        await settle()
+        XCTAssertFalse(m.state.left)
+        await store.setRead(.success(.active(current)))
+        m.arrived(referrer: nil)
+        await settle()
+        let reads = await store.reads
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
+    }
+
+    func testAnOldActiveDateCannotReopenAfterANewerReadSaysItEnded() async {
+        let store = FakeDateStore()
+        let m = model(store, RecordingAnalytics(), TestClock(meet))
+        m.seed(date())
+        await store.pauseNextRead()
+        m.foreground()
+        await settle()
+        await store.setRead(.success(.none))
+        m.foreground()
+        await settle()
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertTrue(m.state.left)
+    }
+
     func testAVisitInStateAFiresScreenViewedAndDateScreenViewedOnceWithTheRegistrysPayloads() async {
         let store = FakeDateStore()
         await store.setRead(.success(.active(date())))
@@ -105,6 +173,31 @@ final class DateModelTests: XCTestCase {
         XCTAssertEqual(state["checked_in"] as? Bool, false)
         XCTAssertEqual(state["minutes_before_start"] as? Int, 180)
         XCTAssertEqual(m.state.state, .locked)
+    }
+
+    func testCheckedInIsTrueAfterTheViewersOwnImHereAndFalseBefore() async {
+        for (checkedIn, expected) in [(false, false), (true, true)] {
+            let store = FakeDateStore()
+            await store.setRead(.success(.active(date(checkedIn: checkedIn))))
+            let analytics = RecordingAnalytics()
+            let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+            m.arrived(referrer: nil)
+            await settle()
+            XCTAssertEqual(props(analytics, "date_screen_viewed")["checked_in"] as? Bool, expected)
+        }
+    }
+
+    func testBeingConfirmedByTheOtherPersonCountsAsCheckedInOnDateScreenViewed() async {
+        // "{name} is here" confirmation (the `partner` method) stores the viewer's own I'm here: `youHere` is true.
+        var confirmed = date()
+        confirmed.imHere = hereAt(meet, you: true, met: true)
+        let store = FakeDateStore()
+        await store.setRead(.success(.active(confirmed)))
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+        m.arrived(referrer: nil)
+        await settle()
+        XCTAssertEqual(props(analytics, "date_screen_viewed")["checked_in"] as? Bool, true)
     }
 
     func testBackFromTheMatchsProfileOrTheChatTheScreenBeforeIsThatOneNotTheOneBeforeTheDateScreen() async {

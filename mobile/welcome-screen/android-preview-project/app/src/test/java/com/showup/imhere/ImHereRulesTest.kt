@@ -2,7 +2,7 @@
  * ImHereRulesTest.kt
  * ShowUp · I'm here's numbers, the window, the clock label, the footer and the registry sets (SHOWUP-211)
  *
- * The registry sets are read from `design_handoff_showup/tracking/enums.json` (1.4.44), so a value added or retired
+ * The registry sets are read from `design_handoff_showup/tracking/enums.json` (1.4.45), so a value added or retired
  * there fails here rather than in a dashboard.
  */
 package com.showup.imhere
@@ -141,7 +141,7 @@ class ImHereRulesTest {
 
     @Test
     fun `the registry is 1_4_44 and the four sets are its own, wrapup nowhere`() {
-        assertEquals("1.4.44", enums["registry_version"]!!.jsonPrimitive.content)
+        assertEquals("1.4.45", enums["registry_version"]!!.jsonPrimitive.content)
         assertEquals(values("arrival_entry"), ImHereEntry.entries.map { it.wire })
         assertEquals(values("arrival_method"), listOf("gps", "scan", "partner"))
         assertEquals(values("arrival_fail_reason"), ImHereFailReason.entries.map { it.wire })

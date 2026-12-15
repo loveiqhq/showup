@@ -121,6 +121,9 @@ broke `finished.` in two at 200 % on the 320-wide phones (End date now goes unde
   printed, not gated. The badge `1` sits 3.25 dp low and 2.1 left, the name and the time line about 1 dp low (Date 01's
   line boxes): reported to Date 01, not changed here. N's own copy line and its two buttons are gated. The avatar's
   initial `L` is Android's only: the reference's Avatar draws Leonie's photo, the sample has none.
+  *Re-run 13 Dec 2026 (SHOWUP-212 fix wave):* the shared hoisted badge is now 18 with its ring inside (Date 01 update), so the
+  badge `1` sits 0.75 dp from the reference's baseline and 0.4 dp on x (was 3.25 low and 2.1 left), the card is 255.50 tall
+  against 254.59, and every gated N box, baseline and colour is unchanged; `compare.py` exit 0.
 - **Not compared:** the sheet's grabber (Search's `ModalShell`, no semantics), N's rail and preview panel boxes (Date
   01's shell; the rail and the preview tint are sampled for colour), shadows (rasteriser), glyph shapes (Chromium against
   Skia).
@@ -156,6 +159,9 @@ export JAVA_HOME=$HOME/.jdks/jbr-21.0.11 IM_HERE_PROBE_OUT=<abs path>/audit/pixe
     -Dorg.gradle.jvmargs=-Xmx1536m -Pkotlin.compiler.execution.strategy=in-process     # alone
 python -P audit/pixel-211/compare.py audit/pixel-211/out     # tables, sidebyside-*.png, diff-*.png; exit 0 = pass
 ```
+`render_reference.js` lifts Date 02's `CHAT_REASONS`, `reasonFor` and `REASON_TONES` from
+`design_handoff_showup/date/screen-chat-reference.jsx` (they moved there from `screen-date-reference.jsx` in the handoff
+sync, 117e1f6; re-run 13 Dec 2026 from the repo script).
 `out/` is gitignored. The probe runs only under `-Pevidence`. Python's playwright package is not installed on this
 machine, so the reference is rendered by the same tool from Node (pixel-201 used it from Python); the browser, the
 page and the measurements are the same.

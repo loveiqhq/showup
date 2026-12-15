@@ -150,9 +150,13 @@ check("wash tracks the run (swift)", "enumerateEnclosingRects" in shell_kt or
 # ── button — components/shared.jsx size lg ──────────────────────────────────
 check("button height 56 (kotlin)", "height: Dp = 56.dp" in btn_kt)
 check("button height 56 (swift)", "var height: CGFloat = 56" in btn_sw)
-# 28 by default; a pair of buttons side by side passes its own 10 (ButtonPair, SHOWUP-184).
-check("button pad 28 (kotlin)", "horizontalPadding: Dp = 28.dp" in btn_kt and "padding(horizontal = horizontalPadding)" in btn_kt)
-check("button pad 28 (swift)", "var horizontalPadding: CGFloat = 28" in btn_sw and ".padding(.horizontal, horizontalPadding)" in btn_sw)
+# 28 by default; a pair of buttons side by side passes its own 10 (ButtonPair, SHOWUP-184). A button with a hairline
+# border adds the border's width to the padding so the hairline never eats into the 28 (SHOWUP-212's Change meet time
+# pill); a button with no border is padded exactly `horizontalPadding`.
+check("button pad 28 (kotlin)", "horizontalPadding: Dp = 28.dp" in btn_kt
+      and "padding(horizontal = horizontalPadding + (border?.width ?: 0.dp))" in btn_kt)
+check("button pad 28 (swift)", "var horizontalPadding: CGFloat = 28" in btn_sw
+      and ".padding(.horizontal, horizontalPadding + (border?.width ?? 0))" in btn_sw)
 check("button label 16 bold (kotlin)",
       "labelSize: TextUnit = 16.sp" in btn_kt
       and "else labelSize" in btn_kt

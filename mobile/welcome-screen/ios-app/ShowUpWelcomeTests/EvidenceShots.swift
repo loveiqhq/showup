@@ -83,6 +83,44 @@ final class EvidenceShots: XCTestCase {
             "\(state)-\(Int(device.width))x\(Int(device.height))\(suffix).png"))
     }
 
+    private final class FrameSink {
+        var frames: [String: CGRect] = [:]
+        func record(_ value: [String: CGRect]) -> Bool {
+            frames = value
+            return true
+        }
+    }
+
+    /// The whole scroll column's height on `device`: `view` is laid out in a window far taller than any column, with that
+    /// phone's insets, and `date:content` (the scroll's content, footer reserve included) is read back. The bottom inset
+    /// is added because the pinned footer stands above it while the content runs down to it. Rounded up to a whole point
+    /// so nothing is clipped. Measured again at the result: it must agree, or the layout depended on the height given.
+    private func contentHeight(of view: some View, on device: FitDevice) -> CGFloat {
+        func measure(_ height: CGFloat) -> CGFloat {
+            let sink = FrameSink()
+            let root = view.overlayPreferenceValue(FitFrameKey.self) { value in
+                let _ = sink.record(value)
+                Color.clear
+            }
+            let controller = UIHostingController(rootView: root)
+            controller.overrideUserInterfaceStyle = .light
+            let window = FixedInsetWindow(frame: CGRect(x: 0, y: 0, width: device.width, height: height))
+            window.fixedInsets = UIEdgeInsets(top: device.top, left: 0, bottom: device.bottom, right: 0)
+            window.rootViewController = controller
+            window.isHidden = false
+            window.layoutIfNeeded()
+            controller.view.layoutIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            controller.view.layoutIfNeeded()
+            window.isHidden = true
+            window.rootViewController = nil
+            return ceil((sink.frames["date:content"]?.maxY ?? 0) + device.bottom)
+        }
+        let first = measure(4000)
+        XCTAssertEqual(measure(first), first, accuracy: 1, "the column's height must not depend on the frame it is laid out in")
+        return first
+    }
+
     /// Whether `image`, sampled on a 24 x 24 grid, is a single colour -- what a failed draw leaves.
     private func isOneColour(_ image: CGImage) -> Bool {
         let side = 24
@@ -154,9 +192,11 @@ final class EvidenceShots: XCTestCase {
             for (name, ui) in shots {
                 try shoot(DateScreen(ui: ui, zone: DateSamples.zone), name, on: device, into: dir)
             }
-            // Philipp's 5 Nov update: A once with the change tiles switched on, as Date 05 will show them.
-            try shoot(DateScreen(ui: shots[0].1, zone: DateSamples.zone, changeTiles: [.changeTime, .changePlace]),
-                      "A-change-tiles", on: device, into: dir)
+            // Date 01 update (SHOWUP-212): A with the one Change meet time pill (the server's `changeAllowed`).
+            var withPill = DateSamples.date
+            withPill.changeAllowed = true
+            try shoot(DateScreen(ui: DateUi(date: withPill, now: DateSamples.aNow, loading: false), zone: DateSamples.zone),
+                      "A-change-pill", on: device, into: dir)
             try shoot(SearchProfileView(state: SearchUiState(loading: false, queue: [SearchSamples.full]),
                                         zone: DateSamples.zone, readOnly: true, backLabel: DateCopy.profileBack,
                                         disabledTabs: dateLockedTabs, disabledHint: DateCopy.tabHint),
@@ -367,6 +407,40 @@ final class EvidenceShots: XCTestCase {
         for device in frames where (device.width, device.height) == (375, 667) {
             try shoot(PartnerEndedSamples.frame(.dateTimedOut, scrollToEnd: true), "timed-out-scrolled-end", on: device, into: dir)
         }
+    }
+
+    /// SHOWUP-212's evidence, the Date 01 update, named as Android's `SHOWUP-212` block with `ios-` for `android-`, twelve
+    /// images: A (the Change meet time pill; the pinned bar covers the card from its line down, as the sheet's A has it),
+    /// A with the pill, its line and the Report card clear of the bar, B, G and J at 390 x 844; H and I at 390 x 844
+    /// scrolled to the end, where the quiet line and the card are, and again at the top (`-top`); D, A at the end of its
+    /// scroll, at 375 x 667, 390 x 844 and 430 x 932. The frames are the States page's (`DateUpdateSamples.frame`), Match
+    /// Mate's card on ib_017.
+    func testDateUpdateEvidence() throws {
+        let dir = try folder("212-date-update")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        let phone = try XCTUnwrap(frames.first { ($0.width, $0.height) == (390, 844) })
+        let toEnd: (String) -> AnyView = { AnyView(DateUpdateSamples.frame($0).environment(\.dateScrollsToEnd, true)) }
+        try shoot(DateUpdateSamples.frame("A"), "ios-A-locked-pill", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("A-pill"), "ios-A-pill-visible", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("B"), "ios-B-available-im-here-bar", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("G"), "ios-G-after-your-im-here", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("J"), "ios-J-call-off-request", on: phone, into: dir)
+        try shoot(toEnd("H"), "ios-H-you-suggested-another-time", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("H"), "ios-H-top", on: phone, into: dir)
+        try shoot(toEnd("I"), "ios-I-you-cant-make-it", on: phone, into: dir)
+        try shoot(DateUpdateSamples.frame("I"), "ios-I-top", on: phone, into: dir)
+        for device in frames { try shoot(toEnd("D-end"), "ios-D-end", on: device, into: dir) }
+        // D as a full-page capture (the ticket): ONE tall image of the whole column, hero to the end, the footer and the
+        // TabBar at its bottom and nothing scrolling. The frame is the column's own measured height (Android's probe does
+        // the same), never a fixed one: a fixed 2800 left blank cream above the footer.
+        for device in frames {
+            let height = contentHeight(of: DateUpdateSamples.frame("D-end"), on: device)
+            XCTAssertGreaterThan(height, device.height, "D scrolls on \(device.described): its full page is taller than the phone")
+            let tall = FitDevice(name: "full page", width: device.width, height: height, top: device.top, bottom: device.bottom)
+            try shoot(DateUpdateSamples.frame("D-end"), "ios-D-full", on: tall, into: dir)
+        }
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 15, "A, A-pill-visible, B, G, J, H, H-top, I, I-top, D-end at the three frames and D-full at the three")
     }
 
     /// SHOWUP-211's evidence, Date 03 I'm here, named as Android's with `ios-` for `android-`: A, E, H, J, K, N, O and Q at

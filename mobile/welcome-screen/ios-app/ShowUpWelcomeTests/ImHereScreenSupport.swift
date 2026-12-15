@@ -1,7 +1,7 @@
 // ImHereScreenSupport.swift
 // ShowUp · laying an I'm here screen out in a window and reading back what it published (SHOWUP-211): the fit anchors'
-// frames and the touch areas, in window coordinates. The shape every screen test here uses (`CancelDateConfirmSheetTests`
-// `anchors`), shared by the bar, sheet, scanner and Date screen suites.
+// frames and the touch areas, in window coordinates, and (SHOWUP-212) the buttons' states and actions. The shape every
+// screen test here uses (`CancelDateConfirmSheetTests` `anchors`), shared by the bar, sheet, scanner and Date screen suites.
 
 import SwiftUI
 import XCTest
@@ -11,6 +11,7 @@ import XCTest
 struct ImHereShot {
     let frames: [String: CGRect]
     let taps: [FitTap]
+    let buttons: [String: FitButton]
 
     func has(_ id: String) -> Bool { frames[id] != nil }
 }
@@ -18,6 +19,7 @@ struct ImHereShot {
 private final class ImHereShotSink {
     var frames: [String: CGRect] = [:]
     var taps: [FitTap] = []
+    var buttons: [String: FitButton] = [:]
 
     func record(_ value: [String: CGRect]) -> Bool {
         frames = value
@@ -26,6 +28,11 @@ private final class ImHereShotSink {
 
     func record(taps value: [FitTap]) -> Bool {
         taps = value
+        return true
+    }
+
+    func record(buttons value: [String: FitButton]) -> Bool {
+        buttons = value
         return true
     }
 }
@@ -44,6 +51,10 @@ func imHereShot(_ view: some View, width: CGFloat = 390, height: CGFloat = 844, 
                 let _ = sink.record(taps: taps)
                 Color.clear
             }
+            .overlayPreferenceValue(FitButtonKey.self) { buttons in
+                let _ = sink.record(buttons: buttons)
+                Color.clear
+            }
         let controller = UIHostingController(rootView: root)
         controller.overrideUserInterfaceStyle = .light
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: height))
@@ -55,7 +66,7 @@ func imHereShot(_ view: some View, width: CGFloat = 390, height: CGFloat = 844, 
         controller.view.layoutIfNeeded()
         window.isHidden = true
         window.rootViewController = nil
-        return ImHereShot(frames: sink.frames, taps: sink.taps)
+        return ImHereShot(frames: sink.frames, taps: sink.taps, buttons: sink.buttons)
     }
 }
 

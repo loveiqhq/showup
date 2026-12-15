@@ -8,6 +8,8 @@
  */
 package com.showup.chat
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.analytics.JsonNull
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
@@ -50,7 +52,7 @@ class ChatViewModelTest {
     private val date = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = true,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(), unread = null,
         chatTutorialSeen = true,

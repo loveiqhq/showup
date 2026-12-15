@@ -5,6 +5,8 @@
  */
 package com.showup.imhere
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.change.DateChange
 import com.showup.chat.ChatReason
 import com.showup.date.ActiveDate
@@ -53,7 +55,7 @@ class ImHereRoutingTest {
 
     private fun date(imHere: ImHere = hereAt(meet), allowed: Boolean = true) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = true,
-        place = DatePlace("Cafe Krone", null), match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        place = DatePlace("Cafe Krone", null), match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = imHere,
         change = DateChange(meet.minusSeconds(1800), allowed, listOf(meet.plusSeconds(900)), null, null, emptyList()),

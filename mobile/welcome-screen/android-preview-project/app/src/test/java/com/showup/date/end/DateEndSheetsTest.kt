@@ -5,6 +5,8 @@
  */
 package com.showup.date.end
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.imhere.hereAt
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -44,7 +46,7 @@ class DateEndSheetsTest {
     private fun date(chatOpen: Boolean = true) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
-        match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = true),
     )

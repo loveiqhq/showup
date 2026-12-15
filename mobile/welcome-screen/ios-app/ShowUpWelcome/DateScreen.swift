@@ -120,11 +120,25 @@ private struct DateScrollsToEndKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// The id of the Coordinate card, for `dateScrollsToCoordinate`.
+private let dateScrollCoordinate = "date.scroll.coordinate"
+
+private struct DateScrollsToCoordinateKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// EVIDENCE ONLY, false in the app (see `DateScreen.scrollsToEnd`). Android's sample frames scroll the screen.
     var dateScrollsToEnd: Bool {
         get { self[DateScrollsToEndKey.self] }
         set { self[DateScrollsToEndKey.self] = newValue }
+    }
+
+    /// EVIDENCE ONLY, false in the app: the scroll comes to rest with the Coordinate card at its top, so the Change meet
+    /// time pill and the line above it clear the pinned bar (SHOWUP-212's `A-pill-visible`; Android scrolls 150 dp).
+    var dateScrollsToCoordinate: Bool {
+        get { self[DateScrollsToCoordinateKey.self] }
+        set { self[DateScrollsToCoordinateKey.self] = newValue }
     }
 }
 
@@ -148,11 +162,10 @@ struct DateScreen: View {
     var onCalendar: () -> Void = {}
     var onCopy: () -> Void = {}
     var onSeeProfile: () -> Void = {}
-    var onCancel: () -> Void = {}
-    /// The red link: Date 07's A. Shown while THIS user's own I'm here is not stored and the end routes are on
-    /// (`cancelLinkShown`); the other person's does not hide it. Default on, so the screens that do not wire the sheet
-    /// keep drawing it.
-    var showCancel = true
+    /// The red `Cancel my date` link's tap: Date 07's sheet (SHOWUP-214). Whether the link or its quiet line shows is
+    /// `cancelSlot`'s.
+    /// Nil until then: the link is drawn but not actionable (`CancelLink`).
+    var onCancel: (() -> Void)? = nil
     /// ⑯ The footer until this user's own I'm here: Date 03's `ImHereBar` (A · B · C).
     var imHereBar: () -> AnyView = { AnyView(EmptyView()) }
     /// ⑯ The footer after it: Date 03's `DateStatusBar` (K, then M once both are here).
@@ -160,11 +173,12 @@ struct DateScreen: View {
     var onTab: (AppTab) -> Void = { _ in }
     /// `Try again` when the first read failed and there is nothing to show.
     var onRetry: () -> Void = {}
-    /// The locked card's change tiles. Nil: the payload decides (`changeTilesFor`, the one gate shared with the chat's
-    /// chips), evaluated with `DateUi.now` so they hide in place at the cutoff. The evidence passes both.
-    var changeTiles: [ChatReason]? = nil
-    /// A change tile was tapped: the Date 05 picker opens, once it exists.
-    var onChangeTile: (ChatReason) -> Void = { _ in }
+    /// The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by
+    /// `changePillShown`, evaluated with `DateUi.now` so it hides in place at the cutoff.
+    var onChangeMeetTime: () -> Void = {}
+    /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships.
+    var onKeepDate: (() -> Void)? = nil
+    var onAgreeCallOff: (() -> Void)? = nil
     /// `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`.
     var onAgree: () -> Void = {}
     /// `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`.
@@ -182,6 +196,7 @@ struct DateScreen: View {
     @State private var heights: [String: CGFloat] = [:]
     /// EVIDENCE ONLY, false in the app: the scroll comes to rest at its end, where the red link sits (Date 07's A and F).
     @Environment(\.dateScrollsToEnd) private var scrollsToEnd
+    @Environment(\.dateScrollsToCoordinate) private var scrollsToCoordinate
 
 
     var body: some View {
@@ -215,8 +230,8 @@ struct DateScreen: View {
                 }
                 .fitAnchor("date:screen")
                 // Follows the measured footer: its reserve lengthens the scroll after the first layout.
-                .onAppear { if scrollsToEnd { proxy.scrollTo(dateScrollEnd, anchor: .bottom) } }
-                .onChange(of: heights) { _, _ in if scrollsToEnd { proxy.scrollTo(dateScrollEnd, anchor: .bottom) } }
+                .onAppear { rest(proxy) }
+                .onChange(of: heights) { _, _ in rest(proxy) }
                 }
                 VStack(spacing: 0) {
                     if !barInFlow { barView(date) }
@@ -249,6 +264,15 @@ struct DateScreen: View {
         .onPreferenceChange(DateHeightsKey.self) { heights = $0 }
     }
 
+    /// Where an evidence or dev frame comes to rest; neither flag is ever set in the app.
+    private func rest(_ proxy: ScrollViewProxy) {
+        if scrollsToEnd {
+            proxy.scrollTo(dateScrollEnd, anchor: .bottom)
+        } else if scrollsToCoordinate {
+            proxy.scrollTo(dateScrollCoordinate, anchor: .top)
+        }
+    }
+
     private var tabBar: some View {
         // Cream under the .92 glass: the kit blurs what scrolls behind the bar, which over these cards
         // reads as cream; without a backdrop blur the cards' text showed through it.
@@ -271,9 +295,9 @@ struct DateScreen: View {
                 .padding(.top, 8)
                 .fitAnchor("date:hero")
             Color.clear.frame(height: 12)
-            // The other person's I'm here, the match's change request and an unread message are hoisted under the hero,
-            // in that order (R11, R8).
-            let hoist = hoisted(state, ui.arrival, date.changeRequest)
+            // The other person's I'm here, their call-off request, the match's change request and an unread message are
+            // hoisted under the hero, in that order (R11, R12, R8).
+            let hoist = hoisted(state, ui.arrival, date.changeRequest, date.callOff)
             if hoist { coordinate(date, state) }
             TimePlaceCard(date: date, zone: zone, copied: ui.copied, onCopy: onCopy, now: ui.now).fitAnchor("date:time-card")
             if !hoist { coordinate(date, state) }
@@ -293,21 +317,27 @@ struct DateScreen: View {
                 matchMate()
             }
             Color.clear.frame(height: 24)
-            // The last item of the scroll: 24 above, 80 below. Gone with this user's own I'm here, the 24 kept.
-            if showCancel { CancelLink(onCancel: onCancel).fitAnchor("date:cancel") }
+            // The last item of the scroll: 24 above, 80 below. The link, its quiet line once it is gone for good, or nothing
+            // after this user's own I'm here (the 24 kept) -- swapped in place, no animation.
+            // Bare conditionals, not a wrapper view: a slot that is present and draws nothing would take the column's 8 on both
+            // sides (the empty-slot trap `matchMate` documents).
+            let slot = cancelSlot(date: date, state: state, zone: zone)
+            if slot == CancelSlot.link { CancelLink(onCancel: onCancel).fitAnchor("date:cancel") }
+            if case .quietLine(let text) = slot { QuietLine(text: text).fitAnchor("date:cancel") }
             Color.clear.frame(height: 80)
         }
         .padding(EdgeInsets(top: 0, leading: 16, bottom: 24, trailing: 16))
     }
 
     private func coordinate(_ date: ActiveDate, _ state: DateState) -> some View {
-        // The tiles only in A: from B on, the chat's chips do the same job.
+        // The pill only in A: from B on, the chat's chip does the same job.
         CoordinateModule(state: state, date: date, now: ui.now, zone: zone, onOpenChat: onOpenChat,
-                         changeTiles: state == .locked && date.changeRequest == nil
-                             ? (changeTiles ?? changeTilesFor(date.change, now: ui.now)) : [],
-                         onChangeTile: onChangeTile, agreeing: ui.agreeing, agreeFailed: ui.agreeFailed,
+                         changePill: changePillShown(date: date, state: state, now: ui.now),
+                         onChangeMeetTime: onChangeMeetTime, onKeepDate: onKeepDate, onAgreeCallOff: onAgreeCallOff,
+                         agreeing: ui.agreeing, agreeFailed: ui.agreeFailed,
                          onAgree: onAgree, onSuggestAnother: onSuggestAnother, arrival: ui.arrival,
                          youHere: date.youHere, onImHere: onImHere, onScan: onScan)
             .fitAnchor(ui.arrival != nil ? "date:arrival-card" : "date:coordinate")
+            .id(dateScrollCoordinate)
     }
 }

@@ -15,7 +15,7 @@ enum DateCopy {
     // MARK: time + place
     static func meetingLead(_ name: String) -> String { "You and \(name) are meeting " }
     static let meetingTime = "Meeting time:"
-    static let meetingPlace = "Meeting place:"
+    static let meetingPoint = "Your meeting point:"
     static let copy = "Copy"
     static let copied = "Copied"
 
@@ -24,8 +24,8 @@ enum DateCopy {
     static let coordLockedSub = "Sort last-minute details before you meet"
     static func coordLockedLine(_ time: String) -> String { "Messaging available from \(time)" }
     static func coordLockedLineTomorrow(_ time: String) -> String { "Messaging available tomorrow from \(time)" }
-    /// The locked card's change line (5 Nov 2026), over the two tiles; shown with them, once Date 05 ships.
-    static let coordChangeLine = "Request to change the location or meet time."
+    /// The locked card's change line, over the one Change meet time pill (8 Dec 2026: the place no longer changes).
+    static let coordChangeLine = "Request to change the meet time."
     static func coordOpenSub(_ name: String) -> String { "Running late / Can't find your date at the spot? Tell \(name) here!" }
     static let openChat = "Open chat"
     static let unreadOne = "New message"
@@ -46,20 +46,39 @@ enum DateCopy {
     static func nameAge(_ name: String, _ age: Int) -> String { "\(name), \(age)" }
     static func seeProfile(_ name: String) -> String { "See \(name)'s full profile" }
     static let inCommon = "What you have in common"
-    static let cancelDate = "Cancel this date"
+    static let cancelDate = "Cancel my date"
+
+    /// The link's quiet lines (R8), in its place once it is gone for good.
+    static func quietCantMakeIt(_ name: String) -> String {
+        "You told \(name) you can't make it today. To end the date, call it off together in the chat."
+    }
+    static let quietSuggestedOpen = "You suggested another time. If you can't make it after all, call it off together in the chat."
+    static func quietSuggestedLocked(_ time: String) -> String {
+        "You suggested another time. If you can't make it after all, call it off together in the chat once it opens at \(time)."
+    }
     static let tabHint = "Available again once your date is finished."
 
     // MARK: How the date works
     static let worksTitle = "How the date works"
     static func worksMeet(_ place: String, _ time: String) -> String { "Meet at \(place) at \(time)" }
     static func worksMeetNoPlace(_ time: String) -> String { "Meet at \(time)" }
-    static let worksMeetSub = "A public place — a café, bar or restaurant."
-    static let worksCheckIn = "Check in when you arrive"
-    static func worksCheckInSub(_ name: String) -> String { "Tap Check-in at the spot — we let \(name) know you're there." }
+    static let worksMeetSub = "Halfway between you."
+    static let worksImHere = "Tap I'm here at the meeting point"
+    static func worksImHereSub(_ opens: String, _ closes: String) -> String { "From \(opens) to \(closes)." }
     static let worksThirty = "30 minutes, no pressure"
     static let worksThirtySub = "Stay if you're vibing, leave with a smile."
-    static let worksEnd = "End the date in the app"
-    static let worksEndSub = "Tap End date when you’re done — then a short review."
+    static let worksEnd = "End the date in the app when you’re done"
+    static let worksEndSub = "Tap End date when your date is over."
+
+    // MARK: the call-off slot (R12; Date 11 gives the buttons their meaning)
+    static let callOffTag = "Call it off?"
+    static func callOffBody(_ name: String) -> String {
+        "\(name) can't make it today and asks to call the date off together. If you agree, it won't count for either of you, and your chat with \(name) closes."
+    }
+    static let callOffDeadlineLead = "No answer by "
+    static func callOffDeadlineTail(_ name: String) -> String { " counts as \(name)'s cancel." }
+    static let keepTheDate = "Keep the date"
+    static let agreeCallOff = "Agree"
 
     // MARK: the OS hand-offs
     static func shareText(_ name: String, _ day: String, _ time: String, _ place: String) -> String {

@@ -1,8 +1,15 @@
 {
-  "taxonomy_version": "1.4.38",
+  "taxonomy_version": "1.4.39",
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
   "event_count": 305,
+  "changed_in_1_4_39": [
+    "Date 01 — Date screen update (proof rework), 8 Dec 2026.",
+    "coordinate_unlocked — RESPECIFIED: cause value arrival_check_in RETIRED (the chat now opens only on time). ⚠ An emitter written for 16 Nov still compiles — remove the arrival_check_in branch.",
+    "date_screen_viewed.checked_in — RESPECIFIED: now the viewer's own I'm here (arrival_confirmed), not the old check-in. Same name.",
+    "action_chip_used — surface coordinate_card now sends reason change_time only (the Change location tile is gone).",
+    "event_count unchanged (305)."
+  ],
   "changed_in_1_4_38": [
     "Date 03 — I'm here (proof rework), 8 Dec 2026. Replaces Arrival check-in.",
     "RETIRED (removed): arrival_confirm_shown — there is no guard sheet any more. arrival_undone — there is no undo. Do not reuse the names.",
@@ -4123,7 +4130,7 @@
             },
             {
               "name": "checked_in",
-              "type": "bool — NEW 1.4.25. The viewer's own arrival check-in, read at render."
+              "type": "bool — RESPECIFIED 1.4.39 (Date 01 update, 8 Dec 2026): the viewer's own I'm here is confirmed (their arrival_confirmed exists). Read at render. Same name, new source — the old arrival check-in no longer exists."
             },
             {
               "name": "minutes_before_start",
@@ -4132,7 +4139,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "Date screen (Date 01, screen_id date_screen) rendered or returned to — fires alongside screen_viewed, once per visit, not on the in-place unlock. Respecified 2 Nov 2026 (1.4.25): date_id, has_unread and checked_in added; minutes_before_start counts from the latest AGREED meet time.",
+          "trigger": "Date screen (Date 01, screen_id date_screen) rendered or returned to — fires alongside screen_viewed, once per visit, not on the in-place unlock. Respecified 2 Nov 2026 (1.4.25): date_id, has_unread and checked_in added; minutes_before_start counts from the latest AGREED meet time. Respecified 8 Dec 2026 (1.4.39, Date 01 update): checked_in now reads the viewer's own I'm here.",
           "implemented": true
         },
         {
@@ -4205,12 +4212,12 @@
             },
             {
               "name": "cause",
-              "type": "\"time\"|\"arrival_check_in\" — what opened the chat. Added 16 Nov 2026 (Date 03)."
+              "type": "\"time\" — what opened the chat. arrival_check_in RETIRED 8 Dec 2026 (1.4.39): I'm here only opens at meet − 10, after the chat opened at meet − 1:30, so it can never open the chat. Do not send it."
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Partial",
-          "trigger": "The Coordinate chat opens for both people: at meet − 1:30 of the latest agreed time (cause time), or when either person's arrival check-in is committed, if earlier (cause arrival_check_in). Once per date. Respecified 16 Nov 2026; was \"System unlocks exact venue location\".",
+          "trigger": "The Coordinate chat opens for both people at meet − 1:30 of the latest agreed time (cause time). Once per date. Respecified 8 Dec 2026 (1.4.39, Date 01 update): the early unlock on an arrival check-in is gone.",
           "implemented": true
         },
         {
@@ -4648,7 +4655,7 @@
             },
             {
               "name": "surface",
-              "type": "\"entry\"|\"dock\"|\"coordinate_card\" — the chat start grid, the chips above the keyboard, or the Change meet time / Change location tiles on the locked Coordinate card (Date 01)"
+              "type": "\"entry\"|\"dock\"|\"coordinate_card\" — the chat start grid, the chips above the keyboard, or the Change meet time pill on the locked Coordinate card (Date 01)"
             },
             {
               "name": "minutes_before_start",
@@ -4657,7 +4664,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "An action chip is tapped in the chat — on the tap, whatever it then opens: change_time / change_place open the Date 05 picker, arrived before check-in runs the Date 03 gate, cant_make_it shows the cancel guide. chip_id REMOVED → reason (§40). Respecified 1.4.26, Date 02, 5 Nov 2026. coordinate_card: the two change tiles on the locked Coordinate card (Date 01, reason change_time | change_place only) — the same act before the chat opens.",
+          "trigger": "An action chip is tapped in the chat — on the tap, whatever it then opens: change_time / change_place open the Date 05 picker, arrived before check-in runs the Date 03 gate, cant_make_it shows the cancel guide. chip_id REMOVED → reason (§40). Respecified 1.4.26, Date 02, 5 Nov 2026. coordinate_card: the two change tiles on the locked Coordinate card (Date 01, reason change_time | change_place only) — the same act before the chat opens. UPDATED 8 Dec 2026 (1.4.39, Date 01 update): coordinate_card is now the single Change meet time pill on the locked Coordinate card — reason change_time only; change_place no longer comes from coordinate_card.",
           "implemented": true
         },
         {

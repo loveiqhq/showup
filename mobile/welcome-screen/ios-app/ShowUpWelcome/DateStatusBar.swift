@@ -210,7 +210,7 @@ private struct StatusInfoBesideEnd: Layout {
 
 /// K's two buttons at `flexPairWidths` in one row, centred on each other; a pair whose label does not fit its share
 /// stacks, full width, in the same order, `gap` apart, as `ButtonPair` does. Two subviews.
-private struct StatusFlexPair: Layout {
+struct StatusFlexPair: Layout {
     let gap: CGFloat
     let firstBase: CGFloat
     let secondBase: CGFloat

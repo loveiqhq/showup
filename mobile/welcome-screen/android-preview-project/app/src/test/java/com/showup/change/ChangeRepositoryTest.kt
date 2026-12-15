@@ -198,9 +198,9 @@ class ChangeRepositoryTest {
 
     private fun dateJson(extra: String) = """{"date":{"id":"d1","meetAt":"2026-11-17T18:00:00.000Z","meetDay":"today",
         "unlockAt":"2026-11-17T16:30:00.000Z","coordinateOpen":false,"place":{"name":"Cafe Krone","address":"X"},
-        "match":{"userId":"u2","name":"Leonie","attendedCount":4},
+        "match":{"userId":"u2","name":"Leonie","attendedCount":4,"showUp":{"confirmed":4,"counted":5}},
         "motivations":{"you":null,"them":null},"sharedVibes":[],"sharedInterests":[],"unread":null,
-        "imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-17T17:50:00.000Z","closesAt":"2026-11-17T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10$extra},"ended":null}"""
+        "imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-17T17:50:00.000Z","closesAt":"2026-11-17T18:30:00.000Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},"chatTutorialSeen":false,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null$extra},"ended":null}"""
 
     @Test
     fun `the date payload carries the change block and the request card`() = runTest {

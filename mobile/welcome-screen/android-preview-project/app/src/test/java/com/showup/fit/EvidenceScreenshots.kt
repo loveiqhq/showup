@@ -56,16 +56,20 @@
  */
 package com.showup.fit
 
+import com.showup.designsystem.ShowUpRecord
+
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.provider.Settings
+import android.view.Choreographer
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,11 +77,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.platform.AndroidUiFrameClock
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -200,6 +208,7 @@ class EvidenceScreenshots {
      * is what makes the result real pixels rather than a no-op canvas -- the same annotation the
      * fit harness needs for font metrics, and for the same reason.
      */
+    @OptIn(ExperimentalComposeUiApi::class)
     private fun shoot(
         ticket: String,
         state: String,
@@ -230,6 +239,11 @@ class EvidenceScreenshots {
          * nothing under it, and which one depended on how long the content happened to be.
          */
         trimToContent: Boolean = false,
+        /**
+         * The height the FILE NAME carries, when the frame drawn is taller than the phone it stands for: a full-page
+         * capture is one tall image, named for the phone it represents (`375x667`), not for its own pixels.
+         */
+        nameHeight: Int? = null,
         content: @Composable () -> Unit,
     ) {
         // ANIMATIONS OFF, FOR THE WHOLE HARNESS.
@@ -255,6 +269,12 @@ class EvidenceScreenshots {
                 val activity = controller.get()
                 val view = ComposeView(activity)
                 activity.setContentView(view)
+                // Robolectric resets Choreographer between tests, but Compose caches its main
+                // frame clock. Use this test's clock so footer measurements and scrolls redraw.
+                val frameClock = AndroidUiFrameClock(Choreographer.getInstance())
+                view.setParentCompositionContext(
+                    view.createLifecycleAwareWindowRecomposer(Dispatchers.Main.immediate + frameClock),
+                )
                 var widthPx = 0
                 var heightPx = 0
                 var contentPx = 0
@@ -301,17 +321,23 @@ class EvidenceScreenshots {
                 }
 
                 if (scrolled != null) {
-                    scrolled.dispatchRawDelta(100_000f)
-                    settle()
-                    view.layout(0, 0, widthPx, heightPx)
-                    settle()
+                    // A pending footer measurement changes maxValue. Flush it before scrolling:
+                    // View.layout with the same bounds can defer the work until the bitmap draw.
+                    val root = view.getChildAt(0) as RootForTest
+                    repeat(2) {
+                        root.measureAndLayoutForTest()
+                        scrolled.dispatchRawDelta(100_000f)
+                        settle()
+                        view.layout(0, 0, widthPx, heightPx)
+                        settle()
+                    }
                 }
 
                 val shotPx = if (trimToContent) contentPx.coerceIn(1, heightPx) else heightPx
                 val bitmap = Bitmap.createBitmap(widthPx, shotPx, Bitmap.Config.ARGB_8888)
                 view.draw(Canvas(bitmap))
                 val suffix = if (fontScale == 1f) "" else "_fontScale$fontScale"
-                val tall = if (trimToContent) (shotPx / view.resources.displayMetrics.density).roundToInt() else device.height
+                val tall = nameHeight ?: if (trimToContent) (shotPx / view.resources.displayMetrics.density).roundToInt() else device.height
                 val name = "${ticket}_${state}_${device.width}x$tall$suffix.png"
                 written += name
                 File(out, name).outputStream().use {
@@ -1135,7 +1161,7 @@ class EvidenceScreenshots {
         val date = com.showup.date.ActiveDate(
             id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
             place = com.showup.date.DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-            match = com.showup.date.DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+            match = com.showup.date.DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
             motivationYou = "long_term", motivationThem = "long_term",
             sharedVibes = listOf("coffee_chat", "nature_walk", "playful", "deep_talk"),
             sharedInterests = listOf("reading", "brunch", "hiking"),
@@ -1149,10 +1175,9 @@ class EvidenceScreenshots {
             loading = false,
         )
         shoot("SHOWUP-193", "A-announced") { com.showup.date.DateScreen(a, zone) }
-        // Philipp's 5 Nov update: A once with the change tiles switched on, as Date 05 will show them.
-        shoot("SHOWUP-193", "A-change-tiles") {
-            com.showup.date.DateScreen(a, zone, changeTiles = listOf(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChatReason.ChangePlace))
-        }
+        // The Date 01 update (SHOWUP-212): A once with the one Change meet time pill on.
+        val aPill = com.showup.date.DateUi(date.copy(changeAllowed = true), java.time.Instant.parse("2026-11-03T14:55:00Z"), loading = false)
+        shoot("SHOWUP-193", "A-change-pill") { com.showup.date.DateScreen(aPill, zone) }
         shoot("SHOWUP-193", "B-available") { com.showup.date.DateScreen(b, zone) }
         shoot("SHOWUP-193", "C-unread") { com.showup.date.DateScreen(c, zone) }
         val end = androidx.compose.foundation.ScrollState(0)
@@ -1161,11 +1186,9 @@ class EvidenceScreenshots {
         // kit's `tall` phone takes the content's height; this frame is that height, so nothing scrolls.
         val tall = listOf(Device("full length", 390, 2350, 0, 0))
         shoot("SHOWUP-193", "D-full", devices = tall) { com.showup.date.DateScreen(a, zone) }
-        // The change tiles sit low in the locked card, under the pinned bar in the frames above: the full
-        // length shows them where they are.
-        shoot("SHOWUP-193", "A-change-tiles-full", devices = tall) {
-            com.showup.date.DateScreen(a, zone, changeTiles = listOf(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChatReason.ChangePlace))
-        }
+        // The pill sits low in the locked card, under the pinned bar in the frames above: the full
+        // length shows it where it is.
+        shoot("SHOWUP-193", "A-change-pill-full", devices = tall) { com.showup.date.DateScreen(aPill, zone) }
         // The match's profile, read-only (12), and the first read failing -- the two states this
         // ticket adds that the sheet does not draw.
         shoot("SHOWUP-193", "E-profile") {
@@ -1455,5 +1478,58 @@ class EvidenceScreenshots {
         val images = written.drop(before)
         assertEquals("eight frames at the three sizes, A and K at the largest type on two, A's end on one", 29, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+    }
+
+    /**
+     * SHOWUP-212's evidence (Date 01 update, R17): A, B, G, J, H and I at 390 x 844 (six images) and D, the full scroll,
+     * at 375 x 667, 390 x 844 and 430 x 932, scrolled to its end (three). The kit props are the spec sheet's, in
+     * [com.showup.date.DateUpdateSamples].
+     */
+    @Test
+    fun `SHOWUP-212 the Date screen update, A B G J H I and the end of D`() {
+        val phone = DEVICES.filter { it.width == 390 && it.height == 844 }
+        val before = written.size
+        for ((letter, name) in listOf("A" to "locked-pill", "B" to "available-im-here-bar", "G" to "after-your-im-here", "J" to "call-off-request")) {
+            shoot("SHOWUP-212", "$letter-$name", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
+        }
+        // H and I are the quiet-line frames: scrolled to the end (following the final maxValue), so the Match Mate card,
+        // the quiet line in the link's place and the footer are in view; the top of the screen stays as an extra.
+        for ((letter, name) in listOf("H" to "you-suggested-another-time", "I" to "you-cant-make-it")) {
+            val tail = ScrollState(0)
+            shoot("SHOWUP-212", "$letter-$name", devices = phone, scrolled = tail) { com.showup.date.DateUpdateSamples.frame(letter, tail) }
+            assertEquals("$letter must reach the quiet line above the footer", tail.maxValue, tail.value)
+            shoot("SHOWUP-212", "$letter-top", devices = phone) { com.showup.date.DateUpdateSamples.frame(letter) }
+        }
+
+        // The ticket's subject in view: A scrolled until the line and the pill clear the pinned bar.
+        shoot("SHOWUP-212", "A-pill-visible", devices = phone) { com.showup.date.DateUpdateSamples.frame("A-pill") }
+        val three = DEVICES.filter { (it.width == 375 && it.height == 667) || (it.width == 390 && it.height == 844) || (it.width == 430 && it.height == 932) }
+        assertEquals("the three frames exist", 3, three.size)
+        val end = ScrollState(0)
+        shoot("SHOWUP-212", "D-end", devices = three, scrolled = end) { com.showup.date.DateUpdateSamples.frame("D-end", end) }
+
+        // D as a FULL-PAGE capture (the ticket's frame): ONE tall image of the whole column, hero to Cancel my date, with the
+        // sticky footer and the TabBar at its bottom. The window is made exactly as tall as the content needs (the phone's
+        // own height plus how far the phone scrolls), so nothing scrolls and nothing is cut. Named for the phone it stands for.
+        val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
+        for (device in three) {
+            val probe = ScrollState(0)
+            shoot("SHOWUP-212", "D-probe", devices = listOf(device), scrolled = probe) { com.showup.date.DateUpdateSamples.frame("D-end", probe) }
+            written.removeAt(written.lastIndex)
+            File(out, "SHOWUP-212_D-probe_${device.width}x${device.height}.png").delete()
+            val extraDp = kotlin.math.ceil(probe.maxValue / density).toInt()
+            assertTrue("D scrolls on ${device}: its full page is taller than the phone", extraDp > 0)
+            val tallDevice = device.copy(name = device.name + " full page", height = device.height + extraDp)
+            val whole = ScrollState(0)
+            shoot("SHOWUP-212", "D-full", devices = listOf(tallDevice), nameHeight = device.height) { com.showup.date.DateUpdateSamples.frame("D-end", whole) }
+            assertEquals("the full page does not scroll at ${device.width} x ${device.height}", 0, whole.maxValue)
+        }
+        val images = written.drop(before)
+        assertEquals("six frames, H and I again at their tops, A with its pill in view, D's end on three and D's full page on three", 15, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+        // Both files pass the size check even when the scroll never reaches the drawn frame.
+        val locked = File(out, images.single { it.contains("_A-locked-pill_") })
+        val scrolled = File(out, images.single { it.contains("_A-pill-visible_") })
+        assertTrue("A must scroll to reveal Change meet time", !locked.readBytes().contentEquals(scrolled.readBytes()))
     }
 }
