@@ -17,6 +17,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import com.showup.chat.ChatReason
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -187,6 +189,12 @@ class DateScreenTest {
         setContent { DateScreen(allowed(now = unlock), zone = berlin) }
         onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
+        val layouts = mutableListOf<TextLayoutResult>()
+        onNodeWithText("Running late / Can't find your date at the spot? Tell Leonie here!", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val hint = layouts.single()
+        assertTrue("the full hint wraps at 390", hint.lineCount >= 2)
+        assertTrue("the second line must be drawn", !hint.hasVisualOverflow && !hint.isLineEllipsized(hint.lineCount - 1))
     }
 
     private val callOffDate get() = ui(unlock.plusSeconds(600)).let {
