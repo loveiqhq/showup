@@ -7,6 +7,7 @@
 // `… sorry!` / `Almost there.”` (iOS evidence C, 4 Nov 2026).
 
 import XCTest
+import SwiftUI
 import UIKit
 @testable import ShowUpWelcome
 
@@ -120,6 +121,39 @@ final class CSSTextLayoutTests: XCTestCase {
         let font = TypeMetrics.uiFont(PS.manropeRegular, 14, fallback: .systemFont(ofSize: 14))
         assertDrawsEveryLine(styled("Sort last-minute details before you meet", font, lineHeight: 14 * 1.35),
                              clampedTo: 0, "the Coordinate sub")
+    }
+
+    /// The available card can lose the second line even when its frame has the right height.
+    /// Exercise the label the screen actually configures, including the full-width case.
+    func testAvailableCoordinateDrawsTheWholeHint() throws {
+        let date = DateSamples.date
+        let hint = DateCopy.coordOpenSub(date.match.name)
+        func findHint(in view: UIView) -> PrettyLabel? {
+            if let label = view as? PrettyLabel, label.attributedText?.string == hint { return label }
+            for child in view.subviews {
+                if let label = findHint(in: child) { return label }
+            }
+            return nil
+        }
+        for width: CGFloat in [375, 390, 430] {
+            let card = CoordinateModule(state: .available, date: date, now: DateSamples.bNow,
+                                        zone: DateSamples.zone, onOpenChat: {})
+                .padding(.horizontal, 16)
+                .environment(\.dynamicTypeSize, .large)
+            let host = UIHostingController(rootView: card)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 667))
+            window.rootViewController = host
+            window.isHidden = false
+            defer { window.isHidden = true; window.rootViewController = nil }
+            window.layoutIfNeeded()
+            host.view.layoutIfNeeded()
+            let label = try XCTUnwrap(findHint(in: host.view))
+            let text = try XCTUnwrap(label.attributedText)
+            let used = CSSTextLayout.prettyWidth(text, within: label.bounds.width)
+            let lines = CSSTextLayout.lines(text, width: used).count
+            XCTAssertGreaterThanOrEqual(lines, 2)
+            XCTAssertEqual(drawnLines(label), lines, "Incomplete chat hint at \(width)")
+        }
     }
 
     func testANarrowedClampedPreviewDrawsBothLines() {

@@ -364,7 +364,10 @@ private struct CoordinateTitle: View {
 
 /// The sub line: 14 / 1.35 muted, `textWrap: 'pretty'` -- the sheet's A reads `… before` / `you meet`.
 private func coordinateSub(_ text: String) -> some View {
-    PrettyText(text, font: uiFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.35, color: .liqMuted)
+    // At 390 pt the open chat hint needs two lines without narrowing. UILabel reserved
+    // both but painted only the first in B, G and I. Use the locked hint's TextKit path.
+    PrettyText(text, font: uiFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.35,
+               color: .liqMuted, textKitAtFullWidth: true)
 }
 
 /// ⑥ locked · ⑦ available · ⑧ unread: ONE card in three states, never a second one. The state is the

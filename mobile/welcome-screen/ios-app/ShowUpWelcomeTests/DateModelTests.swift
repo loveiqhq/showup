@@ -11,6 +11,15 @@ import XCTest
 actor FakeDateStore: DateStoring {
     private(set) var read: Result<DateRead, CallFailure> = .success(.none)
     private(set) var reads = 0
+    private var pauseNext = false
+    private var paused: CheckedContinuation<Result<DateRead, CallFailure>, Never>?
+
+    func pauseNextRead() { pauseNext = true }
+
+    func resumeRead(_ answer: Result<DateRead, CallFailure>) {
+        paused?.resume(returning: answer)
+        paused = nil
+    }
     private(set) var profile: Result<SearchProfile, CallFailure> = .failure(.server)
     private(set) var seen: [String] = []
     private(set) var partnerCheckIns = 0
@@ -21,6 +30,10 @@ actor FakeDateStore: DateStoring {
 
     func active(zone: String) async -> Result<DateRead, CallFailure> {
         reads += 1
+        if pauseNext {
+            pauseNext = false
+            return await withCheckedContinuation { paused = $0 }
+        }
         return read
     }
 
@@ -84,6 +97,61 @@ final class DateModelTests: XCTestCase {
 
     private func props(_ analytics: RecordingAnalytics, _ name: String) -> [String: any Sendable] {
         analytics.entries.first { $0.event == name }?.properties ?? [:]
+    }
+
+    func testALatePollCannotBringCancelMyDateBackAfterASuggestion() async {
+        let store = FakeDateStore()
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+        await store.pauseNextRead()
+        m.arrived(referrer: nil)
+        await settle()
+        var updated = date()
+        updated.cancelLinkGone = .suggestedTime
+        await store.setRead(.success(.active(updated)))
+        m.foreground()
+        await settle()
+        XCTAssertEqual(m.state.date?.cancelLinkGone, .suggestedTime)
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertEqual(m.state.date?.cancelLinkGone, .suggestedTime)
+        XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
+    }
+
+    func testANewSeedSupersedesADelayedVisitAndLetsTheNextVisitLoad() async {
+        let store = FakeDateStore()
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet))
+        await store.pauseNextRead()
+        m.arrived(referrer: nil)
+        await settle()
+        var current = date()
+        current.cancelLinkGone = .cantMakeIt
+        m.seed(current)
+        await store.resumeRead(.success(.none))
+        await settle()
+        XCTAssertFalse(m.state.left)
+        await store.setRead(.success(.active(current)))
+        m.arrived(referrer: nil)
+        await settle()
+        let reads = await store.reads
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
+    }
+
+    func testAnOldActiveDateCannotReopenAfterANewerReadSaysItEnded() async {
+        let store = FakeDateStore()
+        let m = model(store, RecordingAnalytics(), TestClock(meet))
+        m.seed(date())
+        await store.pauseNextRead()
+        m.foreground()
+        await settle()
+        await store.setRead(.success(.none))
+        m.foreground()
+        await settle()
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertTrue(m.state.left)
     }
 
     func testAVisitInStateAFiresScreenViewedAndDateScreenViewedOnceWithTheRegistrysPayloads() async {
