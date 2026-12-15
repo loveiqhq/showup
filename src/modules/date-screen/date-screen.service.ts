@@ -3,6 +3,7 @@ import { DataSource, In, IsNull, Not } from 'typeorm';
 
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
+import { DateTimeoutService } from '../dates/date-timeout.service';
 import { ImHereService } from '../dates/im-here.service';
 import { ShowUpRecordService } from '../dates/show-up-record.service';
 import { ChatReason } from '../dates/util/pre-date-chat';
@@ -10,6 +11,7 @@ import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
 import { dateLocksUser } from '../dates/util/date-lock';
+import { dateTimeoutEnabled, timeoutDue } from '../dates/util/date-timeout';
 import { Profile } from '../profiles/entities/profile.entity';
 import { SearchProfileDto } from '../search/dto/search.dto';
 import { firstName } from '../search/util/search-profile';
@@ -44,6 +46,7 @@ export class DateScreenService {
     private readonly config: ConfigService,
     private readonly imHere: ImHereService,
     private readonly showUp: ShowUpRecordService,
+    private readonly timeouts: DateTimeoutService,
   ) {}
 
   /** The `DATE_ENDS_ENABLED` switch (R1), read per request so a changed variable needs no rebuild. */
@@ -72,7 +75,18 @@ export class DateScreenService {
     zone: string | undefined,
     now: Date = new Date(),
   ): Promise<ActiveDateDto | null> {
-    const date = await this.activeDateRow(viewerId);
+    let date = await this.activeDateRow(viewerId);
+    // Scans stop at +2 h. A foreground read can beat the once-a-minute Date 09
+    // sweep, so use its locked, idempotent close and respect the same release switch.
+    if (
+      date &&
+      timeoutDue(date.scheduledAt, now) &&
+      dateTimeoutEnabled(this.config.get<string>('DATE_TIMEOUT_ENABLED'))
+    ) {
+      await this.timeouts.closeOne(date.id, now);
+      // The sweep, the other phone or a time change may have won the lock.
+      date = await this.activeDateRow(viewerId);
+    }
     if (!date) return null;
     const tz = isTimeZone(zone) ? zone : 'UTC';
     const viewerIsA = date.userAId === viewerId;
