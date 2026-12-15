@@ -314,7 +314,7 @@ struct ImHereCameraScanner: View {
 
     var body: some View {
         ImHereScanner(name: name, error: failed || denied, onCancel: onCancel,
-                      // Denied, Try again reads the permission again and asks while the system still would.
+                      // Denied, Try again reads the permission again, asks while the system still would, then opens Settings.
                       onRetry: { if granted { onRetry() } else { askAgain() } },
                       preview: granted ? camera.map({ AnyView(CameraPreview(session: $0.session)) }) : nil)
             .onAppear { opened() }
@@ -343,7 +343,12 @@ struct ImHereCameraScanner: View {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: grant()
         case .notDetermined: request()
-        default: denied = true
+        default:
+            // Refused (or restricted): the system never asks twice on iOS, so a Try again that only sets this flag again
+            // is a dead button. The one way out is this app's Settings page; the scenePhase handler above grants the
+            // camera on the way back.
+            denied = true
+            openAppSettings()
         }
     }
 

@@ -113,6 +113,14 @@ class ImHereScreensTest {
         assertTargets()
     }
 
+    @Test
+    fun `C - from the date's end on there is no Scan button, only the closed line`() = runComposeUiTest {
+        setContent { ImHereBar("Leonie", ImHereWindow.Closed, "18:50", "19:30", onTap = {}, onScan = {}, scanShown = false) }
+        assertText("Your date with Leonie", "The I’m here window has closed. If Leonie is with you, scan Leonie’s code.")
+        onAllNodesWithTag(IM_HERE_BAR_SCAN_TAG).assertCountEquals(0)
+        onAllNodesWithTag(IM_HERE_BAR_BUTTON_TAG).assertCountEquals(0)
+    }
+
     // ── K · M, the status bar ───────────────────────────────────────────────────────────────────
 
     @Test

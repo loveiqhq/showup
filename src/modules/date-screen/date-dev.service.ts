@@ -127,13 +127,13 @@ export class DateDevService {
 
   /**
    * The test match ends the caller's date from Date 06, through the real path, so the caller lands on
-   * the match's side of the outcome. A no-show or an uncomfortable end needs her own I'm here, so she
-   * taps it first (inside the window only, as the real tap); a no-show is still refused before the
-   * agreed time (409 `before_meet`).
+   * the match's side of the outcome. Every end needs her own I'm here (proof rules §6), so she taps it
+   * first (inside the window only, as the real tap); a no-show is still refused before the agreed time
+   * (409 `before_meet`).
    */
   async partnerEnds(userId: string, reason: EndReason): Promise<void> {
     const { date, partnerId } = await this.testDate(userId);
-    if (reason !== EndReason.Met) await this.partnerImHere(userId);
+    await this.partnerImHere(userId);
     await this.ends.end(date.id, partnerId, {
       reason,
       entry: EndEntry.EndDateBar,

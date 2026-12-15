@@ -194,7 +194,7 @@ describe('Date 06 end and report (e2e)', () => {
 
   describe('the match is told', () => {
     it.each([
-      ['met', () => Promise.resolve()],
+      ['met', () => imHere('you')],
       ['partner_no_show', () => imHere('you')],
       ['uncomfortable', () => imHere('you')],
     ])(
@@ -218,8 +218,27 @@ describe('Date 06 end and report (e2e)', () => {
     });
   });
 
+  describe('We met needs your own I’m here', () => {
+    it('is 409 not_checked_in without it, and stores nothing', async () => {
+      const res = await end('you', 'met').expect(409);
+      expect(res.body).toMatchObject({ code: 'not_checked_in' });
+      expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+      expect(named('date_ended')).toHaveLength(0);
+      expect(pushes).toHaveLength(0);
+    });
+
+    it('the match’s I’m here does not count for the ender', async () => {
+      await imHere('leonie');
+      await end('you', 'met').expect(409);
+    });
+  });
+
   describe('We met', () => {
-    it('ends with no I’m here, stores the evidence, closes the match and fires date_ended once', async () => {
+    beforeEach(async () => {
+      await imHere('you');
+    });
+
+    it('ends once you are here, stores the evidence, closes the match and fires date_ended once', async () => {
       const res = await end('you', 'met', 'end_date_bar').expect(200);
       expect(res.body).toEqual({
         dateId,
@@ -233,7 +252,7 @@ describe('Date 06 end and report (e2e)', () => {
         endedById: id.you,
         endReason: 'met',
         endEntry: 'end_date_bar',
-        enderCheckedIn: false,
+        enderCheckedIn: true,
         partnerCheckedIn: false,
       });
       expect(row.endedAt).toBeInstanceOf(Date);
@@ -245,8 +264,8 @@ describe('Date 06 end and report (e2e)', () => {
           date_id: dateId,
           end_reason: 'met',
           entry: 'end_date_bar',
-          checked_in_count: 0,
-          ender_checked_in: false,
+          checked_in_count: 1,
+          ender_checked_in: true,
           partner_checked_in: false,
           minutes_vs_start: 30,
         },
@@ -263,6 +282,7 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('two simultaneous ends: one 200, one 409, one event', async () => {
+      await imHere('leonie');
       const [a, b] = await Promise.all([
         end('you', 'met'),
         end('leonie', 'met'),
@@ -355,6 +375,7 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('Stay for now on an ended date is 409 date_not_active', async () => {
+      await imHere('you');
       await end('you', 'met').expect(200);
       const res = await discomfort('you').expect(409);
       expect(res.body).toMatchObject({ code: 'date_not_active' });
@@ -363,6 +384,7 @@ describe('Date 06 end and report (e2e)', () => {
 
   describe('the ended payload (R3)', () => {
     it('is reported to both people, each until they mark it seen', async () => {
+      await imHere('you');
       await end('you', 'met').expect(200);
       const ender = (await me('you')).body;
       expect(ender.date).toBeNull();
@@ -404,6 +426,7 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('frees both people: an ended date is not an active one', async () => {
+      await imHere('you');
       await end('you', 'met').expect(200);
       expect((await me('you')).body.date).toBeNull();
       expect((await me('leonie')).body.date).toBeNull();

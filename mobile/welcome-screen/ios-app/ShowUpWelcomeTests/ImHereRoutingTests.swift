@@ -67,6 +67,13 @@ final class ImHereRoutingTests: XCTestCase {
         XCTAssertFalse(partnerButtonShown(date(hereAt(meet, you: true, partnerAt: inside, met: true))), "met")
     }
 
+    func testKLosesLeonieIsHereFromTheDatesEndOnTheServerRefusesItThen() {
+        let waiting = date(hereAt(meet, you: true))
+        XCTAssertTrue(partnerButtonShown(waiting, now: meet.addingTimeInterval(2 * 3600 - 1)))
+        XCTAssertFalse(partnerButtonShown(waiting, now: meet.addingTimeInterval(2 * 3600)))
+        XCTAssertTrue(partnerButtonShown(waiting), "no clock given: unchanged")
+    }
+
     // MARK: - the chat chip
 
     func testIArrivedTapsOnlyWhileTheTapCanRunEveryOtherChipAndIArrivedAfterIsAChip() {

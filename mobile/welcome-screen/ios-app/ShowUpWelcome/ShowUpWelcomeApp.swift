@@ -1465,14 +1465,15 @@ private struct TutorialFlow: View {
                                  opens: imHereClock(d.imHere.opensAt, zone: .current),
                                  closes: imHereClock(d.imHere.closesAt, zone: .current),
                                  onTap: { _ = imHereModel?.tap(.dateScreen) },
-                                 onScan: { _ = imHereModel?.openScanner() }))
+                                 onScan: { _ = imHereModel?.openScanner() },
+                                 scanShown: !dateOver(d.meetAt, now: shown.now)))
     }
 
     /// The date status bar: K while your own I'm here waits for {name}, M once both are confirmed; End date only while
     /// the end routes are on, and M -- End date alone -- not drawn without them.
     private func imHereStatusBar(_ shown: DateUi) -> AnyView {
         guard let d = shown.date else { return AnyView(EmptyView()) }
-        let waiting = partnerButtonShown(d)
+        let waiting = partnerButtonShown(d, now: shown.now)
         guard waiting || d.endsEnabled else { return AnyView(EmptyView()) }
         var onEnd: (() -> Void)? = nil
         if d.endsEnabled { onEnd = { dateEnd.openWrap(.endDateBar) } }

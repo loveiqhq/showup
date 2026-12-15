@@ -49,6 +49,15 @@ class ImHereRulesTest {
     }
 
     @Test
+    fun `the date is over from meet plus 2 hours on, the server's own edge`() {
+        // The server's rule is `now < meet + 2 h` (imHereActive): 20:59:59 Berlin is live, 21:00:00 is over.
+        assertEquals(false, dateOver(meet, Instant.parse("2026-12-08T19:59:59Z")))
+        assertEquals(true, dateOver(meet, Instant.parse("2026-12-08T20:00:00Z")))
+        assertEquals(true, dateOver(meet, Instant.parse("2026-12-08T20:00:01Z")))
+        assertEquals(false, dateOver(meet, opensAt(meet)))
+    }
+
+    @Test
     fun `a date with no block has nobody here, its window from the meet time`() {
         val initial = ImHere.initial(meet)
         assertEquals(ImHereState.None, initial.state)

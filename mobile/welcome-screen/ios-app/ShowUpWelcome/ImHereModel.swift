@@ -234,6 +234,9 @@ final class ImHereModel {
                 ticker = RefreshTicker(periodMs: refreshMs, sleep: sleep, tick: { [weak self] in
                     guard let self else { return false }
                     self.reread()
+                    // A code that failed to load is asked for again on every beat: a re-read that finds the date
+                    // unchanged never reaches `bind`, so the retry cannot hang on it.
+                    self.retryCode()
                     return true
                 })
             }

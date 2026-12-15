@@ -37,8 +37,12 @@ fun imHereView(date: ActiveDate, ui: ImHereUi): ActiveDate {
     return date.copy(imHere = here, change = change)
 }
 
-/** K: your own I'm here is stored and {name} is not confirmed -- `{name} is here` over End date. M otherwise. */
-fun partnerButtonShown(date: ActiveDate): Boolean = date.imHere.state == ImHereState.You && !date.imHere.met
+/**
+ * K: your own I'm here is stored and {name} is not confirmed -- `{name} is here` over End date. M otherwise. From the
+ * date's end on ([dateOver], when [now] is given) the server refuses the confirmation, so the button is gone.
+ */
+fun partnerButtonShown(date: ActiveDate, now: Instant? = null): Boolean =
+    date.imHere.state == ImHereState.You && !date.imHere.met && (now == null || !dateOver(date.meetAt, now))
 
 /**
  * The chat's `I arrived` chip runs the one tap (`entry: chat_chip`, R4) when the tap can run: this person not here yet

@@ -674,7 +674,11 @@ class DevDateDemoTest {
         assertEquals(ImHereWindow.Before, demo("211B").read().imHere.window)
         assertEquals(ImHereWindow.Closed, demo("211C").read().imHere.window)
         assertEquals(ImHereState.You, demo("211K").read().imHere.state)
-        assertTrue(demo("211J").read().imHere.partnerHere)
+        assertTrue(demo("211M").read().imHere.partnerHere)
+        // J is opened from the code sheet, which only the first person here sees: nobody is here yet.
+        assertFalse(demo("211J").read().imHere.partnerHere)
+        // I follows a failed location read: the first read of 211I finds none.
+        assertNull(demo("211I").fix())
     }
 
     @Test

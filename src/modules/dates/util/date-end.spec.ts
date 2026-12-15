@@ -82,9 +82,15 @@ describe('endRefusal (R7)', () => {
       expect(endRefusal({ ...base, status })).toBe('date_not_active');
     }
   });
-  it('lets We met end with no check-in, before or after the time', () => {
-    expect(endRefusal(base)).toBeNull();
-    expect(endRefusal({ ...base, now: before })).toBeNull();
+  it('refuses We met without your own I’m here, before or after the time', () => {
+    expect(endRefusal(base)).toBe('not_checked_in');
+    expect(endRefusal({ ...base, now: before })).toBe('not_checked_in');
+  });
+  it('lets We met end once you are here, before or after the time', () => {
+    expect(endRefusal({ ...base, enderCheckedIn: true })).toBeNull();
+    expect(
+      endRefusal({ ...base, now: before, enderCheckedIn: true }),
+    ).toBeNull();
   });
   it('refuses a no-show end before the agreed time, then needs a check-in', () => {
     const noShow = { ...base, reason: EndReason.PartnerNoShow };

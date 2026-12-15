@@ -137,6 +137,7 @@ import com.showup.imhere.barWindow
 import com.showup.imhere.chipTaps
 import com.showup.imhere.imHereClock
 import com.showup.imhere.imHereView
+import com.showup.imhere.dateOver
 import com.showup.imhere.partnerButtonShown
 import com.showup.imhere.routeReportGate
 import com.showup.chat.ChatViewModel
@@ -3035,6 +3036,7 @@ class MainActivity : ComponentActivity() {
                                                 closes = imHereClock(d.imHere.closesAt, zone),
                                                 onTap = { imHere?.tap(ImHereEntry.DateScreen) },
                                                 onScan = { imHere?.openScanner() },
+                                                scanShown = !dateOver(d.meetAt, shown.now),
                                             )
                                         }
                                     },
@@ -3042,7 +3044,7 @@ class MainActivity : ComponentActivity() {
                                     // which is only End date, is not drawn.
                                     statusBar = {
                                         shownDate?.let { d ->
-                                            val waiting = partnerButtonShown(d)
+                                            val waiting = partnerButtonShown(d, shown.now)
                                             if (waiting || endsOn) {
                                                 DateStatusBar(
                                                     name = name,
@@ -3657,7 +3659,6 @@ class MainActivity : ComponentActivity() {
                             devJumpTo(it)
                         },
                         onClearEvents = AppAnalytics.log::clear,
-                        onHideTab = {},
                         onClose = { devMenuOpen = false },
                         onTestServer = {
                             devMenuOpen = false
