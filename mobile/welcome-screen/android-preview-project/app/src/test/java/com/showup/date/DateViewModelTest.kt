@@ -17,6 +17,7 @@ import com.showup.api.Outcome
 import com.showup.designsystem.Motion
 import com.showup.profile.ProfileScreen
 import com.showup.search.SearchProfile
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -59,6 +60,58 @@ class DateViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `a late poll cannot bring Cancel my date back after a suggestion`() = runTest(dispatcher) {
+        val vm = vm()
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        store.read = Outcome.Ok(DateRead.Active(date().copy(cancelLinkGone = CancelLinkGone.SuggestedTime)))
+        vm.foreground()
+        advanceUntilIdle()
+        assertEquals(CancelLinkGone.SuggestedTime, vm.state.value.date?.cancelLinkGone)
+        old.complete(Outcome.Ok(DateRead.Active(date())))
+        advanceUntilIdle()
+        assertEquals(CancelLinkGone.SuggestedTime, vm.state.value.date?.cancelLinkGone)
+        assertEquals(1, analytics.of("date_screen_viewed").size)
+    }
+
+    @Test
+    fun `a new seed supersedes a delayed visit and lets the next visit load`() = runTest(dispatcher) {
+        val vm = vm()
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        val current = date().copy(cancelLinkGone = CancelLinkGone.CantMakeIt)
+        vm.seed(current)
+        old.complete(Outcome.Ok(DateRead.None))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.left)
+        store.read = Outcome.Ok(DateRead.Active(current))
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        assertEquals(2, store.reads)
+        assertEquals(1, analytics.of("date_screen_viewed").size)
+    }
+
+    @Test
+    fun `an old active date cannot reopen after a newer read says it ended`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.seed(date())
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.foreground()
+        advanceUntilIdle()
+        store.read = Outcome.Ok(DateRead.None)
+        vm.foreground()
+        advanceUntilIdle()
+        old.complete(Outcome.Ok(DateRead.Active(date())))
+        advanceUntilIdle()
+        assertTrue(vm.state.value.left)
+    }
 
     @Test
     fun `a visit in state A fires screen_viewed and date_screen_viewed once, with the registry's payloads`() = runTest(dispatcher) {
@@ -444,12 +497,17 @@ class DateViewModelTest {
 
 /** Answers from fields the test sets; counts the reads. */
 class FakeDateStore : DateStore {
+    var nextRead: CompletableDeferred<Outcome<DateRead>>? = null
     var read: Outcome<DateRead> = Outcome.Ok(DateRead.None)
     var reads = 0
     var profile: Outcome<SearchProfile> = Outcome.Failed(CallFailure.Server)
 
     override suspend fun active(zone: String): Outcome<DateRead> {
         reads++
+        nextRead?.let {
+            nextRead = null
+            return it.await()
+        }
         return read
     }
 

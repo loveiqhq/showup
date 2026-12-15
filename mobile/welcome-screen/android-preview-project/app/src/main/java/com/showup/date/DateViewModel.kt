@@ -97,6 +97,10 @@ class DateViewModel(
     private var opened: ProfileScreen? = null
     private var copiedJob: Job? = null
     private var poll: Job? = null
+    // A poll started before a suggestion may finish after the foreground refresh.
+    // Order successful reads so the old response cannot restore Cancel my date.
+    private var issuedRead = 0L
+    private var appliedRead = 0L
 
     /** N's I'm here this phone cleared, by date: a read that brings no newer one never shows the card again. */
     private var cleared: Pair<String, Instant>? = null
@@ -135,6 +139,8 @@ class DateViewModel(
      * screen reads it again. Reports nothing -- the visit is [arrived]'s, from its own read.
      */
     fun seed(date: ActiveDate) {
+        appliedRead = ++issuedRead
+        pendingVisit = null
         // Replaces a stale date (the one before, after it went away): the seed is the newer read.
         _state.update { it.copy(date = date, arrivalSeenAt = seenFor(date), now = clock(), loading = false, failed = null, left = false) }
     }
@@ -188,7 +194,11 @@ class DateViewModel(
     private fun seenFor(date: ActiveDate): Instant? = cleared?.takeIf { it.first == date.id }?.second
 
     /** G or H has been seen and left: no date is held, so Search, Likes and Instant open again. */
-    fun outcomeShown() = _state.update { it.copy(date = null, ended = null, left = false, failed = null) }
+    fun outcomeShown() {
+        appliedRead = ++issuedRead
+        pendingVisit = null
+        _state.update { it.copy(date = null, ended = null, left = false, failed = null) }
+    }
 
     /**
      * `I agree` on the request card (Date 05 R22): the server decides, and NOTHING on screen changes until it has.
@@ -206,7 +216,7 @@ class DateViewModel(
         viewModelScope.launch {
             try {
                 when (store.agree(date.id, request.id, AgreeSurface.CoordinateCard)) {
-                    is AgreeResult.Agreed, AgreeResult.Stale -> readNow()
+                    is AgreeResult.Agreed, AgreeResult.Stale -> readNow(++issuedRead)
                     is AgreeResult.Failed -> _state.update { it.copy(agreeFailed = true) }
                 }
             } finally {
@@ -243,11 +253,14 @@ class DateViewModel(
     }
 
     private fun read() {
-        viewModelScope.launch { readNow() }
+        val request = ++issuedRead
+        viewModelScope.launch { readNow(request) }
     }
 
-    private suspend fun readNow() {
+    private suspend fun readNow(request: Long) {
         val answer = repo.active(zone().id)
+        if (request <= appliedRead) return
+        if (answer is Outcome.Ok) appliedRead = request
         val now = clock()
         when (answer) {
             is Outcome.Ok -> when (val read = answer.value) {
