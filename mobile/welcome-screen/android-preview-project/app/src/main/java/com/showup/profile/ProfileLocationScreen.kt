@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.sp
 import com.showup.date.DATE_LOCKED_TABS
 import com.showup.date.DateCopy
 import com.showup.designsystem.Cream
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.IconSizes
@@ -706,11 +707,10 @@ private fun LocationColumn(state: LocationState, fit: LocationFit) {
             // THE GAP IS BETWEEN PARAGRAPHS, NOT BETWEEN PIPS (Philipp, 8 October 2026). The pip
             // no longer sets a row's height (see BenefitRow), so the reference's gap -- which sat
             // between 40-tall rows -- is widened by the overhang a one-line row used to add. All
-            // three paragraphs now sit the same distance apart: the larger of the two gaps the
-            // reference produced. The bottom padding keeps row 3's overhanging pip as far from the
-            // privacy note as it was.
+            // four paragraphs now sit the same distance apart. Row 4's sub-line clears its
+            // pip, so the tightest layout needs no extra clearance below it.
             Column(
-                Modifier.padding(top = Spacing.xs + 22.dp, bottom = PipOverhang),
+                Modifier.padding(top = Spacing.xs + 22.dp, bottom = if (fit == LocationFit.NoRadarTightest) 0.dp else PipOverhang),
                 verticalArrangement = Arrangement.spacedBy(fit.rowGap + PipOverhang),
             ) {
                 LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) }
@@ -797,15 +797,20 @@ private fun BenefitRow(index: Int, benefit: LocationBenefit) {
                 lineHeight = (17f * 1.25f).sp,
                 letterSpacing = (-0.005).em,
                 balance = true,
+                // Blink's line box: the pixel audit holds the row to Chrome's first baseline (audit/pixel-216).
+                exactLineBox = true,
             )
         }
         if (benefit.sub != null) {
-            Text(
-                benefit.sub,
-                // Under the title's text, not under the pip.
-                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub")),
+            val subStyle = TextStyle(
                 color = SubLine, fontFamily = Manrope, fontWeight = FontWeight.Normal,
                 fontSize = 13.5.sp, lineHeight = (13.5f * 1.35f).sp,
+            )
+            Text(
+                benefit.sub,
+                // Under the title's text, not under the pip. Blink's line box, as the title (audit/pixel-216).
+                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub")).blinkLineBox(subStyle),
+                style = subStyle,
             )
         }
     }

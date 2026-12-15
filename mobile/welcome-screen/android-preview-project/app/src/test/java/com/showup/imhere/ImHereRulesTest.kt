@@ -55,6 +55,10 @@ class ImHereRulesTest {
         assertFalse(tooInaccurate(100.0))
         assertTrue(tooInaccurate(100.1))
         assertFalse(tooInaccurate(null))
+        assertFalse(tooInaccurate(0.0))
+        assertTrue(tooInaccurate(-1.0))
+        assertTrue(tooInaccurate(Double.NaN))
+        assertTrue(tooInaccurate(Double.POSITIVE_INFINITY))
     }
 
     @Test

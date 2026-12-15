@@ -41,7 +41,8 @@ const val CLOSES_MINUTES_AFTER = 30L
 const val ACCURACY_LIMIT_METRES = 100
 
 /** [accuracyM] is worse than [ACCURACY_LIMIT_METRES]: strictly more, null never. */
-fun tooInaccurate(accuracyM: Double?): Boolean = accuracyM != null && accuracyM > ACCURACY_LIMIT_METRES
+fun tooInaccurate(accuracyM: Double?): Boolean =
+    accuracyM != null && (!accuracyM.isFinite() || accuracyM < 0 || accuracyM > ACCURACY_LIMIT_METRES)
 
 /** How far from the meeting point an I'm here may be. Measured on the server only; the app never shows a distance. */
 const val REACH_METRES = 50

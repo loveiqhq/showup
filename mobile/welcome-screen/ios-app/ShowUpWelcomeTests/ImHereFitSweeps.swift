@@ -1,5 +1,5 @@
 // ImHereFitSweeps.swift
-// ShowUp · Date 03's fit sweep (SHOWUP-211, Task 7): the 31 frames of `ImHereFitHarness.swift` on all 35 phones at all
+// ShowUp · Date 03's fit sweep (SHOWUP-211 and SHOWUP-216): the 34 frames of `ImHereFitHarness.swift` on all 35 phones at all
 // twelve Dynamic Type sizes, held to its rules. Android's `ImHereFitTest`.
 //
 // TWELVE CLASSES, ONE TEST PER TWO SIZES. The runner cuts a test off at about ten minutes and reports the class failed
@@ -116,7 +116,8 @@ final class ImHereFitEvidencePhoneTests: ImHereFitCase {
         let named = ImHereSamples.letters + ImHereSamples.extras.filter { $0 != "gate" } + ImHereSamples.variants
         XCTAssertEqual(swept.count, Set(swept).count, "a frame swept twice")
         XCTAssertEqual(Set(swept), Set(named))
-        XCTAssertEqual(swept.count + ImHereFit.gates.count, 31, "Android's 31")
+        XCTAssertTrue(Set(["approx", "approx-partner", "N-closed"]).isSubset(of: Set(swept)))
+        XCTAssertEqual(swept.count + ImHereFit.gates.count, 34)
         for id in swept { XCTAssertFalse(ImHereFit.primary(id).isEmpty, id) }
         let types = (ImHereFit.small + ImHereFit.mid + ImHereFit.large).flatMap { $0 }
         XCTAssertEqual(types.count, Set(types).count)
@@ -131,8 +132,12 @@ final class ImHereFitEvidencePhoneTests: ImHereFitCase {
         let ids = ImHereFit.screens + ImHereFit.sheetsOverA + ImHereFit.sheetsAfter + ImHereFit.scanner
         for frame in ImHereFit.frames(ids) {
             for device in evidencePhones {
-                // The phone's own insets: these places are absolute (`layout`'s `exactInsets`).
-                let shot = layout(frame.view, on: device, type: .large, settle: 0.6, exactInsets: true)
+                // Use the same scroll position as the evidence capture. The closed card's two
+                // actions sit below the fold on the SE when the hero is still on screen.
+                let view = frame.label == "N-closed"
+                    ? AnyView(frame.view.environment(\.dateScrollsToCoordinate, true))
+                    : frame.view
+                let shot = layout(view, on: device, type: .large, settle: 0.6, exactInsets: true)
                 found += evidenceFailures(shot, frame, on: device)
                 found += failures(shot, frame, on: device, type: .large)
             }

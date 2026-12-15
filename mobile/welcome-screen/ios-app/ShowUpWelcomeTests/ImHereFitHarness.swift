@@ -6,7 +6,7 @@
 // States page opens and the evidence photographs -- except the gate's six states, which differ by more than the dev
 // frame's one. Beside A to Q: the dev-only Report entry in and before the window (R15), the states the app draws between
 // the table's frames (`ImHereSamples.variants`), and the date location gate in the six states 195's sweep held it to
-// (its fit left with `ArrivalFitTests` in 6b and comes back here). 31 frames, as Android's.
+// (its fit left with `ArrivalFitTests` in 6b and comes back here). 34 frames including the three addendum states.
 //
 // THE RULES, as Android's, measured through the views' fit anchors (iOS has no element tree to walk -- see the note at
 // the end of `FitDevices.swift`, so "nothing clipped" is held only where an anchor can say it):
@@ -503,7 +503,8 @@ class ImHereFitCase: XCTestCase {
         let surface = f[FitAnchorID.modalShell]
         let middle = f[FitAnchorID.imHereScanMiddle]
         let footerTop = f["date:footer"]?.minY ?? foot
-        let inColumn: Set<String> = ["date:arrival-card", FitAnchorID.imHereCardTap, FitAnchorID.imHereCardScan]
+        let inColumn: Set<String> = ["date:arrival-card", FitAnchorID.imHereCardTap, FitAnchorID.imHereCardScan,
+                                     FitAnchorID.imHereCardOpen, FitAnchorID.imHereCardClosedLine]
         // N's card box is not held whole, as Android's rule does not hold it (`ImHereFitFrames.kt`): its buttons are,
         // and its bottom padding may pass under the footer.
         let held = ImHereFit.primary(frame.label).filter { $0 != "date:arrival-card" } + ImHereFit.copy(frame.label)

@@ -49,7 +49,7 @@ let accuracyLimitMetres: Double = 100
 /// Whether a fix's reported accuracy is good enough to send: nil (none reported) and exactly the limit pass.
 func accuracyAllowed(_ accuracyM: Double?) -> Bool {
     guard let accuracyM else { return true }
-    return accuracyM <= accuracyLimitMetres
+    return accuracyM.isFinite && accuracyM >= 0 && accuracyM <= accuracyLimitMetres
 }
 
 /// The oldest a location fix may be (R14), in seconds: a cached answer is not where the person is now. Android's

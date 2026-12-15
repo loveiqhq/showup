@@ -373,23 +373,24 @@ class DateFitTest {
         val scroll = ScrollState(0)
         val rule: (FitFrame) -> List<Violation> = { f ->
             val found = mutableListOf<Violation>()
-            f.settle { scroll.dispatchRawDelta(1e7f) }
+            f.scrollToTag(scroll, com.showup.date.DATE_ARRIVAL_TAG)
             val chat = f.tagged(com.showup.date.DATE_IM_HERE_OPEN_CHAT_TAG)
             val scan = f.tagged(com.showup.date.DATE_IM_HERE_SCAN_TAG)
             val bar = f.tagged(DATE_FOOTER_BAR_TAG) ?: f.tagged(TAB_BAR_TAG)
             if (chat == null || scan == null || bar == null) {
                 found += Violation(f.device, f.screen, "the closed card", "MISSING", "chat=$chat scan=$scan bar=$bar")
             } else {
-                if (chat.bottom > bar.top + SLACK) found += Violation(f.device, f.screen, "Open chat", "BEHIND THE PINNED BAR", "%.1fdp at the end of the scroll".format(chat.bottom - bar.top))
-                if (scan.bottom > bar.top + SLACK) found += Violation(f.device, f.screen, "Scan", "BEHIND THE PINNED BAR", "%.1fdp at the end of the scroll".format(scan.bottom - bar.top))
+                for ((label, rect) in listOf("Scan" to scan, "Open chat" to chat)) {
+                    if (rect.top < -SLACK || rect.bottom > bar.top + SLACK) {
+                        found += Violation(f.device, f.screen, label, "OUTSIDE THE VIEWPORT", "$rect above bar at ${bar.top}")
+                    }
+                }
             }
             found
         }
         val findings = measureFit(device, "Date/216B closed card", 1f, 0, extra = rule) {
             com.showup.imhere.ImHereSamples.addendum("B", scroll = scroll)
         }.filterNot { it.advisory }.map { "$it" }
-        assertTrue("the closed card is not reachable above the pinned bar:
-" + findings.joinToString("
-"), findings.isEmpty())
+        assertTrue("the closed card is not reachable above the pinned bar:\n" + findings.joinToString("\n"), findings.isEmpty())
     }
 }

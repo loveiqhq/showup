@@ -9,14 +9,9 @@
 //  THE CTA SITS AT THE SAME Y IN ALL THREE STATES: the footer is pinned at the bottom of the
 //  scaffold in every state, and the content above it is top-anchored with one flexible spacer.
 //
-//  THE ORDER OF SACRIFICE, as `ViewThatFits`: the radar gives way ENTIRELY (160, 120, 88, 56, none) with every
-//  gap at its ticket value, only then the row gap drops to 10 (never below), and past the last, a scroll under the
-//  pinned CTA, 09's recorded precedent (E20), so the button is never pushed off screen. The radar is the
-//  illustration, the flexible element, so it goes before any spacing does.
-//
-//  FOUR ROWS (Date 03 addendum 1, A6): the fourth row is the cost of keeping 375 x 667 free of a
-//  scroll, so the radar — the illustration, the flexible element — gives up more before the scroll
-//  does: 120, then 88, then 56, then none, then the 10 gap. Never the type, never the CTA's margin.
+//  Date 03 addendum 1, A6. To fit four rows at 375 x 667, the radar gives way before the
+//  gaps do. Where even the last level cannot fit (e.g. split screen or enlarged type),
+//  only the content scrolls. The action stays pinned with its usual safe-area margin.
 //
 
 import SwiftUI
@@ -178,6 +173,8 @@ enum LocationFitAnchor {
     static let scroll = "location:scroll"
     static let radar = "location:radar"
     static let rows = "location:rows"
+    static let note = "location:note"
+    static let allow = "location:allow"
 }
 
 private struct LocationBenefit: Identifiable {
@@ -223,6 +220,7 @@ struct ProfileLocationView: View {
                     if state == .ask {
                         PrimaryButton(LocationCopy.allow, variant: .sunset,
                                       action: { if !requesting { onAllow() } })
+                            .fitAnchor(LocationFitAnchor.allow)
                     } else {
                         PrimaryButton(LocationCopy.openSettings, variant: .sunset, action: onOpenSettings)
                         // The longest label on any button: a third line at the largest type on the
@@ -260,22 +258,23 @@ struct ProfileLocationView: View {
                     .fitAnchor(LocationFitAnchor.radar)
             }
             WashHeadline(parts: headlineParts, fontSize: 32, lineHeightMultiple: 1.1, trackingEm: -0.015,
-                         balance: true)
+                         balance: true, cssLineBox: state == .ask)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, state == .ask ? Spacing.xl : 56)
 
             if state == .ask {
                 // THE GAP IS BETWEEN PARAGRAPHS, NOT BETWEEN PIPS (Philipp, 8 October 2026). The
                 // pip no longer sets a row's height (see LocationBenefitRow), so the reference's gap
-                // is widened by the overhang a one-line row used to add: all three paragraphs sit
-                // the same distance apart. The bottom padding keeps row 3's pip clear of the note.
+                // is widened by the overhang a one-line row used to add. The fourth row's sub-line
+                // already clears its pip, so the tightest layout needs no extra clearance below it.
                 VStack(alignment: .leading, spacing: fit.rowGap + LocationBenefitRow.pipOverhang) {
                     ForEach(locationBenefits) { LocationBenefitRow(benefit: $0) }
                 }
                 .fitAnchor(LocationFitAnchor.rows)
                 .padding(.top, Spacing.xs + 22)
-                .padding(.bottom, LocationBenefitRow.pipOverhang)
+                .padding(.bottom, fit == .tightestGap ? 0 : LocationBenefitRow.pipOverhang)
                 PrivacyNote().padding(.top, fit.noteGap)
+                    .fitAnchor(LocationFitAnchor.note)
             } else {
                 recoveryBody
                     .font(F.manrope(15, .medium))
@@ -325,6 +324,7 @@ struct ProfileLocationView: View {
 /// apart. With the text setting the height, the stack's spacing is the gap the eye sees.
 private struct LocationBenefitRow: View {
     let benefit: LocationBenefit
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     static let pip: CGFloat = 40
     static let pipGap: CGFloat = 14
@@ -350,17 +350,18 @@ private struct LocationBenefitRow: View {
 
                 // Lora 700 / 17 / 1.25, -0.005em, `text-wrap: balance`.
                 WashHeadline(parts: [(benefit.title, false)], fontSize: 17, lineHeightMultiple: 1.25,
-                             trackingEm: -0.005, balance: true)
+                             trackingEm: -0.005, balance: true, cssLineBox: true)
             }
             if let sub = benefit.sub {
                 Text(sub)
-                    // 400 in the reference; the bundle carries no Regular cut, so this resolves
-                    // to Medium, as Compose's nearest-weight match does on Android.
                     .font(F.manrope(13.5, .regular))
-                    .lineSpacing(13.5 * 0.35)
+                    // SwiftUI adds spacing to Manrope's own pitch. Adding the entire 35%
+                    // again made the two sub-lines taller than the 1.35 line boxes.
+                    .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: 13.5 * typeScale, multiple: 1.35))
                     // `rgba(0,0,0,0.62)` in the reference, carried as the warm ink at the same
                     // weight — "no pure black" is a brand rule.
                     .foregroundColor(.liqMuted)
+                    .cssLineBox(13.5 * 1.35 * typeScale)
                     .fixedSize(horizontal: false, vertical: true)
                     // Under the title's text, not under the pip.
                     .padding(.leading, Self.pip + Self.pipGap)

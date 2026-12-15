@@ -79,9 +79,11 @@ final class CLLocationFixReader: NSObject, LocationFixReading, CLLocationManager
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         let now = Date()
         // A cached position `requestLocation` may hand back is no fix at all.
+        // Preserve an invalid reading for the accuracy gate. Converting it to nil would
+        // make it indistinguishable from a provider that reported no accuracy at all.
         let fix = locations.last.flatMap { isFresh($0.timestamp, now: now) ? $0 : nil }.map {
             LocationFix(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude,
-                        accuracyM: $0.horizontalAccuracy >= 0 ? $0.horizontalAccuracy : nil)
+                        accuracyM: $0.horizontalAccuracy)
         }
         // The manager was created on the main actor (see above), so its callbacks arrive there.
         MainActor.assumeIsolated { self.deliver(fix) }

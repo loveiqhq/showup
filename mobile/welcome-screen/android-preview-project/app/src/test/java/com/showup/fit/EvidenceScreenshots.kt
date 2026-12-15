@@ -78,6 +78,9 @@ import androidx.compose.foundation.layout.height
 import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.node.RootForTest
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.platform.AndroidUiFrameClock
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
@@ -233,6 +236,8 @@ class EvidenceScreenshots {
          * AFTER LAYOUT, necessarily: `maxValue` does not exist until the content is measured.
          */
         scrolled: ScrollState? = null,
+        // A card in the middle of the page needs its own anchor. Jumping to the end hides it above the viewport.
+        scrollToTag: String? = null,
         /**
          * Cuts the image to the content's own height: for a full-length capture, whose frame is
          * only an upper bound. A fixed tall frame either cut the bottom off or left a band of
@@ -326,7 +331,16 @@ class EvidenceScreenshots {
                     val root = view.getChildAt(0) as RootForTest
                     repeat(2) {
                         root.measureAndLayoutForTest()
-                        scrolled.dispatchRawDelta(100_000f)
+                        val delta = if (scrollToTag == null) 100_000f else {
+                            fun find(node: SemanticsNode): SemanticsNode? {
+                                if (node.config.getOrNull(SemanticsProperties.TestTag) == scrollToTag) return node
+                                return node.children.firstNotNullOfOrNull { find(it) }
+                            }
+                            val tree = root.semanticsOwner.unmergedRootSemanticsNode
+                            val target = checkNotNull(find(tree)) { "Missing $scrollToTag for $ticket $state" }
+                            target.positionInRoot.y - tree.positionInRoot.y
+                        }
+                        scrolled.dispatchRawDelta(delta)
                         settle()
                         view.layout(0, 0, widthPx, heightPx)
                         settle()
@@ -1549,7 +1563,8 @@ class EvidenceScreenshots {
         shoot("SHOWUP-216", "A-partner", devices = phone) { com.showup.imhere.ImHereSamples.addendum("A-partner") }
         // B scrolled until the card clears the pinned bar (as 212's H and I were), so Scan and Open chat are in view on both.
         val closedCard = ScrollState(0)
-        shoot("SHOWUP-216", "B-after-meet-30", devices = both, scrolled = closedCard) { com.showup.imhere.ImHereSamples.addendum("B", scroll = closedCard) }
+        shoot("SHOWUP-216", "B-after-meet-30", devices = both, scrolled = closedCard,
+            scrollToTag = com.showup.date.DATE_ARRIVAL_TAG) { com.showup.imhere.ImHereSamples.addendum("B", scroll = closedCard) }
         shoot("SHOWUP-216", "C-location-step", devices = both) { com.showup.imhere.ImHereSamples.addendum("C") }
         val images = written.drop(before)
         assertEquals("A at two sizes, A-partner at one, B and C at two", 7, images.size)

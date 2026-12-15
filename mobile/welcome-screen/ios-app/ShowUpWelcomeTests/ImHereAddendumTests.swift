@@ -108,6 +108,9 @@ final class ImHereAddendumModelTests: ImHereModelHarness {
         XCTAssertFalse(accuracyAllowed(100.1))
         XCTAssertTrue(accuracyAllowed(nil), "none reported is allowed")
         XCTAssertTrue(accuracyAllowed(0))
+        XCTAssertFalse(accuracyAllowed(-1))
+        XCTAssertFalse(accuracyAllowed(.nan))
+        XCTAssertFalse(accuracyAllowed(.infinity))
     }
 
     private func fix(_ accuracy: Double?) -> @Sendable () async -> LocationFix? {
@@ -278,29 +281,54 @@ final class LocationFourthRowTests: ImHereFitCase {
         XCTAssertEqual(LocationCopy.row4Sub, "Keep Precise on — you’ll need it to tap I’m here at your date.")
     }
 
-    /// The ticket: 375 x 667 WITHOUT scrolling at the default type -- on every phone of the sweep, because the radar
-    /// shrinks (the flexible element) before the scroll is ever drawn. At the largest type the scroll stays (as today).
-    func testTheAskDoesNotScrollAtTheDefaultTypeOnAnyPhone() {
-        for device in phones {
-            let shot = layout(AnyView(ProfileLocationView(state: .ask)), on: device, type: .large)
-            XCTAssertNil(shot.frames[LocationFitAnchor.scroll], "\(device.described): the ask scrolls")
-            XCTAssertNotNil(shot.frames[LocationFitAnchor.rows], "\(device.described): the rows are drawn")
+    /// Use each phone's insets. Otherwise the host simulator reserves its own status bar
+    /// on the SE and the compact Android sizes, changing which layout fits.
+    func testFourRowsAndThePrivacyNoteFitAboveAllowWithoutScrollingOnEveryStandardPhone() throws {
+        for device in fitDevices {
+            let frames = try checkAsk(device, type: .large)
+            XCTAssertNil(frames[LocationFitAnchor.scroll], "\(device.described): the ask scrolls")
         }
     }
 
-    func testTheRowsAndTheCtaAreInsideTheScreenOnTheEvidencePhones() {
-        for device in phones where ImHereFit.isEvidencePhone(device) {
-            let shot = layout(AnyView(ProfileLocationView(state: .ask)), on: device, type: .large)
-            guard let rows = shot.frames[LocationFitAnchor.rows] else { return XCTFail("no rows on \(device.described)") }
-            XCTAssertGreaterThanOrEqual(rows.minX, 0, device.described)
-            XCTAssertLessThanOrEqual(rows.maxX, device.width + 0.5, device.described)
-            XCTAssertLessThanOrEqual(rows.maxY, device.height - device.bottom + 0.5, device.described)
+    func testOnlyTheContentCanScrollWhenZoomOrSplitScreenLeavesTooLittleRoom() throws {
+        for device in edgeFitDevices {
+            let frames = try checkAsk(device, type: .large)
+            if let viewport = frames[LocationFitAnchor.scroll] {
+                // The fallback must actually need to scroll after the radar is gone.
+                let note = try XCTUnwrap(frames[LocationFitAnchor.note])
+                XCTAssertGreaterThan(note.maxY + Spacing.xl, viewport.maxY - 0.5, device.described)
+                XCTAssertNil(frames[LocationFitAnchor.radar], device.described)
+            }
         }
     }
 
-    func testTheRadarOnlyShrinksNeverTheTypeAtTheLargestSizeTheScrollIsStillThere() {
-        let shot = layout(AnyView(ProfileLocationView(state: .ask)), on: fitDevices[0], type: .accessibility5)
-        XCTAssertNotNil(shot.frames[LocationFitAnchor.scroll], "at AX5 on the smallest phone the scroll is the last resort")
+    private func checkAsk(_ device: FitDevice, type: DynamicTypeSize) throws -> [String: CGRect] {
+        let frames = layout(AnyView(ProfileLocationView(state: .ask)), on: device, type: type,
+                            exactInsets: true).frames
+        let rows = try XCTUnwrap(frames[LocationFitAnchor.rows], device.described)
+        let note = try XCTUnwrap(frames[LocationFitAnchor.note], device.described)
+        let allow = try XCTUnwrap(frames[LocationFitAnchor.allow], device.described)
+        for item in [rows, note, allow] {
+            XCTAssertGreaterThanOrEqual(item.minX, -0.5, device.described)
+            XCTAssertLessThanOrEqual(item.maxX, device.width + 0.5, device.described)
+        }
+        XCTAssertGreaterThanOrEqual(allow.minY, device.top - 0.5, device.described)
+        XCTAssertLessThanOrEqual(allow.maxY, device.height - device.bottom + 0.5, device.described)
+        XCTAssertGreaterThanOrEqual(allow.height, 44, device.described)
+        XCTAssertLessThanOrEqual(rows.maxY, note.minY + 0.5, device.described)
+        if let viewport = frames[LocationFitAnchor.scroll] {
+            XCTAssertGreaterThan(viewport.height, 0, device.described)
+            XCTAssertLessThanOrEqual(viewport.maxY, allow.minY + 0.5, device.described)
+        } else {
+            XCTAssertLessThanOrEqual(note.maxY, allow.minY + 0.5, device.described)
+        }
+        return frames
+    }
+
+    func testTheRadarOnlyShrinksNeverTheTypeAtTheLargestSizeTheScrollIsStillThere() throws {
+        let frames = try checkAsk(fitDevices[0], type: .accessibility5)
+        XCTAssertNotNil(frames[LocationFitAnchor.scroll], "at AX5 on the smallest phone the scroll is the last resort")
+        XCTAssertNil(frames[LocationFitAnchor.radar])
     }
 
     /// Controller ruling: the radar gives way entirely before any gap shrinks; a 10 gap exists only after `noRadar`.
