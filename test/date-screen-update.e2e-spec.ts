@@ -2,10 +2,12 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 
 import { AppModule } from './../src/app.module';
+import type { ActiveDateDto } from './../src/modules/date-screen/dto/active-date.dto';
 import { ChangeSuggestionsService } from './../src/modules/dates/change-suggestions.service';
 import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
 import { AnalyticsService } from './../src/modules/analytics/analytics.service';
@@ -35,10 +37,11 @@ const TZ =
       : `Etc/GMT+${-shift}`;
 const MINUTE = 60_000;
 const VENUE_NAME = 'E2E Date Screen Update Cafe';
+const VENUE_PLACE_ID = 'e2e:date-screen-update';
 
 describe('The Date screen update (e2e)', () => {
   let app: INestApplication;
-  let server: ReturnType<INestApplication['getHttpServer']>;
+  let server: Server;
   let db: DataSource;
   let dates: Repository<DateEntity>;
   const token: Record<string, string> = {};
@@ -60,14 +63,17 @@ describe('The Date screen update (e2e)', () => {
     id[who] = verify.body.user.id;
   };
 
-  const screen = async (who = 'you') =>
-    (
+  const screen = async (who = 'you') => {
+    const date: ActiveDateDto | null = (
       await request(server)
         .get('/me/date')
         .query({ tz: TZ })
         .set('Authorization', as(who))
         .expect(200)
     ).body.date;
+    if (!date?.change) throw new Error('Expected an active date with slots');
+    return { ...date, change: date.change };
+  };
 
   let venueId: string;
 
@@ -173,15 +179,12 @@ describe('The Date screen update (e2e)', () => {
         ],
       );
     }
-    await db.query(
-      `DELETE FROM venues WHERE name = $1 OR place_id LIKE 'fixture:%'`,
-      [VENUE_NAME],
-    );
+    await db.query(`DELETE FROM venues WHERE place_id = $1`, [VENUE_PLACE_ID]);
     const [venue] = await db.query<Array<{ id: string }>>(
       `INSERT INTO venues (name, address, location, place_id, place_type)
        VALUES ($1, 'Manteuffelstr. 30, Kreuzberg',
-               ST_SetSRID(ST_MakePoint(13.4223, 52.5028), 4326)::geography, 'fixture:cafe-fraeulein', 'cafe') RETURNING id`,
-      [VENUE_NAME],
+               ST_SetSRID(ST_MakePoint(13.4223, 52.5028), 4326)::geography, $2, 'cafe') RETURNING id`,
+      [VENUE_NAME, VENUE_PLACE_ID],
     );
     venueId = venue.id;
 
@@ -191,7 +194,7 @@ describe('The Date screen update (e2e)', () => {
       .mockResolvedValue(undefined);
     jest
       .spyOn(app.get(NotificationDispatchService), 'sendPush')
-      .mockResolvedValue({ status: 'sent', delivered: 1 } as never);
+      .mockResolvedValue({ status: 'sent', delivered: 1 });
   });
 
   beforeEach(async () => {
@@ -205,7 +208,7 @@ describe('The Date screen update (e2e)', () => {
   });
 
   afterAll(async () => {
-    await db.query(`DELETE FROM venues WHERE name = $1`, [VENUE_NAME]);
+    await db.query(`DELETE FROM venues WHERE id = $1`, [venueId]);
     await app
       .get<Repository<User>>(getRepositoryToken(User), { strict: false })
       .delete({ phone: In(Object.values(PHONES)) });
@@ -213,7 +216,7 @@ describe('The Date screen update (e2e)', () => {
   });
 
   describe('Cancel my date link (R7)', () => {
-    it('is there until the viewer suggests a time, then gone for good: agreed or expired changes nothing', async () => {
+    it('stays gone after agreement and follows the new chat opening time', async () => {
       const dateId = await makeDate(100);
       const before = await screen();
       expect(before.cancelLinkGone).toBe(false);
@@ -229,15 +232,30 @@ describe('The Date screen update (e2e)', () => {
         .set('Authorization', as('leonie'))
         .send({ surface: 'coordinate_card' })
         .expect(200);
-      expect((await screen()).cancelLinkGoneCause).toBe('suggested_time');
+      const agreed = await screen();
+      expect(agreed.cancelLinkGone).toBe(true);
+      expect(agreed.cancelLinkGoneCause).toBe('suggested_time');
+      expect(agreed.meetAt).toBe(before.change.slots[0]);
+      expect(Date.parse(agreed.unlockAt)).toBe(
+        Date.parse(agreed.meetAt) - 90 * MINUTE,
+      );
+      expect(agreed.coordinateOpen).toBe(false);
+      expect((await screen('leonie')).cancelLinkGone).toBe(false);
+    });
 
-      // A second suggestion, left to expire.
+    it('stays gone when the only suggestion expires unanswered', async () => {
+      const dateId = await makeDate(100);
       await suggestTime('you', dateId);
       await db.query(
         `UPDATE date_change_suggestions SET deadline = now() WHERE date_id = $1 AND status = 'pending'`,
         [dateId],
       );
       await app.get(ChangeSuggestionsService).expireDue(new Date());
+      const rows: Array<{ status: string }> = await db.query(
+        `SELECT status FROM date_change_suggestions WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(rows).toEqual([{ status: 'expired' }]);
       expect((await screen()).cancelLinkGone).toBe(true);
     });
 
@@ -287,6 +305,34 @@ describe('The Date screen update (e2e)', () => {
       const after = await screen();
       expect(after.cancelLinkGone).toBe(true);
       expect(after.cancelLinkGoneCause).toBe('cant_make_it');
+      expect((await screen('leonie')).cancelLinkGone).toBe(false);
+    });
+
+    it('keeps the stronger cause across later messages, scoped to the date and sender', async () => {
+      const dateId = await makeDate(70, true);
+      await suggestTime('you', dateId);
+      await say('you', dateId, {
+        reason: 'cant_make_it',
+        body: 'I can’t make it today',
+      }).expect(201);
+      await say('you', dateId, {
+        reason: 'running_late',
+        body: 'My train is late',
+      }).expect(201);
+      expect(await screen()).toMatchObject({
+        cancelLinkGone: true,
+        cancelLinkGoneCause: 'cant_make_it',
+      });
+      expect(await screen('leonie')).toMatchObject({
+        cancelLinkGone: false,
+        cancelLinkGoneCause: null,
+      });
+      await dates.update(dateId, { status: DateStatus.Ended });
+      await makeDate(100);
+      expect(await screen()).toMatchObject({
+        cancelLinkGone: false,
+        cancelLinkGoneCause: null,
+      });
     });
   });
 

@@ -510,6 +510,7 @@ export class ChangeSuggestionsService {
   ): Promise<{
     change: ChangeStateDto;
     changeRequest: ChangePendingDto | null;
+    suggestedTime: boolean;
   }> {
     const [rows, slots] = await Promise.all([
       this.rows.find({
@@ -541,6 +542,11 @@ export class ChangeSuggestionsService {
     return {
       change,
       changeRequest: request ? toPendingDto(request, viewerId) : null,
+      // The viewer's first suggestion removes the link permanently, including after
+      // replacement or expiry. Use the same rows that supplied the pending card.
+      suggestedTime: rows.some(
+        (row) => row.senderId === viewerId && row.kind === ChangeKind.Time,
+      ),
     };
   }
 

@@ -6,7 +6,6 @@ import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
 import { ImHereService } from '../dates/im-here.service';
 import { ShowUpRecordService } from '../dates/show-up-record.service';
 import { ChatReason } from '../dates/util/pre-date-chat';
-import { ChangeKind } from '../dates/entities/date-change-suggestion.entity';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
@@ -87,8 +86,6 @@ export class DateScreenService {
       messages,
       imHere,
       partnerShowUp,
-      suggestedTime,
-      cantMakeIt,
     ] = await Promise.all([
       this.latestWindows([viewerId, partnerId]),
       this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
@@ -100,16 +97,6 @@ export class DateScreenService {
       }),
       this.imHere.blockFor(date, viewerId, now),
       this.showUp.recordFor(partnerId),
-      this.exists(
-        `SELECT 1 FROM "date_change_suggestions"
-            WHERE "date_id" = $1::uuid AND "sender_id" = $2::uuid AND "kind" = $3`,
-        [date.id, viewerId, ChangeKind.Time],
-      ),
-      this.exists(
-        `SELECT 1 FROM "date_chat_messages"
-            WHERE "date_id" = $1::uuid AND "sender_id" = $2::uuid AND "reason" = $3`,
-        [date.id, viewerId, ChatReason.CantMakeIt],
-      ),
     ]);
     const partner = await this.search.profileFor(
       partnerId,
@@ -123,12 +110,8 @@ export class DateScreenService {
     const own = windows.get(viewerId);
     // Either person confirmed (a stored I'm here) closes new change suggestions (Date 05, R3).
     const anyConfirmed = imHere.state !== 'none' || imHere.partnerHere;
-    const { change, changeRequest } = await this.changes.payloadFor(
-      date,
-      viewerId,
-      tz,
-      anyConfirmed,
-    );
+    const { change, changeRequest, suggestedTime } =
+      await this.changes.payloadFor(date, viewerId, tz, anyConfirmed);
 
     return toActiveDate({
       dateId: date.id,
@@ -156,7 +139,10 @@ export class DateScreenService {
       imHere,
       partnerShowUp,
       suggestedTime,
-      cantMakeIt,
+      // Read the same history as the card. A separate query could see a different send.
+      cantMakeIt: messages.some(
+        (m) => m.senderId === viewerId && m.reason === ChatReason.CantMakeIt,
+      ),
       coordinateUnlockedAt: date.coordinateUnlockedAt,
       change,
       changeRequest,
@@ -236,12 +222,6 @@ export class DateScreenService {
       order: { committedAt: 'ASC' },
     });
     return new Map(rows.map((w) => [w.userId, w]));
-  }
-
-  /** True when the query finds a row (R7's two facts: read from the server on every open). */
-  private async exists(sql: string, params: unknown[]): Promise<boolean> {
-    const rows = await this.db.query<unknown[]>(`${sql} LIMIT 1`, params);
-    return rows.length > 0;
   }
 
   private async venueOf(
