@@ -246,11 +246,13 @@ describe('The Date screen update (e2e)', () => {
     it('stays gone when the only suggestion expires unanswered', async () => {
       const dateId = await makeDate(100);
       await suggestTime('you', dateId);
+      // Exercise the exact boundary. PostgreSQL now() can be microseconds ahead of a JS Date.
+      const deadline = new Date();
       await db.query(
-        `UPDATE date_change_suggestions SET deadline = now() WHERE date_id = $1 AND status = 'pending'`,
-        [dateId],
+        `UPDATE date_change_suggestions SET deadline = $2 WHERE date_id = $1 AND status = 'pending'`,
+        [dateId, deadline],
       );
-      await app.get(ChangeSuggestionsService).expireDue(new Date());
+      await app.get(ChangeSuggestionsService).expireDue(deadline);
       const rows: Array<{ status: string }> = await db.query(
         `SELECT status FROM date_change_suggestions WHERE date_id = $1`,
         [dateId],
