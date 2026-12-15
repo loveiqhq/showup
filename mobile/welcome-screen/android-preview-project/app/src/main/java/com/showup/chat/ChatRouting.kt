@@ -30,19 +30,19 @@ fun chatRoute(date: ActiveDate, entry: ChatEntry): AppRoute =
 /**
  * Which button opened the chat. The Date screen shows `Open chat` (B) or `Read & reply` (C), never
  * both: C is B with an unread message, so the waiting message says which it was. The match's change
- * request card (Date 05 E) is read-and-answer too, so its `Open chat` is `read_reply`. The match's arrival
- * card (Date 03) says `Open chat` whatever else waits.
+ * request card (Date 05 E) is read-and-answer too, so its `Open chat` is `read_reply`. The other person's
+ * "{name} is here" card (Date 03 N, [arrival] as `DateUi.arrival` has it) says `Open chat` whatever else waits.
  */
-fun chatEntryFor(date: ActiveDate): ChatEntry =
-    if (date.arrival == null && (date.unread != null || date.changeRequest != null)) ChatEntry.ReadReply else ChatEntry.OpenChat
+fun chatEntryFor(date: ActiveDate, arrival: Instant?): ChatEntry =
+    if (arrival == null && (date.unread != null || date.changeRequest != null)) ChatEntry.ReadReply else ChatEntry.OpenChat
 
 /**
- * `Open chat` on the match's arrival card. The route and the entry are decided from the date AS THE
- * CARD SHOWED IT, before [arrivalSeen] clears the card: read after, the date has no arrival and an unread
- * message would make the entry `read_reply` for a button that said `Open chat`.
+ * `Open chat` on the other person's "{name} is here" card. The route and the entry are decided from the screen AS
+ * THE CARD SHOWED IT, before [arrivalSeen] clears the card: read after, there is no card and an unread message would
+ * make the entry `read_reply` for a button that said `Open chat`.
  */
-fun openChatFromArrivalCard(date: ActiveDate, arrivalSeen: () -> Unit, open: (AppRoute) -> Unit) {
-    val route = chatRoute(date, chatEntryFor(date))
+fun openChatFromArrivalCard(date: ActiveDate, arrival: Instant?, arrivalSeen: () -> Unit, open: (AppRoute) -> Unit) {
+    val route = chatRoute(date, chatEntryFor(date, arrival))
     arrivalSeen()
     open(route)
 }

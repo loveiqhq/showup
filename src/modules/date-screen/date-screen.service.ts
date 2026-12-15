@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
-import { ArrivalCheckInsService } from '../dates/arrival-check-ins.service';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
-import { arrivalOf } from '../dates/util/arrival';
+import { ImHereService } from '../dates/im-here.service';
+import { ShowUpRecordService } from '../dates/show-up-record.service';
+import { ChatReason } from '../dates/util/pre-date-chat';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
@@ -39,9 +40,10 @@ export class DateScreenService {
   constructor(
     private readonly db: DataSource,
     private readonly search: SearchService,
-    private readonly arrivals: ArrivalCheckInsService,
     private readonly changes: ChangeSuggestionsService,
     private readonly config: ConfigService,
+    private readonly imHere: ImHereService,
+    private readonly showUp: ShowUpRecordService,
   ) {}
 
   /** The `DATE_ENDS_ENABLED` switch (R1), read per request so a changed variable needs no rebuild. */
@@ -76,18 +78,26 @@ export class DateScreenService {
     const viewerIsA = date.userAId === viewerId;
     const partnerId = viewerIsA ? date.userBId : date.userAId;
 
-    const [windows, viewerProfile, venue, meters, messages, arrivalRows] =
-      await Promise.all([
-        this.latestWindows([viewerId, partnerId]),
-        this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
-        this.venueOf(date.venueId),
-        this.metersBetween(viewerId, partnerId),
-        this.db.getRepository(DateChatMessage).find({
-          where: { dateId: date.id },
-          order: { createdAt: 'ASC' },
-        }),
-        this.arrivals.rowsFor(date.id),
-      ]);
+    const [
+      windows,
+      viewerProfile,
+      venue,
+      meters,
+      messages,
+      imHere,
+      partnerShowUp,
+    ] = await Promise.all([
+      this.latestWindows([viewerId, partnerId]),
+      this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
+      this.venueOf(date.venueId),
+      this.metersBetween(viewerId, partnerId),
+      this.db.getRepository(DateChatMessage).find({
+        where: { dateId: date.id },
+        order: { createdAt: 'ASC' },
+      }),
+      this.imHere.blockFor(date, viewerId, now),
+      this.showUp.recordFor(partnerId),
+    ]);
     const partner = await this.search.profileFor(
       partnerId,
       windows.get(partnerId) ?? null,
@@ -98,13 +108,10 @@ export class DateScreenService {
     );
     if (!partner) return null;
     const own = windows.get(viewerId);
-    const anyCommittedCheckIn = arrivalRows.some((r) => r.committedAt !== null);
-    const { change, changeRequest } = await this.changes.payloadFor(
-      date,
-      viewerId,
-      tz,
-      anyCommittedCheckIn,
-    );
+    // Either person confirmed (a stored I'm here) closes new change suggestions (Date 05, R3).
+    const anyConfirmed = imHere.state !== 'none' || imHere.partnerHere;
+    const { change, changeRequest, suggestedTime } =
+      await this.changes.payloadFor(date, viewerId, tz, anyConfirmed);
 
     return toActiveDate({
       dateId: date.id,
@@ -127,17 +134,16 @@ export class DateScreenService {
         viewerId,
         viewerIsA ? date.aChatReadAt : date.bChatReadAt,
       ),
-      checkedIn: arrivalRows.some(
-        (r) => r.userId === viewerId && r.committedAt !== null,
-      ),
-      arrival: arrivalOf(
-        arrivalRows.find((r) => r.userId === partnerId) ?? null,
-        viewerIsA ? date.aChatReadAt : date.bChatReadAt,
-      ),
       chatTutorialSeen:
         (viewerIsA ? date.aChatTutorialAt : date.bChatTutorialAt) !== null,
+      imHere,
+      partnerShowUp,
+      suggestedTime,
+      // Read the same history as the card. A separate query could see a different send.
+      cantMakeIt: messages.some(
+        (m) => m.senderId === viewerId && m.reason === ChatReason.CantMakeIt,
+      ),
       coordinateUnlockedAt: date.coordinateUnlockedAt,
-      anyCommittedCheckIn,
       change,
       changeRequest,
       meetDay: meetDay(date.scheduledAt, now, tz),

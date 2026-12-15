@@ -1,3 +1,5 @@
+> ⚠ **Reissued 8 Dec 2026 — proof rework.** 07a was rebuilt on facts instead of claims. Read in this order: **`../showup-proof-rules.md`** (the rules — they win over every ticket on whether a date counts) → **`tickets/00-epic.md`** (the reissued epic: what changed, every ending, the stories) → the story you're building. **Retired:** `tickets/03-arrival-checkin.md` → replaced by **`tickets/03-im-here.md`** (reference `screen-imhere-reference.jsx`, sheet `spec-sheets/03-im-here.png`). Everything below this note describes the 17 Nov build and is being replaced story by story; where it disagrees with the rules or a reissued story, it is out of date.
+
 # Date — 07a Match & date confirmation
 
 ```
@@ -147,3 +149,15 @@ Order: 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09.
 - **09 has a screen:** `date-timed-out`, Your date has ended · Proceed to review. Shown to **both**, same for 0 / 1 / 2 check-ins, no verdict → normal review. Fourth payload of Date 08's `PartnerEndedScreen`.
 - First to the server wins (late end → this screen, no error) · a stored check-in with its done sheet open counts, match not notified · no last message · no warning before +2 h · push + review reminders → notifications pass.
 - Tracking: `date_ended` respecified — §43 `timed_out` · §45 `auto_switch` · `checked_in_count` NEW (every end); §11 `date_timed_out` — registry 1.4.40 / taxonomy 1.4.32.
+
+
+## Decided 18 Nov 2026 — flow 10 (review)
+
+- **No tab during review and Show-up Rate** — only Settings. Same as 07a (flow rule 1); the kit now also disables Likes on the date and review screens.
+- `rating-you-noshow` is reached **only** from the red-link cancel (scenario 4). Hint and "No message sent" copy rewritten for a cancel.
+- Scenario 3, B → `rating-claimed-discomfort`: claim headline + respect line, normal review without *How was your time* and charms, plus optional *Tell us your side*. `rating-claimed-noshow` also gets *Tell us your side*.
+- Answering **No** for yourself drops place, time, profile, vibe and charms. **Late or No** on either person asks the heads-up question for that person.
+- `rating-unsafe` **parked** with *I'm in danger*.
+- **18 Nov 2026 · review deadline:** none — a person who never sends the review never searches again. Flow 10 now has its own folder, `design_handoff_showup/review/` (epic + Review 01).
+- **18 Nov 2026:** no discomfort row in the normal review — if it wasn't bad enough to report during the date, *don't want to see again* covers it. Review screens say Search reopens **after the review and the Show-up Rate screen**. `rating-uncomfortable` copy gender-neutral. Date 08 ticket, 07a table and reference now route B (scenario 3) to `rating-claimed-discomfort`.
+- **Open:** what happens with the *your side* free text (no manual review capacity). Promises made before flow 11 decides (penalty, Premium week, suspension) — being reworded.

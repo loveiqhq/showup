@@ -73,6 +73,17 @@ class MatchMateViewModelTest {
     }
 
     @Test
+    fun `Date 03's Q resolves its question id in the cached list, and nothing without a list or for an unknown id`() = runTest(dispatcher) {
+        val m = vm()
+        assertNull("no list yet", m.iceBreakerText(list[1].id))
+        m.load("d1"); advanceUntilIdle()
+        assertEquals(list[1].text, m.iceBreakerText(list[1].id))
+        assertNull(m.iceBreakerText("ib_unknown"))
+        assertNull(m.iceBreakerText(null))
+        assertEquals("one read of the list for both stories", 1, calls)
+    }
+
+    @Test
     fun `the question is shown exactly as stored`() = runTest(dispatcher) {
         val m = vm()
         m.load("d1"); advanceUntilIdle()

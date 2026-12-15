@@ -1,9 +1,12 @@
 // LocationFixReader.swift
-// ShowUp · one fresh position for the arrival check-in (SHOWUP-195). Android's `LocationFixReader.kt`.
+// ShowUp · one fresh position for I'm here (SHOWUP-211, R14; written for the retired arrival check-in, SHOWUP-195).
+// Android's `LocationFixReader.kt`.
 //
-// FRESH OR NOTHING. A check-in is evidence that flow 10 compares at 150 m, so there is no cached fallback here
-// (unlike Find my date's `CLPlaceReader`): an old position would say the person was somewhere they were not.
-// The 10 s bound is the model's, not this class's.
+// ONE FIX, FRESH OR NOTHING. The server measures the fix against the meeting point at 50 m, so there is no cached
+// fallback here (unlike Find my date's `CLPlaceReader`): an old position would say the person was somewhere they were
+// not, and a fix older than `maxFixAge` (30 s) is refused. The 10 s bound (`locationFixTimeoutMs`) is the model's, not
+// this class's. Permission is a precondition (the location gate blocks the Date screen); a denied or unavailable fix at
+// tap time is nil, which is frame E.
 //
 // Nothing here logs a coordinate.
 

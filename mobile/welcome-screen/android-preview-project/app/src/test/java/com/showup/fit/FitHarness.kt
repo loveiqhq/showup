@@ -486,6 +486,34 @@ class FitFrame internal constructor(
         return out
     }
 
+    /** Every placed region that scrolls vertically: its box, and how far its content runs past it (0 when it fits).
+     *  For "scroll only where the ticket allows" (SHOWUP-211): which regions scroll, and by how much. */
+    fun scrollRegions(): List<Pair<FitRect, Float>> {
+        val root = root()
+        val out = mutableListOf<Pair<FitRect, Float>>()
+        fun walk(node: SemanticsNode) {
+            if (!node.layoutInfo.isPlaced) return
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { out += rect(node, root) to it.maxValue() / density }
+            node.children.forEach { walk(it) }
+        }
+        walk(root)
+        return out
+    }
+
+    /** Every placed paragraph under the node tagged [tag] (none when nothing carries it): its text and its box. For a
+     *  check that one surface's copy -- a sheet's, a bar's -- is wholly on screen, without the screen under it. */
+    fun textsIn(tag: String): List<Pair<String, FitRect>> {
+        val root = root()
+        val out = mutableListOf<Pair<String, FitRect>>()
+        fun walk(node: SemanticsNode) {
+            if (!node.layoutInfo.isPlaced) return
+            layoutOf(node)?.let { out += it.layoutInput.text.text to rect(node, root) }
+            node.children.forEach { walk(it) }
+        }
+        nodes(tag).firstOrNull { it.layoutInfo.isPlaced }?.let(::walk)
+        return out
+    }
+
     /** Every placed node that answers a tap, named as the shared checks name it. Inline links -- a
      *  clickable under a text layout -- are left out: the shared walk already judges those. */
     fun tapTargets(): List<FitTap> {

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { DateEndService } from './date-end.service';
+import { DateImHere } from './entities/date-im-here.entity';
 import { DateEntity } from './entities/date.entity';
 import { Match } from '../matching/entities/match.entity';
 import { EndEntry, EndReason } from './util/date-end';
@@ -92,7 +93,7 @@ const code = async (p: Promise<unknown>) => {
 };
 
 describe('DateEndService.end', () => {
-  it('stores the reason, entry, ender, time and both check-in states, and closes the match', async () => {
+  it('stores the reason, entry, ender, time and both I’m here states, and closes the match', async () => {
     const { service, em } = build({ committed: [ME] });
     const out = await service.end(
       'd1',
@@ -124,6 +125,11 @@ describe('DateEndService.end', () => {
       expect.objectContaining({ status: 'active' }),
       { status: 'cancelled' },
     );
+    // "Checked in" is a stored I'm here of that person (Date 03), read under the date's lock.
+    expect(em.find).toHaveBeenCalledWith(DateImHere, {
+      where: { dateId: 'd1' },
+      select: { userId: true },
+    });
   });
 
   it('fires date_ended once, with the six fields and checked_in_count', async () => {
@@ -168,7 +174,7 @@ describe('DateEndService.end', () => {
 
   it('a failed push never fails the end', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
-    const { service } = build({ pushFails: true });
+    const { service } = build({ pushFails: true, committed: [ME] });
     await expect(
       service.end('d1', ME, body(EndReason.Met), NOW),
     ).resolves.toMatchObject({ reason: 'met' });
@@ -179,7 +185,7 @@ describe('DateEndService.end', () => {
   it('a refused end pushes nothing', async () => {
     const ended = build({ row: dateRow({ status: DateStatus.Ended }) });
     await code(ended.service.end('d1', ME, body(EndReason.Met), NOW));
-    const raced = build({ affected: 0 });
+    const raced = build({ affected: 0, committed: [ME] });
     await code(raced.service.end('d1', ME, body(EndReason.Met), NOW));
     const early = build({ committed: [ME] });
     await code(
@@ -210,7 +216,7 @@ describe('DateEndService.end', () => {
   });
 
   it('answers a lost race (the conditional update changed nothing) as date_not_active', async () => {
-    const { service, analytics } = build({ affected: 0 });
+    const { service, analytics } = build({ affected: 0, committed: [ME] });
     const res = await code(service.end('d1', ME, body(EndReason.Met), NOW));
     expect(res.code).toBe('date_not_active');
     expect(analytics.trackServerEvent).not.toHaveBeenCalled();
@@ -251,8 +257,16 @@ describe('DateEndService.end', () => {
     ).toBe('not_checked_in');
   });
 
-  it('lets We met end with no check-in at all', async () => {
-    const { service, analytics } = build();
+  it('refuses We met with no I’m here of your own, firing nothing', async () => {
+    const { service, analytics, dispatch } = build();
+    const res = await code(service.end('d1', ME, body(EndReason.Met), NOW));
+    expect(res).toMatchObject({ statusCode: 409, code: 'not_checked_in' });
+    expect(analytics.trackServerEvent).not.toHaveBeenCalled();
+    expect(dispatch.sendPush).not.toHaveBeenCalled();
+  });
+
+  it('lets We met end once you are here', async () => {
+    const { service, analytics } = build({ committed: [ME] });
     await expect(
       service.end('d1', ME, body(EndReason.Met), NOW),
     ).resolves.toMatchObject({ reason: 'met' });

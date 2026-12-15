@@ -1,6 +1,7 @@
 // ModalShellFitTests.swift
 // ShowUp · `ModalShell` takes its height from its content (SHOWUP-195), pinned once for every sheet drawn on it:
-// Search's like sheets, Date 02's End date sheet and the arrival check-in sheets.
+// Search's like sheets, Date 02's End date sheet and the sheets that were the arrival check-in's (I'm here's own are
+// held by its tests).
 //
 // The kit's sheet is `max-height: 88%; overflow-y: auto`, docked to the bottom: as tall as what it holds, cut at 88 %
 // of the frame it is docked in and scrolling past that. The 14 Nov 2026 CI evidence had every sheet at the cap with

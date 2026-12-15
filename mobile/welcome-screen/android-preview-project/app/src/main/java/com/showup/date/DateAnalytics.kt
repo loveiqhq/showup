@@ -32,14 +32,17 @@ object DateAnalytics {
 
     /**
      * Once per visit, beside `screen_viewed` -- never on the in-place unlock. `state` is the
-     * Coordinate card's (`locked` / `available`); C is `available` with `has_unread`.
+     * Coordinate card's (`locked` / `available`); C is `available` with `has_unread`. [arrival] is Date 03's N as
+     * the screen shows it ([arrivalCard]); `checked_in` is the viewer's own I'm here (SHOWUP-211: a stored I'm here
+     * is what this property means now).
      */
-    fun dateScreenViewed(date: ActiveDate, state: DateState, now: Instant) = DATE_SCREEN_VIEWED to buildMap<String, Any> {
+    fun dateScreenViewed(date: ActiveDate, state: DateState, now: Instant, arrival: Instant?) = DATE_SCREEN_VIEWED to buildMap<String, Any> {
         put("date_id", date.id)
         put("state", if (state == DateState.Locked) "locked" else "available")
-        // True while the change request card shows too (Date 05: the ticket's tracking rule).
-        put("has_unread", state == DateState.Unread || requestShown(date))
-        put("checked_in", date.checkedIn)
+        // True while the change request card shows too (Date 05: the ticket's tracking rule), and while the other person's
+        // call-off request is present: the reference sends it as an unread (`coordUnread`), though no request card shows then.
+        put("has_unread", state == DateState.Unread || requestShown(date, arrival) || date.callOff != null)
+        put("checked_in", date.youHere)
         put("minutes_before_start", minutesBeforeStart(date.meetAt, now))
         putAll(Stamp.of(0))
     }

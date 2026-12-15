@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import { dateCancelledEvent } from '../analytics/events/date-events';
@@ -20,7 +20,6 @@ import {
   REFUSAL_TEXT,
   refusalException,
 } from './date-end.service';
-import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
 import {
   ChangeEntry,
   DateChangeSuggestion,
@@ -31,6 +30,7 @@ import {
 } from './entities/date-pair-block.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
+import { confirmedUserIds } from './im-here-confirmed';
 import { cancelRefusal, hoursNotice } from './util/date-cancel';
 import { DateStatus } from './util/date-lifecycle';
 import { SHOW_UP_RATE } from './util/show-up-rate.config';
@@ -40,8 +40,8 @@ import { SHOW_UP_RATE } from './util/show-up-rate.config';
  *
  * ONE TRANSACTION UNDER A ROW LOCK, as `DateEndService.end` does: the first of two simultaneous
  * cancels (or an end and a cancel) wins; the rest get 409 `date_not_active` and fire nothing. A
- * canceller with a committed check-in gets 409 `checked_in`. On success the date is `cancelled`, the
- * no-show is recorded (`penalty_points` from the rate config, `hours_notice`, both check-in states,
+ * canceller with a stored I'm here (Date 03) gets 409 `checked_in`. On success the date is `cancelled`, the
+ * no-show is recorded (`penalty_points` from the rate config, `hours_notice`, both I'm here states,
  * `change_requested` derived from the canceller's `cancel_sheet` suggestions), the pair gets a
  * permanent block, and the match is closed. `date_cancelled` and the match's push go out once, after
  * the commit. The Show-up Rate itself is not computed here (its formula is not built).
@@ -82,12 +82,10 @@ export class DateCancelService {
       if (!locked) throw new NotFoundException('Date not found');
       const partnerId =
         locked.userAId === userId ? locked.userBId : locked.userAId;
-      const committed = await em.find(DateArrivalCheckIn, {
-        where: { dateId, committedAt: Not(IsNull()) },
-        select: { userId: true },
-      });
-      const cancellerCheckedIn = committed.some((r) => r.userId === userId);
-      const partnerCheckedIn = committed.some((r) => r.userId === partnerId);
+      // Cancel is open until your own I'm here (Date 03, R3): a stored row in `date_im_here`.
+      const confirmed = await confirmedUserIds(em, dateId);
+      const cancellerCheckedIn = confirmed.has(userId);
+      const partnerCheckedIn = confirmed.has(partnerId);
 
       const refusal = cancelRefusal({
         status: locked.status,

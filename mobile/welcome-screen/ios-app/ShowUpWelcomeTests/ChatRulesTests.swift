@@ -88,13 +88,11 @@ final class ChatRulesTests: XCTestCase {
 
     func testReadAndReplyIsTheEntryWhenAMessageWaits() {
         var date = ChatSamples.date
-        XCTAssertEqual(chatEntryFor(date), .openChat)
+        XCTAssertEqual(chatEntryFor(date, arrival: nil), .openChat)
         date.unread = DateUnread(count: 1, reason: .runningLate, body: "Late", sentAt: at)
-        XCTAssertEqual(chatEntryFor(date), .readReply)
-        // The match's arrival says Open chat, whatever else waits (Date 03).
-        var arrived = date
-        arrived.arrival = DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800))
-        XCTAssertEqual(chatEntryFor(arrived), .openChat)
+        XCTAssertEqual(chatEntryFor(date, arrival: nil), .readReply)
+        // The other person's "{name} is here" card (Date 03 N) says Open chat, whatever else waits.
+        XCTAssertEqual(chatEntryFor(date, arrival: Date(timeIntervalSince1970: 1_793_728_800)), .openChat)
     }
 
     func testAnEntryReadsBackFromItsWireValue() {

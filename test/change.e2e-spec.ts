@@ -390,12 +390,12 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(named('change_suggested')).toHaveLength(0);
     });
 
-    it('answers 409 once either person has a committed check-in', async () => {
+    it('answers 409 once either person has a stored I’m here', async () => {
       const [slot] = await slotsFor('you');
       await db.query(
-        `INSERT INTO date_arrival_check_ins (date_id, user_id, location, entry, client_id, committed_at)
-         VALUES ($1, $2, ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, 'date_screen', $3, now())`,
-        [dateId, id.leonie, randomUUID()],
+        `INSERT INTO date_im_here (date_id, user_id, method, location)
+         VALUES ($1, $2, 'gps', ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography)`,
+        [dateId, id.leonie],
       );
       await suggestTime('you', slot).expect(409);
       expect((await screen('you')).change.allowed).toBe(false);
@@ -580,13 +580,13 @@ describe('Date 05 change time and place (e2e)', () => {
       await agree('leonie', late.id).expect(409);
     });
 
-    it('an open suggestion stays answerable after a check-in, until its deadline', async () => {
+    it('an open suggestion stays answerable after an I’m here, until its deadline', async () => {
       const [, b] = await slotsFor('you');
       const fresh = (await suggestTime('you', b).expect(201)).body;
       await db.query(
-        `INSERT INTO date_arrival_check_ins (date_id, user_id, location, entry, client_id, committed_at)
-         VALUES ($1, $2, ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography, 'date_screen', $3, now())`,
-        [dateId, id.you, randomUUID()],
+        `INSERT INTO date_im_here (date_id, user_id, method, location)
+         VALUES ($1, $2, 'gps', ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography)`,
+        [dateId, id.you],
       );
       const me = await screen('leonie');
       // New suggestions are over, but the open request is still on the card.

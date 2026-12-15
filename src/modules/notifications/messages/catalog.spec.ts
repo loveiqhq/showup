@@ -24,30 +24,60 @@ describe('message catalog (EN/DE rendering)', () => {
     expect(de.body).toContain('20:00');
   });
 
-  it('renders the arrival push in English and German with the name', () => {
-    expect(
-      renderMessage('date_partner_arrived', 'en', { name: 'Max' }),
-    ).toEqual({
-      title: 'Max has arrived',
-      body: 'Max has arrived at the meeting location.',
+  it('renders the I’m here push (Date 03, temporary copy): {name} repeated, no pronoun', () => {
+    expect(renderMessage('date_partner_here', 'en', { name: 'Max' })).toEqual({
+      title: 'Your date with Max',
+      body: 'Max is here at your meeting point.',
     });
-    expect(
-      renderMessage('date_partner_arrived', 'de', { name: 'Max' }),
-    ).toEqual({
-      title: 'Max ist da',
-      body: 'Max ist am Treffpunkt angekommen.',
+    expect(renderMessage('date_partner_here', 'de', { name: 'Max' })).toEqual({
+      title: 'Dein Date mit Max',
+      body: 'Max ist an eurem Treffpunkt.',
     });
   });
 
-  it('renders neutral arrival copy when the name is empty', () => {
-    expect(renderMessage('date_partner_arrived', 'en', { name: '' })).toEqual({
-      title: 'Your date has arrived',
-      body: 'Your date has arrived at the meeting location.',
+  it('renders neutral I’m here copy when the name is empty', () => {
+    expect(renderMessage('date_partner_here', 'en', { name: '' })).toEqual({
+      title: 'Your date',
+      body: 'Your date is here at your meeting point.',
     });
-    expect(renderMessage('date_partner_arrived', 'de', { name: '' })).toEqual({
-      title: 'Dein Date ist da',
-      body: 'Dein Date ist am Treffpunkt angekommen.',
+    expect(renderMessage('date_partner_here', 'de', { name: '' })).toEqual({
+      title: 'Dein Date',
+      body: 'Dein Date ist an eurem Treffpunkt.',
     });
+  });
+
+  it('renders the two I’m here reminders (Date 03, temporary copy) with typographic apostrophes', () => {
+    expect(
+      renderMessage('date_im_here_open', 'en', { name: 'Leonie' }),
+    ).toEqual({
+      title: 'Your date with Leonie',
+      body: 'You can tap I’m here',
+    });
+    expect(
+      renderMessage('date_im_here_nudge', 'en', { name: 'Leonie' }),
+    ).toEqual({
+      title: 'Your date with Leonie',
+      body: 'Are you there? Tap I’m here',
+    });
+    expect(renderMessage('date_im_here_open', 'en', { name: '' }).title).toBe(
+      'Your date',
+    );
+    expect(
+      renderMessage('date_im_here_open', 'de', { name: 'Leonie' }),
+    ).toEqual({
+      title: 'Dein Date mit Leonie',
+      body: 'Du kannst jetzt auf I’m here tippen',
+    });
+    expect(renderMessage('date_im_here_nudge', 'de', { name: '' })).toEqual({
+      title: 'Dein Date',
+      body: 'Bist du da? Tippe auf I’m here',
+    });
+    for (const type of ['date_im_here_open', 'date_im_here_nudge'] as const) {
+      for (const locale of ['en', 'de'] as const) {
+        const m = renderMessage(type, locale, { name: 'Leonie' });
+        expect(`${m.title} ${m.body}`).not.toContain("'");
+      }
+    }
   });
 
   it('renders the Date 07 cancel push (temporary copy) in full, with and without a name', () => {

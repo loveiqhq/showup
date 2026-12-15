@@ -7,7 +7,18 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
+import com.showup.imhere.hereAt
+import androidx.compose.foundation.ScrollState
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import com.showup.chat.ChatReason
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -45,10 +58,12 @@ class DateScreenTest {
     private fun date(unread: DateUnread? = null, checkedIn: Boolean = false) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = listOf("coffee_chat", "deep_talk"), sharedInterests = listOf("reading", "hiking"),
-        unread = unread, checkedIn = checkedIn, chatTutorialSeen = false,
+        unread = unread, chatTutorialSeen = false, imHere = hereAt(meet, you = checkedIn),
+        // The red link shows only while the end routes are on (the old `showCancel` defaulted on).
+        endsEnabled = true,
     )
 
     private fun ui(now: Instant = locked, unread: DateUnread? = null, checkedIn: Boolean = false, copied: Boolean = false) =
@@ -57,7 +72,7 @@ class DateScreenTest {
     private fun SemanticsNodeInteraction.top() = fetchSemanticsNode().positionInRoot.y
 
     @Test
-    fun `A is in the ticket's order, hero to Cancel this date`() = runComposeUiTest {
+    fun `A is in the ticket's order, hero to Cancel my date`() = runComposeUiTest {
         // The Match Mate slot renders nothing in the app; a 1dp marker here shows WHERE the slot is.
         setContent {
             DateScreen(ui(), zone = berlin, matchMate = {
@@ -123,55 +138,181 @@ class DateScreenTest {
         )
     }
 
+    private fun allowed(now: Instant = locked, change: Boolean = true) =
+        ui(now).let { it.copy(date = it.date!!.copy(changeAllowed = change)) }
+
     @Test
-    fun `with no change block from the server the change line and tiles are hidden`() = runComposeUiTest {
-        setContent { DateScreen(ui(), zone = berlin) }
+    fun `A shows the change line and exactly one Change meet time pill, and never Change location`() = runComposeUiTest {
+        setContent { DateScreen(allowed(), zone = berlin) }
+        onNodeWithText("Request to change the meet time.").assertExists()
+        onAllNodesWithText("Change meet time").assertCountEquals(1)
+        onAllNodesWithText("Change location").assertCountEquals(0)
         onAllNodesWithText("Request to change the location or meet time.").assertCountEquals(0)
+    }
+
+    @Test
+    fun `tapping the pill asks for the time picker once`() = runComposeUiTest {
+        var taps = 0
+        setContent { DateScreen(allowed(), zone = berlin, onChangeMeetTime = { taps++ }) }
+        onNodeWithText("Change meet time").performClick()
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun `the server not allowing a change hides the line and the pill together`() = runComposeUiTest {
+        setContent { DateScreen(allowed(change = false), zone = berlin) }
+        onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
     }
 
     @Test
-    fun `the payload shows both tiles, and they hide in place at the cutoff as the clock ticks`() = runComposeUiTest {
-        var ui by mutableStateOf(withChange())
+    fun `the pill hides in place as the clock passes meet minus 45`() = runComposeUiTest {
+        var ui by mutableStateOf(allowed())
         setContent { DateScreen(ui, zone = berlin) }
         onNodeWithText("Change meet time").assertExists()
-        onNodeWithText("Change location").assertExists()
-        ui = ui.copy(now = meet.minusSeconds(1800))
+        ui = ui.copy(now = meet.minusSeconds(45 * 60))
         waitForIdle()
         onAllNodesWithText("Change meet time").assertCountEquals(0)
-        onAllNodesWithText("Change location").assertCountEquals(0)
+        onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
     }
 
     @Test
-    fun `after a check-in neither tile shows`() = runComposeUiTest {
-        setContent { DateScreen(withChange(allowed = false), zone = berlin) }
-        onAllNodesWithText("Change location").assertCountEquals(0)
+    fun `the pill is as tall as the reference draws it, and its touch clears the floor`() = runComposeUiTest {
+        setContent { DateScreen(allowed(), zone = berlin) }
+        val node = onNodeWithTag(DATE_CHANGE_PILL_TAG, useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals(48 * 2, node.size.height)
+        assertTrue(node.size.height >= 44 * 2 && node.size.width >= 44 * 2)
     }
 
     @Test
-    fun `no later slot hides Change meet time alone`() = runComposeUiTest {
-        setContent { DateScreen(withChange(slots = 0), zone = berlin) }
+    fun `B has no pill, the chat's chip does the job`() = runComposeUiTest {
+        setContent { DateScreen(allowed(now = unlock), zone = berlin) }
+        onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
-        onNodeWithText("Change location").assertExists()
+        val layouts = mutableListOf<TextLayoutResult>()
+        onNodeWithText("Running late / Can't find your date at the spot? Tell Leonie here!", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val hint = layouts.single()
+        assertTrue("the full hint wraps at 390", hint.lineCount >= 2)
+        assertTrue("the second line must be drawn", !hint.hasVisualOverflow && !hint.isLineEllipsized(hint.lineCount - 1))
+    }
+
+    private val callOffDate get() = ui(unlock.plusSeconds(600)).let {
+        it.copy(date = it.date!!.copy(callOff = CallOff(Instant.parse("2026-11-03T16:39:00Z"), meet)))
     }
 
     @Test
-    fun `switched on, A shows the change line and both tiles, and a tile opens its picker`() = runComposeUiTest {
-        val tapped = mutableListOf<ChatReason>()
-        setContent {
-            DateScreen(ui(), zone = berlin, changeTiles = listOf(ChatReason.ChangeTime, ChatReason.ChangePlace), onChangeTile = { tapped += it })
-        }
-        onNodeWithText("Request to change the location or meet time.").assertExists()
-        onNodeWithText("Change location").assertExists()
-        onNodeWithText("Change meet time").performClick()
-        assertEquals(listOf(ChatReason.ChangeTime), tapped)
+    fun `J holds the call-off card above the time and place card, with its two answers and the deadline`() = runComposeUiTest {
+        setContent { DateScreen(callOffDate, zone = berlin) }
+        onNodeWithText("Call it off?".uppercase()).assertExists()
+        onNodeWithText("Leonie can't make it today and asks to call the date off together. If you agree, it won't count for either of you, and your chat with Leonie closes.").assertExists()
+        onNodeWithText("No answer by 19:00 counts as Leonie's cancel.").assertExists()
+        onNodeWithText("Keep the date").assertExists()
+        onNodeWithText("Agree").assertExists()
+        val callOff = onNodeWithTag(DATE_COORDINATE_TAG, useUnmergedTree = true).top()
+        assertTrue("J sits above the time card", callOff < onNodeWithTag(DATE_TIME_CARD_TAG, useUnmergedTree = true).top())
     }
 
     @Test
-    fun `the tiles are A's alone -- B never shows them`() = runComposeUiTest {
-        setContent { DateScreen(ui(now = unlock), zone = berlin, changeTiles = listOf(ChatReason.ChangeTime, ChatReason.ChangePlace)) }
-        onAllNodesWithText("Request to change the location or meet time.").assertCountEquals(0)
-        onAllNodesWithText("Change meet time").assertCountEquals(0)
+    fun `Keep the date and Agree call the host's callbacks, once each`() = runComposeUiTest {
+        var keep = 0
+        var agree = 0
+        setContent { DateScreen(callOffDate, zone = berlin, onKeepDate = { keep++ }, onAgreeCallOff = { agree++ }) }
+        onNodeWithTag(DATE_CALLOFF_KEEP_TAG).performClick()
+        onNodeWithTag(DATE_CALLOFF_AGREE_TAG).performClick()
+        assertEquals(1, keep)
+        assertEquals(1, agree)
+    }
+
+    @Test
+    fun `with no host callbacks Keep the date and Agree keep their look but are disabled and do nothing`() = runComposeUiTest {
+        setContent { DateScreen(callOffDate, zone = berlin, onKeepDate = null, onAgreeCallOff = null) }
+        onNodeWithTag(DATE_CALLOFF_KEEP_TAG).assertIsNotEnabled().assertHasNoClickAction()
+        onNodeWithTag(DATE_CALLOFF_AGREE_TAG).assertIsNotEnabled().assertHasNoClickAction()
+        onNodeWithText("Keep the date").assertExists()
+        onNodeWithText("Agree").assertExists()
+    }
+
+    @Test
+    fun `with callbacks Keep the date and Agree are enabled buttons`() = runComposeUiTest {
+        setContent { DateScreen(callOffDate, zone = berlin, onKeepDate = {}, onAgreeCallOff = {}) }
+        onNodeWithTag(DATE_CALLOFF_KEEP_TAG).assertIsEnabled().assertHasClickAction()
+        onNodeWithTag(DATE_CALLOFF_AGREE_TAG).assertIsEnabled().assertHasClickAction()
+    }
+
+    @Test
+    fun `Cancel my date with no host callback is disabled and does nothing, with one it fires once`() = runComposeUiTest {
+        var cancels = 0
+        var host: (() -> Unit)? by androidx.compose.runtime.mutableStateOf(null)
+        setContent { DateScreen(ui(), zone = berlin, onCancel = host) }
+        onNodeWithText("Cancel my date").assertIsNotEnabled().assertHasNoClickAction()
+        host = { cancels++ }
+        waitForIdle()
+        onNodeWithText("Cancel my date").assertIsEnabled().assertHasClickAction().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun `the label says Your meeting point, and Meeting place is gone`() = runComposeUiTest {
+        setContent { DateScreen(ui(), zone = berlin) }
+        onNodeWithText("Your meeting point:").assertExists()
+        onAllNodesWithText("Meeting place:").assertCountEquals(0)
+        onAllNodesWithText("Meeting place", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `How the date works reads the five proof rows`() = runComposeUiTest {
+        setContent { DateScreen(ui(), zone = berlin) }
+        onNodeWithText("Halfway between you.").assertExists()
+        onNodeWithText("Tap I'm here at the meeting point").assertExists()
+        onNodeWithText("From 18:50 to 19:30.").assertExists()
+        onNodeWithText("End the date in the app when you\u2019re done").assertExists()
+        onNodeWithText("Tap End date when your date is over.").assertExists()
+        onAllNodesWithText("Check in when you arrive").assertCountEquals(0)
+    }
+
+    @Test
+    fun `the intent card and About draw the record pill, never dates attended`() = runComposeUiTest {
+        setContent { DateScreen(ui(), zone = berlin) }
+        onAllNodesWithText("dates attended", substring = true).assertCountEquals(0)
+        onAllNodesWithContentDescription(com.showup.designsystem.ShowUpCountCopy.CONFIRMED_OF.format(4, 5), useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun `the link reads Cancel my date, and is gone once your own I'm here is stored (G)`() = runComposeUiTest {
+        var ui by mutableStateOf(ui())
+        setContent { DateScreen(ui, zone = berlin) }
+        onNodeWithText("Cancel my date").assertExists()
+        onAllNodesWithText("Cancel this date").assertCountEquals(0)
+        ui = ui(checkedIn = true)
+        waitForIdle()
+        onAllNodesWithText("Cancel my date").assertCountEquals(0)
+        onAllNodesWithTag(DATE_QUIET_LINE_TAG, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `tapping Cancel my date calls onCancel exactly once (the host wires the sheet in SHOWUP-214)`() = runComposeUiTest {
+        var cancels = 0
+        val scroll = ScrollState(0)
+        setContent { DateScreen(ui(), zone = berlin, onCancel = { cancels++ }, scroll = scroll) }
+        // To the very end, as a thumb would: `performScrollTo` only brings the link into view, which can leave it under the
+        // pinned TabBar. The link's tap target is the drawn text's own node (the tag sits on the centring row around it).
+        runOnIdle { scroll.dispatchRawDelta(100_000f) }
+        waitForIdle()
+        onNodeWithText("Cancel my date").performClick()
+        assertEquals(1, cancels)
+    }
+
+    @Test
+    fun `H and I put the quiet line where the link was, no link`() = runComposeUiTest {
+        var ui by mutableStateOf(ui().let { it.copy(date = it.date!!.copy(cancelLinkGone = CancelLinkGone.SuggestedTime)) })
+        setContent { DateScreen(ui, zone = berlin) }
+        onNodeWithText("You suggested another time. If you can't make it after all, call it off together in the chat once it opens at 17:30.").assertExists()
+        onAllNodesWithText("Cancel my date").assertCountEquals(0)
+        ui = ui().let { it.copy(date = it.date!!.copy(cancelLinkGone = CancelLinkGone.CantMakeIt)) }
+        waitForIdle()
+        onNodeWithText("You told Leonie you can't make it today. To end the date, call it off together in the chat.").assertExists()
+        onAllNodesWithText("Cancel my date").assertCountEquals(0)
     }
 
     @Test
@@ -199,7 +340,7 @@ class DateScreenTest {
     }
 
     @Test
-    fun `the footer slot draws nothing of its own, before check-in or after (9 Nov)`() = runComposeUiTest {
+    fun `the footer slot draws nothing of its own, before your own I'm here or after (9 Nov)`() = runComposeUiTest {
         var state by mutableStateOf(ui())
         setContent { DateScreen(state, zone = berlin) }
         val tabBarBefore = onNodeWithTag(com.showup.designsystem.TAB_BAR_TAG, useUnmergedTree = true).top()
@@ -213,21 +354,25 @@ class DateScreenTest {
     }
 
     @Test
-    fun `the slot swaps on checkedIn - Date 03's bar before, Date 06's after`() = runComposeUiTest {
+    fun `the slot swaps on the viewer's own I'm here - the I'm here bar before, the status bar after (R15)`() = runComposeUiTest {
         var state by mutableStateOf(ui())
         setContent {
             DateScreen(
                 state, zone = berlin,
-                checkInBar = { androidx.compose.material3.Text("Date 03 bar") },
-                endDateBar = { androidx.compose.material3.Text("Date 06 bar") },
+                imHereBar = { androidx.compose.material3.Text("I'm here bar") },
+                statusBar = { androidx.compose.material3.Text("Status bar") },
             )
         }
-        onNodeWithText("Date 03 bar").assertExists()
-        onAllNodesWithText("Date 06 bar").assertCountEquals(0)
+        onNodeWithText("I'm here bar").assertExists()
+        onAllNodesWithText("Status bar").assertCountEquals(0)
         state = ui(checkedIn = true)
         waitForIdle()
-        onNodeWithText("Date 06 bar").assertExists()
-        onAllNodesWithText("Date 03 bar").assertCountEquals(0)
+        onNodeWithText("Status bar").assertExists()
+        onAllNodesWithText("I'm here bar").assertCountEquals(0)
+        // Both here: still the status bar (K becomes M inside it), never the I'm here bar again.
+        state = state.copy(date = state.date?.copy(imHere = hereAt(meet, you = true, partnerAt = meet)))
+        waitForIdle()
+        onNodeWithText("Status bar").assertExists()
     }
 
     @Test
@@ -266,41 +411,62 @@ class DateScreenTest {
         onAllNodesWithText("WHAT YOU HAVE IN COMMON").assertCountEquals(0)
     }
 
-    // ── Date 03 · H, the match's arrival ────────────────────────────────────────────────────────
+    // ── Date 03 · N, the other person is here (SHOWUP-211) ─────────────────────────────────────
 
-    private fun arrivalUi(now: Instant, checkedInAt: Instant) =
-        DateUi(date = date().copy(arrival = DateArrival(checkedInAt)), now = now, loading = false)
+    private fun arrivalUi(now: Instant, partnerAt: Instant, you: Boolean = false, seenAt: Instant? = null) =
+        DateUi(date = date().copy(imHere = hereAt(meet, you = you, partnerAt = partnerAt)), now = now, loading = false, arrivalSeenAt = seenAt)
 
     @Test
-    fun `H - an arrival draws the orange card above the time and place card`() = runComposeUiTest {
-        val now = unlock.plusSeconds(600)
-        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10)), zone = berlin) }
+    fun `N - the other person's I'm here draws the orange card above the time and place card, I'm here over Scan`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
+        var taps = 0
+        var scans = 0
+        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10)), zone = berlin, onImHere = { taps++ }, onScan = { scans++ }) }
         val card = onNodeWithTag(DATE_ARRIVAL_TAG, useUnmergedTree = true).top()
         val time = onNodeWithTag(DATE_TIME_CARD_TAG, useUnmergedTree = true).top()
-        assertTrue("the arrival card is hoisted", card < time)
-        onNodeWithText("ARRIVED").assertExists()
-        onNodeWithText("checked in · now").assertExists()
-        onNodeWithText("Leonie has arrived at the meeting location.").assertExists()
-        onNodeWithText("Open chat").assertExists()
+        assertTrue("the card is hoisted", card < time)
+        onNodeWithText("IS HERE").assertExists()
+        onNodeWithText("is here · now").assertExists()
+        onNodeWithText("Leonie is here at your meeting point.").assertExists()
+        val tap = onNodeWithTag(DATE_IM_HERE_TAP_TAG).top()
+        val scan = onNodeWithTag(DATE_IM_HERE_SCAN_TAG).top()
+        assertTrue("I'm here is the main action, first", tap < scan)
+        onNodeWithText("Scan Leonie’s code").assertExists()
+        onAllNodesWithText("Open chat").assertCountEquals(0)
+        onNodeWithTag(DATE_IM_HERE_TAP_TAG).performClick()
+        onNodeWithTag(DATE_IM_HERE_SCAN_TAG).performClick()
+        assertEquals(1, taps)
+        assertEquals(1, scans)
+        for (tag in listOf(DATE_IM_HERE_TAP_TAG, DATE_IM_HERE_SCAN_TAG)) {
+            val b = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            assertTrue("$tag is at least 44 tall", b.height >= with(density) { 44.dp.toPx() } - 1f)
+        }
     }
 
     @Test
-    fun `H - open, Open chat opens the chat`() = runComposeUiTest {
-        val now = unlock.plusSeconds(600)
+    fun `N - its time is the clock once past the minute`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
+        setContent { DateScreen(arrivalUi(now, meet.minusSeconds(8 * 60)), zone = berlin) }
+        onNodeWithText("is here · 18:52").assertExists()
+    }
+
+    @Test
+    fun `N - once this person is here too, Open chat instead, and it opens the chat`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
         var chat = 0
-        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10)), zone = berlin, onOpenChat = { chat++ }) }
+        setContent { DateScreen(arrivalUi(now, now.minusSeconds(10), you = true), zone = berlin, onOpenChat = { chat++ }) }
+        onAllNodesWithText("Scan Leonie’s code").assertCountEquals(0)
         onNodeWithText("Open chat").performClick()
         assertEquals(1, chat)
     }
 
     @Test
-    fun `H - still locked on the clock, Open chat opens the chat all the same (16 Nov)`() = runComposeUiTest {
-        // The card can only exist after a committed check-in, and that check-in has opened the chat: there is
-        // no locked-only clear any more.
-        var chat = 0
-        setContent { DateScreen(arrivalUi(locked, locked.minusSeconds(10)), zone = berlin, onOpenChat = { chat++ }) }
-        onNodeWithText("ARRIVED").assertExists()
-        onNodeWithText("Open chat").performClick()
-        assertEquals(1, chat)
+    fun `N - a card this phone cleared is gone, and the plain Coordinate card is back`() = runComposeUiTest {
+        val now = meet.minusSeconds(4 * 60)
+        val at = now.minusSeconds(60)
+        setContent { DateScreen(arrivalUi(now, at, you = true, seenAt = at), zone = berlin) }
+        onAllNodesWithText("IS HERE").assertCountEquals(0)
+        onAllNodesWithTag(DATE_ARRIVAL_TAG, useUnmergedTree = true).assertCountEquals(0)
+        onNodeWithTag(DATE_COORDINATE_TAG, useUnmergedTree = true).assertExists()
     }
 }

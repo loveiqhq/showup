@@ -42,6 +42,23 @@ struct SheetPrimaryButton: View {
     }
 }
 
+/// A shape filled with the reference's `--su-grad-sunset` at CSS's 135deg for ITS box (not the corner to corner
+/// of `Gradients.sunset`), under `shadows`. Shared by the bars' pills and the sheets' buttons. It sat in the retired
+/// Check-in bar's file (SHOWUP-195) until SHOWUP-211: a shared primitive never lives in a screen file.
+struct SunsetFill<S: Shape>: View {
+    let shape: S
+    let shadows: [ShadowLayer]
+
+    var body: some View {
+        ZStack {
+            ShadowedShape(shape: shape, fill: Color.liqPurple, shadows: shadows)
+            CSSLinearGradient(angle: 135, colors: Color.suGradSunsetStops.map(\.color),
+                              stops: Color.suGradSunsetStops.map(\.location))
+                .clipShape(shape)
+        }
+    }
+}
+
 /// The white secondary, h 50 (a minimum, so the largest type grows it), radius 16, the soft border, 14.5 / 700 muted.
 ///
 /// Date 06 draws it in four more ways, all defaults here: B and H's `Cancel` (h 52, 15), `Stay for now` in the ink,
@@ -57,15 +74,19 @@ struct SheetSecondaryButton: View {
     var textColor: Color = .liqMuted
     var locked = false
     var leadingIcon: BrandIcon? = nil
+    /// The mark's size and its gap to the label: Date 06's 16 and 7 by default; I'm here's sheets (SHOWUP-211,
+    /// `PROOF_BTN.secondary`) lead with a 17 mark, 8 before the label. Android's `leadingGap`.
+    var leadingIconSize: CGFloat = 16
+    var leadingGap: CGFloat = 7
     let action: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16)
         let ink = locked ? Color.liqSubtle : textColor
         Button(action: action) {
-            HStack(spacing: 7) {
+            HStack(spacing: leadingGap) {
                 if let leadingIcon {
-                    BrandIconView(icon: leadingIcon, size: 16, stroke: 2.2, tint: ink).accessibilityHidden(true)
+                    BrandIconView(icon: leadingIcon, size: leadingIconSize, stroke: 2.2, tint: ink).accessibilityHidden(true)
                 }
                 Text(label).font(F.manrope(fontSize, .bold)).foregroundColor(ink)
                     .multilineTextAlignment(.center)

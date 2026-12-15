@@ -8,6 +8,8 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
 import com.showup.chat.ChatReason
 import java.time.Instant
 import java.time.ZoneId
@@ -24,11 +26,11 @@ object DateSamples {
     val DATE = ActiveDate(
         id = "sample-date", meetAt = MEET, meetDay = "today", unlockAt = UNLOCK, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("sample-leonie", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("sample-leonie", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = listOf("coffee_chat", "nature_walk", "playful", "deep_talk"),
         sharedInterests = listOf("reading", "brunch", "hiking"),
-        unread = null, checkedIn = false, chatTutorialSeen = false, arrival = null,
+        unread = null, chatTutorialSeen = false,
     )
 
     /** C: the sheet's running-late message, sent at 17:42; the dev menu sends the same text. */

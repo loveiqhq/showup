@@ -8,7 +8,11 @@
 package com.showup.dev
 
 import com.showup.api.Outcome
-import com.showup.arrival.ArrivalEntry
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.ImHereRefusal
+import com.showup.imhere.ImHereResult
+import com.showup.imhere.ImHereState
+import com.showup.imhere.ImHereWindow
 import com.showup.change.AgreeResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeEntry
@@ -63,14 +67,16 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `the States page opens every Date 05 frame live and every other ticket's frame as a picture`() {
+    fun `the States page opens every Date 05 frame live, 211's and 212's too, and every other ticket's frame (and 211's D) as a picture`() {
         val live = DEV_STATES.mapNotNull { state -> devLiveFrame(state)?.let { state.id to it } }
         // 196's frames are named by their letter, 197's and 198's keep the ticket number (the letters would collide).
         assertEquals(
             ChangeSamples.LETTERS.map { "196$it" to it } +
                 DateEndSamples.LETTERS.map { "197$it" to "197$it" } +
                 CancelSamples.LETTERS.map { "198$it" to "198$it" } +
-                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it },
+                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
+                ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it } +
+                listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it },
             live,
         )
         assertNull(devLiveFrame(DevState("195A", "SHOWUP-195", "A")))
@@ -280,22 +286,53 @@ class DevDateDemoTest {
         assertEquals(ChangeStatus.Expired, (demo.suggestions("x") as Outcome.Ok).value.single().status)
     }
 
-    // ── checking in, chatting ───────────────────────────────────────────────────────────────
+    // ── I'm here (SHOWUP-211), chatting ─────────────────────────────────────────────────────
 
     @Test
-    fun `a committed check-in opens the chat and closes new suggestions, undo before Close leaves nothing`() = runTest {
-        val demo = demo("I")
-        val fix = demo.fix()
-        demo.checkIn("x", fix, ArrivalEntry.DateScreen, "k1")
-        demo.undo("x")
-        assertFalse(demo.read().checkedIn)
+    fun `I'm here is refused outside the window, stored inside it, and closes new suggestions`() = runTest {
+        val demo = demo("B")
+        val fix = demo.fix()!!
+        assertEquals(ImHereResult.Refused(ImHereRefusal.OutsideWindow), demo.tap("x", fix, ImHereEntry.DateScreen, now, "k1"))
+        assertFalse(demo.read().youHere)
 
-        demo.checkIn("x", fix, ArrivalEntry.DateScreen, "k2")
-        demo.commit("x")
+        now = demo.read().meetAt.minusSeconds(5 * 60)
+        val stored = demo.tap("x", fix, ImHereEntry.DateScreen, now, "k2") as ImHereResult.Stored
+        assertEquals(ImHereState.You, stored.imHere.state)
         val read = demo.read()
-        assertTrue(read.checkedIn)
-        assertTrue(read.coordinateOpen)
+        assertTrue(read.youHere)
         assertFalse(read.change!!.allowed)
+        assertTrue(demo.code("x") is com.showup.imhere.CodeResult.Issued)
+    }
+
+    @Test
+    fun `Leonie's code confirms both and met, another code stores nothing, and a confirm needs your own I'm here first`() = runTest {
+        val demo = demo("B")
+        assertEquals(ImHereResult.Refused(ImHereRefusal.NotYetHere), demo.confirmPartner("x"))
+        assertEquals(ImHereResult.Refused(ImHereRefusal.BadCode), demo.scan("x", DevDateDemo.DEMO_CODE))
+        assertEquals(ImHereState.None, demo.read().imHere.state)
+
+        val both = demo.scan("x", DevDateDemo.DEMO_PARTNER_CODE) as ImHereResult.Stored
+        assertEquals(ImHereState.Both, both.imHere.state)
+        assertTrue(both.imHere.met)
+        assertTrue(demo.read().imHere.partnerHere)
+        assertNotNull(demo.read().imHere.iceBreakerId)
+    }
+
+    @Test
+    fun `Leonie's I'm here from the dev menu is her card, and your own confirm of her is met`() = runTest {
+        val demo = demo("B")
+        assertTrue(demo.partnerChecksIn().getOrThrow())
+        val read = demo.read()
+        assertTrue(read.imHere.partnerHere)
+        assertEquals(now, read.imHere.partnerHereAt)
+        assertEquals(ImHereState.None, read.imHere.state)
+
+        now = read.meetAt.minusSeconds(5 * 60)
+        demo.tap("x", demo.fix()!!, ImHereEntry.CoordinateCard, now, "k1")
+        assertEquals(ImHereState.Both, demo.read().imHere.state)
+        assertFalse("both by GPS is not met", demo.read().imHere.met)
+        val confirmed = demo.confirmPartner("x") as ImHereResult.Stored
+        assertTrue(confirmed.imHere.met)
     }
 
     @Test
@@ -324,9 +361,10 @@ class DevDateDemoTest {
 
     // -- end and cancel (Date 06, 07): the server's refusals, then the outcome the next read reports --
 
+    /** This person's own I'm here, stored five minutes before the meet time (inside the window). */
     private suspend fun DevDateDemo.commitCheckIn() {
-        checkIn("x", fix(), ArrivalEntry.DateScreen, "k1")
-        commit("x")
+        now = read().meetAt.minusSeconds(5 * 60)
+        tap("x", fix()!!, ImHereEntry.DateScreen, now, "k1")
     }
 
     @Test
@@ -414,7 +452,9 @@ class DevDateDemoTest {
     fun `the sheet frames open their sheet at their step, the rest land on the Date screen`() {
         assertEquals(listOf(DemoStep.OpenWrap), demoSteps("197B"))
         assertEquals(listOf(DemoStep.OpenWrap, DemoStep.PickMet), demoSteps("197C"))
-        for (f in listOf("197D", "197E", "197F")) assertEquals(f, listOf(DemoStep.OpenWrap, DemoStep.PickNoShow), demoSteps(f))
+        for (f in listOf("197E", "197F")) assertEquals(f, listOf(DemoStep.OpenWrap, DemoStep.PickNoShow), demoSteps(f))
+        // D: a problem route before your own I'm here, from Report (End date needs your own I'm here, SHOWUP-211).
+        assertEquals(listOf(DemoStep.OpenReport, DemoStep.PickNoShow), demoSteps("197D"))
         for (f in listOf("197G", "197J")) assertEquals(f, listOf(DemoStep.OpenWrap, DemoStep.PickNoShow, DemoStep.ConfirmWait), demoSteps(f))
         assertEquals(listOf(DemoStep.OpenReport), demoSteps("197H"))
         assertEquals(listOf(DemoStep.OpenReport, DemoStep.PickUncomfortable), demoSteps("197I"))
@@ -523,7 +563,7 @@ class DevDateDemoTest {
 
     @Test
     fun `197 frames are checked in except D, and E and A are before the meet time while F G and J are ten minutes past it`() = runTest {
-        for (f in DateEndSamples.LETTERS.map { "197$it" }) assertEquals(f, f != "197D", demo(f).read().checkedIn)
+        for (f in DateEndSamples.LETTERS.map { "197$it" }) assertEquals(f, f != "197D", demo(f).read().youHere)
         for (f in listOf("197A", "197E")) assertEquals(f, Duration.ofMinutes(78), Duration.between(now, demo(f).read().meetAt))
         for (f in listOf("197F", "197G", "197J")) {
             val d = demo(f).read()
@@ -562,7 +602,7 @@ class DevDateDemoTest {
         val b = demo("198B").read()
         assertFalse(b.coordinateOpen)
         assertTrue(Duration.between(now, b.meetAt) >= Duration.ofMinutes(91))
-        assertFalse(b.checkedIn)
+        assertFalse(b.youHere)
 
         val c = demo("198C").read()
         assertTrue(c.coordinateOpen)
@@ -573,8 +613,8 @@ class DevDateDemoTest {
         assertFalse(i.change!!.allowed)
         assertEquals(Duration.ofMinutes(25), Duration.between(now, i.meetAt))
 
-        assertTrue(demo("198F").read().checkedIn)
-        assertFalse(demo("198A").read().checkedIn)
+        assertTrue(demo("198F").read().youHere)
+        assertFalse(demo("198A").read().youHere)
     }
 
     @Test
@@ -624,5 +664,148 @@ class DevDateDemoTest {
         d.createTestDate(60)
         // A fresh test date forgets the old one: nothing of the ended date remains.
         assertTrue(((d.active("Europe/Berlin") as Outcome.Ok).value) is DateRead.Active)
+    }
+
+    // ── SHOWUP-211's frames, live: every button walks on ───────────────────────────────────
+
+    @Test
+    fun `211's frames open where their letter starts`() = runTest {
+        assertTrue(IM_HERE_FRAMES.all { it in DEV_LIVE_FRAMES } && "211D" !in IM_HERE_FRAMES)
+        assertEquals(ImHereWindow.Open, demo("211A").read().imHere.window)
+        assertEquals(ImHereWindow.Before, demo("211B").read().imHere.window)
+        assertEquals(ImHereWindow.Closed, demo("211C").read().imHere.window)
+        assertEquals(ImHereState.You, demo("211K").read().imHere.state)
+        assertTrue(demo("211M").read().imHere.partnerHere)
+        // J is opened from the code sheet, which only the first person here sees: nobody is here yet.
+        assertFalse(demo("211J").read().imHere.partnerHere)
+        // I follows a failed location read: the first read of 211I finds none.
+        assertNull(demo("211I").fix())
+    }
+
+    @Test
+    fun `211's E, F and G fail their first answer once, so the retry is walked`() = runTest {
+        val e = demo("211E")
+        assertNull(e.fix())
+        assertNotNull(e.fix())
+        val f = demo("211F")
+        val fix = f.fix()!!
+        assertTrue(f.tap("x", fix, ImHereEntry.DateScreen, now, "k1") is ImHereResult.Failed)
+        assertTrue(f.tap("x", fix, ImHereEntry.DateScreen, now, "k2") is ImHereResult.Stored)
+        val g = demo("211G")
+        assertEquals(ImHereResult.Refused(ImHereRefusal.TooFar), g.tap("x", g.fix()!!, ImHereEntry.DateScreen, now, "k1"))
+        assertTrue(g.tap("x", g.fix()!!, ImHereEntry.DateScreen, now, "k2") is ImHereResult.Stored)
+    }
+
+    @Test
+    fun `211's N and Q have Leonie arrive four seconds in`() = runTest {
+        for (frame in listOf("211N", "211Q")) {
+            val demo = demo(frame)
+            assertFalse(frame, demo.read().imHere.partnerHere)
+            now = now.plusSeconds(5)
+            assertTrue(frame, demo.read().imHere.partnerHere)
+        }
+        assertEquals(ImHereState.Both, demo("211Q").also { now = now.plusSeconds(5) }.read().imHere.state)
+    }
+
+    // ── SHOWUP-212's frames, live: the kit props, and the server's rules for the pill and the link ──
+
+    @Test
+    fun `212's frames open on their kit props`() = runTest {
+        assertTrue(DATE_UPDATE_FRAMES.all { it in DEV_LIVE_FRAMES })
+        // A and D: locked, the pill, the link there. D is A at the end of the scroll (the host scrolls).
+        for (f in listOf("212A", "212D-end")) {
+            val a = demo(f).read()
+            assertFalse(a.coordinateOpen)
+            assertTrue(a.changeAllowed)
+            assertNull(a.cancelLinkGone)
+            assertNull(a.callOff)
+            assertEquals(4, a.match.showUp.confirmed)
+            assertEquals(5, a.match.showUp.counted)
+        }
+        // B: window open at 18:56, the chat open, no pill (inside meet - 0:45), the link there.
+        val b = demo("212B").read()
+        assertEquals(ImHereWindow.Open, b.imHere.window)
+        assertTrue(b.coordinateOpen)
+        assertFalse(b.changeAllowed)
+        assertNull(b.cancelLinkGone)
+        // G: your own I'm here, the link and the pill gone.
+        val g = demo("212G").read()
+        assertEquals(ImHereState.You, g.imHere.state)
+        assertFalse(g.changeAllowed)
+        // J: the chat open at 17:42, Leonie's call-off sent 17:39 with the meet time as its deadline.
+        val j = demo("212J").read()
+        assertTrue(j.coordinateOpen)
+        assertEquals(Duration.ofMinutes(3), Duration.between(j.callOff!!.sentAt, Instant.parse("2026-11-21T09:00:00Z")))
+        assertEquals(j.meetAt, j.callOff!!.deadline)
+        // H: your own pending 19:30 at 15:55, chat locked, the link gone for suggesting; the pill stays.
+        val h = demo("212H").read()
+        assertFalse(h.coordinateOpen)
+        assertEquals(com.showup.date.CancelLinkGone.SuggestedTime, h.cancelLinkGone)
+        assertTrue(h.changeAllowed)
+        assertEquals(1, h.change!!.pending.count { it.byYou })
+        // I: the chat open at 17:42, your can't-make-it sent.
+        val i = demo("212I").read()
+        assertTrue(i.coordinateOpen)
+        assertEquals(com.showup.date.CancelLinkGone.CantMakeIt, i.cancelLinkGone)
+    }
+
+    @Test
+    fun `suggesting a time from A takes the link away for good, and Leonie agreeing leaves it gone`() = runTest {
+        val d = demo("212A")
+        assertNull(d.read().cancelLinkGone)
+        val slot = d.read().change!!.slots[1]
+        assertTrue(d.suggest("demo-date", time(slot)) is SuggestResult.Sent)
+        assertEquals(com.showup.date.CancelLinkGone.SuggestedTime, d.read().cancelLinkGone)
+        assertTrue(d.matchAgrees().getOrThrow())
+        val after = d.read()
+        assertEquals(slot, after.meetAt)
+        assertEquals(com.showup.date.CancelLinkGone.SuggestedTime, after.cancelLinkGone)
+    }
+
+    @Test
+    fun `a place suggestion, Leonie's suggestion and a plain message never take the link away`() = runTest {
+        val d = demo("212B")
+        // B is inside meet - 0:45 for the pill, but the link logic is the server's own: check on a frame with the chat open.
+        d.send("demo-date", null, "See you soon", "m1")
+        assertNull(d.read().cancelLinkGone)
+        val a = demo("212A")
+        assertTrue(a.matchSuggests(ChangeKind.Time).getOrThrow())
+        assertTrue(a.matchSuggests(ChangeKind.Place).getOrThrow())
+        assertNull(a.read().cancelLinkGone)
+        assertTrue(a.suggest("demo-date", place("p-lenz")) is SuggestResult.Sent)
+        assertNull(a.read().cancelLinkGone)
+    }
+
+    @Test
+    fun `a can't-make-it send flips the cause to cant_make_it, and it wins over a suggested time`() = runTest {
+        val j = demo("212H") // already suggested_time
+        j.send("demo-date", ChatReason.CantMakeIt, ChatReason.CantMakeIt.label, "c1")
+        assertEquals(com.showup.date.CancelLinkGone.CantMakeIt, j.read().cancelLinkGone)
+        val slot = j.read().change!!.slots[2]
+        j.suggest("demo-date", time(slot, "c9"))
+        assertEquals(com.showup.date.CancelLinkGone.CantMakeIt, j.read().cancelLinkGone)
+        val b = demo("212B")
+        b.send("demo-date", ChatReason.CantMakeIt, ChatReason.CantMakeIt.label, "c2")
+        assertEquals(com.showup.date.CancelLinkGone.CantMakeIt, b.read().cancelLinkGone)
+    }
+
+    @Test
+    fun `the pill's gate follows the server's three conditions`() = runTest {
+        val d = demo("212A")
+        assertTrue(d.read().changeAllowed)
+        now = now.plus(Duration.ofMinutes(150)) // 18:25 on the kit's clock: inside meet - 0:45
+        assertFalse(d.read().changeAllowed)
+        val g = demo("212G")
+        assertFalse(g.read().changeAllowed)
+    }
+
+    @Test
+    fun `every 212 frame has Match Mate's deck, starting on the question the sheet shows`() {
+        for (f in DATE_UPDATE_FRAMES) {
+            val deck = demoDeck(f, DevDateDemo.DEMO_DATE_ID)
+            assertNotNull("$f has a deck", deck)
+            assertEquals("ib_017", deck!!.order[deck.pos])
+            assertEquals(com.showup.date.matchmate.MatchMateSamples.ALL.size, deck.order.size)
+        }
     }
 }

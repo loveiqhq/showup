@@ -5,8 +5,6 @@
  * goes in the properties — cancellation reasons collapse to a boolean.
  */
 
-import type { ArrivalEntry } from '../../dates/util/arrival';
-
 export const DATE_CONFIRMED = 'date_confirmed';
 export const DATE_COMPLETED = 'date_completed';
 export const DATE_CANCELLED = 'date_cancelled';
@@ -61,12 +59,13 @@ export function dateCancelledEvent(input: {
 /**
  * The Date screen's Coordinate card unlocked: meet − 1:30 (Date 01, SHOWUP-193; registry 1.4.32).
  * Server-sent, once per person per date -- never by the in-place A → B swap on the screen, which sends
- * nothing. `cause` is `time` from the unlock job and `arrival_check_in` from the first committed
- * check-in that opens the chat early (registry 1.4.38).
+ * nothing. `cause` is always `time`, from the unlock job: the registry's `arrival_check_in` (an early
+ * opening by a committed check-in, 1.4.38) is never sent since I'm here replaced the check-in, which
+ * never opens the chat (Date 03, 8 Dec 2026, R4).
  */
 export function coordinateUnlockedEvent(
   minutesBeforeStart: number,
-  cause: 'time' | 'arrival_check_in',
+  cause: 'time',
 ): AnalyticsEventSpec {
   return {
     eventName: COORDINATE_UNLOCKED,
@@ -95,42 +94,36 @@ export function dateEndedInChatEvent(
 }
 
 export const ARRIVAL_CONFIRMED = 'arrival_confirmed';
-export const ARRIVAL_UNDONE = 'arrival_undone';
 
 /**
- * `arrival_confirmed` (Date 03, registry 1.4.34, server). Once per stored check-in: the entry it came
- * from, whole minutes to the latest agreed meet time (negative before it), and whether the match has
- * no check-in yet. Never a coordinate, an accuracy or a place.
+ * `arrival_confirmed` (Date 03, I'm here; RESPECIFIED taxonomy 1.4.38, registry 1.4.44; server). One
+ * per person per date, when an I'm here was STORED for that person: `method` (§52) how; `entry` (§41)
+ * where the tap started, for `gps` only (null otherwise); whole minutes from the latest agreed meet
+ * time (negative before it); `is_first` when the other person had no I'm here yet; `both_confirmed`
+ * when this makes both confirmed; `met` when they met for a fact (a scan or "{name} is here"). A scan
+ * fires it for both people, "{name} is here" for the confirmed person. Never a coordinate, an
+ * accuracy, a distance, the code or the other person's id. Matching reads "date happened" from
+ * `both_confirmed`.
  */
-export function arrivalConfirmedEvent(
-  dateId: string,
-  entry: ArrivalEntry,
-  minutesVsStart: number,
-  isFirst: boolean,
-): AnalyticsEventSpec {
+export function arrivalConfirmedEvent(p: {
+  dateId: string;
+  method: 'gps' | 'scan' | 'partner';
+  entry: string | null;
+  minutesVsStart: number;
+  isFirst: boolean;
+  bothConfirmed: boolean;
+  met: boolean;
+}): AnalyticsEventSpec {
   return {
     eventName: ARRIVAL_CONFIRMED,
     properties: {
-      date_id: dateId,
-      entry,
-      minutes_vs_start: minutesVsStart,
-      is_first: isFirst,
-    },
-  };
-}
-
-/** `arrival_undone` (Date 03): the check-in was taken back before Close; seconds since it was made. */
-export function arrivalUndoneEvent(
-  dateId: string,
-  entry: ArrivalEntry,
-  secondsSinceConfirm: number,
-): AnalyticsEventSpec {
-  return {
-    eventName: ARRIVAL_UNDONE,
-    properties: {
-      date_id: dateId,
-      entry,
-      seconds_since_confirm: secondsSinceConfirm,
+      date_id: p.dateId,
+      method: p.method,
+      entry: p.method === 'gps' ? p.entry : null,
+      minutes_vs_start: p.minutesVsStart,
+      is_first: p.isFirst,
+      both_confirmed: p.bothConfirmed,
+      met: p.met,
     },
   };
 }
@@ -211,8 +204,8 @@ export const PROBLEM_STAY_FLAGGED = 'problem_stay_flagged';
 
 /**
  * `date_ended` (Date 06, registry 1.4.36, server). Once, on a successful end only: how it ended (§43),
- * where it started (§45), how many of the two had a committed check-in (`checked_in_count`, every end, 1.4.40), each person's
- * own flag (a Date 06 end only), and whole minutes from the
+ * where it started (§45), how many of the two were confirmed -- a stored I'm here, Date 03 -- (`checked_in_count`,
+ * every end, 1.4.40), each person's own flag (a Date 06 end only), and whole minutes from the
  * latest agreed meet time (negative before it). Never a coordinate, a place or free text.
  */
 export function dateEndedEvent(p: {

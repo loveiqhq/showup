@@ -5,15 +5,13 @@ import {
   changeAgreedEvent,
   changeExpiredEvent,
   changeSuggestedEvent,
+  ARRIVAL_CONFIRMED,
+  arrivalConfirmedEvent,
   COORDINATE_UNLOCKED,
   DATE_CANCELLED,
   DATE_COMPLETED,
   DATE_CONFIRMED,
   DATE_ENDED_IN_CHAT,
-  ARRIVAL_CONFIRMED,
-  ARRIVAL_UNDONE,
-  arrivalConfirmedEvent,
-  arrivalUndoneEvent,
   coordinateUnlockedEvent,
   dateCancelledEvent,
   dateCompletedEvent,
@@ -68,14 +66,10 @@ describe('date analytics events', () => {
     ]);
   });
 
-  it('coordinate_unlocked carries only minutes_before_start and cause (Date 03, registry 1.4.38)', () => {
+  it('coordinate_unlocked carries only minutes_before_start and cause time (an I’m here never opens the chat)', () => {
     expect(coordinateUnlockedEvent(90, 'time')).toEqual({
       eventName: COORDINATE_UNLOCKED,
       properties: { minutes_before_start: 90, cause: 'time' },
-    });
-    expect(coordinateUnlockedEvent(180, 'arrival_check_in')).toEqual({
-      eventName: COORDINATE_UNLOCKED,
-      properties: { minutes_before_start: 180, cause: 'arrival_check_in' },
     });
     expect(COORDINATE_UNLOCKED).toBe('coordinate_unlocked');
   });
@@ -92,22 +86,79 @@ describe('date analytics events', () => {
     expect(DATE_ENDED_IN_CHAT).toBe('date_ended_in_chat');
   });
 
-  it('arrival_confirmed and arrival_undone carry only their registry properties (Date 03, 1.4.34)', () => {
-    expect(
-      arrivalConfirmedEvent('d7', 'date_screen' as never, 3, false),
-    ).toEqual({
+  it('arrival_confirmed carries exactly its 1.4.38 properties, in the registry order (Date 03, I’m here)', () => {
+    const gps = arrivalConfirmedEvent({
+      dateId: 'd7',
+      method: 'gps',
+      entry: 'coordinate_card',
+      minutesVsStart: -4,
+      isFirst: true,
+      bothConfirmed: false,
+      met: false,
+    });
+    expect(gps).toEqual({
       eventName: ARRIVAL_CONFIRMED,
       properties: {
         date_id: 'd7',
-        entry: 'date_screen',
-        minutes_vs_start: 3,
-        is_first: false,
+        method: 'gps',
+        entry: 'coordinate_card',
+        minutes_vs_start: -4,
+        is_first: true,
+        both_confirmed: false,
+        met: false,
       },
     });
-    expect(arrivalUndoneEvent('d7', 'report' as never, 9)).toEqual({
-      eventName: ARRIVAL_UNDONE,
-      properties: { date_id: 'd7', entry: 'report', seconds_since_confirm: 9 },
+    expect(Object.keys(gps.properties)).toEqual([
+      'date_id',
+      'method',
+      'entry',
+      'minutes_vs_start',
+      'is_first',
+      'both_confirmed',
+      'met',
+    ]);
+    expect(ARRIVAL_CONFIRMED).toBe('arrival_confirmed');
+  });
+
+  it('arrival_confirmed sends entry only for gps: a scan or a partner confirm carries null', () => {
+    for (const method of ['scan', 'partner'] as const) {
+      expect(
+        arrivalConfirmedEvent({
+          dateId: 'd7',
+          method,
+          entry: 'date_screen',
+          minutesVsStart: 12,
+          isFirst: false,
+          bothConfirmed: true,
+          met: true,
+        }).properties,
+      ).toEqual({
+        date_id: 'd7',
+        method,
+        entry: null,
+        minutes_vs_start: 12,
+        is_first: false,
+        both_confirmed: true,
+        met: true,
+      });
+    }
+  });
+
+  it('arrival_confirmed never carries a coordinate, an accuracy, a distance, a code or a person id', () => {
+    const e = arrivalConfirmedEvent({
+      dateId: 'd7',
+      method: 'scan',
+      entry: null,
+      minutesVsStart: 0,
+      isFirst: true,
+      bothConfirmed: false,
+      met: true,
     });
+    expect(
+      Object.keys(e.properties).filter((k) =>
+        /lat|lon|accur|dist|metre|meter|code|token|user|partner|place/.test(k),
+      ),
+    ).toEqual([]);
   });
 
   it('the Date 05 events carry exactly their registry properties, never a place (1.4.28)', () => {

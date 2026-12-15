@@ -22,7 +22,7 @@ final class CancelRulesTests: XCTestCase {
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = chatOpen
         d.place = place
-        d.checkedIn = checkedIn
+        d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = endsEnabled
         return d
     }
@@ -125,13 +125,13 @@ final class CancelRulesTests: XCTestCase {
         XCTAssertTrue(cancelLinkShown(date()))
     }
 
-    func testTheLinkIsGoneAfterThisUsersOwnCheckIn() {
+    func testTheLinkIsGoneAfterThisUsersOwnImHere() {
         XCTAssertFalse(cancelLinkShown(date(checkedIn: true)))
     }
 
-    func testTheMatchsCheckInDoesNotHideTheLink() {
+    func testTheOtherPersonsImHereDoesNotHideTheLink() {
         var d = date()
-        d.arrival = DateArrival(checkedInAt: meet.addingTimeInterval(-600))
+        d.imHere = hereAt(d.meetAt, partnerAt: meet.addingTimeInterval(-600))
         XCTAssertTrue(cancelLinkShown(d))
     }
 

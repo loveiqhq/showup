@@ -40,11 +40,12 @@ export function suggestRefusal(input: {
   status: string;
   bindingAt: Date;
   now: Date;
-  anyCommittedCheckIn: boolean;
+  /** Either person has a stored I'm here (Date 03, `date_im_here`). */
+  anyConfirmed: boolean;
 }): SuggestRefusal | null {
   if (input.status !== 'confirmed') return 'ended';
   if (cutoffPassed(input.bindingAt, input.now)) return 'cutoff';
-  if (input.anyCommittedCheckIn) return 'checked_in';
+  if (input.anyConfirmed) return 'checked_in';
   return null;
 }
 
@@ -62,7 +63,7 @@ export type AgreeRefusal =
 /**
  * Only the receiver of a PENDING suggestion agrees. A suggestion still pending past its deadline
  * (the expiry job runs once a minute) is already expired in effect, so it is refused rather than
- * agreed on a race. A committed check-in does NOT refuse: an open suggestion stays answerable until
+ * agreed on a race. A stored I'm here does NOT refuse: an open suggestion stays answerable until
  * its own deadline in every case (the ticket), it only stops NEW suggestions.
  */
 export function agreeRefusal(input: {
@@ -213,12 +214,12 @@ export function changeStateOf(input: {
   viewerId: string;
   bindingAt: Date;
   slots: readonly Date[];
-  anyCommittedCheckIn: boolean;
+  anyConfirmed: boolean;
   placeWas: ChangePlaceWasDto | null;
 }): ChangeStateDto {
   const state: ChangeStateDto = {
     cutoffAt: changeDeadline(input.bindingAt).toISOString(),
-    allowed: !input.anyCommittedCheckIn,
+    allowed: !input.anyConfirmed,
     slots: input.slots.map((s) => s.toISOString()),
     pending: input.rows
       .filter((r) => r.status === ChangeStatus.Pending)

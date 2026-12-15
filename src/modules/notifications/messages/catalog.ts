@@ -27,29 +27,53 @@ const CATALOG: Record<NotificationType, Record<Locale, Template>> = {
       body: `Erinnerung: Dein Date ist um ${p.time}${p.venue ? ` im ${p.venue}` : ''}. Bis gleich!`,
     }),
   },
-  // Interim copy (Date 03, R6): the final copy lands later. The name is the person who arrived.
-  date_partner_arrived: {
-    // No name on the profile: neutral copy rather than " has arrived".
+  // TEMPORARY copy (Date 03, I'm here, R11): the notifications pass writes the final copy. Sent to the
+  // other person when an I'm here, a scan or a "{name} is here" is stored; the name is the one who
+  // acted. `{name}` is repeated, never a pronoun; never a place, a time or a distance.
+  date_partner_here: {
     en: (p) =>
       p.name
         ? {
-            title: `${p.name} has arrived`,
-            body: `${p.name} has arrived at the meeting location.`,
+            title: `Your date with ${p.name}`,
+            body: `${p.name} is here at your meeting point.`,
           }
         : {
-            title: 'Your date has arrived',
-            body: 'Your date has arrived at the meeting location.',
+            title: 'Your date',
+            body: 'Your date is here at your meeting point.',
           },
     de: (p) =>
       p.name
         ? {
-            title: `${p.name} ist da`,
-            body: `${p.name} ist am Treffpunkt angekommen.`,
+            title: `Dein Date mit ${p.name}`,
+            body: `${p.name} ist an eurem Treffpunkt.`,
           }
         : {
-            title: 'Dein Date ist da',
-            body: 'Dein Date ist am Treffpunkt angekommen.',
+            title: 'Dein Date',
+            body: 'Dein Date ist an eurem Treffpunkt.',
           },
+  },
+  // TEMPORARY copy (Date 03, I'm here, R11): the two reminders, sent once each to a person who has
+  // not tapped I'm here, at meet − 10 and meet + 5. The name is the other person's. Typographic
+  // apostrophes; "I’m here" is the product term (not translated).
+  date_im_here_open: {
+    en: (p) => ({
+      title: p.name ? `Your date with ${p.name}` : 'Your date',
+      body: 'You can tap I’m here',
+    }),
+    de: (p) => ({
+      title: p.name ? `Dein Date mit ${p.name}` : 'Dein Date',
+      body: 'Du kannst jetzt auf I’m here tippen',
+    }),
+  },
+  date_im_here_nudge: {
+    en: (p) => ({
+      title: p.name ? `Your date with ${p.name}` : 'Your date',
+      body: 'Are you there? Tap I’m here',
+    }),
+    de: (p) => ({
+      title: p.name ? `Dein Date mit ${p.name}` : 'Dein Date',
+      body: 'Bist du da? Tippe auf I’m here',
+    }),
   },
   // Interim copy (Date 05, R10): all notification copy is written at the end of the project. Never a
   // place, a time other than the deadline, or anything else about the suggestion: only that there is one.

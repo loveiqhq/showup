@@ -27,14 +27,18 @@ enum DateAnalytics {
     static let iceBreakerNextTappedName = "ice_breaker_next_tapped"
 
     /// Once per visit, beside `screen_viewed` -- never on the in-place unlock. `state` is the Coordinate
-    /// card's (`locked` / `available`); C is `available` with `has_unread`.
-    static func dateScreenViewed(_ date: ActiveDate, state: DateState, now: Date) -> (String, [String: any Sendable]) {
+    /// card's (`locked` / `available`); C is `available` with `has_unread`. `arrival` is Date 03's N as the screen shows
+    /// it (`arrivalCard`); `checked_in` is the viewer's own I'm here (SHOWUP-211: a stored I'm here is what this
+    /// property means now).
+    static func dateScreenViewed(_ date: ActiveDate, state: DateState, now: Date,
+                                 arrival: Date?) -> (String, [String: any Sendable]) {
         (dateScreenViewedName, [
             "date_id": date.id,
             "state": state == .locked ? "locked" : "available",
-            // True while the change request card shows too (Date 05: the ticket's tracking rule).
-            "has_unread": state == .unread || requestShown(date),
-            "checked_in": date.checkedIn,
+            // True while the change request card shows too (Date 05: the ticket's tracking rule), and while a call-off request is
+            // present: the reference counts it as `coordUnread`, though the call-off card outranks the request card.
+            "has_unread": state == .unread || requestShown(date, arrival: arrival) || date.callOff != nil,
+            "checked_in": date.youHere,
             "minutes_before_start": minutesBeforeStart(meetAt: date.meetAt, now: now),
         ].merging(Stamp.of(0)) { a, _ in a })
     }

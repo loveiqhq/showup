@@ -74,9 +74,9 @@ final class ChatModelTests: XCTestCase {
         ActiveDate(id: "d1", meetAt: meet, meetDay: "today", unlockAt: meet.addingTimeInterval(-90 * 60), coordinateOpen: true,
                    place: DatePlace(name: "Cafe Krone", address: "Oranienstrasse 42, Kreuzberg"),
                    match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: "Neukölln", distanceKm: 1,
-                                    photoUrl: nil, attendedCount: 4),
+                                    photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                    motivationYou: "long_term", motivationThem: "long_term",
-                   sharedVibes: [], sharedInterests: [], unread: nil, checkedIn: false, chatTutorialSeen: true)
+                   sharedVibes: [], sharedInterests: [], unread: nil, chatTutorialSeen: true)
     }
 
     private func theirs(_ id: String, _ reason: ChatReason?, _ body: String? = nil) -> ChatMessage {

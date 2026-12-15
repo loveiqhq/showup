@@ -2,6 +2,7 @@ package com.showup.designsystem
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -131,6 +132,12 @@ fun PrimaryButton(
      * (SHOWUP-194). Ignored by the other variants, which draw none.
      */
     shadows: List<CssShadow>? = null,
+    /**
+     * A hairline over the edge, for any variant. CSS counts a border inside the box (`box-sizing: border-box`), so it
+     * is added to the side padding here and the height stays [height]: the label gets the room the reference's does.
+     * First used by the Date screen's `Change meet time` pill, `Soft` with a 1.5 violet hairline (SHOWUP-212).
+     */
+    border: BorderStroke? = null,
 ) {
     val glow = shadows ?: if (variant == PrimaryButtonVariant.Orange) ShadowCta else ShadowViolet
     val interaction = remember { MutableInteractionSource() }
@@ -184,6 +191,8 @@ fun PrimaryButton(
                         .clip(shape)
                         .border(1.dp, Border, shape)
                     PrimaryButtonVariant.Plain -> Modifier.clip(shape)
+                    // The kit's `Button variant="soft"`: raised fill, violet label, no shadow.
+                    PrimaryButtonVariant.Soft -> Modifier.clip(shape).background(Raised)
                     // Black is one of the three appearances Apple's guidelines allow.
                     PrimaryButtonVariant.Apple -> Modifier.clip(shape).background(Color.Black)
                     // White background is required, not preferred -- the G may not sit on anything
@@ -197,11 +206,12 @@ fun PrimaryButton(
                         .background(Color(0xFF1877F2))
                 }
             )
+            .then(if (border != null) Modifier.border(border, shape) else Modifier)
             .clickable(
                 interactionSource = interaction, indication = null,
                 enabled = enabled, role = Role.Button, onClick = onClick,
             )
-            .padding(horizontal = horizontalPadding),
+            .padding(horizontal = horizontalPadding + (border?.width ?: 0.dp)),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -218,6 +228,7 @@ fun PrimaryButton(
                 PrimaryButtonVariant.Apple, PrimaryButtonVariant.Facebook -> Color.White
                 PrimaryButtonVariant.Google -> Color(0xFF1F1F1F)  // Google's specified label colour
                 PrimaryButtonVariant.Ghost -> Fg
+                PrimaryButtonVariant.Soft -> Purple
                 PrimaryButtonVariant.Plain -> Muted
             },
             fontFamily = Manrope,
@@ -255,5 +266,8 @@ fun PrimaryButton(
  * [Orange] is the kit's own `Button variant="primary"`: flat `--liq-orange-500` with `--liq-shadow-cta`.
  * First drawn as a recovery too -- `Try again` when the Date screen or the chat could not load
  * (SHOWUP-193 / 194, 9 Nov 2026).
+ *
+ * [Soft] is the kit's `Button variant="soft"`: [Raised] under a [Purple] label, no glow. The Date screen's `Change meet
+ * time` pill, with a hairline border (SHOWUP-212).
  */
-enum class PrimaryButtonVariant { Sunset, Violet, Orange, Ghost, Plain, Apple, Google, Facebook }
+enum class PrimaryButtonVariant { Sunset, Violet, Orange, Ghost, Plain, Apple, Google, Facebook, Soft }

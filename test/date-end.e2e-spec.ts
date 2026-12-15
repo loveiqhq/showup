@@ -2,7 +2,6 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 
@@ -14,6 +13,7 @@ import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
 import { User } from './../src/modules/users/entities/user.entity';
+import { pauseImHereReminders } from './pause-im-here-reminders';
 
 /**
  * Date 06 (SHOWUP-197): end the date and "Stay for now", through the real app and database. The
@@ -71,13 +71,12 @@ describe('Date 06 end and report (e2e)', () => {
       .set('Authorization', as(who))
       .expect(204);
   const dateRow = () => dates.findOneByOrFail({ id: dateId });
-  const checkIn = (who: string) =>
+  /** A stored I'm here (Date 03, `date_im_here`): the person is confirmed, as "checked in" now reads. */
+  const imHere = (who: string) =>
     db.query(
-      `INSERT INTO date_arrival_check_ins
-         (date_id, user_id, location, entry, client_id, committed_at)
-       VALUES ($1, $2, ST_SetSRID(ST_MakePoint(13.42, 52.5), 4326)::geography,
-               'date_screen', $3, now())`,
-      [dateId, id[who], randomUUID()],
+      `INSERT INTO date_im_here (date_id, user_id, method, location)
+       VALUES ($1, $2, 'gps', ST_SetSRID(ST_MakePoint(13.42, 52.5), 4326)::geography)`,
+      [dateId, id[who]],
     );
   /** A confirmed date whose agreed time is `minutes` from now (negative: already past). */
   const newDate = async (minutes: number) => {
@@ -124,6 +123,8 @@ describe('Date 06 end and report (e2e)', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     await app.init();
+    // The live reminder sweep would push mid-assertion (SHOWUP-211 review I-1).
+    await pauseImHereReminders(app);
     server = app.getHttpServer();
     db = app.get(DataSource);
     config = app.get(ConfigService);
@@ -193,9 +194,9 @@ describe('Date 06 end and report (e2e)', () => {
 
   describe('the match is told', () => {
     it.each([
-      ['met', () => Promise.resolve()],
-      ['partner_no_show', () => checkIn('you')],
-      ['uncomfortable', () => checkIn('you')],
+      ['met', () => imHere('you')],
+      ['partner_no_show', () => imHere('you')],
+      ['uncomfortable', () => imHere('you')],
     ])(
       'pushes date_partner_ended to her, never to you, after %s',
       async (reason, prepare) => {
@@ -217,8 +218,27 @@ describe('Date 06 end and report (e2e)', () => {
     });
   });
 
+  describe('We met needs your own I’m here', () => {
+    it('is 409 not_checked_in without it, and stores nothing', async () => {
+      const res = await end('you', 'met').expect(409);
+      expect(res.body).toMatchObject({ code: 'not_checked_in' });
+      expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+      expect(named('date_ended')).toHaveLength(0);
+      expect(pushes).toHaveLength(0);
+    });
+
+    it('the match’s I’m here does not count for the ender', async () => {
+      await imHere('leonie');
+      await end('you', 'met').expect(409);
+    });
+  });
+
   describe('We met', () => {
-    it('ends with no check-in, stores the evidence, closes the match and fires date_ended once', async () => {
+    beforeEach(async () => {
+      await imHere('you');
+    });
+
+    it('ends once you are here, stores the evidence, closes the match and fires date_ended once', async () => {
       const res = await end('you', 'met', 'end_date_bar').expect(200);
       expect(res.body).toEqual({
         dateId,
@@ -232,7 +252,7 @@ describe('Date 06 end and report (e2e)', () => {
         endedById: id.you,
         endReason: 'met',
         endEntry: 'end_date_bar',
-        enderCheckedIn: false,
+        enderCheckedIn: true,
         partnerCheckedIn: false,
       });
       expect(row.endedAt).toBeInstanceOf(Date);
@@ -244,8 +264,8 @@ describe('Date 06 end and report (e2e)', () => {
           date_id: dateId,
           end_reason: 'met',
           entry: 'end_date_bar',
-          checked_in_count: 0,
-          ender_checked_in: false,
+          checked_in_count: 1,
+          ender_checked_in: true,
           partner_checked_in: false,
           minutes_vs_start: 30,
         },
@@ -262,6 +282,7 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('two simultaneous ends: one 200, one 409, one event', async () => {
+      await imHere('leonie');
       const [a, b] = await Promise.all([
         end('you', 'met'),
         end('leonie', 'met'),
@@ -274,22 +295,22 @@ describe('Date 06 end and report (e2e)', () => {
   describe('My date is not showing up', () => {
     it('is 409 before_meet before the agreed time, even when checked in', async () => {
       await newDate(30);
-      await checkIn('you');
+      await imHere('you');
       const res = await end('you', 'partner_no_show', 'report').expect(409);
       expect(res.body).toMatchObject({ statusCode: 409, code: 'before_meet' });
       expect((await dateRow()).status).toBe(DateStatus.Confirmed);
       expect(named('date_ended')).toHaveLength(0);
     });
 
-    it('is 409 not_checked_in without a committed check-in', async () => {
-      await checkIn('leonie'); // the match's check-in does not count for the ender
+    it('is 409 not_checked_in without your own I’m here', async () => {
+      await imHere('leonie'); // the match's I'm here does not count for the ender
       const res = await end('you', 'partner_no_show').expect(409);
       expect(res.body).toMatchObject({ code: 'not_checked_in' });
       expect(named('date_ended')).toHaveLength(0);
     });
 
     it('ends from the agreed time once checked in, and the match gets you_no_showed whether or not she checked in', async () => {
-      await checkIn('you');
+      await imHere('you');
       await end('you', 'partner_no_show', 'report').expect(200);
       expect(await dateRow()).toMatchObject({
         status: DateStatus.Ended,
@@ -308,8 +329,8 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('still says you_no_showed when the match had checked in too', async () => {
-      await checkIn('you');
-      await checkIn('leonie');
+      await imHere('you');
+      await imHere('leonie');
       await end('you', 'partner_no_show').expect(200);
       expect((await dateRow()).partnerCheckedIn).toBe(true);
       expect((await me('leonie')).body.ended.partnerScreen).toBe(
@@ -319,7 +340,7 @@ describe('Date 06 end and report (e2e)', () => {
   });
 
   describe('I do not feel comfortable', () => {
-    it('is 409 not_checked_in without a check-in, at any time', async () => {
+    it('is 409 not_checked_in without an I’m here, at any time', async () => {
       await newDate(60);
       const res = await end('you', 'uncomfortable', 'report').expect(409);
       expect(res.body).toMatchObject({ code: 'not_checked_in' });
@@ -327,7 +348,7 @@ describe('Date 06 end and report (e2e)', () => {
 
     it('ends when checked in, before the agreed time too', async () => {
       await newDate(60);
-      await checkIn('you');
+      await imHere('you');
       await end('you', 'uncomfortable', 'report').expect(200);
       expect((await dateRow()).endReason).toBe('uncomfortable');
       expect((await me('leonie')).body.ended).toMatchObject({
@@ -354,6 +375,7 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('Stay for now on an ended date is 409 date_not_active', async () => {
+      await imHere('you');
       await end('you', 'met').expect(200);
       const res = await discomfort('you').expect(409);
       expect(res.body).toMatchObject({ code: 'date_not_active' });
@@ -362,6 +384,7 @@ describe('Date 06 end and report (e2e)', () => {
 
   describe('the ended payload (R3)', () => {
     it('is reported to both people, each until they mark it seen', async () => {
+      await imHere('you');
       await end('you', 'met').expect(200);
       const ender = (await me('you')).body;
       expect(ender.date).toBeNull();
@@ -403,6 +426,7 @@ describe('Date 06 end and report (e2e)', () => {
     });
 
     it('frees both people: an ended date is not an active one', async () => {
+      await imHere('you');
       await end('you', 'met').expect(200);
       expect((await me('you')).body.date).toBeNull();
       expect((await me('leonie')).body.date).toBeNull();

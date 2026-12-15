@@ -81,10 +81,11 @@ final class DateEndRulesTests: XCTestCase {
         XCTAssertFalse(messageShown(chatOpen: false))
     }
 
-    func testTheGatesEntryIsWrapupFromTheWrapUpSheetAndReportFromTheReportSheet() {
-        XCTAssertEqual(gateEntryFor(.wrap), .wrapup)
+    func testTheImHereEntryIsReportFromTheReportSheetAndNoneFromTheWrapUpSheetWrapupIsRetired() {
+        XCTAssertNil(gateEntryFor(.wrap))
         XCTAssertEqual(gateEntryFor(.report), .report)
-        XCTAssertEqual(ArrivalEntry.wrapup.wire, "wrapup")
+        XCTAssertEqual(gateEntryFor(.report)?.wire, "report")
+        XCTAssertFalse(ImHereEntry.allCases.map(\.wire).contains("wrapup"))
     }
 
     func testTheCopyTheRulesQuoteIsTheTickets() {

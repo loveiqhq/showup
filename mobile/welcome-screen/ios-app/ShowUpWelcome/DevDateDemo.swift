@@ -2,8 +2,8 @@
 //  ShowUp · an in-memory date server, so SHOWUP-196's frames open live on a phone with no backend (debug only)
 //
 //  The Swift twin of `dev/DevDateDemo.kt`. The States page draws every frame as a still picture: right pixels, nothing
-//  wired. Date 05's frames are a flow -- pick a time, suggest it, agree, check in -- and a picture of a flow reads as a
-//  broken app. This stands in for the date, chat, change and arrival calls so each frame opens in its state with every
+//  wired. Date 05's frames are a flow -- pick a time, suggest it, agree, tap I'm here -- and a picture of a flow reads as
+//  a broken app. This stands in for the date, chat, change and I'm here calls so each frame opens in its state with every
 //  tap working: the real host routing, the real models, only the server swapped, as `DevCheckInStore` does.
 //
 //  The values are the kit's (ChangeSamples): Leonie, Cafe Krone, the slots, the five places. The TIMES are the kit's
@@ -65,8 +65,10 @@ func demoSteps(_ frame: String) -> [DemoStep] {
     switch frame {
     case "197B": return [.openWrap]
     case "197C": return [.openWrap, .pickMet]
-    // D is the gate (not checked in), E and F the guide (before and after the meet time): the same pick, a different date.
-    case "197D", "197E", "197F": return [.openWrap, .pickNoShow]
+    // E and F are the guide (before and after the meet time): the same pick, a different date. D is a problem route
+    // before this person's own I'm here (SHOWUP-211: from Report, entry `report`; End date needs your own I'm here).
+    case "197D": return [.openReport, .pickNoShow]
+    case "197E", "197F": return [.openWrap, .pickNoShow]
     case "197G", "197J": return [.openWrap, .pickNoShow, .confirmWait]
     case "197H": return [.openReport]
     case "197I": return [.openReport, .pickUncomfortable]
@@ -84,15 +86,26 @@ let matchMateFrames: Set<String> = ["201", "201-long", "201-three", "201-none"]
 /// The deck a frame starts with, or nil for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in the
 /// frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo. Android's `demoDeck`.
 func demoDeck(frame: String, dateId: String) -> Deck? {
-    guard frame == "201-long" else { return nil }
     let ids = MatchMateSamples.all.map(\.id)
+    // 212's frames carry the question the sheet shows first (ib_017), as a real date's deck would hold one.
+    if dateUpdateFrames.contains(frame) {
+        return Deck(dateId: dateId, order: ["ib_017"] + ids.filter { $0 != "ib_017" }, pos: 0)
+    }
+    guard frame == "201-long" else { return nil }
     return Deck(dateId: dateId, order: ["ib_024"] + ids.filter { $0 != "ib_024" }, pos: 0)
 }
 
-/// Every frame id a launch can carry: Date 05's letters, and the three tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
+/// SHOWUP-212's frames (Date 01 update), live like 196's. A the locked chat at 15:55, B the window open at 18:56, G your own
+/// I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons are inert until SHOWUP-215), H your own
+/// pending 19:30 and I your "I can't make it today" sent, D (`212D-end`) A scrolled to the end. The server's rules for the
+/// link and the pill are mirrored in the demo itself, so suggesting a time from A takes the link away as the server would.
+/// Android's `DATE_UPDATE_FRAMES`.
+let dateUpdateFrames: Set<String> = ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"]
+
+/// Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
 let devLiveFrames: Set<String> =
     Set(ChangeSamples.letters + DateEndSamples.letters.map { "197" + $0 } + CancelSamples.letters.map { "198" + $0 })
-        .union(partnerEndFrames).union(matchMateFrames)
+        .union(partnerEndFrames).union(matchMateFrames).union(dateUpdateFrames)
 
 /// The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. Android's `demoQuery`.
 func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
@@ -107,6 +120,8 @@ func devLiveFrame(_ state: DevState) -> String? {
     if state.id.hasPrefix("199") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
     // 201's frames are live too: the card's Next card works on the demo date.
     if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
+    // 212's frames are live too: the pill, the call-off card and the link's quiet lines all answer on the demo date.
+    if state.id.hasPrefix("212") { return dateUpdateFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
     if state.id.hasPrefix("196") { return ChangeSamples.letters.contains(letter) ? letter : nil }
     if state.id.hasPrefix("197") { return DateEndSamples.letters.contains(letter) ? state.id : nil }
@@ -114,8 +129,14 @@ func devLiveFrame(_ state: DevState) -> String? {
     return nil
 }
 
-actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, LocationFixReading, DateEndStoring, CancelStoring, IceBreakerStoring {
+actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, LocationFixReading, DateEndStoring, CancelStoring, IceBreakerStoring {
     static let demoDateId = "demo-date"
+
+    /// This phone's code, as the demo server issues it (the shape of a real one).
+    static let demoCode = "AQ5kZW1vLWRhdGUtMDAwMDAxdXNlci0wMDAwMDF4eHh4eHh4eHgAAAGVk1Oq8Kq4yN2Ze0Q"
+
+    /// Leonie's code: the one a scan on the demo accepts.
+    static let demoPartnerCode = "AQ5kZW1vLWRhdGUtMDAwMDAybGVvbmllLTAwMDAwMnh4eHh4eHgAAAGVk1Oq8Kq4yN2Ze0Q"
 
     /// What this stand-in server says a cancel costs; the apps only ever show the number a server sends.
     private static let demoCancelPenalty = 10
@@ -147,14 +168,20 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
     /// Every frame but I and J is drawn with the chat open, so it has opened already (G's at the original 19:00).
     private var unlockStamped: Bool
     private var tutorialSeen = true
-    /// Date 06's frames except D (the gate) and Date 07's F are drawn after this person has checked in.
-    private var myCheckIn = MyCheckIn.none
+    /// Date 06's frames except D and Date 07's F are drawn after this person's own I'm here (SHOWUP-211).
+    private var myHereAt: Date?
     private var partnerArrivedAt: Date?
-    private var partnerArrivalSeen = false
+    /// A scan or "Yes, {name} is here": they met for a fact.
+    private var met = false
     private var ended: EndedOutcome?
     private var endSeen = false
     private var gone = false
     private var discomfortFlagged = false
+    /// Why Cancel my date is gone for good: the server sets it on the first own time suggestion or "I can't make it today".
+    /// A place suggestion, Leonie's suggestion and a plain send never set it. Android's `cancelGone`.
+    private var cancelGone: CancelLinkGone?
+    /// J: Leonie asked at 17:39 to call the date off together; no answer by the meet time counts as her cancel.
+    private var callOff: CallOff?
     private var nextId = 0
 
     // The failure frames fail once, so the retry is walked too.
@@ -164,8 +191,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
     /// J's end and E's cancel fail once, so the retry is walked too.
     private var failEnd: Bool
     private var failCancel: Bool
-
-    private enum MyCheckIn { case none, stored, committed }
 
     init(frame: String, clock: @escaping @Sendable () -> Date = { Date() }, latencyMs: Int = 600) {
         self.frame = frame
@@ -181,10 +206,13 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         // Ten minutes past the meet time: F, G and J need the end button open. 198I is 25 minutes before it, past the cutoff.
         case "197F", "197G", "197J": kitNow = Self.kitMeet.addingTimeInterval(10 * Self.minute)
         case "198I": kitNow = Self.kitMeet.addingTimeInterval(-25 * Self.minute)
+        // SHOWUP-212: A, H and D at 15:55 (chat locked), B and G at 18:56 (window open), I and J at 17:42 (the default).
+        case "212A", "212H", "212D-end": kitNow = DateSamples.aNow
+        case "212B", "212G": kitNow = Self.kitMeet.addingTimeInterval(-4 * Self.minute)
         default: kitNow = DateSamples.bNow
         }
         // The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent).
-        let chatLocked = ["I", "J", "198B"].contains(frame)
+        let chatLocked = ["I", "J", "198B", "212A", "212H", "212D-end"].contains(frame)
         let shift = start.timeIntervalSince(kitNow)
         self.shift = shift
         func kit(_ t: Date) -> Date { t.addingTimeInterval(shift) }
@@ -199,7 +227,13 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         failPlaces = frame == "M"
         failEnd = frame == "197J"
         failCancel = frame == "198E"
-        if (frame.hasPrefix("197") && frame != "197D") || frame == "198F" { myCheckIn = .committed }
+        if (frame.hasPrefix("197") && frame != "197D") || frame == "198F" || frame == "212G" { myHereAt = start }
+        // H: your own 19:30 is waiting, so the link is gone already. I: your own "I can't make it today" is sent.
+        if frame == "212H" { cancelGone = .suggestedTime }
+        if frame == "212I" { cancelGone = .cantMakeIt }
+        if frame == "212J" {
+            callOff = CallOff(sentAt: kit(Self.kitMeet.addingTimeInterval(-81 * Self.minute)), deadline: kit(Self.kitMeet))
+        }
         // 198H: the match cancelled on this person, so the first read is the outcome.
         if frame == "198H" {
             ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false,
@@ -228,7 +262,18 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
             messages.append(ChatMessage(id: "demo-unread", reason: .runningLate, body: DateSamples.unread.body ?? "",
                                         fromYou: false, sentAt: start.addingTimeInterval(-Self.minute), read: nil))
         }
+        // I: your own "I can't make it today", sent 17:40. J: Leonie's, sent 17:39 with the call-off request.
+        if frame == "212I" {
+            messages.append(ChatMessage(id: "demo-cant", reason: .cantMakeIt, body: ChatReason.cantMakeIt.label, fromYou: true,
+                                        sentAt: kit(Self.kitMeet.addingTimeInterval(-80 * Self.minute)), read: false))
+        }
+        if frame == "212J" {
+            messages.append(ChatMessage(id: "demo-cant-leonie", reason: .cantMakeIt, body: ChatSamples.matchCantMakeIt,
+                                        fromYou: false, sentAt: kit(Self.kitMeet.addingTimeInterval(-81 * Self.minute)),
+                                        read: nil))
+        }
         switch frame {
+        case "212H": suggestions = [moved(ChangeSamples.mineTime)]
         case "C": suggestions = [moved(ChangeSamples.mineTime)]
         case "D": suggestions = [moved(ChangeSamples.mineTime), moved(ChangeSamples.minePlace)]
         case "E", "F", "J", "L": suggestions = [moved(ChangeSamples.theirsTime)]
@@ -259,9 +304,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
 
     private var cutoff: Date { meetAt.addingTimeInterval(-30 * Self.minute) }
     private var unlockAt: Date { meetAt.addingTimeInterval(-90 * Self.minute) }
-    private var committed: Bool { myCheckIn == .committed }
+    private var committed: Bool { myHereAt != nil }
 
-    /// New suggestions close at the cutoff and after either person's check-in.
+    /// New suggestions close at the cutoff and after either person's I'm here.
     private func allowed(_ now: Date) -> Bool { now < cutoff && !committed && partnerArrivedAt == nil }
 
     /// Every 15 minutes after the binding time, until 30 minutes before Leonie's availability ends.
@@ -303,18 +348,44 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         d.meetAt = meetAt
         d.meetDay = "today"
         d.unlockAt = unlockAt
-        d.coordinateOpen = unlockStamped || committed
+        // The chat opens at meet − 1:30 and only then: an I'm here never opens it (SHOWUP-211 R4).
+        d.coordinateOpen = unlockStamped
         d.place = place
         d.unread = theirs.last.map { DateUnread(count: theirs.count, reason: $0.reason, body: $0.body, sentAt: $0.sentAt) }
-        d.checkedIn = committed
         d.chatTutorialSeen = tutorialSeen
         d.endsEnabled = true
         d.cancelPenaltyPoints = Self.demoCancelPenalty
-        d.arrival = partnerArrivalSeen ? nil : partnerArrivedAt.map { DateArrival(checkedInAt: $0) }
+        d.imHere = imHere(now)
         d.change = DateChange(cutoffAt: cutoff, allowed: allowed(now), slots: slots(), timeWas: timeWas,
                               placeWas: placeWas, pending: open)
         d.changeRequest = open.filter { !$0.byYou }.min { $0.deadline < $1.deadline }
+        // The server's three conditions for the Change meet time pill (SHOWUP-212): before meet - 0:45, nobody here, a slot left.
+        d.changeAllowed = now < meetAt.addingTimeInterval(-45 * Self.minute) && myHereAt == nil && partnerArrivedAt == nil
+            && !slots().isEmpty
+        d.cancelLinkGone = cancelGone
+        d.callOff = callOff
         return d
+    }
+
+    /// `cant_make_it` wins when both happened; a later suggestion never downgrades it.
+    private func markGone(_ cause: CancelLinkGone) {
+        if cancelGone != .cantMakeIt { cancelGone = cause }
+    }
+
+    /// The viewer's `imHere` block, as the server builds it: the two facts, `met`, the window on the server's clock.
+    private func imHere(_ now: Date) -> ImHere {
+        let state: ImHereState
+        if myHereAt == nil {
+            state = ImHereState.none
+        } else {
+            state = partnerArrivedAt == nil ? .you : .both
+        }
+        let opens = opensAt(meetAt)
+        let closes = closesAt(meetAt)
+        return ImHere(state: state, met: met, window: windowAt(opens, closes, now), opensAt: opens, closesAt: closes,
+                      partnerHere: partnerArrivedAt != nil, partnerHereAt: partnerArrivedAt,
+                      // Q's question once both are here: one of Date 10's seed, as the server derives one per person.
+                      iceBreakerId: state == .both ? MatchMateSamples.all.first?.id : nil)
     }
 
     @discardableResult
@@ -375,14 +446,16 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         placeWas = nil
         suggestions = []
         messages = []
-        myCheckIn = .none
+        myHereAt = nil
         partnerArrivedAt = nil
-        partnerArrivalSeen = false
+        met = false
         unlockStamped = false
         ended = nil
         endSeen = false
         gone = false
         discomfortFlagged = false
+        cancelGone = nil
+        callOff = nil
         return true
     }
 
@@ -413,7 +486,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
     func partnerEnds(reason: EndReason) async -> Bool {
         if over { return false }
         let now = tick()
-        // The server has her check in first for the two problem reasons, so her arrival card stands behind it.
+        // The server has her tap I'm here first for the two problem reasons, so her card stands behind it.
         if reason != .met { partnerArrivedAt = partnerArrivedAt ?? now }
         let outcome: OutcomeReason
         switch reason {
@@ -443,11 +516,11 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         return true
     }
 
-    func markArrivalSeen(dateId: String) async { partnerArrivalSeen = true }
+    /// The chat-read stamp: the card N is cleared by the phone (SHOWUP-211), so nothing here changes.
+    func markArrivalSeen(dateId: String) async {}
 
     func partnerChecksIn() async -> Bool {
-        partnerArrivedAt = tick()
-        partnerArrivalSeen = false
+        partnerArrivedAt = partnerArrivedAt ?? tick()
         return true
     }
 
@@ -492,6 +565,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         let m = ChatMessage(id: newId("m"), reason: reason, body: body.trimmingCharacters(in: .whitespacesAndNewlines),
                             fromYou: true, sentAt: tick(), read: false, clientId: clientId)
         messages.append(m)
+        if reason == .cantMakeIt { markGone(.cantMakeIt) }
         return .success(m)
     }
 
@@ -595,6 +669,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
             s = add(.place, byYou: true, time: nil, placeOf: Self.changePlace(o), now)
         }
         clientIds[request.clientId] = s.id
+        if s.kind == .time { markGone(.suggestedTime) }
         return .sent(s)
     }
 
@@ -617,25 +692,44 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ArrivalStoring, Loca
         return .success(suggestions.sorted { $0.createdAt < $1.createdAt })
     }
 
-    // ── ArrivalStoring and the fix ──────────────────────────────────────────────────────────
+    // ── ImHereStoring and the fix (SHOWUP-211) ──────────────────────────────────────────────
 
-    func checkIn(dateId: String, fix: LocationFix, entry: ArrivalEntry, clientId: String) async -> CheckInResult {
+    /// The tap: refused outside the window on the demo's clock; the demo stands at the meeting point, so never too far.
+    func tap(dateId: String, fix: LocationFix, entry: ImHereEntry, clientTime: Date, clientId: String) async -> ImHereResult {
         await pause(latencyMs)
-        if committed { return .alreadyCheckedIn }
-        myCheckIn = .stored
-        return .stored
+        let now = tick()
+        if over { return .refused(.notActive) }
+        if myHereAt == nil && windowAt(opensAt(meetAt), closesAt(meetAt), now) != .open { return .refused(.outsideWindow) }
+        myHereAt = myHereAt ?? now
+        return .stored(imHere(now))
     }
 
-    func undo(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
+    func code(dateId: String) async -> ImHereCodeResult {
         await pause(latencyMs / 3)
-        if myCheckIn == .stored { myCheckIn = .none }
-        return .success(.done)
+        if over { return .refused(.notActive) }
+        return .issued(code: Self.demoCode, expiresAt: meetAt.addingTimeInterval(2 * 3600))
     }
 
-    func commit(dateId: String) async -> Result<ArrivalSettled, CallFailure> {
-        await pause(latencyMs / 3)
-        if myCheckIn == .stored { myCheckIn = .committed }
-        return .success(.done)
+    /// Leonie's code (`demoPartnerCode`) confirms both and `met`; anything else is not her code for tonight.
+    func scan(dateId: String, code: String) async -> ImHereResult {
+        await pause(latencyMs)
+        let now = tick()
+        if over { return .refused(.notActive) }
+        if code != Self.demoPartnerCode { return .refused(.badCode) }
+        myHereAt = myHereAt ?? now
+        partnerArrivedAt = partnerArrivedAt ?? now
+        met = true
+        return .stored(imHere(now))
+    }
+
+    func confirmPartner(dateId: String) async -> ImHereResult {
+        await pause(latencyMs)
+        let now = tick()
+        if over { return .refused(.notActive) }
+        if myHereAt == nil { return .refused(.notYetHere) }
+        partnerArrivedAt = partnerArrivedAt ?? now
+        met = true
+        return .stored(imHere(now))
     }
 
     /// Standing at the meeting place: the demo has no phone location to read.

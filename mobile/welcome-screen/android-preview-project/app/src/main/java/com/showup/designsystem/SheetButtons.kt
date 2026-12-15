@@ -81,7 +81,7 @@ fun SheetPrimaryButton(
  *
  * Date 06 draws it in four more ways, all defaults here: B and H's `Cancel` (h 52, 15), `Stay for now` in the
  * ink, and the guide's end button, which [locked] greys (the raised fill, the subtle ink, inert) and may lead
- * with a mark ([leading], 7 from the label).
+ * with a mark ([leading], [leadingGap] from the label). I'm here's sheets (SHOWUP-211) draw it in [Fg].
  */
 @Composable
 fun SheetSecondaryButton(
@@ -94,6 +94,8 @@ fun SheetSecondaryButton(
     textColor: Color = Muted,
     locked: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    /** From the mark to the label: 7 for Date 06's end button, 8 for I'm here's (`PROOF_BTN.secondary`, `gap: 8`). */
+    leadingGap: Dp = 7.dp,
 ) {
     val shape = RoundedCornerShape(16.dp)
     val still = inert || locked
@@ -110,7 +112,7 @@ fun SheetSecondaryButton(
         if (leading == null) {
             Text(label, color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fontSize)
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(leadingGap), verticalAlignment = Alignment.CenterVertically) {
                 leading()
                 Text(label, color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fontSize)
             }

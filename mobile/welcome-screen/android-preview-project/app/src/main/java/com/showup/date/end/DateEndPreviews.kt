@@ -26,10 +26,10 @@ import androidx.compose.ui.tooling.preview.Preview
 @Preview(name = "Date 06 · C · We met · 430", widthDp = 430, heightDp = 932)
 @Composable private fun PreviewC430() = DateEndSamples.frame("C")
 
-@Preview(name = "Date 06 · D · Check in first, Date 03's gate · 320", widthDp = 320, heightDp = 686)
+@Preview(name = "Date 06 · D · Before your I'm here, Date 03's check · 320", widthDp = 320, heightDp = 686)
 @Composable private fun PreviewD320() = DateEndSamples.frame("D")
 
-@Preview(name = "Date 06 · D · Check in first, Date 03's gate · 430", widthDp = 430, heightDp = 932)
+@Preview(name = "Date 06 · D · Before your I'm here, Date 03's check · 430", widthDp = 430, heightDp = 932)
 @Composable private fun PreviewD430() = DateEndSamples.frame("D")
 
 @Preview(name = "Date 06 · E · Not here yet, before meet time · 320", widthDp = 320, heightDp = 686)

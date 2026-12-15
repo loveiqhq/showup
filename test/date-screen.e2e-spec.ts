@@ -18,6 +18,7 @@ import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { ChatReason } from './../src/modules/dates/util/pre-date-chat';
 import { Profile } from './../src/modules/profiles/entities/profile.entity';
 import { User } from './../src/modules/users/entities/user.entity';
+import { pauseImHereReminders } from './pause-im-here-reminders';
 
 /**
  * The Date screen's reads (Date 01, SHOWUP-193) through the real app against a real database:
@@ -98,6 +99,8 @@ describe('The Date screen (e2e)', () => {
       new ValidationPipe({ whitelist: true, transform: true }),
     );
     await app.init();
+    // The live reminder sweep would push mid-assertion (SHOWUP-211 review I-1).
+    await pauseImHereReminders(app);
     server = app.getHttpServer();
     db = app.get(DataSource);
     dates = app.get<Repository<DateEntity>>(getRepositoryToken(DateEntity), {
@@ -256,7 +259,10 @@ describe('The Date screen (e2e)', () => {
     expect(typeof date.match.age).toBe('number');
     // Brandenburg Gate to the Reichstag is about 260 m: "under 1 km" is 0.
     expect(date.match.distanceKm).toBe(0);
-    expect(date.checkedIn).toBe(false);
+    // Date 03: the I'm here block replaced `checkedIn` and `arrival`.
+    expect(date).not.toHaveProperty('checkedIn');
+    expect(date).not.toHaveProperty('arrival');
+    expect(date.imHere).toMatchObject({ state: 'none', window: 'before' });
     expect(date.unread).toBeNull();
   });
 
@@ -367,37 +373,40 @@ describe('The Date screen (e2e)', () => {
     });
   });
 
-  it('tells each side only what the arrival rules allow: committed, and until the chat is read', async () => {
-    const dateId = await makeDate(60);
-    const body = (clientId: string) => ({
-      latitude: REICHSTAG.lat,
-      longitude: REICHSTAG.lng,
-      entry: 'date_screen',
-      clientId,
+  it('tells each side the I’m here state: yours as you, the other’s as partnerHere with its time, never a place', async () => {
+    const dateId = await makeDate(5);
+    await request(server)
+      .post(`/dates/${dateId}/im-here`)
+      .set('Authorization', as('you'))
+      .send({
+        latitude: REICHSTAG.lat,
+        longitude: REICHSTAG.lng,
+        entry: 'date_screen',
+        clientTime: new Date().toISOString(),
+        clientId: '3f0b8e0e-8a5e-4c43-9a55-0a1a3d9d1c01',
+      })
+      .expect(200);
+    const mine = (await getDate('you')).body.date;
+    expect(mine.imHere).toMatchObject({
+      state: 'you',
+      partnerHere: false,
+      partnerHereAt: null,
     });
-    await request(server)
-      .post(`/dates/${dateId}/arrival`)
-      .set('Authorization', as('you'))
-      .send(body('3f0b8e0e-8a5e-4c43-9a55-0a1a3d9d1c01'))
-      .expect(201);
-    expect((await getDate('you')).body.date.checkedIn).toBe(false);
-    expect((await getDate('leonie')).body.date.arrival).toBeNull();
-
-    await request(server)
-      .post(`/dates/${dateId}/arrival/commit`)
-      .set('Authorization', as('you'))
-      .expect(204);
-    expect((await getDate('you')).body.date.checkedIn).toBe(true);
-    expect((await getDate('you')).body.date.arrival).toBeNull();
     const seen = (await getDate('leonie')).body.date;
-    expect(typeof seen.arrival.checkedInAt).toBe('string');
-    expect(JSON.stringify(seen.arrival)).not.toMatch(/52\.5|13\.37/);
+    expect(seen.imHere).toMatchObject({ state: 'none', partnerHere: true });
+    expect(typeof seen.imHere.partnerHereAt).toBe('string');
+    expect(JSON.stringify(seen.imHere)).not.toMatch(/52\.5|13\.37/);
+    for (const d of [mine, seen]) {
+      expect(d).not.toHaveProperty('checkedIn');
+      expect(d).not.toHaveProperty('arrival');
+    }
 
+    // Reading the chat changes nothing about the fact (the card's hoisting is the app's).
     await request(server)
       .post(`/dates/${dateId}/chat/read`)
       .set('Authorization', as('leonie'))
       .expect(204);
-    expect((await getDate('leonie')).body.date.arrival).toBeNull();
+    expect((await getDate('leonie')).body.date.imHere.partnerHere).toBe(true);
   });
 
   it('stamps coordinate_unlocked once for a due date, and leaves a later one alone', async () => {
@@ -541,33 +550,46 @@ describe('The Date screen (e2e)', () => {
     expect((await getDate('other')).body).toEqual({ date: null, ended: null });
   });
 
-  it('the test match arrives through the real path: one push, the arrival set, a second call silent', async () => {
+  it('the test match taps I’m here through the real path: one push, she is here, a second call silent', async () => {
     const sendPush = jest
       .spyOn(app.get(NotificationDispatchService), 'sendPush')
       .mockResolvedValue({ status: 'sent', delivered: 1 } as never);
     try {
       await request(server)
-        .post('/dev/date/arrival')
+        .post('/dev/date/im-here')
         .set('Authorization', as('other'))
         .expect(404);
+      // Outside the window the real tap refuses: meet in an hour is before meet − 10.
       await request(server)
         .post('/dev/date')
         .set('Authorization', as('other'))
         .send({ minutesFromNow: 60 })
         .expect(204);
+      const early = await request(server)
+        .post('/dev/date/im-here')
+        .set('Authorization', as('other'))
+        .expect(409);
+      expect(early.body.code).toBe('outside_window');
+      // Meet in 5 minutes: the window is open, and she taps at the meeting point.
       await request(server)
-        .post('/dev/date/arrival')
+        .post('/dev/date')
+        .set('Authorization', as('other'))
+        .send({ minutesFromNow: 5 })
+        .expect(204);
+      await request(server)
+        .post('/dev/date/im-here')
         .set('Authorization', as('other'))
         .expect(204);
       await request(server)
-        .post('/dev/date/arrival')
+        .post('/dev/date/im-here')
         .set('Authorization', as('other'))
         .expect(204);
-      expect(
-        typeof (await getDate('other')).body.date.arrival.checkedInAt,
-      ).toBe('string');
+      const { imHere } = (await getDate('other')).body.date;
+      expect(imHere).toMatchObject({ state: 'none', partnerHere: true });
+      expect(typeof imHere.partnerHereAt).toBe('string');
+      expect((await getDate('other')).body.date).not.toHaveProperty('arrival');
       expect(sendPush).toHaveBeenCalledTimes(1);
-      expect(sendPush.mock.calls[0][1]).toBe('date_partner_arrived');
+      expect(sendPush.mock.calls[0][1]).toBe('date_partner_here');
     } finally {
       sendPush.mockRestore();
       await request(server)

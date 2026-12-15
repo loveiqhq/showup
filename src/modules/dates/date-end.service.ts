@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import {
@@ -21,10 +21,10 @@ import { NotificationDispatchService } from '../notifications/services/notificat
 import { Profile } from '../profiles/entities/profile.entity';
 import { firstName } from '../search/util/search-profile';
 import { EndDateDto } from './dto/end-date.dto';
-import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
 import { DateDiscomfortFlag } from './entities/date-discomfort-flag.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
+import { confirmedUserIds } from './im-here-confirmed';
 import {
   type RefusalCode,
   dateEndsEnabled,
@@ -36,8 +36,9 @@ import { DateStatus } from './util/date-lifecycle';
 export const REFUSAL_TEXT: Record<RefusalCode, string> = {
   date_not_active: 'This date is no longer active',
   before_meet: 'A no-show can be reported only from the agreed meet time',
-  not_checked_in: 'Check in first, so we can confirm you were there',
-  checked_in: 'You have checked in, so this date can no longer be cancelled',
+  not_checked_in: "Tap I'm here first, so we can confirm you were there",
+  checked_in:
+    "You have tapped I'm here, so this date can no longer be cancelled",
 };
 
 /** A 409 whose body carries the refusal `code` (and `error`, as the repo's other coded errors do). */
@@ -56,7 +57,8 @@ export function refusalException(code: string, message: string) {
  * ONE ENDS IT, THE FIRST WINS. An end runs in one transaction under a row lock on the date
  * (`SELECT ... FOR UPDATE`) with a conditional status update, as `ChangeSuggestionsService.agree`
  * does, so two taps, or an end and a cancel, serialise and the loser gets 409 `date_not_active`.
- * It stores how the date ended and each person's committed check-in at that moment, and closes the
+ * It stores how the date ended and whether each person was confirmed at that moment (a stored I'm
+ * here, `date_im_here`, Date 03), and closes the
  * pair's match; it moves nobody's Show-up Rate (epic rule 6). `date_ended` is sent once, after the
  * commit, and never for a refused or failed end.
  */
@@ -106,12 +108,10 @@ export class DateEndService {
       if (!locked) throw new NotFoundException('Date not found');
       const partnerId =
         locked.userAId === userId ? locked.userBId : locked.userAId;
-      const committed = await em.find(DateArrivalCheckIn, {
-        where: { dateId, committedAt: Not(IsNull()) },
-        select: { userId: true },
-      });
-      const enderCheckedIn = committed.some((r) => r.userId === userId);
-      const partnerCheckedIn = committed.some((r) => r.userId === partnerId);
+      // "Checked in" now means confirmed: a stored I'm here (Date 03, R3). End date needs your own.
+      const confirmed = await confirmedUserIds(em, dateId);
+      const enderCheckedIn = confirmed.has(userId);
+      const partnerCheckedIn = confirmed.has(partnerId);
 
       const refusal = endRefusal({
         status: locked.status,

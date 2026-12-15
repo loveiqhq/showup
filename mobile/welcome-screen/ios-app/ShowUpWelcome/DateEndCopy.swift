@@ -13,10 +13,8 @@ enum DateEndCopy {
     // Ticket Open item 2, decided by Esma 22 Nov 2026: End date with a small d everywhere, and the note points to the
     // Date screen's Cancel this date link -- the chat menu has no Cancel date (its call-off is I can't make it today).
 
-    // A: the End Date bar
-    static func barTitle(_ name: String) -> String { "Your date with \(name)" }
-    static let barLine = "Tap End date when your date is finished."
-    static let barButton = "End date"
+    // A: the End Date bar is I'm here's M since SHOWUP-211, drawn by `DateStatusBar` from `ImHereCopy` (`barTitle`,
+    // `statusBothLine`, `endDate`): the same three strings, kept once.
 
     // B: How did it go?
     static func wrapTitle(_ name: String) -> String { "How did it go with \(name)?" }

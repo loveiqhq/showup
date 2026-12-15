@@ -223,7 +223,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         d.meetAt = meet
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = true
-        d.checkedIn = checkedIn
+        d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = true
         return d
     }
@@ -452,90 +452,43 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     // MARK: the switch closes every sheet, and sends nothing
 
-    private func gate(_ store: FakeArrivalStore, reread: @escaping () -> Void = {}) -> ArrivalGateModel {
-        let at = meet
-        return ArrivalGateModel(store: store, reader: FakeFixReader(), analytics: RecordingAnalytics(), clock: { at },
-                                newId: { "id-1" }, background: FakeBackgroundRunner(), reread: reread)
+    /// I'm here's one state for the held date, five minutes before the meet time (inside the window).
+    private func imHere(_ store: FakeImHereStore, reread: @escaping () -> Void = {}) -> ImHereModel {
+        let at = meet.addingTimeInterval(-5 * 60)
+        return ImHereModel(store: store, reader: FakeImHereFixReader(), ledger: InMemoryBothHereLedger(),
+                           analytics: RecordingAnalytics(), clock: { at }, newId: { "id-1" }, reread: reread)
     }
 
-    func testWithTheCheckInDoneSheetOpenTheSwitchClosesItAndNeitherCommitNorUndoReachesTheStore() async {
-        let store = FakeArrivalStore()
-        let g = gate(store)
-        g.bind(date(checkedIn: false))
-        g.open(.dateScreen)
-        g.yes()
-        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
-        g.discardForPartnerEnd()
-        XCTAssertEqual(g.ui.phase, .idle)
-        XCTAssertFalse(g.ui.undone)
-        XCTAssertFalse(g.ui.committed, "not committed either")
-        // Nothing can close it afterwards: Close and Undo are inert on an idle gate, and leaving the app commits nothing.
-        g.close()
-        g.undo()
-        g.leftApp()
+    func testWithImHeresCodeSheetOpenTheSwitchClosesItAndNothingMoreReachesTheStore() async {
+        let store = FakeImHereStore()
+        let model = imHere(store)
+        model.bind(date(checkedIn: false))
+        model.tap(.dateScreen)
+        await eventually("H is up") { model.ui.popup == .qrFirst }
+        let calls = await store.taps.count + store.scans.count + store.confirms
+        model.dateGone()
+        XCTAssertNil(model.ui.popup)
+        // Nothing can act on it afterwards: every verb is inert with no date.
+        model.openPartnerGuard()
+        model.confirmPartner()
+        model.openScanner()
+        model.scan("anything")
+        model.retry()
         await letCancelledWorkUnwind()
-        let commits = await store.commitCalls
-        let undos = await store.undoCalls
-        XCTAssertEqual(commits, 0)
-        XCTAssertEqual(undos, 0)
+        let after = await store.taps.count + store.scans.count + store.confirms
+        XCTAssertEqual(after, calls)
+        XCTAssertNil(model.ui.popup)
     }
 
-    func testAYesRefusedWith409ClosesTheGateAndReadsTheDateAgainWithNoError() async {
-        let store = FakeArrivalStore()
-        await store.queueCheckIns([.alreadyCheckedIn])
+    func testATapRefusedNotActiveClosesTheSheetAndReadsTheDateAgainWithNoError() async {
+        let store = FakeImHereStore()
+        await store.queueTaps([.refused(.notActive)])
         var rereads = 0
-        let g = gate(store, reread: { rereads += 1 })
-        g.bind(date(checkedIn: false))
-        g.open(.dateScreen)
-        g.yes()
+        let model = imHere(store, reread: { rereads += 1 })
+        model.bind(date(checkedIn: false))
+        model.tap(.dateScreen)
         await eventually("the refusal re-read the date") { rereads == 1 }
-        XCTAssertEqual(g.ui.phase, .idle)
+        XCTAssertNil(model.ui.popup)
         XCTAssertEqual(rereads, 1)
-    }
-
-    func testACloseAnswered409DateNotActiveReadsTheDateAgainOnce() async {
-        let store = FakeArrivalStore()
-        await store.queueCommits([.success(.dateNotActive)])
-        var rereads = 0
-        let g = gate(store, reread: { rereads += 1 })
-        g.bind(date(checkedIn: false))
-        g.open(.dateScreen)
-        g.yes()
-        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
-        g.close()
-        await eventually("the late Close re-read the date") { rereads == 1 }
-        let commits = await store.commitCalls
-        XCTAssertEqual(commits, 1)
-        XCTAssertEqual(rereads, 1)
-    }
-
-    func testAnUndoAnswered409DateNotActiveReadsTheDateAgainOnce() async {
-        let store = FakeArrivalStore()
-        await store.queueUndos([.success(.dateNotActive)])
-        var rereads = 0
-        let g = gate(store, reread: { rereads += 1 })
-        g.bind(date(checkedIn: false))
-        g.open(.dateScreen)
-        g.yes()
-        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
-        g.undo()
-        await eventually("the late Undo re-read the date") { rereads == 1 }
-        let undos = await store.undoCalls
-        XCTAssertEqual(undos, 1)
-        XCTAssertEqual(rereads, 1)
-    }
-
-    func testACloseTheServerSettledNormallyReadsNothing() async {
-        let store = FakeArrivalStore()
-        var rereads = 0
-        let g = gate(store, reread: { rereads += 1 })
-        g.bind(date(checkedIn: false))
-        g.open(.dateScreen)
-        g.yes()
-        await eventually("the done sheet is up") { g.ui.phase == .done(entry: .dateScreen) }
-        g.close()
-        await eventually("the commit landed") { await store.commitCalls == 1 }
-        await letCancelledWorkUnwind()
-        XCTAssertEqual(rereads, 0)
     }
 }

@@ -17,7 +17,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.showup.designsystem.LocalSheetScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import com.showup.arrival.ArrivalSamples
+import com.showup.imhere.ImHereSamples
+import com.showup.imhere.ImHereState
 import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
 import com.showup.chat.DateEndedScreen
@@ -36,11 +37,11 @@ object CancelSamples {
     /** I: five minutes past Date 05's cutoff (meet minus 0:30), the chat open. */
     val CLOSED_NOW: Instant = Instant.parse("2026-11-03T17:35:00Z")
 
-    /** The date, not checked in, the cancel link on, a cancel costing 10 points, and Date 05's block of a current server. */
-    private fun date(chatOpen: Boolean, checkedIn: Boolean = false): ActiveDate =
-        ChangeSamples.DATE.copy(
-            coordinateOpen = chatOpen, chatTutorialSeen = true, endsEnabled = true, checkedIn = checkedIn,
-            cancelPenaltyPoints = 10,
+    /** The date, no I'm here of this person's yet, the cancel link on, a cancel costing 10 points, and Date 05's block. */
+    private fun date(chatOpen: Boolean, youHere: Boolean = false): ActiveDate =
+        ImHereSamples.here(
+            ChangeSamples.DATE.copy(coordinateOpen = chatOpen, chatTutorialSeen = true, endsEnabled = true, cancelPenaltyPoints = 10),
+            if (youHere) ImHereState.You else ImHereState.None,
         )
 
     private fun ui(
@@ -51,14 +52,14 @@ object CancelSamples {
     ) = CancelUi(open = true, sent = sent, changeRequested = sent != null, failed = failed, date = date(chatOpen), now = now)
 
     @Composable
-    private fun dateScreen(date: ActiveDate, now: Instant, showCancel: Boolean, scroll: ScrollState? = null) {
+    private fun dateScreen(date: ActiveDate, now: Instant, scroll: ScrollState? = null) {
         val state = scroll ?: remember { ScrollState(0) }
         DateScreen(
             DateUi(date, now, loading = false), ZONE,
-            // Date 03's bar before check-in, Date 06's after: F (checked in) draws the End Date bar, as the sheet does.
-            checkInBar = ArrivalSamples.bar,
-            endDateBar = { com.showup.date.end.EndDateBar(DateSamples.DATE.match.name, onEnd = {}) },
-            showCancel = showCancel, scroll = state,
+            // Date 03's I'm here bar before this person's own I'm here, its status bar after: F draws K.
+            imHereBar = { ImHereSamples.bar(now) },
+            statusBar = { ImHereSamples.statusBar() },
+            scroll = state,
         )
     }
 
@@ -68,18 +69,18 @@ object CancelSamples {
             DateEndOver(
                 visible = true,
                 sheets = { CancelDateSheetHost(ui, ZONE, CancelActions()) },
-                content = { dateScreen(ui.date!!, ui.now, showCancel = true) },
+                content = { dateScreen(ui.date!!, ui.now) },
             )
         }
 
     /** A Date-screen frame scrolled to its end -- the harness's [scroll] or its own -- and kept there. */
     @Composable
-    private fun atEnd(date: ActiveDate, now: Instant, showCancel: Boolean, scroll: ScrollState?) {
+    private fun atEnd(date: ActiveDate, now: Instant, scroll: ScrollState?) {
         val state = scroll ?: remember { ScrollState(0) }
         // Follows maxValue: the pinned footer is measured after the first layout and its spacer then lengthens the
         // scroll, so a single scroll to the end stopped short of the red link.
         LaunchedEffect(state.maxValue) { state.scrollTo(state.maxValue) }
-        dateScreen(date, now, showCancel, state)
+        dateScreen(date, now, state)
     }
 
     /**
@@ -90,12 +91,12 @@ object CancelSamples {
     @Composable
     fun frame(id: String, scroll: ScrollState? = null) {
         when (id) {
-            "A" -> atEnd(date(chatOpen = false), DateSamples.A_NOW, showCancel = true, scroll)
+            "A" -> atEnd(date(chatOpen = false), DateSamples.A_NOW, scroll)
             "B" -> sheet(ui(DateSamples.A_NOW, chatOpen = false), scroll)
             "C" -> sheet(ui(DateSamples.B_NOW, chatOpen = true), scroll)
             "D" -> sheet(ui(DateSamples.B_NOW, chatOpen = true, sent = SentRequest(ChangeKind.Time, "20:00")), scroll)
             "E" -> sheet(ui(DateSamples.B_NOW, chatOpen = true, failed = true), scroll)
-            "F" -> atEnd(date(chatOpen = true, checkedIn = true), DateSamples.B_NOW, showCancel = false, scroll)
+            "F" -> atEnd(date(chatOpen = true, youHere = true), DateSamples.B_NOW, scroll)
             "H" -> DateEndedScreen(
                 EndedOutcome("sample-date", DateSamples.DATE.match.name, endedByYou = false, reason = OutcomeReason.Cancelled),
                 photoUrl = null, onFindNext = {},

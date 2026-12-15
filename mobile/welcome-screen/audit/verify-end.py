@@ -74,8 +74,9 @@ def app_files(root, suffix):
     return sorted(out)
 
 
-# One placeholder as either app writes it: Kotlin `%s` / `%d` / `$name` / `${...}`, Swift `\(name)`.
-PH = r"(?:%s|%d|\$\{[^}]*\}|\$\w+|\\\([^)]*\))"
+# One placeholder as either app writes it: Kotlin `%s` / `%d` / `$name` / `${...}`, Swift `\(name)`, or the ticket's own
+# `{name}`, which I'm here's copy keeps as written on both apps (A is drawn from `ImHereCopy` since SHOWUP-211).
+PH = r"(?:%s|%d|\$\{[^}]*\}|\$\w+|\\\([^)]*\)|\{[a-z]+\})"
 MARKS = re.compile(r"\*\*|\*")
 HOLE = re.compile(r"\{[^}]*\}")
 
@@ -132,8 +133,10 @@ check("the iOS sources were found (%d)" % len(sw_all_files), len(sw_all_files) >
 kt_all = "\n".join(read(p) for p in kt_all_files)
 sw_all = "\n".join(read(p) for p in sw_all_files)
 
-COPY_KT = [os.path.join(KT_ROOT, "date", "end", "DateEndCopy.kt"), os.path.join(KT_ROOT, "arrival", "ArrivalCopy.kt")]
-COPY_SW = [os.path.join(SW, "DateEndCopy.swift"), os.path.join(SW, "ArrivalCopy.swift")]
+# A (the End Date bar) is I'm here's M since SHOWUP-211: `DateStatusBar` draws it from `ImHereCopy`, so that file is
+# where the ticket's A strings live. (Until then the second file was the arrival check-in's copy, retired with it.)
+COPY_KT = [os.path.join(KT_ROOT, "date", "end", "DateEndCopy.kt"), os.path.join(KT_ROOT, "imhere", "ImHereCopy.kt")]
+COPY_SW = [os.path.join(SW, "DateEndCopy.swift"), os.path.join(SW, "ImHereCopy.swift")]
 kt_copy = literal_stream("\n".join(read(p) for p in COPY_KT))
 sw_copy = literal_stream("\n".join(read(p) for p in COPY_SW))
 
@@ -150,11 +153,16 @@ strings = [s for s in strings if s not in EXEMPT]
 
 # Decided after the ticket, so the apps say something else on purpose: ticket string -> (what the apps say, a run of
 # the old wording that must be gone, who decided). Checked both ways, so neither a revert nor a half-edit passes.
-# Empty since 29 Nov 2026: Philipp's handoff ticket now carries the sentence-case copy (decided 17 Nov 2026 -- `End
-# date`, `Tap End date when your date is finished.`, `End date and review` on C, C's note pointing to Cancel this date
-# at the bottom of the Date screen), and Esma chose his version, so the apps quote the ticket directly. The old
-# spellings are pinned gone below.
-DECIDED = {}
+# Philipp's handoff ticket carries the sentence-case copy since 29 Nov 2026 (decided 17 Nov 2026 -- `End date`, `Tap
+# End date when your date is finished.`, `End date and review` on C, C's note pointing to Cancel this date at the
+# bottom of the Date screen), and Esma chose his version, so the apps quote the ticket directly; the old spellings are
+# pinned gone below. D is the one string decided since: Date 03's reissue (I'm here, SHOWUP-211, 8 Dec 2026) retired
+# check-in and its gate, and Report's "you first" step is now Date 03's `ImHereFirstSheet`, whose copy
+# `verify-im-here.py` checks against its own ticket. This ticket keeps D until Date 06's update story reissues it.
+DECIDED = {
+    "Check in first, so we can confirm you were there.": (
+        "Tap I’m here first.", "Check in first", "Date 03 I'm here retired check-in, SHOWUP-211, 8 Dec 2026"),
+}
 for old, (new, gone, why) in DECIDED.items():
     check("the ticket still spells %r (else drop the decision)" % old, old in strings)
     check("both apps say %r (%s)" % (new, why),
@@ -165,8 +173,7 @@ for gone in ("Tap End Date", "Tap End date - when", "End Date →", "End date �
     check("neither app still says %r (sentence case, Philipp 17 Nov / Esma 29 Nov 2026)" % gone,
           gone not in kt_copy and gone not in sw_copy)
 check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 40)
-for want in ("Couldn't end the date. Check your connection and try again.", "Head out now", "Stay for now",
-             "Check in first, so we can confirm you were there."):
+for want in ("Couldn't end the date. Check your connection and try again.", "Head out now", "Stay for now"):
     check("the ticket spells %r" % want, want in strings)
 
 kt_missing = missing_from(strings, kt_copy, "Android")

@@ -9,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import {
@@ -37,7 +37,7 @@ import {
   ChangeSuggestionDto,
   SuggestChangeDto,
 } from './dto/change.dto';
-import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
+import { anyConfirmed } from './im-here-confirmed';
 import {
   ChangeKind,
   ChangeStatus,
@@ -123,7 +123,7 @@ export class ChangeSuggestionsService {
   ) {}
 
   /**
-   * Store a suggestion. 409 when the date is over, past meet - 0:30, after a committed check-in,
+   * Store a suggestion. 409 when the date is over, past meet - 0:30, once either person is here,
    * for a time that is not one of the match's slots or for the date's current place; 400 for a
    * missing value or a place that is not a public café, bar or restaurant; 503 when places cannot be
    * fetched. A repeat of a `clientId` answers with the stored row and fires nothing.
@@ -169,7 +169,7 @@ export class ChangeSuggestionsService {
           status: locked.status,
           bindingAt: locked.scheduledAt,
           now,
-          anyCommittedCheckIn: await this.anyCommittedCheckIn(em, locked.id),
+          anyConfirmed: await anyConfirmed(em, locked.id),
         });
         if (refusal === 'ended') {
           throw new ConflictException('This date is over');
@@ -506,10 +506,11 @@ export class ChangeSuggestionsService {
     date: DateEntity,
     viewerId: string,
     tz: string,
-    anyCommittedCheckIn: boolean,
+    anyConfirmed: boolean,
   ): Promise<{
     change: ChangeStateDto;
     changeRequest: ChangePendingDto | null;
+    suggestedTime: boolean;
   }> {
     const [rows, slots] = await Promise.all([
       this.rows.find({
@@ -534,13 +535,18 @@ export class ChangeSuggestionsService {
       viewerId,
       bindingAt: date.scheduledAt,
       slots,
-      anyCommittedCheckIn,
+      anyConfirmed,
       placeWas: firstPlace ? await this.placeWas(firstPlace) : null,
     });
     const request = pickChangeRequest(rows, viewerId);
     return {
       change,
       changeRequest: request ? toPendingDto(request, viewerId) : null,
+      // The viewer's first suggestion removes the link permanently, including after
+      // replacement or expiry. Use the same rows that supplied the pending card.
+      suggestedTime: rows.some(
+        (row) => row.senderId === viewerId && row.kind === ChangeKind.Time,
+      ),
     };
   }
 
@@ -620,15 +626,6 @@ export class ChangeSuggestionsService {
       placeId: v.place_id,
       location: { lat: Number(v.lat), lng: Number(v.lng) },
     };
-  }
-
-  private anyCommittedCheckIn(
-    em: EntityManager,
-    dateId: string,
-  ): Promise<boolean> {
-    return em.exists(DateArrivalCheckIn, {
-      where: { dateId, committedAt: Not(IsNull()) },
-    });
   }
 
   private async participantDate(

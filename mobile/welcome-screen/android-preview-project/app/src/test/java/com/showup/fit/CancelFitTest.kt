@@ -17,6 +17,8 @@
  */
 package com.showup.fit
 
+import com.showup.designsystem.ShowUpRecord
+
 import androidx.compose.runtime.Composable
 import com.showup.change.ChangeKind
 import com.showup.change.DateChange
@@ -63,9 +65,9 @@ class CancelFitTest {
     private fun date(chatOpen: Boolean) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
-        match = DateMatch("u2", "Leonie", 28, null, 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, checkedIn = false, chatTutorialSeen = true, arrival = null, endsEnabled = true,
+        unread = null, chatTutorialSeen = true, endsEnabled = true,
         change = DateChange(meet.minusSeconds(30 * 60), true, listOf(meet.plusSeconds(900)), null, null, emptyList()),
         cancelPenaltyPoints = 10,
     )

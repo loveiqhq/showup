@@ -1,12 +1,14 @@
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
+import { cancelLinkGoneCause } from '../../dates/util/cancel-link';
+import { changeAllowedOf } from '../../dates/util/change-rules';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
+import type { ImHereBlock } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
 import { chatOpensAt, ChatReason } from '../../dates/util/pre-date-chat';
 import { SearchProfileDto } from '../../search/dto/search.dto';
 import { roundedDistanceKm } from '../../search/util/search';
 import {
   ActiveDateDto,
-  DateArrivalDto,
   DateMatchDto,
   DateUnreadDto,
   EndedOutcomeDto,
@@ -32,18 +34,15 @@ export interface ActiveDateSource {
   distanceMeters: number | null;
   viewer: { motivation: string | null; vibes: string[]; interests: string[] };
   unread: DateUnreadDto | null;
-  checkedIn: boolean;
-  /** The match's arrival as the viewer may see it (`arrivalOf`). */
-  arrival: DateArrivalDto | null;
   /** The viewer has tapped "Open the chat" on this date's tutorial (Date 02). */
   chatTutorialSeen: boolean;
-  /** The date's `coordinate_unlocked_at`: set once the chat has opened, by time or by a check-in. */
-  coordinateUnlockedAt: Date | null;
+  /** Date 03: the viewer's I'm here block, built by `ImHereService.blockFor` (R5). */
+  imHere: ImHereBlock;
   /**
-   * Either person has a COMMITTED check-in on this date. A commit opens the chat for good even when
-   * its stamp was lost, so the chat never relocks on a failed write (Date 03, 16 Nov).
+   * The date's `coordinate_unlocked_at`: set by the unlock job at meet − 1:30 (or by an old arrival
+   * check-in before 8 Dec 2026). An I'm here never opens the chat early (Date 03, R4).
    */
-  anyCommittedCheckIn: boolean;
+  coordinateUnlockedAt: Date | null;
   meetDay: 'today' | 'tomorrow';
   /** Date 06 / 07: the end and cancel routes are on (`DATE_ENDS_ENABLED`). */
   endsEnabled: boolean;
@@ -52,6 +51,12 @@ export interface ActiveDateSource {
   /** Date 05: the change state and the hoisted request, built by `ChangeSuggestionsService`. */
   change?: ChangeStateDto;
   changeRequest?: ChangePendingDto | null;
+  /** The other person's show-up record (R10), from `ShowUpRecordService`. */
+  partnerShowUp: { confirmed: number; counted: number };
+  /** The viewer sent a `time` suggestion on this date, in any status (R7). */
+  suggestedTime: boolean;
+  /** The viewer sent an "I can't make it today" message on this date (R7). */
+  cantMakeIt: boolean;
   now: Date;
 }
 
@@ -173,6 +178,7 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     userId: p.userId,
     name: p.name,
     attendedCount: p.attendedCount,
+    showUp: src.partnerShowUp,
   };
   if (p.age != null) match.age = p.age;
   if (p.district) match.district = p.district;
@@ -181,6 +187,12 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
   const photo = p.photos[0]?.url;
   if (photo) match.photoUrl = photo;
 
+  const anyHere = src.imHere.state !== 'none' || src.imHere.partnerHere;
+  const goneCause = cancelLinkGoneCause({
+    suggestedTime: src.suggestedTime,
+    cantMakeIt: src.cantMakeIt,
+  });
+
   return {
     id: src.dateId,
     meetAt: src.scheduledAt.toISOString(),
@@ -188,8 +200,7 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     unlockAt: unlockAt.toISOString(),
     coordinateOpen:
       src.now.getTime() >= unlockAt.getTime() ||
-      src.coordinateUnlockedAt != null ||
-      src.anyCommittedCheckIn,
+      src.coordinateUnlockedAt != null,
     place: src.venue
       ? src.venue.address
         ? { name: src.venue.name, address: src.venue.address }
@@ -200,11 +211,27 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     sharedVibes: sharedInOrder(p.vibes ?? [], src.viewer.vibes),
     sharedInterests: sharedInOrder(p.interests ?? [], src.viewer.interests),
     unread: src.unread,
-    checkedIn: src.checkedIn,
-    arrival: src.arrival,
     chatTutorialSeen: src.chatTutorialSeen,
+    imHere: {
+      state: src.imHere.state,
+      met: src.imHere.met,
+      window: src.imHere.window,
+      opensAt: src.imHere.opensAt,
+      closesAt: src.imHere.closesAt,
+      partnerHere: src.imHere.partnerHere,
+      partnerHereAt: src.imHere.partnerHereAt,
+      iceBreakerId: src.imHere.iceBreakerId,
+    },
     endsEnabled: src.endsEnabled,
     cancelPenaltyPoints: src.cancelPenaltyPoints,
+    changeAllowed: changeAllowedOf(
+      src.change,
+      anyHere,
+      src.scheduledAt,
+      src.now,
+    ),
+    cancelLinkGone: goneCause !== null,
+    cancelLinkGoneCause: goneCause,
     ...(src.change ? { change: src.change } : {}),
     ...(src.changeRequest !== undefined
       ? { changeRequest: src.changeRequest }

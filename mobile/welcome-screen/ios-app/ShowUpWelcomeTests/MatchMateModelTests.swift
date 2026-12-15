@@ -68,6 +68,18 @@ final class MatchMateModelTests: XCTestCase {
         XCTAssertNil(m.question)
     }
 
+    func testQsQuestionIsReadFromTheSameCachedListNoneWithNoListOrAnUnknownId() async {
+        // Date 03's Q (SHOWUP-211): the viewer's ice-breaker id resolved in the one cached list.
+        let m = model()
+        XCTAssertNil(m.iceBreakerText(list[1].id), "no list yet")
+        await loaded(m)
+        XCTAssertEqual(m.iceBreakerText(list[1].id), list[1].text)
+        XCTAssertNil(m.iceBreakerText("ib_999"))
+        XCTAssertNil(m.iceBreakerText(nil))
+        m.dateGone()
+        XCTAssertNil(m.iceBreakerText(list[1].id), "the list goes with the date")
+    }
+
     func testTheQuestionIsShownExactlyAsStored() async {
         let m = model()
         await loaded(m)

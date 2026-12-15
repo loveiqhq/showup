@@ -1,15 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, IsNull, Not } from 'typeorm';
+import { DataSource } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import { dateEndedEvent } from '../analytics/events/date-events';
 import { Match } from '../matching/entities/match.entity';
 import { MatchStatus, orderedUserPair } from '../matching/util/match';
-import { DateArrivalCheckIn } from './entities/date-arrival-check-in.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
+import { confirmedUserIds } from './im-here-confirmed';
 import { EndEntry, EndReason, minutesVsStart } from './util/date-end';
 import { DateStatus } from './util/date-lifecycle';
 import {
@@ -91,10 +91,8 @@ export class DateTimeoutService {
       ) {
         return null;
       }
-      const committed = await em.find(DateArrivalCheckIn, {
-        where: { dateId, committedAt: Not(IsNull()) },
-        select: { userId: true },
-      });
+      // How many of the two are confirmed (a stored I'm here, Date 03): `checked_in_count`.
+      const confirmed = await confirmedUserIds(em, dateId);
       const ended = await em.update(
         DateEntity,
         { id: dateId, status: DateStatus.Confirmed },
@@ -124,7 +122,7 @@ export class DateTimeoutService {
           changedByUserId: null,
         }),
       );
-      return { locked, checkedInCount: committed.length };
+      return { locked, checkedInCount: confirmed.size };
     });
     if (!done) return false;
 

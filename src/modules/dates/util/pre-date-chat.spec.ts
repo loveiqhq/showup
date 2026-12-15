@@ -52,7 +52,7 @@ describe('pre-date chat rules (SHOWUP-115)', () => {
       );
     });
 
-    it('is open before the window once an arrival check-in has stamped the date (Date 03, 16 Nov)', () => {
+    it('is open before the window on a stamp (an old arrival check-in set some; an I’m here never does)', () => {
       const early = new Date('2026-07-14T17:00:00Z');
       expect(
         isChatOpen(scheduledAt, early, new Date('2026-07-14T16:59:00Z')),

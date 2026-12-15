@@ -32,10 +32,15 @@ struct DateUi: Equatable, Sendable {
     var agreeing = false
     /// The last `I agree` on the card got no server OK: the red line shows, and nothing else has changed.
     var agreeFailed = false
+    /// Date 03 N: the other person's I'm here this phone cleared (`Open chat` on the card), for `date`; nil is none.
+    var arrivalSeenAt: Date? = nil
 
     var state: DateState? {
         date.map { dateState(now: now, unlockAt: $0.unlockAt, unread: $0.unread, coordinateOpen: $0.coordinateOpen) }
     }
+
+    /// Date 03 N: when the other person's I'm here was stored, while its card shows (`arrivalCard`); nil: no card.
+    var arrival: Date? { date.flatMap { arrivalCard($0, seenAt: arrivalSeenAt) } }
 }
 
 @MainActor
@@ -57,9 +62,13 @@ final class DateModel {
     /// The screen this one opened over itself -- the match's profile, the chat -- for the next arrival.
     private var opened: ProfileScreen?
     private var copiedTask: Task<Void, Never>?
-    /// The arrival this phone cleared, by date: a read that brings no newer one never shows it again.
+    /// N's I'm here this phone cleared, by date: a read that brings no newer one never shows the card again.
     @ObservationIgnored private var cleared: (id: String, at: Date)?
     @ObservationIgnored private var poll: Task<Void, Never>?
+    // A poll started before a suggestion may finish after the foreground refresh.
+    // Order successful reads so the old response cannot restore Cancel my date.
+    @ObservationIgnored private var issuedRead = 0
+    @ObservationIgnored private var appliedRead = 0
     /// How often the screen re-reads while it is up: `datePollSeconds`. Short in tests.
     private let pollEvery: TimeInterval
 
@@ -133,28 +142,30 @@ final class DateModel {
     /// `Open the chat` stamped the tutorial seen on the server; the held date says so at once.
     func chatTutorialSeen() { state.date?.chatTutorialSeen = true }
 
-    /// The match's arrival card was opened or tapped (Date 03): it clears now, the server is told once (one try is
-    /// enough -- opening the chat stamps the same field), and a later read that carries the same arrival is
-    /// dropped. A newer check-in shows.
-    func arrivalSeen() {
-        guard let date = state.date, let arrival = date.arrival else { return }
-        cleared = (date.id, arrival.checkedInAt)
-        state.date?.arrival = nil
+    /// `Open chat` on the other person's "{name} is here" card (Date 03 N): it clears now and stays cleared for this
+    /// session -- the server keeps the fact (`imHere.partnerHereAt` never goes away), so the clearing is this phone's.
+    /// The chat-read stamp is sent once (one try is enough: opening the chat stamps the same field). `shown` is the
+    /// card's time as the screen drew it -- the host's view may know of the other person's I'm here before this model's
+    /// next read does (a scan just stored it) -- and defaults to this model's own.
+    func arrivalSeen(shown: Date? = nil) {
+        guard let date = state.date, let at = shown ?? state.arrival else { return }
+        cleared = (date.id, at)
+        state.arrivalSeenAt = at
         let store = self.store
         let id = date.id
         Task { await store.markArrivalSeen(dateId: id) }
     }
 
-    private func withoutCleared(_ date: ActiveDate) -> ActiveDate {
-        guard let arrival = date.arrival, let cleared else { return date }
-        guard cleared.id == date.id, arrival.checkedInAt <= cleared.at else { return date }
-        var shown = date
-        shown.arrival = nil
-        return shown
+    /// What this phone cleared of `date`'s N, if anything: another date clears nothing.
+    private func seenFor(_ date: ActiveDate) -> Date? {
+        guard let cleared, cleared.id == date.id else { return nil }
+        return cleared.at
     }
 
     /// G or H has been seen and left: no date is held, so Search, Likes and Instant open again.
     func outcomeShown() {
+        appliedRead = nextRead()
+        pendingVisit = nil
         state.date = nil
         state.ended = nil
         state.left = false
@@ -164,9 +175,12 @@ final class DateModel {
     /// The launch read already found `date`: draw it at once rather than a blank frame while the
     /// screen reads it again. Reports nothing -- the visit is `arrived`'s, from its own read.
     func seed(_ date: ActiveDate) {
+        appliedRead = nextRead()
+        pendingVisit = nil
         // Replaces a stale date (the one before, after it went away): the seed is the newer read.
         state.left = false
-        state.date = withoutCleared(date)
+        state.date = date
+        state.arrivalSeenAt = seenFor(date)
         state.now = clock()
         state.loading = false
         state.failed = nil
@@ -219,7 +233,7 @@ final class DateModel {
             guard let self else { return }
             switch result {
             case .agreed, .stale:
-                await self.readNow()
+                await self.readNow(self.nextRead())
             case .failed:
                 self.state.agreeFailed = true
             }
@@ -227,13 +241,21 @@ final class DateModel {
         }
     }
 
-    private func read() {
-        Task { [weak self] in await self?.readNow() }
+    private func nextRead() -> Int {
+        issuedRead += 1
+        return issuedRead
     }
 
-    private func readNow() async {
+    private func read() {
+        let request = nextRead()
+        Task { [weak self] in await self?.readNow(request) }
+    }
+
+    private func readNow(_ request: Int) async {
         let zone = self.zone().identifier
         let answer = await store.active(zone: zone)
+        guard request > appliedRead else { return }
+        if case .success = answer { appliedRead = request }
         let now = self.clock()
         self.state.now = now
         self.state.loading = false
@@ -241,7 +263,8 @@ final class DateModel {
         case .success(.active(let date)):
             // The red line belongs to the request it failed on: a read that brings none, or another, drops it.
             self.state.agreeFailed = self.state.agreeFailed && date.changeRequest?.id == self.state.date?.changeRequest?.id
-            self.state.date = self.withoutCleared(date)
+            self.state.date = date
+            self.state.arrivalSeenAt = self.seenFor(date)
             self.state.failed = nil
             // A new date after one that went away is shown, not left.
             self.state.left = false
@@ -266,6 +289,7 @@ final class DateModel {
         analytics?.report(ProfileAnalytics.screenViewed(.dateScreen, referrer: visit.referrer))
         analytics?.report(DateAnalytics.dateScreenViewed(
             date, state: dateState(now: now, unlockAt: date.unlockAt, unread: date.unread,
-                                   coordinateOpen: date.coordinateOpen), now: now))
+                                   coordinateOpen: date.coordinateOpen), now: now,
+            arrival: arrivalCard(date, seenAt: seenFor(date))))
     }
 }

@@ -95,7 +95,7 @@ final class DateEndFitTests: XCTestCase {
     private func date(chatOpen: Bool = true) -> ActiveDate {
         var d = DateSamples.date
         d.coordinateOpen = chatOpen
-        d.checkedIn = true
+        d = ImHereSamples.here(d, .you)
         d.endsEnabled = true
         return d
     }
@@ -113,7 +113,7 @@ final class DateEndFitTests: XCTestCase {
     private var barFrame: Frame {
         Frame(label: "A bar", anchor: FitAnchorID.endBar, view: AnyView(
             DateScreen(ui: DateUi(date: date(), now: DateSamples.bNow, loading: false), zone: zone,
-                       endDateBar: { AnyView(EndDateBar(name: "Leonie", onEnd: {})) })))
+                       statusBar: { AnyView(EndDateBar(name: "Leonie", onEnd: {})) })))
     }
 
     private var menuFrames: [Frame] {

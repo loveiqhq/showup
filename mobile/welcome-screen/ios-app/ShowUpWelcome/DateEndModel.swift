@@ -13,10 +13,11 @@
 // `failed` set; the CTA keeps its label and retries. `landed` is set only on the server's answer, and the host leaves
 // the Date screen on it (`landAfterEnd`).
 //
-// THE GATE CONTINUES TO THE PICKED STEP (R9). The two problem routes need a stored check-in. Not checked in, the
-// sheet hides and `openGate` asks the host for Date 03's gate with the note; this model, not the gate, remembers the
-// step (`gated`): Close (commit) reopens the sheet there, Not yet reopens the menu, Undo closes everything. `We met`
-// needs no check-in.
+// THE GATE CONTINUES TO THE PICKED STEP (R9). The two problem routes need your own stored I'm here (SHOWUP-211; the
+// property and refusal keep the name `checked_in`). Without one the sheet hides and `openGate` asks the host for Date
+// 03's I'm here with entry `report`; this model, not I'm here, remembers the step (`gated`): your I'm here stored and
+// its sheet closed reopens the sheet there, closed without one reopens the menu. There is no undo any more. `We met`
+// needs no I'm here.
 //
 // TRACKING FIRES ON THE TAP. The outcome or category goes out before the gate or the confirm step. Cancel, the scrim,
 // Back, `Message {name}` and a tap on the disabled end button fire nothing. `date_ended` and `problem_stay_flagged`
@@ -40,10 +41,10 @@ struct DateEndUi: Equatable, Sendable {
     var step: EndStep = .menu
     /// Where B was opened (the bar or the link); H's end is always `report`.
     var entry: EndEntry = .endDateBar
-    /// The step the gate is serving: set while Date 03's sheets are up, the sheet hidden.
+    /// The step I'm here is serving: set while Date 03's sheets are up, the sheet hidden.
     var gated: EndStep? = nil
-    /// Ask the host to open the gate with this entry (then `consumeGate`).
-    var openGate: ArrivalEntry? = nil
+    /// Ask the host to start I'm here with this entry (then `consumeGate`).
+    var openGate: ImHereEntry? = nil
     /// An end is in flight: both buttons are inert.
     var ending = false
     /// J: the last end got no server OK.
@@ -54,6 +55,7 @@ struct DateEndUi: Equatable, Sendable {
     var landed: EndedOutcome? = nil
     var date: ActiveDate? = nil
     var now = Date(timeIntervalSince1970: 0)
+    /// Your own I'm here is stored (the events' `checked_in`).
     var checkedIn = false
 
     /// The sheet is on screen: open, and not hidden behind the gate.
@@ -103,7 +105,7 @@ final class DateEndModel {
     @ObservationIgnored private var savedDateId: String?
     /// Restored and not yet checked against a date read: the first `bind` validates it.
     @ObservationIgnored private var unvalidated = false
-    /// This session committed a check-in: counts as checked in before the date read says so.
+    /// This session's I'm here is stored: counts before the date read says so.
     @ObservationIgnored private var committed = false
     @ObservationIgnored private var attached = false
 
@@ -165,7 +167,7 @@ final class DateEndModel {
             ui = DateEndUi()
         }
         boundId = date.id
-        let checkedIn = date.checkedIn || committed
+        let checkedIn = date.youHere || committed
         change {
             $0.date = date
             $0.now = now
@@ -189,7 +191,7 @@ final class DateEndModel {
             return
         }
         if unvalidated {
-            // A gate that died with the process: the check-in either landed or it did not.
+            // A gate that died with the process: the I'm here either landed or it did not.
             unvalidated = false
             if let gated = ui.gated {
                 change {
@@ -213,7 +215,7 @@ final class DateEndModel {
         }
     }
 
-    /// The End Date bar or the Check-in bar's link: B.
+    /// The date status bar's End date: B.
     func openWrap(_ entry: EndEntry) {
         guard let date = ui.date, ui.route == nil, date.endsEnabled else { return }
         let checkedIn = ui.checkedIn
@@ -242,8 +244,8 @@ final class DateEndModel {
                                                                minutesVsStart: minutes))
     }
 
-    /// A menu row. The event goes out on the tap, before the gate; then the step, or the gate when the route needs a
-    /// check-in this person has not made.
+    /// A menu row. The event goes out on the tap, before the gate; then the step, or I'm here when the route needs one
+    /// this person has not stored (and has an entry to ask with: H's `report`; B stays on its menu).
     func pick(_ option: EndOption) {
         guard let date = ui.date, let route = ui.route else { return }
         guard ui.visible, ui.step == .menu, !ui.ending else { return }
@@ -263,9 +265,10 @@ final class DateEndModel {
         }
         let target = endStepAfterGate(option)
         if optionNeedsCheckIn(option) && !ui.checkedIn {
+            guard let entry = gateEntryFor(route) else { return }
             change {
                 $0.gated = target
-                $0.openGate = gateEntryFor(route)
+                $0.openGate = entry
             }
         } else {
             change {
@@ -430,10 +433,10 @@ final class DateEndModel {
 
     // ── the gate (R9) ────────────────────────────────────────────────────────────────────────
 
-    /// The host has opened the gate.
+    /// The host has started I'm here.
     func consumeGate() { change { $0.openGate = nil } }
 
-    /// Close on the done sheet (or the app leaving it): reopen the sheet at the step the person picked.
+    /// Your own I'm here is stored and its sheets have closed: reopen the sheet at the step the person picked.
     func gateCommitted() {
         guard let gated = ui.gated else { return }
         committed = true
@@ -445,26 +448,13 @@ final class DateEndModel {
         }
     }
 
-    /// Not yet: back to the menu the route came from.
+    /// I'm here's sheets closed with nothing stored (Cancel, Not now, a refusal): back to the menu the route came from.
     func gateNotYet() {
         guard ui.gated != nil else { return }
         change {
             $0.gated = nil
             $0.openGate = nil
             $0.step = .menu
-        }
-    }
-
-    /// Undo: everything closes and the Check-in bar is back (Date 03).
-    func gateUndone() {
-        guard ui.gated != nil else { return }
-        committed = false
-        change {
-            $0.route = nil
-            $0.step = .menu
-            $0.gated = nil
-            $0.openGate = nil
-            $0.checkedIn = false
         }
     }
 

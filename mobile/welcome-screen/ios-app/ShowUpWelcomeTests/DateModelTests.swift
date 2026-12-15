@@ -11,6 +11,15 @@ import XCTest
 actor FakeDateStore: DateStoring {
     private(set) var read: Result<DateRead, CallFailure> = .success(.none)
     private(set) var reads = 0
+    private var pauseNext = false
+    private var paused: CheckedContinuation<Result<DateRead, CallFailure>, Never>?
+
+    func pauseNextRead() { pauseNext = true }
+
+    func resumeRead(_ answer: Result<DateRead, CallFailure>) {
+        paused?.resume(returning: answer)
+        paused = nil
+    }
     private(set) var profile: Result<SearchProfile, CallFailure> = .failure(.server)
     private(set) var seen: [String] = []
     private(set) var partnerCheckIns = 0
@@ -21,6 +30,10 @@ actor FakeDateStore: DateStoring {
 
     func active(zone: String) async -> Result<DateRead, CallFailure> {
         reads += 1
+        if pauseNext {
+            pauseNext = false
+            return await withCheckedContinuation { paused = $0 }
+        }
         return read
     }
 
@@ -59,14 +72,15 @@ final class DateModelTests: XCTestCase {
     private let meet = Date(timeIntervalSince1970: 1_793_728_800) // 2026-11-03T18:00:00Z
     private var unlock: Date { meet.addingTimeInterval(-90 * 60) }
 
-    private func date(unread: DateUnread? = nil, checkedIn: Bool = false, arrival: DateArrival? = nil) -> ActiveDate {
+    /// `partnerAt`: the other person's I'm here, stored then (Date 03 N's time).
+    private func date(unread: DateUnread? = nil, checkedIn: Bool = false, partnerAt: Date? = nil) -> ActiveDate {
         ActiveDate(id: "d1", meetAt: meet, meetDay: "today", unlockAt: unlock, coordinateOpen: false,
                    place: DatePlace(name: "Cafe Krone", address: "Oranienstrasse 42, Kreuzberg"),
                    match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: "Neukölln", distanceKm: 1,
-                                    photoUrl: nil, attendedCount: 4),
+                                    photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                    motivationYou: "long_term", motivationThem: "long_term",
-                   sharedVibes: [], sharedInterests: [], unread: unread, checkedIn: checkedIn, chatTutorialSeen: false,
-                   arrival: arrival)
+                   sharedVibes: [], sharedInterests: [], unread: unread, chatTutorialSeen: false,
+                   imHereBlock: hereAt(meet, you: checkedIn, partnerAt: partnerAt))
     }
 
     private func settle(_ seconds: Double = 0.05) async {
@@ -83,6 +97,61 @@ final class DateModelTests: XCTestCase {
 
     private func props(_ analytics: RecordingAnalytics, _ name: String) -> [String: any Sendable] {
         analytics.entries.first { $0.event == name }?.properties ?? [:]
+    }
+
+    func testALatePollCannotBringCancelMyDateBackAfterASuggestion() async {
+        let store = FakeDateStore()
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+        await store.pauseNextRead()
+        m.arrived(referrer: nil)
+        await settle()
+        var updated = date()
+        updated.cancelLinkGone = .suggestedTime
+        await store.setRead(.success(.active(updated)))
+        m.foreground()
+        await settle()
+        XCTAssertEqual(m.state.date?.cancelLinkGone, .suggestedTime)
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertEqual(m.state.date?.cancelLinkGone, .suggestedTime)
+        XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
+    }
+
+    func testANewSeedSupersedesADelayedVisitAndLetsTheNextVisitLoad() async {
+        let store = FakeDateStore()
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet))
+        await store.pauseNextRead()
+        m.arrived(referrer: nil)
+        await settle()
+        var current = date()
+        current.cancelLinkGone = .cantMakeIt
+        m.seed(current)
+        await store.resumeRead(.success(.none))
+        await settle()
+        XCTAssertFalse(m.state.left)
+        await store.setRead(.success(.active(current)))
+        m.arrived(referrer: nil)
+        await settle()
+        let reads = await store.reads
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
+    }
+
+    func testAnOldActiveDateCannotReopenAfterANewerReadSaysItEnded() async {
+        let store = FakeDateStore()
+        let m = model(store, RecordingAnalytics(), TestClock(meet))
+        m.seed(date())
+        await store.pauseNextRead()
+        m.foreground()
+        await settle()
+        await store.setRead(.success(.none))
+        m.foreground()
+        await settle()
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertTrue(m.state.left)
     }
 
     func testAVisitInStateAFiresScreenViewedAndDateScreenViewedOnceWithTheRegistrysPayloads() async {
@@ -104,6 +173,31 @@ final class DateModelTests: XCTestCase {
         XCTAssertEqual(state["checked_in"] as? Bool, false)
         XCTAssertEqual(state["minutes_before_start"] as? Int, 180)
         XCTAssertEqual(m.state.state, .locked)
+    }
+
+    func testCheckedInIsTrueAfterTheViewersOwnImHereAndFalseBefore() async {
+        for (checkedIn, expected) in [(false, false), (true, true)] {
+            let store = FakeDateStore()
+            await store.setRead(.success(.active(date(checkedIn: checkedIn))))
+            let analytics = RecordingAnalytics()
+            let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+            m.arrived(referrer: nil)
+            await settle()
+            XCTAssertEqual(props(analytics, "date_screen_viewed")["checked_in"] as? Bool, expected)
+        }
+    }
+
+    func testBeingConfirmedByTheOtherPersonCountsAsCheckedInOnDateScreenViewed() async {
+        // "{name} is here" confirmation (the `partner` method) stores the viewer's own I'm here: `youHere` is true.
+        var confirmed = date()
+        confirmed.imHere = hereAt(meet, you: true, met: true)
+        let store = FakeDateStore()
+        await store.setRead(.success(.active(confirmed)))
+        let analytics = RecordingAnalytics()
+        let m = model(store, analytics, TestClock(meet.addingTimeInterval(-3 * 3600)))
+        m.arrived(referrer: nil)
+        await settle()
+        XCTAssertEqual(props(analytics, "date_screen_viewed")["checked_in"] as? Bool, true)
     }
 
     func testBackFromTheMatchsProfileOrTheChatTheScreenBeforeIsThatOneNotTheOneBeforeTheDateScreen() async {
@@ -349,40 +443,59 @@ final class DateModelTests: XCTestCase {
         XCTAssertEqual(m.state.date?.id, "d2")
     }
 
-    func testAClearedArrivalStaysClearedUntilANewerCheckIn() async {
-        let first = DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60))
+    func testNIsClearedForTheSessionByOpenChatAndALaterImHereShowsAgain() async {
+        // The server keeps the other person's I'm here forever; whether N still shows is this phone's (SHOWUP-211).
+        let first = meet.addingTimeInterval(-10 * 60)
         let store = FakeDateStore()
-        await store.setRead(.success(.active(date(arrival: first))))
+        await store.setRead(.success(.active(date(partnerAt: first))))
         let m = model(store, RecordingAnalytics(), TestClock(meet.addingTimeInterval(-3 * 3600)))
         m.arrived(referrer: nil)
         await settle()
-        XCTAssertEqual(m.state.date?.arrival, first)
+        XCTAssertEqual(m.state.arrival, first)
 
         m.arrivalSeen()
-        XCTAssertNil(m.state.date?.arrival, "cleared at once")
+        XCTAssertNil(m.state.arrival, "cleared at once")
+        XCTAssertEqual(m.state.date?.imHere.partnerHereAt, first, "the fact stays")
         await settle()
         let seen = await store.seen
         XCTAssertEqual(seen, ["d1"])
 
         m.foreground()
         await settle()
-        XCTAssertNil(m.state.date?.arrival, "the same check-in does not come back")
+        XCTAssertNil(m.state.arrival, "the same I'm here does not come back")
 
-        let later = DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800 - 60))
-        await store.setRead(.success(.active(date(arrival: later))))
+        let later = meet.addingTimeInterval(-60)
+        await store.setRead(.success(.active(date(partnerAt: later))))
         m.foreground()
         await settle()
-        XCTAssertEqual(m.state.date?.arrival, later)
+        XCTAssertEqual(m.state.arrival, later)
     }
 
     func testASeedCarryingAClearedArrivalDropsIt() async {
-        let first = DateArrival(checkedInAt: Date(timeIntervalSince1970: 1_793_728_800 - 10 * 60))
+        let first = meet.addingTimeInterval(-10 * 60)
         let store = FakeDateStore()
         let m = model(store, RecordingAnalytics(), TestClock(meet.addingTimeInterval(-3 * 3600)))
-        m.seed(date(arrival: first))
+        m.seed(date(partnerAt: first))
         m.arrivalSeen()
-        m.seed(date(arrival: first))
-        XCTAssertNil(m.state.date?.arrival)
+        m.seed(date(partnerAt: first))
+        XCTAssertNil(m.state.arrival)
+    }
+
+    func testTheCardsTimeAsTheScreenDrewItClearsTheReadThatIsCatchingUp() async {
+        // The host's view knew of her I'm here before this model's read did (a scan just stored it): Open chat on N clears
+        // by the time the card showed, so the read that brings it does not raise the card again.
+        let shown = meet.addingTimeInterval(-2 * 60)
+        let store = FakeDateStore()
+        await store.setRead(.success(.active(date())))
+        let m = model(store, RecordingAnalytics(), TestClock(meet.addingTimeInterval(-3 * 3600)))
+        m.arrived(referrer: nil)
+        await settle()
+        m.arrivalSeen(shown: shown)
+        await store.setRead(.success(.active(date(partnerAt: shown))))
+        m.foreground()
+        await settle()
+        XCTAssertNil(m.state.arrival)
+        XCTAssertEqual(m.state.date?.imHere.partnerHereAt, shown)
     }
 
     func testSeeingAnArrivalThatIsNotThereTellsNobody() async {

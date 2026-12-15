@@ -100,7 +100,7 @@ struct DateHero: View {
             Text(DateCopy.hero)
                 .font(F.lora(30, bold: true, italic: true))
                 .tracking(-0.02 * 30)
-                .foregroundColor(.white)
+                .foregroundColor(.liqElevated)
                 .multilineTextAlignment(.center)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
@@ -163,7 +163,7 @@ struct TimePlaceCard: View {
         // 13 / 14 inside the card's 1 px border.
         Card(fill: AnyShapeStyle(Color.liqLilacCard), padding: EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15)) {
             HStack(alignment: .center, spacing: 9) {
-                IconTile(size: 26, radius: 9, fill: Color.liqPurple, icon: .heartFilled, iconSize: 14, tint: .white, stroke: 2)
+                IconTile(size: 26, radius: 9, fill: Color.liqPurple, icon: .heartFilled, iconSize: 14, tint: .liqElevated, stroke: 2)
                 // Two lines of Lora 20 / 1.15 -- tighter than the font, which only UIKit sets.
                 PrettyText(runs: [(headline.lead, false), (headline.day, true)],
                            font: uiFont(PS.loraBold, 20, .bold), lineHeight: 20 * 1.15, color: .liqFg,
@@ -187,7 +187,7 @@ struct TimePlaceCard: View {
                 HStack(alignment: .top, spacing: 12) {
                     IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .mapPin, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                     VStack(alignment: .leading, spacing: 0) {
-                        BaselineWrap(label: DateCopy.meetingPlace, value: place.name)
+                        BaselineWrap(label: DateCopy.meetingPoint, value: place.name)
                         // The address wraps beside Copy while its widest word fits there; where it does not
                         // (the largest type on a narrow phone) Copy goes under it, rather than the address
                         // breaking inside a word -- `Oran` / `iens` / `tras` / `se` (the 4 Nov 2026 audit).
@@ -237,10 +237,7 @@ private struct ChangeTag: View {
     var body: some View {
         switch tag {
         case .waiting(let value):
-            HStack(alignment: .top, spacing: 9) {
-                BrandIconView(icon: .clock, size: 15, stroke: 2.4, tint: DeadlineBox.icon)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
+            AmberNote {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ChangeCopy.waitingToAgree(name)).font(F.manrope(13.5, .bold)).foregroundColor(DeadlineBox.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -250,11 +247,7 @@ private struct ChangeTag: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(EdgeInsets(top: 9, leading: 11, bottom: 9, trailing: 11))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0xF59E0B).opacity(0.09)))
             .padding(.top, 8)
-            .accessibilityElement(children: .combine)
         case .changed(let was):
             HStack(spacing: 6) {
                 BrandIconView(icon: .refresh, size: 12, stroke: 2.4, tint: .liqMuted)
@@ -334,8 +327,8 @@ private struct CoordinateCta: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                BrandIconView(icon: .messageCircle, size: 18, stroke: 2.2, tint: .white)
-                Text(label).font(F.manrope(15, .bold)).foregroundColor(.white)
+                BrandIconView(icon: .messageCircle, size: 18, stroke: 2.2, tint: .liqElevated)
+                Text(label).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 48)
@@ -371,7 +364,10 @@ private struct CoordinateTitle: View {
 
 /// The sub line: 14 / 1.35 muted, `textWrap: 'pretty'` -- the sheet's A reads `… before` / `you meet`.
 private func coordinateSub(_ text: String) -> some View {
-    PrettyText(text, font: uiFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.35, color: .liqMuted)
+    // At 390 pt the open chat hint needs two lines without narrowing. UILabel reserved
+    // both but painted only the first in B, G and I. Use the locked hint's TextKit path.
+    PrettyText(text, font: uiFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.35,
+               color: .liqMuted, textKitAtFullWidth: true)
 }
 
 /// ⑥ locked · ⑦ available · ⑧ unread: ONE card in three states, never a second one. The state is the
@@ -382,22 +378,40 @@ struct CoordinateModule: View {
     let now: Date
     let zone: TimeZone
     let onOpenChat: () -> Void
-    /// The change tiles under the locked line: `changeTilesFor`, empty when the payload hides them.
-    var changeTiles: [ChatReason] = []
-    var onChangeTile: (ChatReason) -> Void = { _ in }
+    /// The locked card's one `Change meet time` pill and the line over it (`changePillShown`); the host decides, this draws.
+    var changePill = false
+    /// The pill was tapped: Date 05's time picker opens (the host's route).
+    var onChangeMeetTime: () -> Void = {}
+    /// The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. Nil keeps the pills
+    /// exactly as drawn but not enabled for VoiceOver, so no live button is announced that does nothing.
+    var onKeepDate: (() -> Void)? = nil
+    var onAgreeCallOff: (() -> Void)? = nil
     /// Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does.
     var agreeing = false
     var agreeFailed = false
     var onAgree: () -> Void = {}
     /// `Suggest another` while the chat is locked: the picker of the request's kind (the host's route).
     var onSuggestAnother: (ChangeKind) -> Void = { _ in }
+    /// Date 03 N: when the other person's I'm here was stored, while this phone has not cleared the card
+    /// (`DateUi.arrival`); nil draws no N.
+    var arrival: Date? = nil
+    /// This person's own I'm here is stored: N's two buttons give way to `Open chat` (the reference's `youHere`).
+    var youHere = false
+    /// N's `I’m here`: the one tap, entry `coordinate_card`.
+    var onImHere: () -> Void = {}
+    /// N's `Scan {name}’s code`: the scanner.
+    var onScan: () -> Void = {}
 
     var body: some View {
-        // Date 03 H: the match's check-in outranks an unread message (R11), locked or not. Open chat always opens
-        // the chat (16 Nov): the card only exists after a committed check-in, and that check-in has opened it.
-        if let arrival = date.arrival {
-            ArrivalCoordinate(match: date.match, arrival: arrival, now: now, zone: zone, onCta: onOpenChat)
-        } else if let request = date.changeRequest {
+        // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
+        if let arrival {
+            ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere, onImHere: onImHere,
+                             onScan: onScan, onOpenChat: onOpenChat)
+        } else if callOffShown(date, arrival: arrival), let callOff = date.callOff {
+            // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
+            CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
+                              onKeep: onKeepDate, onAgree: onAgreeCallOff)
+        } else if requestShown(date, arrival: arrival), let request = date.changeRequest {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
             RequestCoordinate(date: date, request: request, locked: state == .locked, now: now, zone: zone,
                               agreeing: agreeing, agreeFailed: agreeFailed, onOpenChat: onOpenChat, onAgree: onAgree,
@@ -427,11 +441,11 @@ struct CoordinateModule: View {
                         .foregroundColor(.liqPurple)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 14)
-                    if !changeTiles.isEmpty { ChangeTiles(tiles: changeTiles, onTap: onChangeTile) }
+                    if changePill { ChangePill(onTap: onChangeMeetTime) }
                 } else {
                     HStack(alignment: .top, spacing: 14) {
                         IconTile(size: 48, radius: 14, fill: Color.liqPurple, icon: .messageCircle,
-                                 iconSize: 22, tint: .white, stroke: 2.1)
+                                 iconSize: 22, tint: .liqElevated, stroke: 2.1)
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(alignment: .center, spacing: 9) {
                                 Circle().fill(Color.liqSuccess).frame(width: 9, height: 9).accessibilityHidden(true)
@@ -676,7 +690,7 @@ private struct RequestButtons: View {
                 }
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Capsule().fill(Color.white))
+                .background(Capsule().fill(Color.liqElevated))
                 .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
             }
             .buttonStyle(PressScale())
@@ -686,8 +700,8 @@ private struct RequestButtons: View {
             .accessibilityIdentifier("date:request-first")
             Button(action: onAgree) {
                 HStack(spacing: 7) {
-                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .white)
-                    Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.white)
+                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
+                    Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                 }
                 .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -703,26 +717,134 @@ private struct RequestButtons: View {
     }
 }
 
-/// Date 03 H: the match has checked in. The unread card's frame in orange with a count of 1 and the pulse ring,
-/// `ARRIVED`, `checked in · {time}` (R10, the unread card's formatter), and one line in the panel: `map-pin` 17 /
-/// 2.2 in the tone, gap 9, `{name} has arrived at the meeting location.` (Manrope 600 14 / 1.4). `onCta` is the
-/// host's: it opens the chat, in every state (16 Nov: the card only exists after a committed check-in).
-private struct ArrivalCoordinate: View {
+/// Date 03 N (SHOWUP-211): the other person is here. The unread card's frame in orange with a count of 1 and the pulse
+/// ring, `IS HERE`, `is here · {time}` (the unread card's formatter, from `imHere.partnerHereAt`), and one line in the
+/// panel: `map-pin` 17 / 2.2 in the tone, gap 9, `{name} is here at your meeting point.` (Manrope 600 14 / 1.4). Under
+/// it, 14 below, while this person is not here yet: `I’m here` (min-h 48, pill, the tone's fill, `--liq-shadow-cta`,
+/// `map-pin` 18 / 2.2, Manrope 700 15) over `Scan {name}’s code` (min-h 46, white, a 1.5 border in the tone's chip
+/// border, `camera` 17 / 2.2, 14.5), gap 8 -- the main action first (Q5). Once this person is here too (`youHere`):
+/// the card's `Open chat` instead, which clears it. Android's `ImHereCoordinate`.
+private struct ImHereCoordinate: View {
     let match: DateMatch
-    let arrival: DateArrival
+    let at: Date
     let now: Date
     let zone: TimeZone
-    let onCta: () -> Void
+    let youHere: Bool
+    let onImHere: () -> Void
+    let onScan: () -> Void
+    let onOpenChat: () -> Void
 
     var body: some View {
         let tone = ReasonTone.orange
-        HoistedCoordinate(match: match, count: 1, tone: tone, tag: ArrivalCopy.arrivedTag,
-                          line: ArrivalCopy.arrivedTime(unreadTime(sentAt: arrival.checkedInAt, now: now, zone: zone)),
-                          footer: { ToneCta(tone: tone, label: ArrivalCopy.openChat, action: onCta) }) {
+        HoistedCoordinate(match: match, count: 1, tone: tone, tag: ImHereCopy.cardPill,
+                          line: ImHereCopy.cardTimeText(unreadTime(sentAt: at, now: now, zone: zone)),
+                          footer: { footer(tone) }) {
             HStack(alignment: .center, spacing: 9) {
                 BrandIconView(icon: .mapPin, size: 17, stroke: 2.2, tint: tone.fg)
                     .accessibilityHidden(true)
-                PrettyText(ArrivalCopy.arrivedBody(match.name), font: uiFont(PS.manropeSemi, 14, .semibold),
+                PrettyText(ImHereCopy.named(ImHereCopy.cardBody, match.name), font: uiFont(PS.manropeSemi, 14, .semibold),
+                           lineHeight: 14 * 1.4, color: .liqFg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    @ViewBuilder private func footer(_ tone: ReasonTone) -> some View {
+        if youHere {
+            ToneCta(tone: tone, label: ImHereCopy.openChat, action: onOpenChat)
+        } else {
+            VStack(spacing: 8) {
+                Button(action: onImHere) {
+                    HStack(spacing: 8) {
+                        BrandIconView(icon: .mapPin, size: 18, stroke: 2.2, tint: .liqElevated)
+                            .accessibilityHidden(true)
+                        Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+                    .fitTapArea()
+                }
+                .buttonStyle(PressScale())
+                .fitAnchor(FitAnchorID.imHereCardTap)
+                Button(action: onScan) {
+                    HStack(spacing: 8) {
+                        BrandIconView(icon: .camera, size: 17, stroke: 2.2, tint: tone.fg)
+                            .accessibilityHidden(true)
+                        Text(ImHereCopy.named(ImHereCopy.scanCode, match.name))
+                            .font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Capsule().fill(Color.liqElevated))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+                    .fitTapArea()
+                }
+                .buttonStyle(PressScale())
+                .fitAnchor(FitAnchorID.imHereCardScan)
+            }
+            .padding(.top, 14)
+        }
+    }
+}
+
+/// The locked card's change line and its one pill (3 Dec 2026, replacing the two tiles): `Request to change the meet time.`
+/// (13.5 / 1.4 muted, 4 below the locked line), then, 14 below it, the kit's `Button variant="soft" size="md" fullWidth`
+/// with a 1.5 hairline of violet at .35 and the `clock` 18 / 2 leading: 48 tall, 15 / 700 violet on raised, gap 8, pill
+/// radius, press 0.98 -- all `PrimaryButton`'s. The card is still not tappable; only the pill is, and it opens the Date 05
+/// time picker. A label too wide at the largest type wraps and the pill grows: never cut. Android's `ChangePill`.
+///
+/// The memberwise init with a labelled `leading:` closure, not a convenience one: a parameter after a trailing
+/// `@ViewBuilder` closure made an unrelated call ambiguous before.
+private struct ChangePill: View {
+    let onTap: () -> Void
+
+    var body: some View {
+        PrettyText(DateCopy.coordChangeLine, font: uiFont(PS.manropeRegular, 13.5, .regular), lineHeight: 13.5 * 1.4,
+                   color: .liqMuted)
+            .padding(.top, 4)
+        PrimaryButton(label: ChatReason.changeTime.label, variant: .soft, height: 48, labelSize: 15,
+                      // Three words at the largest type on the narrowest phone: three lines, never an ellipsis.
+                      labelLineLimit: 3, horizontalPadding: 22, action: onTap,
+                      leading: { BrandIconView(icon: .clock, size: 18, stroke: 2, tint: .liqPurple).accessibilityHidden(true) },
+                      trailing: { EmptyView() },
+                      border: PillBorder(color: Color.liqPurple.opacity(0.35), width: 1.5))
+            .fitTapArea()
+            .fitAnchor("date:change-pill")
+            .accessibilityIdentifier("date:change-pill")
+            // The gap above the pill is outside its 48-point touch area.
+            .padding(.top, 14)
+    }
+}
+
+/// Date 11 J (SHOWUP-212 R12, the reference's `calloff` branch): the other person asked to call the date off together. The
+/// hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
+/// the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
+/// deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
+/// fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215. Android's `CallOffCoordinate`.
+private struct CallOffCoordinate: View {
+    let match: DateMatch
+    let callOff: CallOff
+    let now: Date
+    let zone: TimeZone
+    let onKeep: (() -> Void)?
+    let onAgree: (() -> Void)?
+
+    var body: some View {
+        let tone = ReasonTone.orange
+        HoistedCoordinate(match: match, count: 1, tone: tone, tag: DateCopy.callOffTag,
+                          line: ChangeCopy.needsAnswer(unreadTime(sentAt: callOff.sentAt, now: now, zone: zone)),
+                          footer: {
+            VStack(alignment: .leading, spacing: 0) {
+                CallOffDeadline(name: match.name, deadline: changeClock(callOff.deadline, zone: zone)).padding(.top, 10)
+                CallOffButtons(tone: tone, onKeep: onKeep, onAgree: onAgree).padding(.top, 14)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }) {
+            HStack(alignment: .top, spacing: 9) {
+                BrandIconView(icon: .calendar, size: 17, stroke: 2.2, tint: tone.fg)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+                PrettyText(DateCopy.callOffBody(match.name), font: uiFont(PS.manropeSemi, 14, .semibold),
                            lineHeight: 14 * 1.4, color: .liqFg)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -730,41 +852,74 @@ private struct ArrivalCoordinate: View {
     }
 }
 
-/// The locked card's change line and tiles (5 Nov 2026): `Request to change the location or meet time.` (13.5 /
-/// 1.4 muted, 4 below the locked line), then the tiles in two columns, gap 8, 14 below -- each white with a 1 px
-/// soft border, radius 16, pad 14 8, the violet icon 18 / 2 over the label 13 / 600. The card is still not
-/// tappable; only the tiles are, each opening the Date 05 picker. The two in a row are one height. Android's
-/// `ChangeTiles`.
-private struct ChangeTiles: View {
-    let tiles: [ChatReason]
-    let onTap: (ChatReason) -> Void
+/// The amber row under the call-off panel: `No answer by {deadline} counts as {name}'s cancel.` (pad 9 11, radius 12, gap 9),
+/// the deadline bold. Same inks as the request card's `DeadlineBox`.
+private struct CallOffDeadline: View {
+    let name: String
+    let deadline: String
 
     var body: some View {
-        PrettyText(DateCopy.coordChangeLine, font: uiFont(PS.manropeRegular, 13.5, .regular), lineHeight: 13.5 * 1.4,
-                   color: .liqMuted)
-            .padding(.top, 4)
-        HStack(spacing: 8) {
-            ForEach(tiles, id: \.self) { reason in
-                Button(action: { onTap(reason) }) {
-                    VStack(spacing: 6) {
-                        BrandIconView(icon: reason.icon, size: 18, stroke: 2, tint: .liqPurple)
-                        Text(reason.label).font(F.manrope(13, .semibold)).foregroundColor(.liqFg)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    // Pad 14 8, plus the 1 px border, which CSS counts in the box.
-                    .padding(EdgeInsets(top: 15, leading: 9, bottom: 15, trailing: 9))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 16).fill(Color.liqElevated))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.liqBorderSoft, lineWidth: 1))
-                }
-                .buttonStyle(PressScale())
-                .fitTapArea()
-            }
-            if tiles.count == 1 { Color.clear.frame(maxWidth: .infinity) }
+        AmberNote {
+            PrettyText(runs: [(DateCopy.callOffDeadlineLead, false), (deadline, true), (DateCopy.callOffDeadlineTail(name), false)],
+                       font: uiFont(PS.manropeMedium, 12.5, .medium), lineHeight: 12.5 * 1.4, color: DeadlineBox.bodyInk,
+                       emphasisFont: uiFont(PS.manropeBold, 12.5, .bold), emphasisColor: DeadlineBox.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, 14)
+    }
+}
+
+/// These controls keep their styling while their destination is unavailable (SHOWUP-214 and SHOWUP-215).
+@MainActor
+private func dateActionButton<Label: View>(_ title: String, action: (() -> Void)?,
+                                          @ViewBuilder label: (Text) -> Label) -> some View {
+    let perform = action ?? {}
+    let text = Text(title)
+    return Button(action: perform) { label(text) }
+        .buttonStyle(PressScale())
+        .accessibilityLabel(text)
+        #if DEBUG
+        .modifier(FitButtonProbe(title: title, action: perform))
+        #endif
+        .disabled(action == nil)
+}
+
+/// `Keep the date` and `Agree` (min-h 48, pills, gap 8) as CSS lays out two `flex: 1` siblings (`flex-basis: 0%`,
+/// border-box): Keep starts from its 1.5 border either side (3), Agree from nothing, and they share the rest equally --
+/// 151.5 and 148.5 of the 300 in a 343 column, not halves (Android's `FlexPair`, PIXEL-212). Stacked where a label does
+/// not fit its share, as `StatusFlexPair` does.
+private struct CallOffButtons: View {
+    let tone: ReasonTone
+    /// Nil: the pill keeps its look (the custom style reads no enabled state, so `.disabled` dims nothing) but is not
+    /// actionable and VoiceOver hears it as not enabled.
+    let onKeep: (() -> Void)?
+    let onAgree: (() -> Void)?
+
+    var body: some View {
+        StatusFlexPair(gap: 8, firstBase: 3, secondBase: 0) {
+            dateActionButton(DateCopy.keepTheDate, action: onKeep) { title in
+                title.font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Capsule().fill(Color.liqElevated))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+            }
+            .fitTapArea()
+            .fitAnchor("date:calloff-keep")
+            .accessibilityIdentifier("date:calloff-keep")
+            dateActionButton(DateCopy.agreeCallOff, action: onAgree) { title in
+                HStack(spacing: 7) {
+                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
+                    title.font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                }
+                .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+            }
+            .fitTapArea()
+            .fitAnchor("date:calloff-agree")
+            .accessibilityIdentifier("date:calloff-agree")
+        }
     }
 }
 
@@ -774,7 +929,8 @@ private struct PulseRing {
     var opacity: Double = 0.55
 }
 
-/// The kit's `Avatar` at 46 with the unread count badge (18, the tone's fill, a 2.5 white ring) and the
+/// The kit's `Avatar` at 46 with the unread count badge (18 across in the border-box kit: a 2.5 white ring INSIDE it, the
+/// tone's disc 13; Android's, PIXEL-212 -- it was drawn 23 across with the ring outside) and the
 /// pulsing ring behind it (`su-pulse-ring`: 1 → 2.6 scale, .55 → 0 by 70%, 1.8 s, the brand curve).
 /// Under reduced motion the ring is not drawn.
 private struct MatchAvatar: View {
@@ -806,18 +962,18 @@ private struct MatchAvatar: View {
                             LinearKeyframe(0, duration: Motion.pulseRing - rise)
                         }
                     }
-                    .offset(x: 3 - 2.5, y: -3 + 2.5)
+                    .offset(x: 3, y: -3)
                     .accessibilityHidden(true)
             }
             // A fixed-size mark, as the TabBar's badge: the count is spoken in the card's text.
             Text("\(count)")
                 .font(F.manrope(10.5, .heavy))
-                .foregroundColor(.white)
+                .foregroundColor(.liqElevated)
                 .lineLimit(1)
-                .frame(width: 18, height: 18)
+                .frame(width: 13, height: 13)
                 .background(Circle().fill(tone))
                 .padding(2.5)
-                .background(Circle().fill(Color.white))
+                .background(Circle().fill(Color.liqElevated))
                 .aboveWash(.circle)
                 .offset(x: 3, y: -3)
                 .accessibilityHidden(true)
@@ -905,11 +1061,11 @@ struct IntentCard: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .center, spacing: 12) {
                         intentLine(shared, fitted: false)
-                        ShowUpCount(count: date.match.attendedCount, size: .sm)
+                        ShowUpRecordCount(record: date.match.showUp, size: .sm).fitAnchor("date:intent-record")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         intentLine(shared, fitted: true)
-                        ShowUpCount(count: date.match.attendedCount, size: .sm, fitWidth: .infinity)
+                        ShowUpRecordCount(record: date.match.showUp, size: .sm).fitAnchor("date:intent-record")
                     }
                 }
                 if !date.sharedVibes.isEmpty {
@@ -1027,8 +1183,8 @@ struct AboutCard: View {
                     if let line = aboutLine(district: match.district, distanceKm: match.distanceKm) {
                         Text(line).font(F.manrope(12, .medium)).foregroundColor(.liqSubtle)
                     }
-                    // Fitted to the column: one line where it fits, wrapped (or a long word shrunk) where not.
-                    ShowUpCount(count: match.attendedCount, size: .xs, fitWidth: .infinity)
+                    // The record pill, one line: its type steps down where the column is too narrow (`ShowUpRecordCount`).
+                    ShowUpRecordCount(record: match.showUp, size: .xs).fitAnchor("date:about-record")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -1077,7 +1233,7 @@ struct CommonCard: View {
 
 // MARK: - ⑭ How the date works
 
-/// ⑭ Rewritten 2 Nov 2026 to what the app does: no timer, no "halfway". Four rows, gap 14.
+/// ⑭ Four rows, gap 14. Rows 1, 2 and 4 rewritten 8 Dec 2026 for the proof rework: a fixed meeting point, I'm here, an end without a review.
 struct DateWorksCard: View {
     let date: ActiveDate
     let zone: TimeZone
@@ -1086,7 +1242,7 @@ struct DateWorksCard: View {
     var body: some View {
         let rows: [(BrandIcon, String, String)] = [
             (.mapPin, worksMeetLine(date, zone: zone), DateCopy.worksMeetSub),
-            (.navigation, DateCopy.worksCheckIn, DateCopy.worksCheckInSub(date.match.name)),
+            (.navigation, DateCopy.worksImHere, worksWindowLine(date: date, zone: zone)),
             (.clock, DateCopy.worksThirty, DateCopy.worksThirtySub),
             (.check, DateCopy.worksEnd, DateCopy.worksEndSub),
         ]
@@ -1121,21 +1277,43 @@ struct DateWorksCard: View {
     }
 }
 
-// MARK: - ⑱ Cancel this date
+// MARK: - ⑱ Cancel my date
 
-/// ⑱ The link at the end of the scroll: danger 13 / 600, centred, padding 10 0. Date 07's sheet.
-struct CancelLink: View {
-    let onCancel: () -> Void
+/// ⑧ The quiet line in the link's place: 12.5 / 1.5 muted (the ticket draws subtle, 3.03:1 on cream, under AA for this size;
+/// Esma chose muted, 5.03:1, on 13 Dec 2026), centred, `max-width: 320` as a centred box, padding 10 28 0
+/// (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
+/// Drawn by `DateScreen`'s column under a bare `if case`, as the link is: a view that is present and draws nothing would
+/// take the column's 8 on both sides (the empty-slot trap).
+struct QuietLine: View {
+    let text: String
 
     var body: some View {
-        Button(action: onCancel) {
-            Text(DateCopy.cancelDate)
+        PrettyText(text, font: uiFont(PS.manropeRegular, 12.5, .regular), lineHeight: 12.5 * 1.5, color: .liqMuted,
+                   centered: true)
+            // The text alone, before the padding: the fit sweep holds it inside the column and its slot.
+            .fitAnchor("date:quiet-text")
+            .padding(EdgeInsets(top: 10, leading: 28, bottom: 0, trailing: 28))
+            .frame(maxWidth: 320)
+            // Measure the padded box before the full-width slot centres it.
+            .fitAnchor("date:quiet-box")
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// ⑦ The link: danger 13 / 600, centred, padding 10 0. Date 07's sheet (SHOWUP-214) gives its tap a meaning.
+struct CancelLink: View {
+    /// Nil until SHOWUP-214: the link looks as drawn but is not actionable and VoiceOver hears it as not enabled
+    /// (`PressScale` reads no enabled state, so `.disabled` restyles nothing).
+    let onCancel: (() -> Void)?
+
+    var body: some View {
+        dateActionButton(DateCopy.cancelDate, action: onCancel) { title in
+            title
                 .font(F.manrope(13, .semibold))
                 .foregroundColor(.liqDanger)
                 .padding(.vertical, 10)
                 .overflowTapTarget()
         }
-        .buttonStyle(PressScale())
         .frame(maxWidth: .infinity)
     }
 }

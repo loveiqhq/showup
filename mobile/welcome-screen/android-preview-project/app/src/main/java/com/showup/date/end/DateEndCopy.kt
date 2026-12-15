@@ -13,10 +13,8 @@ object DateEndCopy {
     // Ticket Open item 2, decided by Esma 22 Nov 2026: End date with a small d everywhere, and the note points to the
     // Date screen's Cancel this date link -- the chat menu has no Cancel date (its call-off is I can't make it today).
 
-    // A: the End Date bar
-    const val BAR_TITLE = "Your date with %s"
-    const val BAR_LINE = "Tap End date when your date is finished."
-    const val BAR_BUTTON = "End date"
+    // A: the End Date bar is I'm here's M since SHOWUP-211, drawn by `DateStatusBar` from `ImHereCopy` (BAR_TITLE,
+    // STATUS_BOTH_LINE, END_DATE): the same three strings, kept once.
 
     // B: How did it go?
     const val WRAP_TITLE = "How did it go with %s?"

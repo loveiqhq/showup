@@ -76,10 +76,10 @@ class DateHandoffsTest {
     }
 
     @Test
-    fun `Copy puts the place on the clipboard, labelled Meeting place`() {
+    fun `Copy puts the place on the clipboard, labelled Your meeting point`() {
         copyAddress(app, "Cafe Krone, Oranienstrasse 42, Kreuzberg")
         val clip = app.getSystemService(ClipboardManager::class.java).primaryClip!!
-        assertEquals("Meeting place", clip.description.label)
+        assertEquals("Your meeting point", clip.description.label)
         assertEquals("Cafe Krone, Oranienstrasse 42, Kreuzberg", clip.getItemAt(0).text)
     }
 }

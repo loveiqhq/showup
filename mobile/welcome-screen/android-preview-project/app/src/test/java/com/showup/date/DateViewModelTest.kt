@@ -7,6 +7,9 @@
  */
 package com.showup.date
 
+import com.showup.designsystem.ShowUpRecord
+
+import com.showup.imhere.hereAt
 import com.showup.chat.ChatReason
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
@@ -14,6 +17,7 @@ import com.showup.api.Outcome
 import com.showup.designsystem.Motion
 import com.showup.profile.ProfileScreen
 import com.showup.search.SearchProfile
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -40,12 +44,13 @@ class DateViewModelTest {
     private val analytics = RecordingAnalytics()
     private val store = FakeDateStore()
 
-    private fun date(unread: DateUnread? = null, checkedIn: Boolean = false, arrival: DateArrival? = null) = ActiveDate(
+    private fun date(unread: DateUnread? = null, checkedIn: Boolean = false, arrival: Instant? = null) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
         place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
-        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, 4),
+        match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
-        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = unread, checkedIn = checkedIn, chatTutorialSeen = false, arrival = arrival,
+        sharedVibes = emptyList(), sharedInterests = emptyList(), unread = unread, chatTutorialSeen = false,
+        imHere = hereAt(meet, you = checkedIn, partnerAt = arrival),
     )
 
     private fun vm() = DateViewModel(store, analytics, clock = { now }, zone = { ZoneId.of("Europe/Berlin") })
@@ -55,6 +60,58 @@ class DateViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `a late poll cannot bring Cancel my date back after a suggestion`() = runTest(dispatcher) {
+        val vm = vm()
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        store.read = Outcome.Ok(DateRead.Active(date().copy(cancelLinkGone = CancelLinkGone.SuggestedTime)))
+        vm.foreground()
+        advanceUntilIdle()
+        assertEquals(CancelLinkGone.SuggestedTime, vm.state.value.date?.cancelLinkGone)
+        old.complete(Outcome.Ok(DateRead.Active(date())))
+        advanceUntilIdle()
+        assertEquals(CancelLinkGone.SuggestedTime, vm.state.value.date?.cancelLinkGone)
+        assertEquals(1, analytics.of("date_screen_viewed").size)
+    }
+
+    @Test
+    fun `a new seed supersedes a delayed visit and lets the next visit load`() = runTest(dispatcher) {
+        val vm = vm()
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        val current = date().copy(cancelLinkGone = CancelLinkGone.CantMakeIt)
+        vm.seed(current)
+        old.complete(Outcome.Ok(DateRead.None))
+        advanceUntilIdle()
+        assertFalse(vm.state.value.left)
+        store.read = Outcome.Ok(DateRead.Active(current))
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        assertEquals(2, store.reads)
+        assertEquals(1, analytics.of("date_screen_viewed").size)
+    }
+
+    @Test
+    fun `an old active date cannot reopen after a newer read says it ended`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.seed(date())
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.foreground()
+        advanceUntilIdle()
+        store.read = Outcome.Ok(DateRead.None)
+        vm.foreground()
+        advanceUntilIdle()
+        old.complete(Outcome.Ok(DateRead.Active(date())))
+        advanceUntilIdle()
+        assertTrue(vm.state.value.left)
+    }
 
     @Test
     fun `a visit in state A fires screen_viewed and date_screen_viewed once, with the registry's payloads`() = runTest(dispatcher) {
@@ -75,6 +132,16 @@ class DateViewModelTest {
         assertEquals(false, state["checked_in"])
         assertEquals(180, state["minutes_before_start"])
         assertEquals(DateState.Locked, vm.state.value.state)
+    }
+
+    @Test
+    fun `being confirmed by the other person counts as checked in on date_screen_viewed`() = runTest(dispatcher) {
+        // "{name} is here" confirmation (the `partner` method) stores the viewer's own I'm here: `youHere` is true.
+        store.read = Outcome.Ok(DateRead.Active(date().copy(imHere = hereAt(meet, you = true, met = true))))
+        val vm = vm()
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        assertEquals(true, analytics.of("date_screen_viewed").single().properties["checked_in"])
     }
 
     @Test
@@ -376,32 +443,48 @@ class DateViewModelTest {
     }
 
     @Test
-    fun `a cleared arrival stays cleared until a newer check-in`() = runTest(dispatcher) {
-        val first = DateArrival(Instant.parse("2026-11-03T17:50:00Z"))
+    fun `a cleared I'm here card stays cleared this session until a newer one, while the fact stays in the date`() = runTest(dispatcher) {
+        val first = Instant.parse("2026-11-03T17:50:00Z")
         store.read = Outcome.Ok(DateRead.Active(date(arrival = first)))
         val vm = vm()
         vm.arrived(referrer = null)
         advanceUntilIdle()
-        assertEquals(first, vm.state.value.date?.arrival)
+        assertEquals(first, vm.state.value.arrival)
 
         vm.arrivalSeen()
-        assertEquals("cleared at once", null, vm.state.value.date?.arrival)
+        assertEquals("cleared at once", null, vm.state.value.arrival)
+        assertEquals("the fact itself stays", first, vm.state.value.date?.imHere?.partnerHereAt)
         advanceUntilIdle()
         assertEquals(listOf("d1"), store.seen)
 
         vm.foreground()
         advanceUntilIdle()
-        assertEquals("the same check-in does not come back", null, vm.state.value.date?.arrival)
+        assertEquals("the same I'm here does not come back", null, vm.state.value.arrival)
 
-        val later = DateArrival(Instant.parse("2026-11-03T17:59:00Z"))
+        val later = Instant.parse("2026-11-03T17:59:00Z")
         store.read = Outcome.Ok(DateRead.Active(date(arrival = later)))
         vm.foreground()
         advanceUntilIdle()
-        assertEquals(later, vm.state.value.date?.arrival)
+        assertEquals(later, vm.state.value.arrival)
     }
 
     @Test
-    fun `seeing an arrival that is not there tells nobody`() = runTest(dispatcher) {
+    fun `a card cleared at the time the screen showed clears the read that catches up with it`() = runTest(dispatcher) {
+        store.read = Outcome.Ok(DateRead.Active(date()))
+        val vm = vm()
+        vm.arrived(referrer = null)
+        advanceUntilIdle()
+        // The host's view knew of it first (a scan just stored it); this model's read has not caught up.
+        val at = Instant.parse("2026-11-03T17:55:00Z")
+        vm.arrivalSeen(at)
+        store.read = Outcome.Ok(DateRead.Active(date(arrival = at)))
+        vm.foreground()
+        advanceUntilIdle()
+        assertEquals(null, vm.state.value.arrival)
+    }
+
+    @Test
+    fun `seeing a card that is not there tells nobody`() = runTest(dispatcher) {
         store.read = Outcome.Ok(DateRead.Active(date()))
         val vm = vm()
         vm.arrived(referrer = null)
@@ -414,12 +497,17 @@ class DateViewModelTest {
 
 /** Answers from fields the test sets; counts the reads. */
 class FakeDateStore : DateStore {
+    var nextRead: CompletableDeferred<Outcome<DateRead>>? = null
     var read: Outcome<DateRead> = Outcome.Ok(DateRead.None)
     var reads = 0
     var profile: Outcome<SearchProfile> = Outcome.Failed(CallFailure.Server)
 
     override suspend fun active(zone: String): Outcome<DateRead> {
         reads++
+        nextRead?.let {
+            nextRead = null
+            return it.await()
+        }
         return read
     }
 

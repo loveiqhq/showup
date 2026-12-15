@@ -4,9 +4,9 @@
  */
 package com.showup.date.end
 
-import com.showup.arrival.ArrivalEntry
-import com.showup.arrival.minutesVsStart
 import com.showup.date.EndReason
+import com.showup.imhere.ImHereEntry
+import com.showup.imhere.minutesVsStart
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -90,9 +90,10 @@ class DateEndRulesTest {
     }
 
     @Test
-    fun `the gate's entry is wrapup from the wrap-up sheet and report from the report sheet`() {
-        assertEquals(ArrivalEntry.Wrapup, gateEntryFor(EndRoute.Wrap))
-        assertEquals(ArrivalEntry.Report, gateEntryFor(EndRoute.Report))
-        assertEquals("wrapup", ArrivalEntry.Wrapup.wire)
+    fun `the I'm here entry is report from the report sheet, and none from the wrap-up (wrapup is retired)`() {
+        assertNull(gateEntryFor(EndRoute.Wrap))
+        assertEquals(ImHereEntry.Report, gateEntryFor(EndRoute.Report))
+        assertEquals("report", ImHereEntry.Report.wire)
+        assertTrue(ImHereEntry.entries.none { it.wire == "wrapup" })
     }
 }

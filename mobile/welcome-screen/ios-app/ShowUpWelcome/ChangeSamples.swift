@@ -185,10 +185,9 @@ enum ChangeSamples {
         ChatScreen(ui: ui, zone: zone)
     }
 
-    /// The Date screen with Date 03's Check-in bar in its footer, as every Date-screen frame of the sheet draws it.
+    /// The Date screen with Date 03's I'm here bar in its footer (before the window, at the frame's clock).
     private static func dateScreen(_ ui: DateUi) -> some View {
-        DateScreen(ui: ui, zone: zone,
-                   checkInBar: { AnyView(CheckInBar(name: DateSamples.date.match.name, onCheckIn: {})) })
+        DateScreen(ui: ui, zone: zone, imHereBar: { ImHereSamples.bar(now: ui.now, date: ui.date ?? DateSamples.date) })
     }
 
     /// The ticket's frame letters, in order.

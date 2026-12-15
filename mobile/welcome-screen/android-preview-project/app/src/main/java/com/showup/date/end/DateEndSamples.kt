@@ -15,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.showup.designsystem.LocalSheetScroll
-import com.showup.arrival.ArrivalSamples
+import com.showup.imhere.ImHerePopup
+import com.showup.imhere.ImHereSamples
+import com.showup.imhere.ImHereState
 import com.showup.date.ActiveDate
 import com.showup.date.DateSamples
 import com.showup.date.DateScreen
@@ -28,9 +30,12 @@ object DateEndSamples {
     /** The sheet's clock once the meet time has passed: 19:14 Berlin. */
     val PAST_NOW: Instant = Instant.parse("2026-11-03T18:14:00Z")
 
-    /** The date these frames draw: the chat open, the end routes on, and (by default) this person checked in. */
+    /** The date these frames draw: the chat open, the end routes on, and (by default) this person's own I'm here stored. */
     private fun date(checkedIn: Boolean = true): ActiveDate =
-        DateSamples.DATE.copy(coordinateOpen = true, chatTutorialSeen = true, endsEnabled = true, checkedIn = checkedIn)
+        ImHereSamples.here(
+            DateSamples.DATE.copy(coordinateOpen = true, chatTutorialSeen = true, endsEnabled = true),
+            if (checkedIn) ImHereState.You else ImHereState.None,
+        )
 
     private fun ui(
         step: EndStep,
@@ -40,13 +45,13 @@ object DateEndSamples {
         checkedIn: Boolean = true,
     ) = DateEndUi(route = route, step = step, date = date(checkedIn), now = now, failed = failed, checkedIn = checkedIn)
 
-    /** The Date screen the sheet is drawn over: the End Date bar once checked in, the Check-in bar before. */
+    /** The Date screen the sheet is drawn over: Date 03's status bar (K) once this person is here, its I'm here bar before. */
     @Composable
     private fun dateScreen(checkedIn: Boolean = true, now: Instant = DateSamples.B_NOW) =
         DateScreen(
             DateUi(date(checkedIn), now, loading = false), ZONE,
-            checkInBar = ArrivalSamples.bar,
-            endDateBar = { EndDateBar(DateSamples.DATE.match.name, onEnd = {}) },
+            imHereBar = { ImHereSamples.bar(now) },
+            statusBar = { ImHereSamples.statusBar() },
         )
 
     @Composable
@@ -66,11 +71,16 @@ object DateEndSamples {
     @Composable
     fun frame(id: String, scroll: ScrollState? = null) {
         when (id) {
-            "A" -> dateScreen()
+            // A, the status bar: M, End date only, as Date 06 drew it.
+            "A" -> DateScreen(
+                DateUi(date(), DateSamples.B_NOW, loading = false), ZONE,
+                statusBar = { EndDateBar(DateSamples.DATE.match.name, onEnd = {}) },
+            )
             "B" -> sheet(ui(EndStep.Menu), scroll)
             "C" -> sheet(ui(EndStep.Met), scroll)
-            // Date 03's sheets, consumed: the gate with the note, over the Date screen before a check-in.
-            "D" -> ArrivalSamples.over(ArrivalSamples.B_NOTE) { dateScreen(checkedIn = false) }
+            // Date 03, consumed: a problem route before this person's own I'm here starts it (entry `report`), so D is
+            // I'm here's check over the Date screen. Date 06 will put `Tap I'm here first` in front of it.
+            "D" -> ImHereSamples.over(ImHereSamples.ui(ImHerePopup.Locating)) { dateScreen(checkedIn = false) }
             "E" -> sheet(ui(EndStep.Guide), scroll)
             "F" -> sheet(ui(EndStep.Guide, now = PAST_NOW), scroll)
             "G" -> sheet(ui(EndStep.NoShow, now = PAST_NOW), scroll)

@@ -22,9 +22,28 @@ const PROHIBITED_NORMALISED = new Set<string>([
   'gps',
   'coordinates',
   'coords',
-  // How close a location fix was (Date 03 arrival check-in): it travels with the coordinates.
+  // How close a location fix was (Date 03, the arrival check-in and I'm here): it travels with the
+  // coordinates.
   'accuracy',
   'accuracym',
+  // Date 03, I'm here (SHOWUP-211): the reported point and how far it was from the meeting point
+  // never leave the server; the 50 m check answers only yes or no. A coarse `distance_km` band (the
+  // Date screen's "~1 km away") is a different key and is kept.
+  'location',
+  'distance',
+  'distancem',
+  'distancemeters',
+  'distancemetres',
+  'meters',
+  'metres',
+  // The other person's id (an I'm here confirm records who confirmed whom) and the scanned code's
+  // one-way id: internal, never in an event, a push or a log.
+  'partnerid',
+  'partneruserid',
+  'otheruserid',
+  'confirmedby',
+  'confirmedbyid',
+  'codeid',
   'address',
   'streetaddress',
   // Private chat content

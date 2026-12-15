@@ -31,6 +31,9 @@ MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
 HANDOFF = os.path.join(ROOT, "design_handoff_showup")
 TICKET = os.path.join(HANDOFF, "date", "tickets", "05-change-time-place.md")
+# SHOWUP-212: Date 01's update is the newer authority for the Date screen. What its `## Retire` section backticks is no
+# longer drawn there, so this older ticket's copy line for it is checked ABSENT from the Date screen, not present.
+UPDATE_TICKET = os.path.join(HANDOFF, "date", "tickets", "01-date-screen-update.md")
 EVENTS = os.path.join(HANDOFF, "tracking", "events.json")
 ENUMS = os.path.join(HANDOFF, "tracking", "enums.json")
 KT_ROOT = os.path.join(MOBILE, "android-preview-project", "app", "src", "main", "java", "com", "showup")
@@ -131,6 +134,35 @@ strings = [s for s in strings if s not in EXEMPT]
 check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 45)
 for want in ("Couldn't send your suggestion", "I agree", "Messaging opens at"):
     check("the ticket spells %r" % want, any(want in s for s in strings))
+
+update_retired = re.findall(r"`([^`]+)`", read(UPDATE_TICKET).split("## Retire", 1)[1].split("\n## ", 1)[0])
+update_retired = [norm(q) for q in update_retired]
+superseded = [x for x in strings if x in update_retired]
+check("the Date 01 update retires the line Date 05's ticket still quotes (%r)" % superseded,
+      "Request to change the location or meet time." in superseded)
+strings = [x for x in strings if x not in superseded]
+
+
+def date_screen_own(src_files):
+    """The Date screen's own copy, code only (a comment may name a retired line)."""
+    return norm(joined_literals("\n".join(strip_comments(read(f)) for f in src_files)))
+
+
+kt_date = date_screen_own(sorted(glob.glob(os.path.join(KT_ROOT, "date", "*.kt"))))
+sw_date = date_screen_own(sorted(f for f in glob.glob(os.path.join(SW, "Date*.swift"))
+                                 if not re.match(r"Date(End|OfBirth)", os.path.basename(f))))
+check("the Date screen sources were read for the superseded-line check", len(kt_date) > 5000 and len(sw_date) > 5000)
+
+
+def superseded_present(src, label):
+    return ["superseded by the Date 01 update, still on %s's Date screen: %r" % (label, x) for x in superseded
+            if all(r in src for r in needed(x))]
+
+
+for gap in superseded_present(kt_date, "Android") + superseded_present(sw_date, "iOS"):
+    check(gap, False)
+check("the superseded-line check reports a retired line put back (mutation)",
+      bool(superseded_present(kt_date + ' "Request to change the location or meet time."', "Android")))
 
 copy_missing = missing_from(strings, kt_all, "Android") + missing_from(strings, sw_all, "iOS")
 check("every ticket string is in both apps' change, chat and date sources (%d strings x 2)" % len(strings), not copy_missing)

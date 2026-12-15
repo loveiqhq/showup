@@ -1,7 +1,12 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 import type { PlaceType } from '../util/change-rules';
-import type { GeoPoint } from './date-arrival-check-in.entity';
+
+/** A GeoJSON point, longitude first. */
+export interface GeoPoint {
+  type: 'Point';
+  coordinates: [number, number];
+}
 
 export enum ChangeKind {
   Time = 'time',

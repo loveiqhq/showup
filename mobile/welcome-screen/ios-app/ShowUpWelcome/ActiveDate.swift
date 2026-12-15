@@ -23,7 +23,8 @@ struct DateMatch: Equatable, Sendable {
     var distanceKm: Int?
     /// A loadable URL.
     var photoUrl: URL?
-    var attendedCount: Int
+    /// Their last 5 counted dates (proof rules section 2): the intent card's and About's 4/5 pill. Replaces `attendedCount`.
+    var showUp: ShowUpRecord = ShowUpRecord(confirmed: 0, counted: 0)
 }
 
 /// The newest unread message from the match. `reason` is its chip, nil for a message sent with none.
@@ -34,9 +35,27 @@ struct DateUnread: Equatable, Sendable {
     var sentAt: Date
 }
 
-/// The match's committed arrival (SHOWUP-195): shown until the viewer opens the chat or taps the card.
-struct DateArrival: Equatable, Sendable {
-    var checkedInAt: Date
+/// Why Cancel my date is gone for good (R7): the quiet line says which. `cant_make_it` wins when both happened. The raw
+/// value is the wire value, as Android's `CancelLinkGone.wire`.
+enum CancelLinkGone: String, CaseIterable, Hashable, Sendable {
+    case suggestedTime = "suggested_time"
+    case cantMakeIt = "cant_make_it"
+
+    static func fromWire(_ wire: String?) -> CancelLinkGone? { wire.flatMap(CancelLinkGone.init(rawValue:)) }
+
+    /// The boolean is the server's word that Cancel my date is gone for good; the cause only says which quiet line.
+    /// A true with a cause this build cannot name keeps the link gone and falls to the generic line, so a newer
+    /// server can never bring the red link back; a false wins over any cause. Same rule as Android `linkGone`.
+    static func resolve(gone: Bool, cause: String?) -> CancelLinkGone? {
+        gone ? (fromWire(cause) ?? .suggestedTime) : nil
+    }
+}
+
+/// The other person asked to call the date off together (Date 11, SHOWUP-215): when they asked and the time after which
+/// no answer counts as their cancel. Until Date 11 ships the server never sends one.
+struct CallOff: Equatable, Sendable {
+    var sentAt: Date
+    var deadline: Date
 }
 
 /// Everything the Date screen renders. Time and place are the latest AGREED values.
@@ -56,12 +75,8 @@ struct ActiveDate: Equatable, Sendable {
     var sharedVibes: [String]
     var sharedInterests: [String]
     var unread: DateUnread?
-    /// The viewer has a committed arrival check-in (Date 03).
-    var checkedIn: Bool
     /// The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial.
     var chatTutorialSeen: Bool
-    /// The match's committed check-in the viewer has not seen; nil once seen (Date 03).
-    var arrival: DateArrival? = nil
     /// Date 05: the cutoff, the later slots and the open suggestions. Nil from a server before Date 05, which shows
     /// no change tile or chip (the one gate, `ChangeRules`).
     var change: DateChange? = nil
@@ -71,6 +86,29 @@ struct ActiveDate: Equatable, Sendable {
     var endsEnabled: Bool = false
     /// Date 07: the Show-up Rate points a cancel costs, as the server's rate config says; never a number written in the app.
     var cancelPenaltyPoints: Int = 0
+    /// The payload's Date 03 `imHere` block as read (SHOWUP-211); nil for a date built without one (samples, previews,
+    /// tests). Read it through `imHere`.
+    var imHereBlock: ImHere? = nil
+    /// Date 01 update (SHOWUP-212): the Change meet time pill may show (the server's three conditions; false from a
+    /// server with no `change` block).
+    var changeAllowed: Bool = false
+    /// Date 01 update: Cancel my date is gone for good, and why. Nil while the link is there.
+    var cancelLinkGone: CancelLinkGone? = nil
+    /// Date 11: the other person's call-off request, hoisted above the time + place card.
+    var callOff: CallOff? = nil
+
+    /// Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here -- the
+    /// one source for everything that used to read the arrival check-in (the footer, cancel, End date, the other
+    /// person's card). A date built without a block has nobody here yet, its window taken from `meetAt`. Android's
+    /// `ActiveDate.imHere`, whose default is `ImHere.initial(meetAt)`; a Swift memberwise init cannot default one field
+    /// from another, so the block is stored optional and defaulted here.
+    var imHere: ImHere {
+        get { imHereBlock ?? ImHere.initial(meetAt) }
+        set { imHereBlock = newValue }
+    }
+
+    /// The viewer's own I'm here is stored (a tap, a scan, or being confirmed): `imHere.state` is not `none`.
+    var youHere: Bool { imHere.state != ImHereState.none }
 }
 
 /// A date that ended -- in the chat (Date 02), by a cancel (Date 07) or by an end (Date 06) -- that the viewer has

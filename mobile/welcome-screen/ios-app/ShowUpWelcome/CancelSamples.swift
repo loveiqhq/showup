@@ -1,6 +1,7 @@
 // CancelSamples.swift
 // ShowUp · SHOWUP-198's frames A to F, H and I drawn still, with nothing wired -- the red link at the end of the Date
-// screen, the guard sheet in its states, the Date screen once checked in, and what the match sees. G is flow 10's and
+// screen, the guard sheet in its states, the Date screen once this person's own I'm here is stored, and what the match
+// sees. G is flow 10's and
 // has no frame here. One copy for the previews (`CancelPreviews`), the debug States page and the evidence harness.
 // Android's `CancelSamples.kt`.
 //
@@ -17,15 +18,14 @@ enum CancelSamples {
     /// I: five minutes past Date 05's cutoff (meet minus 0:30), the chat open.
     static let closedNow = DateSamples.meet.addingTimeInterval(-25 * 60)
 
-    /// The date, not checked in, the cancel link on, a cancel costing 10 points, and Date 05's block of a current server.
-    private static func date(chatOpen: Bool, checkedIn: Bool = false) -> ActiveDate {
+    /// The date, no I'm here of this person's yet, the cancel link on, a cancel costing 10 points, and Date 05's block.
+    private static func date(chatOpen: Bool, youHere: Bool = false) -> ActiveDate {
         var d = ChangeSamples.date
         d.coordinateOpen = chatOpen
         d.chatTutorialSeen = true
         d.endsEnabled = true
-        d.checkedIn = checkedIn
         d.cancelPenaltyPoints = 10
-        return d
+        return ImHereSamples.here(d, youHere ? .you : ImHereState.none)
     }
 
     private static func ui(now: Date, chatOpen: Bool, sent: SentRequest? = nil, failed: Bool = false) -> CancelUi {
@@ -41,11 +41,11 @@ enum CancelSamples {
 
     /// The Date screen, which comes to rest at the end of its scroll when `toEnd` (A and F: the red link, or its
     /// absence, sits last).
-    private static func dateScreen(_ date: ActiveDate, now: Date, showCancel: Bool, toEnd: Bool = false) -> some View {
-        // Date 03's bar before check-in, Date 06's after: F (checked in) draws the End Date bar, as the sheet does.
-        DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: zone, showCancel: showCancel,
-                   checkInBar: { AnyView(CheckInBar(name: name, onCheckIn: {})) },
-                   endDateBar: { AnyView(EndDateBar(name: name, onEnd: {})) })
+    private static func dateScreen(_ date: ActiveDate, now: Date, toEnd: Bool = false) -> some View {
+        // Date 03's I'm here bar before this person's own I'm here, its status bar after: F draws K.
+        DateScreen(ui: DateUi(date: date, now: now, loading: false), zone: zone,
+                   imHereBar: { ImHereSamples.bar(now: now, date: date) },
+                   statusBar: { ImHereSamples.statusBar() })
             .environment(\.dateScrollsToEnd, toEnd)
     }
 
@@ -54,7 +54,7 @@ enum CancelSamples {
     private static func sheet(_ ui: CancelUi, scrollToEnd: Bool) -> some View {
         DateEndOver(visible: true, name: name, zone: zone, ui: DateEndUi(), actions: EndActions(), cancelUi: ui,
                     cancelActions: CancelActions()) {
-            dateScreen(ui.date ?? date(chatOpen: ui.chatOpen), now: ui.now, showCancel: true)
+            dateScreen(ui.date ?? date(chatOpen: ui.chatOpen), now: ui.now)
         }
         .environment(\.sheetScrollsToEnd, scrollToEnd)
     }
@@ -64,14 +64,14 @@ enum CancelSamples {
     @ViewBuilder
     static func frame(_ id: String, scrollToEnd: Bool = false) -> some View {
         switch id {
-        case "A": dateScreen(date(chatOpen: false), now: DateSamples.aNow, showCancel: true, toEnd: true)
+        case "A": dateScreen(date(chatOpen: false), now: DateSamples.aNow, toEnd: true)
         case "B": sheet(ui(now: DateSamples.aNow, chatOpen: false), scrollToEnd: scrollToEnd)
         case "C": sheet(ui(now: DateSamples.bNow, chatOpen: true), scrollToEnd: scrollToEnd)
         case "D":
             sheet(ui(now: DateSamples.bNow, chatOpen: true, sent: SentRequest(kind: .time, label: "20:00")),
                   scrollToEnd: scrollToEnd)
         case "E": sheet(ui(now: DateSamples.bNow, chatOpen: true, failed: true), scrollToEnd: scrollToEnd)
-        case "F": dateScreen(date(chatOpen: true, checkedIn: true), now: DateSamples.bNow, showCancel: false, toEnd: true)
+        case "F": dateScreen(date(chatOpen: true, youHere: true), now: DateSamples.bNow, toEnd: true)
         case "H":
             DateEndedScreen(outcome: EndedOutcome(dateId: "sample-date", name: name, endedByYou: false, reason: .cancelled),
                             photoURL: nil, onFindNext: {})

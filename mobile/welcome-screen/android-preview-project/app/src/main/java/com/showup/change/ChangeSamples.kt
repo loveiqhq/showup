@@ -2,7 +2,7 @@
  * ChangeSamples.kt
  * ShowUp · SHOWUP-196's frames A to N drawn still, with nothing wired -- the two pickers, the thread's suggestion
  * cards, the Date screen's waiting tags, request card and tiles, and the failures. One copy for the previews
- * ([ChangePreviews]), the debug States page and the fit sweep, as [com.showup.arrival.ArrivalSamples] is for 195.
+ * ([ChangePreviews]), the debug States page and the fit sweep, as [com.showup.imhere.ImHereSamples] is for 211.
  *
  * The values are the kit's (`screen-change-reference.jsx`): Leonie, 19:00 at Cafe Krone, Oranienstrasse 42,
  * Kreuzberg; the slots 19:15 to 21:30; the five fixture places. Times are the Date screen's sample day (3 Nov 2026,
@@ -13,7 +13,7 @@ package com.showup.change
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import com.showup.arrival.ArrivalSamples
+import com.showup.imhere.ImHereSamples
 import com.showup.chat.ChatMessage
 import com.showup.chat.ChatReason
 import com.showup.chat.ChatSamples
@@ -133,9 +133,9 @@ object ChangeSamples {
     @Composable
     private fun chat(ui: ChatUi) = ChatScreen(ui, ZONE, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
-    /** The Date screen with Date 03's Check-in bar in its footer, as every Date-screen frame of the sheet draws it. */
+    /** The Date screen with Date 03's I'm here bar in its footer (before the window, at the frame's clock). */
     @Composable
-    private fun date(ui: DateUi) = DateScreen(ui, ZONE, checkInBar = ArrivalSamples.bar)
+    private fun date(ui: DateUi) = DateScreen(ui, ZONE, imHereBar = { ImHereSamples.bar(ui.now) })
 
     /** Frame [id] ("A" to "N", and "L-thread"), drawn as the ticket's kit props draw it. */
     @Composable

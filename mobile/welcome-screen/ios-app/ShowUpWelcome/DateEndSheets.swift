@@ -50,10 +50,7 @@ struct EndActions {
 }
 
 // The kit's amber for the caution row, as the change sheets and the Date screen's change card draw it.
-private let amber = Color(hex: 0xF59E0B)
-private let amberBorder = Color(hex: 0xD97706)
-private let amberIcon = Color(hex: 0xB45309)
-private let amberTitle = Color(hex: 0x92400E)
+private let amber = Color.liqAmber
 
 // MARK: text
 
@@ -273,8 +270,8 @@ private struct ReportMenu: View {
                         title: DateEndCopy.noShowTitle, sub: DateEndCopy.noShowSub,
                         onClick: { actions.onPick(.noShow) })
                 MenuRow(anchor: FitAnchorID.endPickUncomfortable, icon: .hand, stroke: 2.1,
-                        tile: amber.opacity(0.16), tint: amberIcon, titleColor: amberTitle,
-                        fill: amber.opacity(0.07), borderColor: amberBorder.opacity(0.32),
+                        tile: amber.opacity(0.16), tint: .liqAmberIcon, titleColor: .liqAmberBody,
+                        fill: amber.opacity(0.07), borderColor: Color.liqAmberBorder.opacity(0.32),
                         title: DateEndCopy.uncomfortableTitle, sub: DateEndCopy.uncomfortableSub,
                         onClick: { actions.onPick(.uncomfortable) })
             }

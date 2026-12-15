@@ -300,6 +300,8 @@ struct PrettyText: UIViewRepresentable {
     /// text, as the reference's centred flex column and Android's `prettyWrap` do. Off, the
     /// paragraph keeps every point it is offered.
     var hugs: Bool = false
+    /// Keep the same line renderer even when the last line needs no orphan correction.
+    var textKitAtFullWidth: Bool = false
     /// 0 for no limit; more clamps with an ellipsis, AFTER the breaks are chosen on the whole text --
     /// `text-wrap: pretty` under `-webkit-line-clamp`, as the Date screen's message preview has it.
     var maxLines: Int = 0
@@ -327,7 +329,7 @@ struct PrettyText: UIViewRepresentable {
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     init(_ text: String, font: UIFont, lineHeight: CGFloat, color: Color, centered: Bool = false,
-         hugs: Bool = false, balance: Bool = false) {
+         hugs: Bool = false, balance: Bool = false, textKitAtFullWidth: Bool = false) {
         self.runs = [(text, false)]
         self.font = font
         self.lineHeight = lineHeight
@@ -335,6 +337,7 @@ struct PrettyText: UIViewRepresentable {
         self.centered = centered
         self.hugs = hugs
         self.balance = balance
+        self.textKitAtFullWidth = textKitAtFullWidth
     }
 
     init(runs: [(String, Bool)], font: UIFont, lineHeight: CGFloat, color: Color,
@@ -387,6 +390,7 @@ struct PrettyText: UIViewRepresentable {
         if maxLines > 0 { v.lineBreakMode = .byTruncatingTail }
         v.pretty = pretty
         v.balance = balance
+        v.textKitAtFullWidth = textKitAtFullWidth
         v.invalidateIntrinsicContentSize()
         v.setNeedsDisplay()
     }
@@ -408,12 +412,13 @@ struct PrettyText: UIViewRepresentable {
 final class PrettyLabel: UILabel {
     var pretty = true
     var balance = false
+    var textKitAtFullWidth = false
 
     override func drawText(in rect: CGRect) {
         guard pretty || balance, let label = attributedText else { return super.drawText(in: rect) }
         let text = CSSTextLayout.wrapping(label)
         let used = CSSTextLayout.wrapWidth(text, within: rect.width, pretty: pretty, balance: balance)
-        guard used < rect.width else { return super.drawText(in: rect) }
+        guard textKitAtFullWidth || used < rect.width else { return super.drawText(in: rect) }
         let centred = textAlignment == .center
             || (text.length > 0
                 && (text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.alignment == .center)

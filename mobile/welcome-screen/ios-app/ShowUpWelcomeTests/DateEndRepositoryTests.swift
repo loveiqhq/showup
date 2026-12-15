@@ -175,9 +175,11 @@ final class DateEndRepositoryTests: XCTestCase {
         let body = """
         {"date":{"id":"d1","meetAt":"2026-11-03T18:00:00Z","meetDay":"today","unlockAt":"2026-11-03T16:30:00Z",\
         "coordinateOpen":false,"place":null,\
-        "match":{"userId":"u2","name":"Leonie","age":null,"district":null,"distanceKm":null,"photoUrl":null,"attendedCount":0},\
+        "match":{"userId":"u2","name":"Leonie","age":null,"district":null,"distanceKm":null,"photoUrl":null,"attendedCount":0,"showUp":{"confirmed":0,"counted":0}},\
         "motivations":{"you":null,"them":null},"sharedVibes":[],"sharedInterests":[],"unread":null,\
-        "checkedIn":false,"arrival":null,"chatTutorialSeen":true,"endsEnabled":true,"cancelPenaltyPoints":7},"ended":null}
+        "imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00Z",\
+        "closesAt":"2026-11-03T18:30:00Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},\
+        "chatTutorialSeen":true,"endsEnabled":true,"cancelPenaltyPoints":7,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
         """
         guard case .success(.active(let date)) = await DateRepository(api: api(status: 200, body: body)).active(zone: "UTC") else {
             return XCTFail("expected an active date")
