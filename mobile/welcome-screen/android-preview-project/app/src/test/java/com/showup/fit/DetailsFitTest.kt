@@ -87,6 +87,8 @@ class DetailsFitTest {
         val lowest: Float,
         /** The lowest edge laid out INSIDE the answer region -- below its bottom means it scrolls. */
         val regionContentBottom: Float = 0f,
+        /** How far the location column can actually travel, in dp. */
+        val locationScroll: Float? = null,
     ) {
         fun tag(t: String): Rect = tags[t] ?: error("no node tagged $t")
 
@@ -123,6 +125,7 @@ class DetailsFitTest {
             val rows = mutableListOf<Rect>()
             var lowest = 0f
             var inner = 0f
+            var locationScroll: Float? = null
             // INSIDE A SCROLL, BELOW THE FOLD IS NOT AN OVERFLOW. A row scrolled out of the answer
             // region still reports where it would be; counting it as "laid out past the frame"
             // flagged every list that scrolls by design. The region's own box is still counted.
@@ -137,12 +140,16 @@ class DetailsFitTest {
                 // the origin. Recording those let a discarded candidate's tag overwrite the drawn
                 // one, and the first test to tag something inside the rows read nonsense.
                 tag?.let { if (n.layoutInfo.isPlaced) tags[it] = r }
+                if (tag == LOCATION_SCROLL_TAG && n.layoutInfo.isPlaced) {
+                    val range = n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+                    locationScroll = range?.let { it.maxValue() / density }
+                }
                 if (n.config.getOrNull(SemanticsProperties.CollectionItemInfo) != null) rows += r
                 val inside = scrolled || tag == DETAILS_REGION_TAG || tag == LOCATION_SCROLL_TAG
                 n.children.forEach { walk(it, inside) }
             }
             walk(root, false)
-            shot = Shot(height.toFloat(), tags, rows.sortedBy { it.top }, lowest, inner)
+            shot = Shot(height.toFloat(), tags, rows.sortedBy { it.top }, lowest, inner, locationScroll)
         }
         return shot!!
     }
@@ -414,6 +421,13 @@ class DetailsFitTest {
             val row4 = s.tag(locationRowTag(3, "sub"))
             val scroll = s.tag(LOCATION_SCROLL_TAG)
             val cta = s.tag(LOCATION_BOTTOM_TAG)
+            // Check the last scroll position. A visible button can still touch the privacy
+            // note if a weighted spacer reports zero height to the scroll container.
+            val travel = checkNotNull(s.locationScroll) { "$d @$scale  no location scroll range" }
+            val endGap = footer.top - (content.bottom - travel)
+            if (endGap < com.showup.designsystem.Spacing.xl.value - 0.5f) {
+                failures += "$d @$scale  only $endGap dp above the button at the end of the scroll"
+            }
             // Every size: the CTA band is wholly in the frame, and the scroll region ends above the band, so large
             // type scrolls the content under a reachable CTA and never overlaps it.
             if (cta.bottom > s.frame + 0.5f) failures += "$d @$scale  CTA ends ${cta.bottom} > ${s.frame}"
@@ -422,6 +436,7 @@ class DetailsFitTest {
             if (s.lowest > s.frame + 0.5f) failures += "$d @$scale  overflows to ${s.lowest}"
             // Default type: it fits, nothing scrolls.
             if (scale == 1f) {
+                if (travel > 0.5f) failures += "$d @$scale  location scrolls by $travel dp"
                 if (row4.bottom > s.frame + 0.5f) failures += "$d @$scale  row 4 ends ${row4.bottom} > ${s.frame}"
                 if (content.bottom > footer.top + 0.5f) failures += "$d @$scale  content ends ${content.bottom}, the CTA band starts ${footer.top}: it scrolls"
             }

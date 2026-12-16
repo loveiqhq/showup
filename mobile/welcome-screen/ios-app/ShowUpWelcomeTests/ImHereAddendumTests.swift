@@ -316,6 +316,7 @@ final class LocationFourthRowTests: ImHereFitCase {
         let rows = try XCTUnwrap(frames[LocationFitAnchor.rows], device.described)
         let note = try XCTUnwrap(frames[LocationFitAnchor.note], device.described)
         let allow = try XCTUnwrap(frames[LocationFitAnchor.allow], device.described)
+        let content = try XCTUnwrap(frames[LocationFitAnchor.content], device.described)
         for item in [rows, note, allow] {
             XCTAssertGreaterThanOrEqual(item.minX, -0.5, device.described)
             XCTAssertLessThanOrEqual(item.maxX, device.width + 0.5, device.described)
@@ -324,11 +325,12 @@ final class LocationFourthRowTests: ImHereFitCase {
         XCTAssertLessThanOrEqual(allow.maxY, device.height - device.bottom + 0.5, device.described)
         XCTAssertGreaterThanOrEqual(allow.height, 44, device.described)
         XCTAssertLessThanOrEqual(rows.maxY, note.minY + 0.5, device.described)
+        XCTAssertGreaterThanOrEqual(content.maxY - note.maxY, Spacing.xl - 0.5, device.described)
         if let viewport = frames[LocationFitAnchor.scroll] {
             XCTAssertGreaterThan(viewport.height, 0, device.described)
             XCTAssertLessThanOrEqual(viewport.maxY, allow.minY + 0.5, device.described)
         } else {
-            XCTAssertLessThanOrEqual(note.maxY, allow.minY + 0.5, device.described)
+            XCTAssertLessThanOrEqual(note.maxY + Spacing.xl, allow.minY + 0.5, device.described)
         }
         return frames
     }

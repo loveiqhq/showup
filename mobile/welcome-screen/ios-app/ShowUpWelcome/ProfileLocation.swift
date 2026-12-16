@@ -171,6 +171,7 @@ enum LocationFit: CaseIterable {
 /// evidence phones it must never be.
 enum LocationFitAnchor {
     static let scroll = "location:scroll"
+    static let content = "location:content"
     static let radar = "location:radar"
     static let rows = "location:rows"
     static let note = "location:note"
@@ -285,9 +286,12 @@ struct ProfileLocationView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Spacing.xxl)
             }
-            Spacer(minLength: Spacing.xl)
+            Spacer(minLength: 0)
         }
+        // Count the minimum gap as part of the scrollable content, even without any flexible space.
+        .padding(.bottom, Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fitAnchor(LocationFitAnchor.content)
     }
 
     private var headlineParts: [(String, Bool)] {

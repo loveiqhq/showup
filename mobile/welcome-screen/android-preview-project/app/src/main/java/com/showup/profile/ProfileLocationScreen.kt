@@ -389,13 +389,13 @@ fun ProfileLocationScreen(
         // sacrifice level against it, and the spacer takes what is left.
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val region = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag(LOCATION_SCROLL_TAG)) {
-                Column(Modifier.heightIn(min = region)) {
-                    LocationContent(state = state, available = region)
-                    // THE ONE FLEXIBLE ELEMENT, with a 12 floor -- `requiredHeightIn` so the floor
-                    // holds when the content is tight, for the reason 09 records.
-                    Spacer(Modifier.weight(1f).requiredHeightIn(min = Spacing.xl))
-                }
+            // Count the minimum gap in the scroll range. A weighted spacer measures zero when
+            // the column overflows, leaving the privacy note touching the pinned button.
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .testTag(LOCATION_SCROLL_TAG).padding(bottom = Spacing.xl),
+            ) {
+                LocationContent(state = state, available = region)
             }
         }
     }
