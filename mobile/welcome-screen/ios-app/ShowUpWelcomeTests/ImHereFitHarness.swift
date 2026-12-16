@@ -38,6 +38,14 @@ import SwiftUI
 import XCTest
 @testable import ShowUpWelcome
 
+// Use the same safe area in the addendum screenshots and the fit measurements.
+@MainActor
+func imHereInsetView(_ view: AnyView, on device: FitDevice) -> AnyView {
+    AnyView(view
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: device.top) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: device.bottom) })
+}
+
 private final class ImHereFitScale {
     var value: CGFloat = 1
 }
@@ -271,11 +279,7 @@ class ImHereFitCase: XCTestCase {
     private func shot(_ view: AnyView, on device: FitDevice, type: DynamicTypeSize, settle: TimeInterval,
                       exactInsets: Bool) -> Shot {
         let sink = Sink()
-        let placed = exactInsets
-            ? AnyView(view
-                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: device.top) }
-                .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: device.bottom) })
-            : view
+        let placed = exactInsets ? imHereInsetView(view, on: device) : view
         let root = placed
             .environment(\.dynamicTypeSize, type)
             .overlayPreferenceValue(FitFrameKey.self) { frames in

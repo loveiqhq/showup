@@ -76,6 +76,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -709,12 +711,7 @@ private fun LocationColumn(state: LocationState, fit: LocationFit) {
             // between 40-tall rows -- is widened by the overhang a one-line row used to add. All
             // four paragraphs now sit the same distance apart. Row 4's sub-line clears its
             // pip, so the tightest layout needs no extra clearance below it.
-            Column(
-                Modifier.padding(top = Spacing.xs + 22.dp, bottom = if (fit == LocationFit.NoRadarTightest) 0.dp else PipOverhang),
-                verticalArrangement = Arrangement.spacedBy(fit.rowGap + PipOverhang),
-            ) {
-                LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) }
-            }
+            BenefitRows(fit)
             PrivacyNote(Modifier.padding(top = fit.noteGap))
         } else {
             Text(
@@ -750,6 +747,31 @@ private val PipGap = 14.dp
  */
 private val PipOverhang = (Pip - (17f * 1.25f).dp) / 2
 
+// The title starts at the top of its row. Its bottom tells us whether the centred pip actually
+// overhangs, without counting the sub-line or assuming how many words fit at this font scale.
+private val TitleBottom = HorizontalAlignmentLine { old, new -> minOf(old, new) }
+
+@Composable
+private fun BenefitRows(fit: LocationFit) {
+    val tightest = fit == LocationFit.NoRadarTightest
+    Layout(
+        modifier = Modifier.padding(top = Spacing.xs + 22.dp, bottom = if (tightest) 0.dp else PipOverhang),
+        content = { LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) } },
+    ) { measurables, constraints ->
+        val rows = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        // One common paragraph gap. At the last level a wrapped title clears its own pip.
+        val extra = if (tightest && rows.all { it[TitleBottom] >= Pip.roundToPx() }) 0.dp else PipOverhang
+        val gap = (fit.rowGap + extra).roundToPx()
+        layout(constraints.maxWidth, rows.sumOf { it.height } + gap * (rows.size - 1)) {
+            var y = 0
+            rows.forEach {
+                it.placeRelative(0, y)
+                y += it.height + gap
+            }
+        }
+    }
+}
+
 /**
  * One benefit row. ONE GROUP for a screen reader -- title and sub read together -- and the pip is
  * decorative.
@@ -768,6 +790,10 @@ private val PipOverhang = (Pip - (17f * 1.25f).dp) / 2
 private fun BenefitRow(index: Int, benefit: LocationBenefit) {
     Column(Modifier.semantics(mergeDescendants = true) {}) {
         Row(
+            modifier = Modifier.layout { measurable, constraints ->
+                val title = measurable.measure(constraints)
+                layout(title.width, title.height, mapOf(TitleBottom to title.height)) { title.place(0, 0) }
+            },
             horizontalArrangement = Arrangement.spacedBy(PipGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -450,9 +450,19 @@ class DetailsFitTest {
         }
         report.forEach { println("DIAG location $it") }
         val mid = shoot(MID.first, MID.second) { ProfileLocationScreen(LocationState.Ask) }
-        // Four rows since addendum 1: the 390 x 844 frame less the system bars (this harness's 390 x 763) no longer
-        // leaves room for the full 160, so the radar -- the flexible element -- is the ticket's first sacrifice, 120.
-        assertEquals("the reference frame draws the 120 radar with four rows", 120f, mid.tag(LOCATION_RADAR_TAG).height, 0.5f)
+        // With the corrected line boxes 390 x 763 fits the full artwork. Measure the real spare
+        // height and take away just enough to force the next level, keeping width and type fixed.
+        val full = mid.tag(LOCATION_RADAR_TAG).height
+        assertEquals("the full radar fits with four rows", 160f, full, 0.5f)
+        val spare = mid.tag(LOCATION_FOOTER_TAG).top - mid.tag(LOCATION_CONTENT_TAG).bottom
+        val floor = com.showup.designsystem.Spacing.xl.value
+        assertTrue("the minimum spacer must still fit", spare >= floor - 0.5f)
+        val less = MID.second - kotlin.math.ceil(spare - floor).toInt() - 1
+        val compact = shoot(MID.first, less) { ProfileLocationScreen(LocationState.Ask) }
+        assertEquals("the first sacrifice is the 120 radar", 120f, compact.tag(LOCATION_RADAR_TAG).height, 0.5f)
+        assertTrue("the SE gives up the radar", shoot(SE.first, SE.second) {
+            ProfileLocationScreen(LocationState.Ask)
+        }.tags[LOCATION_RADAR_TAG] == null)
     }
 
     // ── 6 · Embrace 2 ──────────────────────────────────────────────────────────

@@ -286,7 +286,15 @@ final class LocationFourthRowTests: ImHereFitCase {
     func testFourRowsAndThePrivacyNoteFitAboveAllowWithoutScrollingOnEveryStandardPhone() throws {
         for device in fitDevices {
             let frames = try checkAsk(device, type: .large)
-            XCTAssertNil(frames[LocationFitAnchor.scroll], "\(device.described): the ask scrolls")
+            XCTAssertNil(frames[LocationFitAnchor.scroll], "\(device.described): the ask scrolls, frames \(frames)")
+            let titles = [LocationCopy.row1, LocationCopy.row2, LocationCopy.row3, LocationCopy.row4]
+            let pips = try titles.map { try XCTUnwrap(frames[LocationFitAnchor.pip($0)], device.described) }
+            let paragraphs = try titles.map { try XCTUnwrap(frames[LocationFitAnchor.paragraph($0)], device.described) }
+            let gap = paragraphs[1].minY - paragraphs[0].maxY
+            for i in 1..<titles.count {
+                XCTAssertGreaterThanOrEqual(pips[i].minY - pips[i - 1].maxY, 4, device.described)
+                XCTAssertEqual(paragraphs[i].minY - paragraphs[i - 1].maxY, gap, accuracy: 1, device.described)
+            }
         }
     }
 

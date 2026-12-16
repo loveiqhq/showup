@@ -175,6 +175,8 @@ enum LocationFitAnchor {
     static let rows = "location:rows"
     static let note = "location:note"
     static let allow = "location:allow"
+    static func pip(_ title: String) -> String { "location:pip:\(title)" }
+    static func paragraph(_ title: String) -> String { "location:paragraph:\(title)" }
 }
 
 private struct LocationBenefit: Identifiable {
@@ -267,7 +269,7 @@ struct ProfileLocationView: View {
                 // pip no longer sets a row's height (see LocationBenefitRow), so the reference's gap
                 // is widened by the overhang a one-line row used to add. The fourth row's sub-line
                 // already clears its pip, so the tightest layout needs no extra clearance below it.
-                VStack(alignment: .leading, spacing: fit.rowGap + LocationBenefitRow.pipOverhang) {
+                LocationBenefitRows(fit: fit) {
                     ForEach(locationBenefits) { LocationBenefitRow(benefit: $0) }
                 }
                 .fitAnchor(LocationFitAnchor.rows)
@@ -345,6 +347,7 @@ private struct LocationBenefitRow: View {
                             BrandIconView(icon: benefit.icon, size: IconSizes.sm, stroke: 1.8, tint: .liqPurple)
                         }
                         .frame(width: Self.pip, height: Self.pip)
+                        .fitAnchor(LocationFitAnchor.pip(benefit.title))
                     }
                     .accessibilityHidden(true)
 
@@ -352,6 +355,7 @@ private struct LocationBenefitRow: View {
                 WashHeadline(parts: [(benefit.title, false)], fontSize: 17, lineHeightMultiple: 1.25,
                              trackingEm: -0.005, balance: true, cssLineBox: true)
             }
+            .alignmentGuide(.locationTitleBottom) { $0.height }
             if let sub = benefit.sub {
                 Text(sub)
                     .font(F.manrope(13.5, .regular))
@@ -368,7 +372,48 @@ private struct LocationBenefitRow: View {
                     .padding(.top, 3)
             }
         }
+        .fitAnchor(LocationFitAnchor.paragraph(benefit.title))
         .accessibilityElement(children: .combine)
+    }
+}
+
+// The title begins at the top of the row. The sub-line must not affect the measured title height.
+private extension VerticalAlignment {
+    enum TitleBottom: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { 0 }
+    }
+    static let locationTitleBottom = VerticalAlignment(TitleBottom.self)
+}
+
+/// Keep a single gap between paragraphs. On the smallest screens every title can wrap, leaving
+/// enough room for its icon without spending the one-line allowance three times.
+private struct LocationBenefitRows: Layout {
+    let fit: LocationFit
+
+    private func paragraphGap(_ rows: [ViewDimensions]) -> CGFloat {
+        if fit == .tightestGap, rows.allSatisfy({ $0[.locationTitleBottom] >= LocationBenefitRow.pip }) {
+            return fit.rowGap
+        }
+        return fit.rowGap + LocationBenefitRow.pipOverhang
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = ProposedViewSize(width: proposal.width, height: nil)
+        let rows = subviews.map { $0.dimensions(in: width) }
+        let gaps = CGFloat(max(0, rows.count - 1)) * paragraphGap(rows)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0,
+                      height: rows.reduce(gaps) { $0 + $1.height })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = ProposedViewSize(width: bounds.width, height: nil)
+        let rows = subviews.map { $0.dimensions(in: width) }
+        let gap = paragraphGap(rows)
+        var y = bounds.minY
+        for (view, row) in zip(subviews, rows) {
+            view.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: width)
+            y += row.height + gap
+        }
     }
 }
 
