@@ -204,6 +204,17 @@ class ImHereViewModel(
         _ui.update { if (it.busy || it.popup != null) it else it.copy(popup = ImHerePopup.Approx) }
     }
 
+    /**
+     * The app is back in front. A Precise location is off sheet left up by the Home gesture (Open settings closes it
+     * first) is stale once Precise was switched on in the system settings, so it closes: no retry, no event, nothing
+     * stored -- the person taps I'm here again (addendum 1, A2). Every other sheet stays as it was.
+     */
+    fun foregrounded() {
+        if (_ui.value.popup == ImHerePopup.Approx && !precise.isApproximate()) {
+            _ui.update { if (it.popup == ImHerePopup.Approx) it.copy(popup = null) else it }
+        }
+    }
+
     /** The clock moved: the bar follows it in place (B → A at meet − 10, A → C after meet + 30). Nothing is reported. */
     fun tick() = _ui.update { it.copy(window = windowNow(it)) }
 

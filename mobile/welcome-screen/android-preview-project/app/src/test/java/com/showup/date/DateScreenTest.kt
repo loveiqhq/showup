@@ -505,6 +505,24 @@ class DateScreenTest {
     }
 
     @Test
+    fun `N from meet plus 2 h - no Scan, as the bar, the closed line and Open chat stay, and a second before it Scan is there`() = runComposeUiTest {
+        // The server refuses every scan from meet + 2 h (dateOver), so the card offers none, as the bar does not.
+        var now by mutableStateOf(meet.plusSeconds(2 * 60 * 60).minusSeconds(1))
+        var chat = 0
+        setContent { DateScreen(arrivalUi(now, meet.plusSeconds(20 * 60)), zone = berlin, onOpenChat = { chat++ }) }
+        onNodeWithTag(DATE_IM_HERE_SCAN_TAG).assertExists()
+        onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
+        now = meet.plusSeconds(2 * 60 * 60)
+        waitForIdle()
+        onAllNodesWithTag(DATE_IM_HERE_SCAN_TAG).assertCountEquals(0)
+        onAllNodesWithText("Scan Leonie’s code").assertCountEquals(0)
+        onAllNodesWithTag(DATE_IM_HERE_TAP_TAG).assertCountEquals(0)
+        onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
+        onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).performClick()
+        assertEquals(1, chat)
+    }
+
+    @Test
     fun `N - its time is the clock once past the minute`() = runComposeUiTest {
         val now = meet.minusSeconds(4 * 60)
         setContent { DateScreen(arrivalUi(now, meet.minusSeconds(8 * 60)), zone = berlin) }

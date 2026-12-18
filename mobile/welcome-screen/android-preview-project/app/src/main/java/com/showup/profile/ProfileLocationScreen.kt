@@ -832,10 +832,14 @@ private fun BenefitRow(index: Int, benefit: LocationBenefit) {
                 color = SubLine, fontFamily = Manrope, fontWeight = FontWeight.Normal,
                 fontSize = 13.5.sp, lineHeight = (13.5f * 1.35f).sp,
             )
+            val sub = AnnotatedString(benefit.sub)
             Text(
-                benefit.sub,
-                // Under the title's text, not under the pip. Blink's line box, as the title (audit/pixel-216).
-                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub")).blinkLineBox(subStyle),
+                sub,
+                // Under the title's text, not under the pip. Blink's line box, as the title (audit/pixel-216). The
+                // reference's `textWrap: 'pretty'`: row 2 no longer ends on an orphan `you.` at 390; pretty only moves
+                // breaks, never the line count, so the row keeps its height.
+                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub"))
+                    .prettyWrap(sub, subStyle).blinkLineBox(subStyle),
                 style = subStyle,
             )
         }

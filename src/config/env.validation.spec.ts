@@ -45,7 +45,7 @@ describe('env validation: IM_HERE_CODE_SECRET', () => {
     }
   });
 
-  it('treats an unset NODE_ENV as its default, local', () => {
-    expect(check({})).toBeUndefined();
+  it('refuses to boot without NODE_ENV, so no deploy falls back to the dev secret', () => {
+    expect(check({})?.message).toMatch(/NODE_ENV/);
   });
 });

@@ -23,10 +23,8 @@ package com.showup.imhere
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.showup.date.pressable
 import com.showup.designsystem.BorderSoft
+import com.showup.designsystem.ComponentSizes
 import com.showup.designsystem.Danger
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
@@ -95,10 +94,12 @@ import com.showup.designsystem.ShadowSm
 import com.showup.designsystem.SheetPrimaryButton
 import com.showup.designsystem.SheetSecondaryButton
 import com.showup.designsystem.ShowUpEasing
+import com.showup.designsystem.Spacing
 import com.showup.designsystem.Success
 import com.showup.designsystem.SuccessFg
 import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.blurBehindModalShell
+import com.showup.designsystem.modalShellBlur
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.rememberMotion
 import com.showup.designsystem.roundedShadows
@@ -199,12 +200,7 @@ fun ImHereOver(
     },
     screen: @Composable () -> Unit,
 ) {
-    val motion = rememberMotion()
-    val blur by animateFloatAsState(
-        targetValue = if (ui.popup in IM_HERE_SHEETS) 1f else 0f,
-        animationSpec = tween(if (motion.enabled) Motion.SHEET else 0),
-        label = "imhere-sheet-blur",
-    )
+    val blur = modalShellBlur(ui.popup in IM_HERE_SHEETS)
     Box(Modifier.fillMaxSize()) {
         val covered = ui.popup in IM_HERE_SCANNER
         // Under the full-screen scanner nothing is read out either: TalkBack meets the scanner alone.
@@ -381,7 +377,7 @@ private fun Quiet(label: String, onClick: () -> Unit, modifier: Modifier = Modif
     Box(
         modifier
             .testTag(IM_HERE_QUIET_TAG)
-            .heightIn(min = 44.dp)
+            .heightIn(min = ComponentSizes.minTapTarget)
             .pressable(Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
@@ -431,7 +427,7 @@ fun ImHereErrorSheet(kind: ErrorKind, name: String, place: String, partnerHere: 
         ErrorKind.Approx -> Triple(BrandIcon.MapPin, ImHereCopy.APPROX_TITLE, ImHereCopy.placed(ImHereCopy.APPROX_BODY, place))
     }
     ProofSheetHero(icon, AnnotatedString(title), body, tint = Danger.copy(alpha = 0.10f), color = Danger)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         // Precise off: Open settings takes Try again's place (the same primary pill); retrying would only fail again.
         if (kind == ErrorKind.Approx) Primary(ImHereCopy.OPEN_SETTINGS, actions.onOpenSettings) else Primary(ImHereCopy.TRY_AGAIN, actions.onRetry)
         if (kind != ErrorKind.Save) {

@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.showup.imhere.ImHereCopy
+import com.showup.imhere.dateOver
 import com.showup.imhere.hereClosed
 import com.showup.change.BindingNote
 import com.showup.change.ChangeCopy
@@ -130,6 +131,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import com.showup.designsystem.ShowUpCountSize
 import com.showup.designsystem.ShowUpEasing
+import com.showup.designsystem.Spacing
 import com.showup.designsystem.Success
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.semantics.disabled
@@ -491,7 +493,10 @@ internal fun CoordinateModule(
     val unread = date.unread
     // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
     arrival?.let { at ->
-        ImHereCoordinate(date.match, at, now, zone, youHere, hereClosed(date, now), onImHere, onScan, onOpenChat, modifier)
+        ImHereCoordinate(
+            date.match, at, now, zone, youHere, hereClosed(date, now), scanShown = !dateOver(date.meetAt, now),
+            onImHere, onScan, onOpenChat, modifier,
+        )
         return
     }
     // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
@@ -835,6 +840,8 @@ private fun ImHereCoordinate(
     youHere: Boolean,
     /** After meet + 30 ([hereClosed]): no I'm here, the scan in its place (addendum 1, A4). */
     closed: Boolean,
+    /** False from the date's end on (meet + 2 h, [dateOver]): the server refuses every scan then, as the bar's `scanShown`. */
+    scanShown: Boolean,
     onImHere: () -> Unit,
     onScan: () -> Unit,
     onOpenChat: () -> Unit,
@@ -850,7 +857,7 @@ private fun ImHereCoordinate(
                 ToneCta(tone, ImHereCopy.OPEN_CHAT, onOpenChat)
             } else if (closed) {
                 Spacer(Modifier.height(14.dp))
-                ImHereClosedButtons(match.name, tone, onScan, onOpenChat)
+                ImHereClosedButtons(match.name, tone, scanShown, onScan, onOpenChat)
             } else {
                 Spacer(Modifier.height(14.dp))
                 ImHereCardButtons(match.name, tone, onImHere, onScan)
@@ -878,11 +885,12 @@ private fun ImHereCoordinate(
  * nothing. The line `The I'm here window has closed. If {name} is with you, scan {name}'s code.` (12.5 / 1.45 muted,
  * margin 0 2, pretty wrap), then `Scan {name}'s code` in the I'm here button's place and style (filled, full width,
  * min 48, `camera` 18 / 2.2, 15 / 700, gap 8), then `Open chat` (white, 1.5 border in the tone's chip border, min 46,
- * `message-circle` 17 / 2.2, 14.5 / 700); column gap 8. A scan still counts as the scanner's own I'm here.
+ * `message-circle` 17 / 2.2, 14.5 / 700); column gap 8. A scan still counts as the scanner's own I'm here. From meet + 2 h
+ * (not [scanShown]) the scan goes too, as it does from the bar: the line and `Open chat` stay.
  */
 @Composable
-private fun ImHereClosedButtons(name: String, tone: ReasonTone, onScan: () -> Unit, onOpenChat: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun ImHereClosedButtons(name: String, tone: ReasonTone, scanShown: Boolean, onScan: () -> Unit, onOpenChat: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         val line = TextStyle(color = Muted, fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.45).sp)
         val text = AnnotatedString(ImHereCopy.named(ImHereCopy.BAR_CLOSED, name))
         Text(
@@ -890,7 +898,7 @@ private fun ImHereClosedButtons(name: String, tone: ReasonTone, onScan: () -> Un
             Modifier.padding(horizontal = 2.dp).testTag(DATE_IM_HERE_CLOSED_LINE_TAG).prettyWrap(text, line).blinkLineBox(line),
             style = line,
         )
-        ImHereFilledButton(BrandIcon.Camera, ImHereCopy.named(ImHereCopy.SCAN_CODE, name), tone, DATE_IM_HERE_SCAN_TAG, onScan)
+        if (scanShown) ImHereFilledButton(BrandIcon.Camera, ImHereCopy.named(ImHereCopy.SCAN_CODE, name), tone, DATE_IM_HERE_SCAN_TAG, onScan)
         ImHereOutlineButton(BrandIcon.MessageCircle, ImHereCopy.OPEN_CHAT, tone, DATE_IM_HERE_OPEN_CHAT_TAG, onOpenChat)
     }
 }
@@ -909,7 +917,8 @@ private fun ImHereFilledButton(icon: BrandIcon, label: String, tone: ReasonTone,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, 18.dp, tint = Elevated, strokeWidth = 2.2f)
-        val style = TextStyle(color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        // Centred: at the largest type a wrapped label sits in the middle of the pill, as the outline one does.
+        val style = TextStyle(color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
         Text(label, Modifier.blinkLineBox(style), style = style)
     }
 }

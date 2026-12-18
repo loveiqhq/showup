@@ -299,6 +299,43 @@ class ImHereViewModelTest {
     }
 
     @Test
+    fun `back in front with Precise now on closes a stale approximate sheet, with no retry, no event and nothing stored`() = runTest(dispatcher) {
+        approximate = true
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        // Home gesture, Settings, back with Precise still off: the sheet still holds.
+        vm.foregrounded(); runCurrent()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        // Precise switched on this time: the sheet goes, and the person taps again.
+        analytics.clear()
+        approximate = false
+        vm.foregrounded(); runCurrent()
+        assertEquals(null, vm.popup)
+        assertEquals(0, reads)
+        assertEquals(emptyList<FakeImHereStore.Tap>(), store.taps)
+        assertEquals(emptyList<String>(), analytics.names())
+        assertEquals(ImHereState.None, vm.state)
+    }
+
+    @Test
+    fun `coming back in front leaves every other sheet as it was`() = runTest(dispatcher) {
+        val vm = ready()
+        readAnswer = { null }
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        vm.foregrounded(); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        vm.close()
+        vm.openScanner()
+        vm.foregrounded(); runCurrent()
+        assertEquals(ImHerePopup.Scanner, vm.popup)
+        vm.close()
+        vm.foregrounded(); runCurrent()
+        assertEquals(null, vm.popup)
+    }
+
+    @Test
     fun `the approximate sheet's second button is Show your code, or the scanner once the other person is here, and Try again does nothing`() = runTest(dispatcher) {
         approximate = true
         val vm = ready()

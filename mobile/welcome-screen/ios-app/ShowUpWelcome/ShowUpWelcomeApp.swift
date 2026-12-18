@@ -2988,6 +2988,8 @@ private struct TutorialFlow: View {
             case .active:
                 let outside = leftForBackground
                 leftForBackground = false
+                // Over whichever screen it sits (the Date screen or the chat): Precise turned on in Settings retires A.
+                imHereModel?.foregrounded()
                 let inFlow = screen.isProfileCreation
                 Task {
                     if outside {

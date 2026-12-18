@@ -1108,10 +1108,13 @@ class MainActivity : ComponentActivity() {
             var dateScreenLive by remember { mutableStateOf(false) }
             var imHereInFront by remember { mutableStateOf(true) }
             val imHereLifecycle = LocalLifecycleOwner.current
-            DisposableEffect(imHereLifecycle) {
+            DisposableEffect(imHereLifecycle, imHere) {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_START) imHereInFront = true
                     if (event == Lifecycle.Event.ON_STOP) imHereInFront = false
+                    // Back from the system settings by any route, over the Date screen or the chat: a Precise location
+                    // is off sheet that no longer holds closes (SHOWUP-216, A2).
+                    if (event == Lifecycle.Event.ON_RESUME) imHere?.foregrounded()
                 }
                 imHereLifecycle.lifecycle.addObserver(observer)
                 onDispose { imHereLifecycle.lifecycle.removeObserver(observer) }
@@ -3998,4 +4001,7 @@ private fun DetailChoiceHost(
 private fun openAppSettings(context: Context) {
     // One intent for both callers: the location gate's Open Settings and I'm here's `Open settings` (SHOWUP-216).
     runCatching { context.startActivity(appSettingsIntent(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        // A build with no app-details page (some vendor skins): the Settings home, so the tap still goes somewhere and
+        // the copy's named row can be found from there, rather than a button that silently does nothing.
+        .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }

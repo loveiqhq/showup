@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { DataSource, In, IsNull, Not } from 'typeorm';
 
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
@@ -39,6 +39,8 @@ const ENDED_STATUSES = [
  */
 @Injectable()
 export class DateScreenService {
+  private readonly logger = new Logger(DateScreenService.name);
+
   constructor(
     private readonly db: DataSource,
     private readonly search: SearchService,
@@ -83,7 +85,18 @@ export class DateScreenService {
       timeoutDue(date.scheduledAt, now) &&
       dateTimeoutEnabled(this.config.get<string>('DATE_TIMEOUT_ENABLED'))
     ) {
-      await this.timeouts.closeOne(date.id, now);
+      try {
+        await this.timeouts.closeOne(date.id, now);
+      } catch (error) {
+        // A lock timeout or deadlock here must not fail the Date screen for both people: the read
+        // goes on with the stored row and the once-a-minute sweep closes it, as it does when one
+        // of its own dates fails. The id and the error name only, never a name or a place.
+        this.logger.warn(
+          `Timeout on read failed for date ${date.id}: ${
+            error instanceof Error ? error.name : 'unknown error'
+          }`,
+        );
+      }
       // The sweep, the other phone or a time change may have won the lock.
       date = await this.activeDateRow(viewerId);
     }

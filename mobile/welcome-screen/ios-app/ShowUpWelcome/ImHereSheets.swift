@@ -260,15 +260,12 @@ struct ImHereOver<Scanner: View, Content: View>: View {
     @ViewBuilder let scanner: @MainActor () -> Scanner
     @ViewBuilder let content: () -> Content
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         let sheet = imHereBlurs(ui.popup)
         let covered = imHereCovers(ui.popup)
         ZStack {
             content()
-                .blur(radius: sheet ? modalShellBlur : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: Motion.sheet), value: sheet)
+                .modalShellBackdrop(sheet)
                 .accessibilityHidden(covered)
             ImHereSheetHost(ui: ui, name: name, place: place, question: question, actions: actions)
             if covered { scanner() }

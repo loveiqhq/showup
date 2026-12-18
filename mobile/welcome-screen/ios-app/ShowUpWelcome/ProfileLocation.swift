@@ -178,6 +178,8 @@ enum LocationFitAnchor {
     static let allow = "location:allow"
     static func pip(_ title: String) -> String { "location:pip:\(title)" }
     static func paragraph(_ title: String) -> String { "location:paragraph:\(title)" }
+    /// A row's sub-line as laid out: as wide as its widest line, at its pretty width.
+    static func sub(_ title: String) -> String { "location:sub:\(title)" }
 }
 
 private struct LocationBenefit: Identifiable {
@@ -370,6 +372,10 @@ private struct LocationBenefitRow: View {
                     // weight — "no pure black" is a brand rule.
                     .foregroundColor(.liqMuted)
                     .cssLineBox(13.5 * 1.35 * typeScale)
+                    .fitAnchor(LocationFitAnchor.sub(benefit.title))
+                    // `textWrap: 'pretty'`, as the reference sets it: row 2 no longer ends on `you.` at 390. Outside the
+                    // line box, so only the breaks move; the face and size are `F.manrope(13.5)`'s at this type size.
+                    .prettyWrap(sub, fontName: PS.manropeRegular, size: 13.5 * typeScale)
                     .fixedSize(horizontal: false, vertical: true)
                     // Under the title's text, not under the pip.
                     .padding(.leading, Self.pip + Self.pipGap)

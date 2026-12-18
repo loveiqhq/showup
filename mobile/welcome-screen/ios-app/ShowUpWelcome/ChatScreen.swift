@@ -60,8 +60,7 @@ struct ChatScreen: View {
                     }
                 }
                 // `ModalShell`'s backdrop blur, arriving with the sheet.
-                .blur(radius: ui.endSheet ? modalShellBlur : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: Motion.sheet), value: ui.endSheet)
+                .modalShellBackdrop(ui.endSheet)
                 if ui.endSheet {
                     EndDateSheet(name: date.match.name, ending: ui.ending, failed: ui.endFailed != nil,
                                  onKeep: onKeep, onEnd: onEnd)

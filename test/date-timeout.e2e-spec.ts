@@ -341,6 +341,26 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       expect(named('date_ended')).toHaveLength(0);
     });
 
+    it('still answers the read when the close on read fails, and leaves the date to the sweep', async () => {
+      await dates.update(dateId, {
+        scheduledAt: new Date(Date.now() - 2 * HOUR),
+      });
+      // A lock timeout inside the close's transaction, once.
+      const close = jest
+        .spyOn(timeouts, 'closeOne')
+        .mockRejectedValueOnce(new Error('lock timeout'));
+      try {
+        await withTimeoutSwitch('true', async () => {
+          expect((await me('you')).body.date.id).toBe(dateId);
+        });
+        expect(close).toHaveBeenCalledTimes(1);
+      } finally {
+        close.mockRestore();
+      }
+      expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+      expect(named('date_ended')).toHaveLength(0);
+    });
+
     it.each([0, 1, 2])(
       'closes it with %i stored I’m here(s), for both people, and fires date_ended once',
       async (count) => {

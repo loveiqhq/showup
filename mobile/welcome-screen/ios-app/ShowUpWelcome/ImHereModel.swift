@@ -317,6 +317,14 @@ final class ImHereModel {
         settings()
     }
 
+    /// The app is in front again. A left with the Home gesture (not `Open settings`, which closes it first) is stale once
+    /// Precise is back on: it closes, as A2's return does -- nothing retried, reported or stored; the person taps I'm
+    /// here again. Every other sheet is left as it is.
+    func foregrounded() {
+        guard ui.popup == .approx, !precise.isApproximate() else { return }
+        close()
+    }
+
     // MARK: - the code (H, I, L) and "{name} is here" (J)
 
     /// K's `{name} is here`: L, your code for {name} to scan.

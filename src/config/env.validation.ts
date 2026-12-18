@@ -7,10 +7,12 @@ import * as Joi from 'joi';
  * database); integration credentials are optional so each environment can enable them as needed.
  */
 export const validationSchema = Joi.object({
-  // Application
+  // Application. REQUIRED, no default: a deploy that forgot it used to boot as `local`, which signs
+  // I'm here codes with the committed dev secret (anyone could forge one) and exposes OTPs
+  // (SHOWUP-216 audit, 18 Dec 2026). Local `.env`, CI and Jest all set it.
   NODE_ENV: Joi.string()
     .valid('local', 'development', 'staging', 'production', 'test')
-    .default('local'),
+    .required(),
   PORT: Joi.number().port().default(3000),
   APP_NAME: Joi.string().default('showup-backend'),
   CORS_ORIGINS: Joi.string().default('*'),

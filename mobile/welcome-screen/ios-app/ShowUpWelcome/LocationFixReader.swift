@@ -102,16 +102,25 @@ final class CLLocationFixReader: NSObject, LocationFixReading, CLLocationManager
 ///
 /// `@MainActor` because `CLLocationManager` is read on the main actor, as `CLLocationFixReader` creates its own there.
 protocol PreciseLocation: Sendable {
-    /// True when the person chose Approximate for Show Up (`accuracyAuthorization == .reducedAccuracy`).
+    /// True when the person granted Show Up location and chose Approximate for it (`approximateOf`).
     @MainActor func isApproximate() -> Bool
+}
+
+/// Approximate only while location is actually granted: with no grant there is nothing to make precise, and that is the
+/// fix reader's nil (frame E), never frame A. Android's `approximateOf = coarse && !fine`.
+func approximateOf(status: CLAuthorizationStatus, accuracy: CLAccuracyAuthorization) -> Bool {
+    switch status {
+    case .authorizedWhenInUse, .authorizedAlways: return accuracy == .reducedAccuracy
+    default: return false
+    }
 }
 
 /// The real reader. It is the ONLY one the app builds: the dev demo does not fake it, so a recording can switch Precise
 /// off in Settings and see frame A.
 struct CLPreciseLocation: PreciseLocation {
     @MainActor func isApproximate() -> Bool {
-        // Not determined, denied or restricted report `.fullAccuracy`: those are the fix reader's nil (frame E), not this.
-        CLLocationManager().accuracyAuthorization == .reducedAccuracy
+        let manager = CLLocationManager()
+        return approximateOf(status: manager.authorizationStatus, accuracy: manager.accuracyAuthorization)
     }
 }
 

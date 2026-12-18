@@ -3,7 +3,9 @@
 // "{name} is here" card after meet + 30, and the addendum's own strings. Android's `ImHereAddendumTest.kt`, case for
 // case. The Info.plist strings and the location step's fourth row are read by `audit/verify-profile.py`.
 
+import CoreLocation
 import SwiftUI
+import UIKit
 import XCTest
 @testable import ShowUpWelcome
 
@@ -80,6 +82,52 @@ final class ImHereAddendumModelTests: ImHereModelHarness {
         let m = ready()
         m.openSettings()
         XCTAssertEqual(settingsOpened, 0)
+    }
+
+    // MARK: A left with the Home gesture, Precise turned on, back in the app
+
+    func testAStaleAClosesOnReturnOncePreciseIsOnWithNoRetryNoEventAndNothingSent() async {
+        precise.approximate = true
+        let m = ready()
+        m.tap(.dateScreen)
+        let before = lines
+        precise.approximate = false
+        m.foregrounded()
+        XCTAssertNil(m.ui.popup)
+        XCTAssertEqual(m.ui.state, ImHereState.none, "nothing stored")
+        XCTAssertEqual(lines, before, "no event")
+        XCTAssertEqual(settingsOpened, 0)
+        let read = await reads()
+        let sent = await taps()
+        XCTAssertEqual(read, 0, "no retry")
+        XCTAssertEqual(sent, [])
+    }
+
+    func testAStaysOnReturnWhileLocationIsStillApproximate() {
+        precise.approximate = true
+        let m = ready()
+        m.tap(.dateScreen)
+        m.foregrounded()
+        XCTAssertEqual(m.ui.popup, .approx)
+    }
+
+    func testReturnLeavesEveryOtherSheetAsItIsAndDoesNotAskForPrecise() {
+        precise.approximate = true
+        let m = ready()
+        m.tap(.dateScreen)
+        m.alternative()
+        XCTAssertEqual(m.ui.popup, .qrFallback)
+        precise.approximate = false
+        let asked = precise.asked
+        m.foregrounded()
+        XCTAssertEqual(m.ui.popup, .qrFallback)
+        XCTAssertTrue(m.openScanner())
+        m.foregrounded()
+        XCTAssertEqual(m.ui.popup, .scanner)
+        let idle = ready()
+        idle.foregrounded()
+        XCTAssertNil(idle.ui.popup)
+        XCTAssertEqual(precise.asked, asked, "asked only while A is up")
     }
 
     func testAsSecondButtonIsTheCodeOrTheScannerOnceTheOtherPersonIsHere() {
@@ -227,6 +275,69 @@ final class ImHereAddendumRulesTests: XCTestCase {
         return ui
     }
 
+    // MARK: precise is off only while location is granted (Android's `approximateOf = coarse && !fine`)
+
+    func testApproximateOnlyWhenLocationIsGrantedAndReduced() {
+        for status in [CLAuthorizationStatus.authorizedWhenInUse, .authorizedAlways] {
+            XCTAssertTrue(approximateOf(status: status, accuracy: .reducedAccuracy))
+            XCTAssertFalse(approximateOf(status: status, accuracy: .fullAccuracy))
+        }
+        for status in [CLAuthorizationStatus.notDetermined, .denied, .restricted] {
+            XCTAssertFalse(approximateOf(status: status, accuracy: .reducedAccuracy), "no grant is frame E, not A")
+            XCTAssertFalse(approximateOf(status: status, accuracy: .fullAccuracy))
+        }
+    }
+
+    // MARK: N after meet + 30: its scan goes at meet + 2 h, as the bar's does (18 Dec 2026)
+
+    /// N with Leonie here and this person not, at `now`, the date's window long closed.
+    private func closedCard(now: Date, onScan: @escaping () -> Void = {},
+                            onOpenChat: @escaping () -> Void = {}) -> ImHereShot {
+        let date = imHereDate(imHere: imHereBlock(partnerHere: true))
+        return imHereShot(CoordinateModule(state: .available, date: date, now: now, zone: DateSamples.zone,
+                                           onOpenChat: onOpenChat, arrival: date.imHere.partnerHereAt, youHere: false,
+                                           onScan: onScan)
+                            .padding(.horizontal, 16))
+    }
+
+    private var scanLabel: String { ImHereCopy.named(ImHereCopy.scanCode, leonie) }
+
+    func testTheClosedCardHasNoScanFromMeetPlusTwoHoursAndKeepsItsLineAndOpenChat() {
+        for now in [imHereMeet.addingTimeInterval(2 * 3_600), imHereMeet.addingTimeInterval(3 * 3_600)] {
+            let shot = closedCard(now: now)
+            XCTAssertFalse(shot.has(FitAnchorID.imHereCardScan), "no scan at \(now)")
+            XCTAssertNil(shot.buttons[scanLabel])
+            XCTAssertTrue(shot.has(FitAnchorID.imHereCardClosedLine), "the window line stays")
+            XCTAssertTrue(shot.has(FitAnchorID.imHereCardOpen), "Open chat stays")
+            XCTAssertFalse(shot.has(FitAnchorID.imHereCardTap))
+        }
+    }
+
+    func testTheClosedCardStillHasItsScanOneSecondBeforeMeetPlusTwoHours() {
+        let shot = closedCard(now: imHereMeet.addingTimeInterval(2 * 3_600 - 1))
+        XCTAssertTrue(shot.has(FitAnchorID.imHereCardScan))
+        XCTAssertNotNil(shot.buttons[scanLabel])
+        XCTAssertTrue(shot.has(FitAnchorID.imHereCardClosedLine))
+        XCTAssertTrue(shot.has(FitAnchorID.imHereCardOpen))
+    }
+
+    func testTheClosedCardsScanAndOpenChatCallTheirOwnActionOnceEach() throws {
+        var scans = 0
+        var opens = 0
+        let shot = closedCard(now: imHereMeet.addingTimeInterval(34 * 60), onScan: { scans += 1 },
+                              onOpenChat: { opens += 1 })
+        let scan = try XCTUnwrap(shot.buttons[scanLabel])
+        let open = try XCTUnwrap(shot.buttons[ImHereCopy.openChat])
+        XCTAssertTrue(scan.isEnabled)
+        XCTAssertTrue(open.isEnabled)
+        scan.action()
+        XCTAssertEqual(scans, 1)
+        XCTAssertEqual(opens, 0)
+        open.action()
+        XCTAssertEqual(scans, 1)
+        XCTAssertEqual(opens, 1)
+    }
+
     // MARK: the strings, against Philipp's comment
 
     /// The addendum's backticked strings of the Approximate section, apostrophes typographic.
@@ -296,6 +407,25 @@ final class LocationFourthRowTests: ImHereFitCase {
                 XCTAssertEqual(paragraphs[i].minY - paragraphs[i - 1].maxY, gap, accuracy: 1, device.described)
             }
         }
+    }
+
+    /// `textWrap: 'pretty'` on a sub-line, as the reference's LocationBenefitRow sets it: at 390 the greedy wrap of row 2
+    /// ends on `you.`, so the line is offered its pretty width -- narrower than the greedy line that held `of` -- and keeps
+    /// its line count. The fit test above holds the rows' heights.
+    func testRowTwosSubLineWrapsPrettyAt390() throws {
+        let device = try XCTUnwrap(fitDevices.first { $0.width == 390 })
+        let frames = layout(AnyView(ProfileLocationView(state: .ask)), on: device, type: .large, exactInsets: true).frames
+        let rows = try XCTUnwrap(frames[LocationFitAnchor.rows])
+        let sub = try XCTUnwrap(frames[LocationFitAnchor.sub(LocationCopy.row2)])
+        // The width the sub-line is offered: from under the title's text to the rows' trailing edge.
+        let full = rows.maxX - sub.minX
+        let font = TypeMetrics.uiFont(PS.manropeRegular, 13.5, fallback: .systemFont(ofSize: 13.5))
+        let text = NSAttributedString(string: LocationCopy.row2Sub, attributes: [.font: font])
+        let pretty = CSSTextLayout.prettyWidth(text, within: full)
+        XCTAssertLessThan(pretty, full, "the greedy wrap at \(full) ends on an orphan")
+        XCTAssertEqual(CSSTextLayout.lines(text, width: pretty).count, CSSTextLayout.lines(text, width: full).count)
+        // A third of a point: the text's own width rounds to a pixel. Greedy, it is the line that held `of`, wider.
+        XCTAssertLessThanOrEqual(sub.width, pretty + 0.34, "laid out at its pretty width, not the greedy one")
     }
 
     func testOnlyTheContentCanScrollWhenZoomOrSplitScreenLeavesTooLittleRoom() throws {
