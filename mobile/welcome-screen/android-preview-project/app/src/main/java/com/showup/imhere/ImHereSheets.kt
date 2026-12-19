@@ -379,7 +379,7 @@ private fun Quiet(label: String, onClick: () -> Unit, modifier: Modifier = Modif
             .testTag(IM_HERE_QUIET_TAG)
             .heightIn(min = ComponentSizes.minTapTarget)
             .pressable(Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Spacing.xxl),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, Modifier.blinkLineBox(QuietLabel), style = QuietLabel)

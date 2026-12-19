@@ -20,15 +20,11 @@ class LocationFixReaderTest {
     private val network = "network"
 
     @Test
-    fun `API 31 and up asks one provider - fused where it exists, else GPS, else network`() {
+    fun `API 31 and up asks fused alone where it exists, else network then GPS as API 30 does`() {
         for (sdk in listOf(31, 36)) {
             for (hasFused in listOf(true, false)) for (gpsOn in listOf(true, false)) for (networkOn in listOf(true, false)) {
-                val expected = when {
-                    hasFused -> listOf(fused)
-                    gpsOn -> listOf(gps)
-                    networkOn -> listOf(network)
-                    else -> emptyList()
-                }
+                // GPS alone indoors may not answer inside the 10 s bound: network first, GPS when it is not good enough.
+                val expected = if (hasFused) listOf(fused) else listOfNotNull(network.takeIf { networkOn }, gps.takeIf { gpsOn })
                 assertEquals("sdk=$sdk fused=$hasFused gps=$gpsOn network=$networkOn", expected, providerOrder(sdk, hasFused, gpsOn, networkOn))
             }
         }

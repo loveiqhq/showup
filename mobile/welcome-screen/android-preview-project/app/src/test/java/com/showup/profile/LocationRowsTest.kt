@@ -7,7 +7,12 @@
  */
 package com.showup.profile
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
@@ -55,6 +60,26 @@ class LocationRowsTest {
         val title = onNodeWithTag(locationRowTag(3, "title"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val sub = onNodeWithTag(locationRowTag(3, "sub"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(sub.top >= title.bottom)
+    }
+
+    @Test
+    fun `row 2's sub-line wraps pretty at 390 - no orphan word, the same number of lines`() = runComposeUiTest {
+        var measurer: TextMeasurer? = null
+        setContent {
+            measurer = rememberTextMeasurer()
+            ProfileLocationScreen(LocationState.Ask)
+        }
+        val node = onNodeWithTag(locationRowTag(1, "sub"), useUnmergedTree = true).fetchSemanticsNode()
+        val pretty = mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.first()
+        // The control: the same text and style laid out plainly in the row's whole width is the audit's orphan.
+        val plain = measurer!!.measure(pretty.layoutInput.text, pretty.layoutInput.style, constraints = Constraints(maxWidth = node.size.width))
+        assertEquals("the plain wrap ends on `you.` at 390, or this test proves nothing", "you.", lastLine(plain))
+        assertTrue("more than one word on the last line, was '${lastLine(pretty)}'", lastLine(pretty).contains(' '))
+        assertEquals("pretty never changes the line count", plain.lineCount, pretty.lineCount)
+    }
+
+    private fun lastLine(layout: TextLayoutResult): String = layout.lineCount.minus(1).let {
+        layout.layoutInput.text.text.substring(layout.getLineStart(it), layout.getLineEnd(it)).trim()
     }
 
     @Test

@@ -33,6 +33,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -520,6 +526,23 @@ class DateScreenTest {
         onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
         onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).performClick()
         assertEquals(1, chat)
+    }
+
+    @Test
+    fun `N's filled button centres its label when it wraps at the largest type`() = runComposeUiTest {
+        // 320 wide at 200 % type: `Scan Leonie's code` cannot fit one line beside its camera.
+        setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                Box(Modifier.width(320.dp)) { DateScreen(arrivalUi(closedNow, closedNow.minusSeconds(40 * 60)), zone = berlin) }
+            }
+        }
+        val node = onNodeWithText("Scan Leonie’s code", useUnmergedTree = true).fetchSemanticsNode()
+        val layout = mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.first()
+        assertTrue("the label wraps here, or this test proves nothing (${layout.lineCount} line)", layout.lineCount >= 2)
+        // Start-aligned, every line starts at 0; centred, the shorter line is inset.
+        val insets = (0 until layout.lineCount).map { layout.getLineLeft(it) }
+        assertTrue("a wrapped line sits in the middle of the pill, not at its start: $insets", insets.any { it > 1f })
     }
 
     @Test

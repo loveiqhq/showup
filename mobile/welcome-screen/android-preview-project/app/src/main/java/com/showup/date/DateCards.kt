@@ -131,6 +131,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import com.showup.designsystem.ShowUpCountSize
 import com.showup.designsystem.ShowUpEasing
+import com.showup.designsystem.ComponentSizes
 import com.showup.designsystem.Spacing
 import com.showup.designsystem.Success
 import androidx.compose.ui.draw.alpha
@@ -909,11 +910,11 @@ private fun ImHereFilledButton(icon: BrandIcon, label: String, tone: ReasonTone,
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = ComponentSizes.controlHeightMedium)
             .testTag(tag)
             .pressable(Role.Button, onClick = onClick)
             .pillShadows(SolidColor(tone.fg), ShadowCta),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, 18.dp, tint = Elevated, strokeWidth = 2.2f)
@@ -935,7 +936,7 @@ private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone
             .pressable(Role.Button, onClick = onClick)
             .background(Elevated, pill)
             .border(1.5.dp, tone.chipBorder, pill),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, 17.dp, tint = tone.fg, strokeWidth = 2.2f)
@@ -951,7 +952,7 @@ private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone
  */
 @Composable
 private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Unit, onScan: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         ImHereFilledButton(BrandIcon.MapPin, ImHereCopy.IM_HERE, tone, DATE_IM_HERE_TAP_TAG, onImHere)
         ImHereOutlineButton(BrandIcon.Camera, ImHereCopy.named(ImHereCopy.SCAN_CODE, name), tone, DATE_IM_HERE_SCAN_TAG, onScan)
     }

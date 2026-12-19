@@ -11,11 +11,12 @@
  *
  * HIGH ACCURACY, AS iOS ASKS FOR `kCLLocationAccuracyBest`. Addendum 1 refuses a fix worse than
  * [ACCURACY_LIMIT_METRES] (A3), and a bare `getCurrentLocation` on API 31+ is `QUALITY_BALANCED_POWER_ACCURACY`
- * (about 100 m, often without GPS), so a person who is really at the meeting point would see E. API 31+ asks once, at
- * `QUALITY_HIGH_ACCURACY`: fused where the phone has it, else GPS, else network. API 30 has no quality to ask for, so
- * it asks network first (fast, and Wi-Fi places a cafe well indoors), then GPS when that fix is missing, stale,
- * reports no accuracy or is worse than 100 m. GPS's fresh fix stands; without one the network fix does, and the rules
- * turn it into E ([providerOrder], [pickFix]).
+ * (about 100 m, often without GPS), so a person who is really at the meeting point would see E. Every ask on API 31+
+ * is `QUALITY_HIGH_ACCURACY`. Where the phone has the fused provider it is asked once. Without it (API 30, which has
+ * no quality to ask for, or a rare 31+ build) the network is asked first (fast, and Wi-Fi places a cafe well indoors,
+ * where GPS alone may not answer inside the 10 s bound), then GPS when that fix is missing, stale, reports no accuracy
+ * or is worse than 100 m. GPS's fresh fix stands; without one the network fix does, and the rules turn it into E
+ * ([providerOrder], [pickFix]).
  *
  * Nothing here logs a coordinate, and [LocationFix.toString] must never reach a log.
  */
@@ -30,11 +31,9 @@ import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
-import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 
 /** A position. [accuracyM] is null when the platform reported none. */
@@ -46,20 +45,14 @@ fun interface LocationFixReader {
 }
 
 /**
- * The providers to ask, in order (see the header). API 31+: one, fused if the phone has it, else GPS, else network.
- * API 30: network then GPS, each only while switched on. Empty when nothing can answer, which is E.
+ * The providers to ask, in order (see the header). Fused alone where it exists (API 31+). Otherwise network then GPS,
+ * each only while switched on. Empty when nothing can answer, which is E.
  */
 internal fun providerOrder(sdk: Int, hasFused: Boolean, gpsOn: Boolean, networkOn: Boolean): List<String> =
-    if (sdk >= Build.VERSION_CODES.S) {
-        listOfNotNull(
-            when {
-                hasFused -> LocationManager.FUSED_PROVIDER
-                gpsOn -> LocationManager.GPS_PROVIDER
-                networkOn -> LocationManager.NETWORK_PROVIDER
-                else -> null
-            },
-        )
+    if (sdk >= Build.VERSION_CODES.S && hasFused) {
+        listOf(LocationManager.FUSED_PROVIDER)
     } else {
+        // No fused (API 30, or a 31+ build without it): GPS alone indoors may not answer inside the 10 s bound.
         listOfNotNull(LocationManager.NETWORK_PROVIDER.takeIf { networkOn }, LocationManager.GPS_PROVIDER.takeIf { gpsOn })
     }
 
@@ -113,7 +106,10 @@ class AndroidLocationFixReader(context: Context) : LocationFixReader {
             val executor = ContextCompat.getMainExecutor(app)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    currentHighAccuracy(manager, provider, signal, executor) { if (cont.isActive) cont.resume(it) }
+                    // The API 31 overload is the only one that takes a quality: GPS-grade wherever the phone can give it.
+                    // Inside this try, so access withdrawn mid-ask is caught here like the compat call's.
+                    val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+                    manager.getCurrentLocation(provider, request, signal, executor) { if (cont.isActive) cont.resume(it) }
                 } else {
                     LocationManagerCompat.getCurrentLocation(manager, provider, signal, executor) { location ->
                         if (cont.isActive) cont.resume(location)
@@ -127,17 +123,4 @@ class AndroidLocationFixReader(context: Context) : LocationFixReader {
                 if (cont.isActive) cont.resume(null)
             }
         }
-
-    /** The API 31 overload: the only one that takes a quality, so the answer is GPS-grade wherever the phone can give it. */
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun currentHighAccuracy(
-        manager: LocationManager,
-        provider: String,
-        signal: CancellationSignal,
-        executor: Executor,
-        answer: (Location?) -> Unit,
-    ) {
-        val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
-        manager.getCurrentLocation(provider, request, signal, executor) { answer(it) }
-    }
 }
