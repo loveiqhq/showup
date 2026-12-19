@@ -26,12 +26,15 @@
  * A's one button and B/C's bottom button occupy the same rectangle. Above it the content is
  * top-anchored with ONE flexible spacer (min 12) between it and the band.
  *
- * IT DOES NOT SCROLL, AND WHEN IT DOES NOT FIT IT SACRIFICES IN THE TICKET'S ORDER: "spacer ->
- * radar block 160 -> 120 -> row gap 14 -> 10 -> then come back to this ticket. Never shrink the
- * headline and never let it scroll." [LocationFit] is that order, chosen by measuring the content
- * against the space actually there. Past the last step -- a 320-wide fold at accessibility type --
+ * IT DOES NOT SCROLL WHILE IT CAN FIT, AND WHEN IT CANNOT IT GIVES WAY IN THIS ORDER: the radar
+ * (the flexible element) 160 -> 120 -> 88 -> 56 -> none, with the row gap 14 and the note gap 22
+ * untouched; only once the radar is gone does the row gap go to 10 (note 22), then to 6 (note 14),
+ * and never below. 6 / 14 is what the three-row screen already used on the Fold cover, and without
+ * it 320 x 686 and 360 x 640 would scroll at default type. Never shrink the headline or the CTA's margin. [LocationFit] is that order, chosen by measuring the content
+ * against the space actually there. Past the last step -- a small phone at accessibility type --
  * the content scrolls under the pinned band rather than push the CTA off screen, the precedent 09
- * set and recorded (E20); the fit test reports every frame where that happens.
+ * set and recorded (E20); the fit test asserts the band stays in frame and the scroll region ends
+ * above it.
  */
 package com.showup.profile
 
@@ -73,6 +76,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.layout.HorizontalAlignmentLine
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -97,6 +102,7 @@ import androidx.compose.ui.unit.sp
 import com.showup.date.DATE_LOCKED_TABS
 import com.showup.date.DateCopy
 import com.showup.designsystem.Cream
+import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.IconSizes
@@ -131,6 +137,9 @@ import java.time.ZoneId
 internal const val LOCATION_FOOTER_TAG = "location-footer"
 internal const val LOCATION_PRIMARY_TAG = "location-primary"
 internal const val LOCATION_BOTTOM_TAG = "location-bottom"
+
+/** The scroll region above the pinned band: where the content goes when no ladder level fits. */
+internal const val LOCATION_SCROLL_TAG = "location-scroll"
 internal const val LOCATION_CONTENT_TAG = "location-content"
 internal const val LOCATION_RADAR_TAG = "location-radar"
 
@@ -159,6 +168,10 @@ internal object LocationCopy {
     const val ROW2_SUB =
         "No planning, no home advantage — a busy public spot that's neutral ground for both of you."
     const val ROW3 = "Walking directions on the day"
+
+    /** Addendum 1 (13 Dec 2026, A6): the fourth row. Philipp's text, apostrophes typographic like all product copy. */
+    const val ROW4 = "Tap I’m here at the meeting point"
+    const val ROW4_SUB = "Keep Precise on — you’ll need it to tap I’m here at your date."
 
     // A curly apostrophe (U+2019), per SHOWUP-188's acceptance criteria: the gate shows this note in
     // state A and asks for curly apostrophes throughout. Shared, so Profile 12 shows it curly too
@@ -249,16 +262,24 @@ private val LOCATION_BENEFITS = listOf(
     LocationBenefit(BrandIcon.Compass, LocationCopy.ROW1),
     LocationBenefit(BrandIcon.MapPin, LocationCopy.ROW2, LocationCopy.ROW2_SUB),
     LocationBenefit(BrandIcon.Navigation, LocationCopy.ROW3),
+    // Addendum 1 (SHOWUP-216, A6): prevention for the Precise-off sheet.
+    LocationBenefit(BrandIcon.ShieldCheck, LocationCopy.ROW4, LocationCopy.ROW4_SUB),
 )
 
 /**
- * The ticket's order of sacrifice, as levels. Each is tried in turn and the first that fits is
- * drawn: the full design, then the 120 radar, then the 10 row gap as well.
+ * The order of sacrifice, as levels. Each is tried in turn and the first that fits is drawn. The
+ * radar gives way entirely before any gap does; then the row gap goes 14 -> 10 -> 6 and the note gap
+ * 22 -> 22 -> 14. The last level exists so the Fold cover (320 x 686) and 360 x 640 fit without a
+ * scroll at default type (CLAUDE.md: never into a scroll); the scroll is only for enlarged type.
  */
-internal enum class LocationFit(val radar: Dp, val rowGap: Dp) {
+internal enum class LocationFit(val radar: Dp, val rowGap: Dp, val noteGap: Dp = 22.dp) {
     Full(160.dp, 14.dp),
-    CompactRadar(120.dp, 14.dp),
-    Tight(120.dp, 10.dp),
+    Radar120(120.dp, 14.dp),
+    Radar88(88.dp, 14.dp),
+    Radar56(56.dp, 14.dp),
+    NoRadar(0.dp, 14.dp),
+    NoRadarTight(0.dp, 10.dp),
+    NoRadarTightest(0.dp, 6.dp, 14.dp),
 }
 
 /**
@@ -368,13 +389,13 @@ fun ProfileLocationScreen(
         // sacrifice level against it, and the spacer takes what is left.
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val region = maxHeight
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Column(Modifier.heightIn(min = region)) {
-                    LocationContent(state = state, available = region)
-                    // THE ONE FLEXIBLE ELEMENT, with a 12 floor -- `requiredHeightIn` so the floor
-                    // holds when the content is tight, for the reason 09 records.
-                    Spacer(Modifier.weight(1f).requiredHeightIn(min = Spacing.xl))
-                }
+            // Count the minimum gap in the scroll range. A weighted spacer measures zero when
+            // the column overflows, leaving the privacy note touching the pinned button.
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .testTag(LOCATION_SCROLL_TAG).padding(bottom = Spacing.xl),
+            ) {
+                LocationContent(state = state, available = region)
             }
         }
     }
@@ -659,7 +680,7 @@ private fun LocationContent(state: LocationState, available: Dp) {
 @Composable
 private fun LocationColumn(state: LocationState, fit: LocationFit) {
     Column(Modifier.fillMaxWidth()) {
-        if (state == LocationState.Ask) {
+        if (state == LocationState.Ask && fit.radar > 0.dp) {
             // The radar block: `padding: 16px 28px 0`, then the hero's own 8 top margin. Decorative.
             Box(Modifier.padding(top = Spacing.xxl + Spacing.md).fillMaxWidth()) {
                 LocationRadar(height = fit.radar)
@@ -688,16 +709,10 @@ private fun LocationColumn(state: LocationState, fit: LocationFit) {
             // THE GAP IS BETWEEN PARAGRAPHS, NOT BETWEEN PIPS (Philipp, 8 October 2026). The pip
             // no longer sets a row's height (see BenefitRow), so the reference's gap -- which sat
             // between 40-tall rows -- is widened by the overhang a one-line row used to add. All
-            // three paragraphs now sit the same distance apart: the larger of the two gaps the
-            // reference produced. The bottom padding keeps row 3's overhanging pip as far from the
-            // privacy note as it was.
-            Column(
-                Modifier.padding(top = Spacing.xs + 22.dp, bottom = PipOverhang),
-                verticalArrangement = Arrangement.spacedBy(fit.rowGap + PipOverhang),
-            ) {
-                LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) }
-            }
-            PrivacyNote(Modifier.padding(top = 22.dp))
+            // four paragraphs now sit the same distance apart. Row 4's sub-line clears its
+            // pip, so the tightest layout needs no extra clearance below it.
+            BenefitRows(fit)
+            PrivacyNote(Modifier.padding(top = fit.noteGap))
         } else {
             Text(
                 recoveryBody(state),
@@ -732,6 +747,31 @@ private val PipGap = 14.dp
  */
 private val PipOverhang = (Pip - (17f * 1.25f).dp) / 2
 
+// The title starts at the top of its row. Its bottom tells us whether the centred pip actually
+// overhangs, without counting the sub-line or assuming how many words fit at this font scale.
+private val TitleBottom = HorizontalAlignmentLine { old, new -> minOf(old, new) }
+
+@Composable
+private fun BenefitRows(fit: LocationFit) {
+    val tightest = fit == LocationFit.NoRadarTightest
+    Layout(
+        modifier = Modifier.padding(top = Spacing.xs + 22.dp, bottom = if (tightest) 0.dp else PipOverhang),
+        content = { LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) } },
+    ) { measurables, constraints ->
+        val rows = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        // One common paragraph gap. At the last level a wrapped title clears its own pip.
+        val extra = if (tightest && rows.all { it[TitleBottom] >= Pip.roundToPx() }) 0.dp else PipOverhang
+        val gap = (fit.rowGap + extra).roundToPx()
+        layout(constraints.maxWidth, rows.sumOf { it.height } + gap * (rows.size - 1)) {
+            var y = 0
+            rows.forEach {
+                it.placeRelative(0, y)
+                y += it.height + gap
+            }
+        }
+    }
+}
+
 /**
  * One benefit row. ONE GROUP for a screen reader -- title and sub read together -- and the pip is
  * decorative.
@@ -750,6 +790,10 @@ private val PipOverhang = (Pip - (17f * 1.25f).dp) / 2
 private fun BenefitRow(index: Int, benefit: LocationBenefit) {
     Column(Modifier.semantics(mergeDescendants = true) {}) {
         Row(
+            modifier = Modifier.layout { measurable, constraints ->
+                val title = measurable.measure(constraints)
+                layout(title.width, title.height, mapOf(TitleBottom to title.height)) { title.place(0, 0) }
+            },
             horizontalArrangement = Arrangement.spacedBy(PipGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -779,15 +823,24 @@ private fun BenefitRow(index: Int, benefit: LocationBenefit) {
                 lineHeight = (17f * 1.25f).sp,
                 letterSpacing = (-0.005).em,
                 balance = true,
+                // Blink's line box: the pixel audit holds the row to Chrome's first baseline (audit/pixel-216).
+                exactLineBox = true,
             )
         }
         if (benefit.sub != null) {
-            Text(
-                benefit.sub,
-                // Under the title's text, not under the pip.
-                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub")),
+            val subStyle = TextStyle(
                 color = SubLine, fontFamily = Manrope, fontWeight = FontWeight.Normal,
                 fontSize = 13.5.sp, lineHeight = (13.5f * 1.35f).sp,
+            )
+            val sub = AnnotatedString(benefit.sub)
+            Text(
+                sub,
+                // Under the title's text, not under the pip. Blink's line box, as the title (audit/pixel-216). The
+                // reference's `textWrap: 'pretty'`: row 2 no longer ends on an orphan `you.` at 390; pretty only moves
+                // breaks, never the line count, so the row keeps its height.
+                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub"))
+                    .prettyWrap(sub, subStyle).blinkLineBox(subStyle),
+                style = subStyle,
             )
         }
     }

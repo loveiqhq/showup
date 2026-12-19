@@ -44,7 +44,9 @@ export type ImHereRefusal =
   | 'too_far'
   | 'not_active'
   | 'bad_code'
-  | 'not_yet_here';
+  | 'not_yet_here'
+  /** The GPS fix reported an accuracy worse than 100 m (Date 03 addendum 1, 13 Dec 2026). */
+  | 'inaccurate';
 
 /** The window opens this many minutes before the latest agreed meet time ... */
 export const OPENS_MINUTES_BEFORE = 10;
@@ -52,6 +54,11 @@ export const OPENS_MINUTES_BEFORE = 10;
 export const CLOSES_MINUTES_AFTER = 30;
 /** How far from the meeting point an I'm here may be, measured on the server. */
 export const REACH_METRES = 50;
+/**
+ * A GPS fix that reports an accuracy worse than this is refused as `inaccurate`: with a 50 m reach a
+ * fix that loose could put a person at the point from the next street, or turn them away from it.
+ */
+export const ACCURACY_LIMIT_METRES = 100;
 /** A client clock further than this from the server's is ignored (8 Dec 2026). */
 export const CLIENT_CLOCK_TOLERANCE_MS = 60_000;
 
@@ -115,6 +122,26 @@ export function withinReach(metres: number | null): boolean {
     metres >= 0 &&
     metres <= REACH_METRES
   );
+}
+
+/**
+ * Why a GPS fix is refused, or null when it counts (Date 03 addendum 1). The accuracy is checked
+ * BEFORE the distance, so a loose fix is never reported as `too_far`: the person is told to find a
+ * better fix, not that they are somewhere they may not be. An absent accuracy is not refused (a
+ * client that cannot report one is judged on the distance alone); exactly 100 m is allowed.
+ */
+export function gpsRefusal(
+  accuracyM: number | null | undefined,
+  metres: number | null,
+): 'inaccurate' | 'too_far' | null {
+  if (
+    accuracyM !== null &&
+    accuracyM !== undefined &&
+    accuracyM > ACCURACY_LIMIT_METRES
+  ) {
+    return 'inaccurate';
+  }
+  return withinReach(metres) ? null : 'too_far';
 }
 
 /** The date's end for I'm here: meet + 2 h, the +2 h close (Date 09) and the code's expiry (R8). */

@@ -9,6 +9,8 @@
  */
 package com.showup.designsystem
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,30 @@ private val ModalShellBlur = 12.99.dp
 /** The blur behind a [ModalShell], [fraction] 0 to 1 so it arrives with the sheet rather than snapping on. */
 fun Modifier.blurBehindModalShell(fraction: Float): Modifier =
     if (fraction > 0f) blur(ModalShellBlur * fraction) else this
+
+/**
+ * The [blurBehindModalShell] fraction for a sheet that is [shown]: the ONE animation every screen with a [ModalShell]
+ * uses, so the backdrop arrives on the sheet's own `sheet-rise` -- [Motion.SHEET] on [ShowUpEasing], as [SheetScaffold]
+ * rises -- and not on four hand-rolled tweens with three different curves.
+ *
+ * GONE IN THE SAME FRAME AS THE SHEET. [SheetScaffold] takes the sheet and its 42% scrim away at once; a blur that
+ * faded out after them left the page blurred, with nothing over it, for 360 ms. So leaving is 0 at once (and the
+ * animation is reset, so the next rise starts from nothing). With animations off the blur is simply there.
+ */
+@Composable
+fun modalShellBlur(shown: Boolean): Float {
+    val motion = rememberMotion()
+    val rising by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(if (shown && motion.enabled) Motion.SHEET else 0, easing = ShowUpEasing),
+        label = "modal-shell-blur",
+    )
+    return when {
+        !shown -> 0f
+        !motion.enabled -> 1f
+        else -> rising
+    }
+}
 
 /** `0 -8px 32px rgba(46,1,71,.18)` -- the sheet's shadow, cast upward over the screen. */
 private val SheetLift = listOf(CssShadow(ShadowInk.copy(alpha = 0.18f), offsetY = (-8).dp, blur = 32.dp))

@@ -2,7 +2,7 @@
  * ImHereRulesTest.kt
  * ShowUp · I'm here's numbers, the window, the clock label, the footer and the registry sets (SHOWUP-211)
  *
- * The registry sets are read from `design_handoff_showup/tracking/enums.json` (1.4.45), so a value added or retired
+ * The registry sets are read from `design_handoff_showup/tracking/enums.json` (1.4.49), so a value added or retired
  * there fails here rather than in a dashboard.
  */
 package com.showup.imhere
@@ -46,6 +46,44 @@ class ImHereRulesTest {
         assertEquals(ImHereWindow.Open, windowAt(opens, closes, Instant.parse("2026-12-08T17:50:00Z")))
         assertEquals(ImHereWindow.Open, windowAt(opens, closes, Instant.parse("2026-12-08T18:30:00Z")))
         assertEquals(ImHereWindow.Closed, windowAt(opens, closes, Instant.parse("2026-12-08T18:30:01Z")))
+    }
+
+    @Test
+    fun `the accuracy limit is 100 m, strictly worse is too inaccurate, 100 and none are not`() {
+        assertEquals(100, ACCURACY_LIMIT_METRES)
+        assertFalse(tooInaccurate(99.9))
+        assertFalse(tooInaccurate(100.0))
+        assertTrue(tooInaccurate(100.1))
+        assertFalse(tooInaccurate(null))
+        assertFalse(tooInaccurate(0.0))
+        assertTrue(tooInaccurate(-1.0))
+        assertTrue(tooInaccurate(Double.NaN))
+        assertTrue(tooInaccurate(Double.POSITIVE_INFINITY))
+    }
+
+    @Test
+    fun `approximate is coarse without fine, and no permission at all is not approximate`() {
+        assertTrue(approximateOf(fine = false, coarse = true))
+        assertFalse(approximateOf(fine = true, coarse = true))
+        assertFalse(approximateOf(fine = true, coarse = false))
+        assertFalse(approximateOf(fine = false, coarse = false))
+    }
+
+    @Test
+    fun `hereClosed flips one second after meet plus 30, from the date's own closing time`() {
+        val d = com.showup.date.ActiveDate(
+            id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = true,
+            place = com.showup.date.DatePlace("Cafe Krone", null),
+            match = com.showup.date.DateMatch("u2", "Leonie", 28, null, 1, null, com.showup.designsystem.ShowUpRecord(4, 5)),
+            motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
+            unread = null, chatTutorialSeen = true, imHere = hereAt(meet),
+        )
+        assertFalse(hereClosed(d, meet.minusSeconds(60)))
+        assertFalse(hereClosed(d, closesAt(meet).minusSeconds(1)))
+        // Both edges are open, as on the server and in the bar: at exactly meet + 30 I'm here is still offered.
+        assertFalse(hereClosed(d, closesAt(meet)))
+        assertTrue(hereClosed(d, closesAt(meet).plusSeconds(1)))
+        assertTrue(hereClosed(d, meet.plusSeconds(100 * 60)))
     }
 
     @Test
@@ -141,7 +179,7 @@ class ImHereRulesTest {
 
     @Test
     fun `the registry is 1_4_44 and the four sets are its own, wrapup nowhere`() {
-        assertEquals("1.4.45", enums["registry_version"]!!.jsonPrimitive.content)
+        assertEquals("1.4.49", enums["registry_version"]!!.jsonPrimitive.content)
         assertEquals(values("arrival_entry"), ImHereEntry.entries.map { it.wire })
         assertEquals(values("arrival_method"), listOf("gps", "scan", "partner"))
         assertEquals(values("arrival_fail_reason"), ImHereFailReason.entries.map { it.wire })

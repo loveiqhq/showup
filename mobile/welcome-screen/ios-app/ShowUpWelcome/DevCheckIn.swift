@@ -221,6 +221,12 @@ let devStates: [DevState] = [
     DevState(id: "212I", ticket: "SHOWUP-212 Date screen update", label: "I · You can't make it today"),
     DevState(id: "212D-end", ticket: "SHOWUP-212 Date screen update", label: "D · Scrolled to the end"),
     DevState(id: "211-gate", ticket: "SHOWUP-211 I'm here", label: "Location off · the date location gate"),
+    // Date 03 addendum 1 (SHOWUP-216). A and B open live on the demo date (A with the sheet seeded, the precise reader being
+    // the phone's own); C is the real location step, asking. Android's rows under the same ticket.
+    DevState(id: "216A", ticket: "SHOWUP-216 I'm here addendum", label: "A · Precise location is off"),
+    DevState(id: "216A-partner", ticket: "SHOWUP-216 I'm here addendum", label: "A · Precise location is off, {name} is here"),
+    DevState(id: "216B", ticket: "SHOWUP-216 I'm here addendum", label: "B · {name} is here, after meet + 30"),
+    DevState(id: "216C", ticket: "SHOWUP-216 I'm here addendum", label: "C · The location step, four rows"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -250,6 +256,7 @@ enum DevFrame: Equatable, CaseIterable {
     case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
     case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
     case dateUpdateA, dateUpdateB, dateUpdateG, dateUpdateJ, dateUpdateH, dateUpdateI, dateUpdateEnd
+    case addendumA, addendumAPartner, addendumB, addendumC
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -366,6 +373,10 @@ enum DevFrame: Equatable, CaseIterable {
         case "212H": return .dateUpdateH
         case "212I": return .dateUpdateI
         case "212D-end": return .dateUpdateEnd
+        case "216A": return .addendumA
+        case "216A-partner": return .addendumAPartner
+        case "216B": return .addendumB
+        case "216C": return .addendumC
         default: return nil
         }
     }
@@ -486,6 +497,11 @@ struct CheckInGalleryFrame: View {
         case .dateUpdateH?: DateUpdateSamples.frame("H")
         case .dateUpdateI?: DateUpdateSamples.frame("I")
         case .dateUpdateEnd?: DateUpdateSamples.frame("D-end").environment(\.dateScrollsToEnd, true)
+        // 216's A and B rows open live on the demo date; the pictures are the gallery's fallback. C is the real step.
+        case .addendumA?: ImHereSamples.frame("approx", leave: leave)
+        case .addendumAPartner?: ImHereSamples.frame("approx-partner", leave: leave)
+        case .addendumB?: ImHereSamples.frame("N-closed", leave: leave)
+        case .addendumC?: ImHereSamples.locationStep(leave: leave)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

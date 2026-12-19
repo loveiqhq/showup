@@ -63,6 +63,9 @@ enum class ImHerePopup {
     /** E: no location fix. */
     NoFix,
 
+    /** The approximate-location sheet (addendum 1): Precise location is off, so the 50 m check cannot pass. */
+    Approx,
+
     /** F: the location was read (or the code scanned, or J tapped), the server not reached. */
     NotSaved,
 
@@ -135,6 +138,8 @@ data class ImHereUi(
 class ImHereViewModel(
     private val store: ImHereStore,
     private val reader: LocationFixReader,
+    /** Whether the phone shares only an approximate location. The REAL OS state, never a demo's (addendum 1, A2). */
+    private val precise: PreciseLocation,
     private val ledger: BothHereLedger,
     private val analytics: AnalyticsTracker?,
     private val clock: () -> Instant,
@@ -187,6 +192,27 @@ class ImHereViewModel(
         // A code that failed to load: the refresh retries it while its sheet is up.
         val ui = _ui.value
         if (ui.code == QrCode.Failed && ui.popup in CODE_SHEETS) loadCode()
+    }
+
+    /**
+     * DEV ONLY (States row 216A, the one caller, inside MainActivity's `dateDemo` block): the Precise location is off sheet
+     * is up from the first frame (the reference's `initialHerePopup`). The real precise reader is the OS and is never
+     * faked, so a phone with Precise on could not otherwise reach the sheet. It shows the same popup [check] shows. A no-op
+     * while a tap or request is in flight or any popup is up, so it can never cover a real answer.
+     */
+    fun devShowApproxSheet() {
+        _ui.update { if (it.busy || it.popup != null) it else it.copy(popup = ImHerePopup.Approx) }
+    }
+
+    /**
+     * The app is back in front. A Precise location is off sheet left up by the Home gesture (Open settings closes it
+     * first) is stale once Precise was switched on in the system settings, so it closes: no retry, no event, nothing
+     * stored -- the person taps I'm here again (addendum 1, A2). Every other sheet stays as it was.
+     */
+    fun foregrounded() {
+        if (_ui.value.popup == ImHerePopup.Approx && !precise.isApproximate()) {
+            _ui.update { if (it.popup == ImHerePopup.Approx) it.copy(popup = null) else it }
+        }
     }
 
     /** The clock moved: the bar follows it in place (B → A at meet − 10, A → C after meet + 30). Nothing is reported. */
@@ -244,7 +270,7 @@ class ImHereViewModel(
      */
     fun alternative() {
         val ui = _ui.value
-        if (ui.popup != ImHerePopup.NoFix && ui.popup != ImHerePopup.TooFar) return
+        if (ui.popup != ImHerePopup.NoFix && ui.popup != ImHerePopup.TooFar && ui.popup != ImHerePopup.Approx) return
         if (ui.partnerHere) {
             _ui.update { it.copy(popup = ImHerePopup.Scanner) }
         } else {
@@ -353,10 +379,18 @@ class ImHereViewModel(
         analytics?.report(ImHereAnalytics.confirmSubmitted(id, attempt.entry, minutes()))
         last = attempt
         work?.cancel()
+        // PRECISE FIRST, on every tap from every entry (addendum 1, A2): with only an approximate location the 50 m check
+        // can never pass, so no fix is read and no server call is made; "Move closer" would be the wrong thing to say.
+        if (precise.isApproximate()) {
+            work = null
+            failed(ImHerePopup.Approx)
+            return true
+        }
         _ui.update { it.copy(popup = ImHerePopup.Locating, window = window) }
         work = viewModelScope.launch {
             val fix = withTimeoutOrNull(LOCATION_FIX_TIMEOUT_MS) { reader.fix() }
-            if (fix == null) {
+            // A fix worse than 100 m cannot say where the person is: E, never G, and nothing is sent (A3).
+            if (fix == null || tooInaccurate(fix.accuracyM)) {
                 failed(ImHerePopup.NoFix)
                 return@launch
             }
@@ -371,6 +405,8 @@ class ImHereViewModel(
                 }
                 is ImHereResult.Refused -> when (answer.refusal) {
                     ImHereRefusal.TooFar -> failed(ImHerePopup.TooFar)
+                    // The server applied the same 100 m rule: the same E.
+                    ImHereRefusal.Inaccurate -> failed(ImHerePopup.NoFix)
                     ImHereRefusal.OutsideWindow, ImHereRefusal.NotActive -> quietly()
                     else -> failed(ImHerePopup.NotSaved)
                 }
@@ -411,6 +447,7 @@ class ImHereViewModel(
         val id = dateId ?: return
         val reason = when (sheet) {
             ImHerePopup.NoFix -> ImHereFailReason.NoFix
+            ImHerePopup.Approx -> ImHereFailReason.Approximate
             ImHerePopup.TooFar -> ImHereFailReason.TooFar
             ImHerePopup.ScanFailed -> ImHereFailReason.ScanFailed
             else -> ImHereFailReason.NotSaved
@@ -519,7 +556,7 @@ class ImHereViewModel(
     }
 
     private companion object {
-        val ERROR_SHEETS = setOf(ImHerePopup.NoFix, ImHerePopup.NotSaved, ImHerePopup.TooFar)
+        val ERROR_SHEETS = setOf(ImHerePopup.NoFix, ImHerePopup.Approx, ImHerePopup.NotSaved, ImHerePopup.TooFar)
         val CODE_SHEETS = setOf(ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrArrived)
     }
 }

@@ -334,6 +334,12 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("212H", "SHOWUP-212 Date screen update", "H · You suggested another time"),
     DevState("212I", "SHOWUP-212 Date screen update", "I · You can't make it today"),
     DevState("212D-end", "SHOWUP-212 Date screen update", "D · Scrolled to the end"),
+    // Date 03 addendum 1 (SHOWUP-216): A to B live on the demo date (A with the approx sheet already up, because the OS's
+    // Precise switch is the one thing never faked), C the real location step, still (it is sign-up's and Search's).
+    DevState("216A", "SHOWUP-216 I'm here addendum", "A · Precise location is off"),
+    DevState("216A-partner", "SHOWUP-216 I'm here addendum", "A · Precise location is off, {name} already here"),
+    DevState("216B", "SHOWUP-216 I'm here addendum", "B · After meet + 30, {name} is here"),
+    DevState("216C", "SHOWUP-216 I'm here addendum", "C · The location step, fourth row"),
     // Not this ticket's (Search 04 / Profile 12): what location off shows instead of every frame above.
     DevState("211-gate", "SHOWUP-211 I'm here", "Location off · the date location gate"),
 )
@@ -401,5 +407,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("211") -> state.id.takeIf { it in IM_HERE_FRAMES }
     // 212's frames are live too: the pill, the call-off buttons and the link's quiet lines all answer on the demo date.
     state.id.startsWith("212") -> state.id.takeIf { it in DATE_UPDATE_FRAMES }
+    // 216's frames are live too, but C: it is the location step, a screen of sign-up and Search, drawn still.
+    state.id.startsWith("216") -> state.id.takeIf { it in ADDENDUM_FRAMES }
     else -> null
 }

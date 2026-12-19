@@ -41,6 +41,11 @@ enum ImHereCopy {
     static let tooFarTitle = "You’re too far away from the meeting point"
     static let tooFarBody = "Move closer to {place} and try again."
 
+    // MARK: A · precise location is off (Date 03 addendum 1, 13 Dec 2026; the addendum comment, not the ticket's section)
+    static let approxTitle = "Precise location is off"
+    static let approxBody = "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead."
+    static let openSettings = "Open settings"
+
     // MARK: H · your code, first to tap
     static let confirmed = "Confirmed"
     static let qrFirstTitle = "You’re here"
@@ -104,6 +109,11 @@ enum ImHereCopy {
         qrArrivedTitle: "scan your code",
         bothTitle: "both here",
     ]
+
+    /// The addendum's own strings, tested against `03-addendum-1-comment.md`. Kept out of `all`: that list is the ticket's
+    /// copy section, held to it in both directions by `ImHereCopyTests` and `verify-im-here.py`, and the section does not
+    /// carry the addendum.
+    static let addendum: [String] = [approxTitle, approxBody, openSettings]
 
     /// Every template, for the tests and the checker: no string a screen shows lives outside this list.
     static let all: [String] = [

@@ -273,6 +273,46 @@ extension View {
     func cssLineBox(_ lineHeight: CGFloat) -> some View {
         CSSLineBox(lineHeight: lineHeight) { self }
     }
+
+    /// This SwiftUI `Text` -- `text` in the UIKit face `fontName` at `size` points -- wrapped as CSS `text-wrap: pretty`
+    /// wraps it -- see `PrettyWrapLayout`.
+    func prettyWrap(_ text: String, fontName: String, size: CGFloat) -> some View {
+        PrettyWrapLayout(text: text, fontName: fontName, size: size) { self }
+    }
+}
+
+/// `text-wrap: pretty` for a SwiftUI `Text` that keeps its own line box: the text is offered the width
+/// `CSSTextLayout.prettyWidth` finds for the same words in the same face, and the block keeps the whole width, as CSS
+/// does. Only the breaks move -- one word down, at the same line count -- so the height, the pitch and a `cssLineBox`'s
+/// first baseline are the text's own. Android's `Modifier.prettyWrap`.
+///
+/// NOT `PrettyText`: that is a UILabel with TextKit's line box (`lineHeightMultiple`), whose first baseline and line pitch
+/// differ from a `cssLineBox` text's by a fraction of a point -- enough to move a row a fit ladder measures.
+///
+/// The face is a name and a size, not a `UIFont`, so this layout holds only values.
+struct PrettyWrapLayout: Layout {
+    let text: String
+    let fontName: String
+    let size: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        // An ideal-size question has no width to wrap inside: the text answers it as it would alone.
+        guard let full = proposal.width, full > 0, full < .infinity else { return child.sizeThatFits(proposal) }
+        let fit = child.sizeThatFits(ProposedViewSize(width: usedWidth(within: full), height: proposal.height))
+        return CGSize(width: full, height: fit.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        child.place(at: bounds.origin, anchor: .topLeading,
+                    proposal: ProposedViewSize(width: usedWidth(within: bounds.width), height: bounds.height))
+    }
+
+    private func usedWidth(within full: CGFloat) -> CGFloat {
+        let font = UIFont(name: fontName, size: size) ?? .systemFont(ofSize: size)
+        return CSSTextLayout.prettyWidth(NSAttributedString(string: text, attributes: [.font: font]), within: full)
+    }
 }
 
 /// A paragraph of body copy with CSS `text-wrap: pretty` -- the No hours today? body, the gate's

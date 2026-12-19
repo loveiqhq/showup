@@ -386,6 +386,37 @@ describe('ImHereService.tap (the GPS I’m here)', () => {
     expect(s.table).toEqual([]);
   });
 
+  it.each([
+    [1500, 0],
+    [100.1, 10],
+    [2000, 5000],
+  ])(
+    'refuses inaccurate (accuracy %s m, %s m away) and stores nothing',
+    async (accuracyM, metres) => {
+      const s = setup({ metres });
+      expect(
+        await refusal(
+          s.service.tap(DATE_ID, A, tapBody({ accuracyM }), t('19:00:00')),
+        ),
+      ).toBe('inaccurate');
+      expect(s.table).toEqual([]);
+    },
+  );
+
+  it('stores a fix of exactly 100 m accuracy, and one with no accuracy', async () => {
+    for (const accuracyM of [100, undefined]) {
+      const s = setup({ metres: 10 });
+      const out = await s.service.tap(
+        DATE_ID,
+        A,
+        tapBody({ accuracyM }),
+        t('19:00:00'),
+      );
+      expect(out.imHere.state).toBe('you');
+      expect(s.table).toHaveLength(1);
+    }
+  });
+
   it('refuses too_far when the date has no meeting point to measure from', async () => {
     const s = setup({ venueId: null });
     expect(

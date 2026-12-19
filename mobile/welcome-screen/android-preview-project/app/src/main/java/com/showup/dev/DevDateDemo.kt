@@ -146,9 +146,18 @@ val IM_HERE_FRAMES: Set<String> = ('A'..'Q').map { "211$it" }.toSet() - "211D"
  */
 val DATE_UPDATE_FRAMES: Set<String> = setOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end")
 
+/**
+ * SHOWUP-216's frames (Date 03 addendum 1), live on the demo date. A and A-partner the window open at 18:56 with the
+ * Precise location is off sheet already up (the host seeds it: the OS's Precise switch is never faked, so the sheet
+ * cannot come from a tap on a phone that has Precise on); A-partner has Leonie here already (`Scan {name}'s code`). B
+ * the clock at 19:34 with Leonie here since 18:58 and this person not: the closed line, Scan and Open chat. C, the
+ * location step, is a picture (it belongs to sign-up and Search).
+ */
+val ADDENDUM_FRAMES: Set<String> = setOf("216A", "216A-partner", "216B")
+
 /** Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES).toSet()
+    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "197$it" } + CancelSamples.LETTERS.map { "198$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES + ADDENDUM_FRAMES).toSet()
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
@@ -211,7 +220,9 @@ class DevDateDemo(
         in IM_HERE_FRAMES -> KIT_MEET.minusSeconds(5 * 60)
         // SHOWUP-212: A, H and D at 15:55 (chat locked), B and G at 18:56 (window open), I and J at 17:42 (the default).
         "212A", "212H", "212D-end" -> DateSamples.A_NOW
-        "212B", "212G" -> KIT_MEET.minusSeconds(4 * 60)
+        "212B", "212G", "216A", "216A-partner" -> KIT_MEET.minusSeconds(4 * 60)
+        // SHOWUP-216 B: 19:34, four minutes after the window closed.
+        "216B" -> KIT_MEET.plusSeconds(34 * 60)
         else -> DateSamples.B_NOW
     }
     /** The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent). */
@@ -242,7 +253,13 @@ class DevDateDemo(
     /** Date 06's frames except D and Date 07's F are drawn after this person's own I'm here (SHOWUP-211). */
     private var myHereAt: Instant? =
         if (frame.startsWith("197") && frame != "197D" || frame == "198F" || frame in setOf("211K", "211L", "211Q", "212G")) start else null
-    private var partnerArrivedAt: Instant? = if (frame == "211M") start else null
+    private var partnerArrivedAt: Instant? = when (frame) {
+        "211M" -> start
+        // 216: Leonie's I'm here was stored at 18:52 (A-partner, as the 211 sheet's N) or 18:58 (B).
+        "216A-partner" -> kit(KIT_MEET.minusSeconds(8 * 60))
+        "216B" -> kit(KIT_MEET.minusSeconds(2 * 60))
+        else -> null
+    }
     /** N and Q: Leonie taps four seconds in, so the card and the both-here sheet appear by themselves. */
     private val partnerLate: Boolean = frame in setOf("211N", "211Q")
     /** E, F and G fail their first answer, so the sheet is seen and the retry walked. */

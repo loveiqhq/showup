@@ -84,3 +84,29 @@ private fun Sheet(popup: ImHerePopup, partnerHere: Boolean = false, code: QrCode
 
 @Preview(name = "Report · before the window · 430", widthDp = 430, heightDp = 932)
 @Composable private fun PreviewFirstClosed430() = ImHereFirstSheet(canTap = false, opens = ImHereSamples.OPENS, onImHere = {}, onNotNow = {})
+
+// ── the Date 03 addendum (SHOWUP-216): the sheet with both secondaries, the closed card, the location step with its fourth row ──
+
+@Preview(name = "216A · Precise off, Show your code · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewApprox320() = Sheet(ImHerePopup.Approx)
+
+@Preview(name = "216A · Precise off, Show your code · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewApprox430() = Sheet(ImHerePopup.Approx)
+
+@Preview(name = "216A · Precise off, Scan Leonie's code · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewApproxPartner320() = Sheet(ImHerePopup.Approx, partnerHere = true)
+
+@Preview(name = "216A · Precise off, Scan Leonie's code · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewApproxPartner430() = Sheet(ImHerePopup.Approx, partnerHere = true)
+
+@Preview(name = "216B · closed card, Leonie is here · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewClosedCard320() = ImHereSamples.addendum("B")
+
+@Preview(name = "216B · closed card, Leonie is here · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewClosedCard430() = ImHereSamples.addendum("B")
+
+@Preview(name = "216C · location step, four rows · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewLocationStep320() = ImHereSamples.addendum("C")
+
+@Preview(name = "216C · location step, four rows · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewLocationStep430() = ImHereSamples.addendum("C")

@@ -178,11 +178,14 @@ android {
                 it.filter.includeTestsMatching("com.showup.fit.ImHerePixelProbe")
                 // The Date 01 update's pixel probe (SHOWUP-212, audit/pixel-212), likewise.
                 it.filter.includeTestsMatching("com.showup.date.DatePixelProbe")
+                // The Date 03 addendum's pixel probe (SHOWUP-216, audit/pixel-216), likewise.
+                it.filter.includeTestsMatching("com.showup.date.AddendumPixelProbe")
             } else {
                 it.filter.excludeTestsMatching("com.showup.fit.EvidenceScreenshots")
                 it.filter.excludeTestsMatching("com.showup.fit.MatchMatePixelProbe")
                 it.filter.excludeTestsMatching("com.showup.fit.ImHerePixelProbe")
                 it.filter.excludeTestsMatching("com.showup.date.DatePixelProbe")
+                it.filter.excludeTestsMatching("com.showup.date.AddendumPixelProbe")
             }
         }
     }

@@ -405,8 +405,10 @@ struct CoordinateModule: View {
     var body: some View {
         // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
         if let arrival {
-            ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere, onImHere: onImHere,
-                             onScan: onScan, onOpenChat: onOpenChat)
+            // The scan goes at meet + 2 h, as the bar's does (`scanShown`): the server refuses every scan from then on.
+            ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere,
+                             closed: hereClosed(date: date, now: now), scanShown: !dateOver(date.meetAt, now: now),
+                             onImHere: onImHere, onScan: onScan, onOpenChat: onOpenChat)
         } else if callOffShown(date, arrival: arrival), let callOff = date.callOff {
             // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
             CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
@@ -730,6 +732,10 @@ private struct ImHereCoordinate: View {
     let now: Date
     let zone: TimeZone
     let youHere: Bool
+    /// The I'm here window has closed (`hereClosed`) and this person has no I'm here: no `I'm here` button, frame B.
+    let closed: Bool
+    /// False from meet + 2 h (`dateOver`): the closed card keeps its line and `Open chat`, and drops the scan.
+    let scanShown: Bool
     let onImHere: () -> Void
     let onScan: () -> Void
     let onOpenChat: () -> Void
@@ -752,6 +758,56 @@ private struct ImHereCoordinate: View {
     @ViewBuilder private func footer(_ tone: ReasonTone) -> some View {
         if youHere {
             ToneCta(tone: tone, label: ImHereCopy.openChat, action: onOpenChat)
+        } else if closed {
+            // After meet + 30 (addendum 1, A4): the window line, then the scan in the I'm here button's place and look, then
+            // `Open chat`. A scan still counts as this person's own I'm here until the date ends.
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                PrettyText(ImHereCopy.named(ImHereCopy.barClosed, match.name), font: uiFont(PS.manropeRegular, 12.5, .regular),
+                           lineHeight: 12.5 * 1.45, color: .liqMuted)
+                    .padding(.horizontal, 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fitAnchor(FitAnchorID.imHereCardClosedLine)
+                // Dropped, not reserved: the card sits in the scroll and nothing below it is pinned to its height, so
+                // it closes up as the bar does once its own scan goes.
+                if scanShown {
+                    let scanLabel = ImHereCopy.named(ImHereCopy.scanCode, match.name)
+                    Button(action: onScan) {
+                        HStack(spacing: 8) {
+                            BrandIconView(icon: .camera, size: 18, stroke: 2.2, tint: .liqElevated)
+                                .accessibilityHidden(true)
+                            Text(scanLabel)
+                                .font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: ComponentSizes.controlHeightMedium)
+                        .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+                        .fitTapArea()
+                    }
+                    .buttonStyle(PressScale())
+                    #if DEBUG
+                    .modifier(FitButtonProbe(title: scanLabel, action: onScan))
+                    #endif
+                    .fitAnchor(FitAnchorID.imHereCardScan)
+                }
+                Button(action: onOpenChat) {
+                    HStack(spacing: 8) {
+                        BrandIconView(icon: .messageCircle, size: 17, stroke: 2.2, tint: tone.fg)
+                            .accessibilityHidden(true)
+                        Text(ImHereCopy.openChat).font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Capsule().fill(Color.liqElevated))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+                    .fitTapArea()
+                }
+                .buttonStyle(PressScale())
+                #if DEBUG
+                .modifier(FitButtonProbe(title: ImHereCopy.openChat, action: onOpenChat))
+                #endif
+                .fitAnchor(FitAnchorID.imHereCardOpen)
+            }
+            .padding(.top, 14)
         } else {
             VStack(spacing: 8) {
                 Button(action: onImHere) {
@@ -759,6 +815,7 @@ private struct ImHereCoordinate: View {
                         BrandIconView(icon: .mapPin, size: 18, stroke: 2.2, tint: .liqElevated)
                             .accessibilityHidden(true)
                         Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                            .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))

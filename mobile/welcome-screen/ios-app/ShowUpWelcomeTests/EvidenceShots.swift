@@ -44,8 +44,14 @@ final class EvidenceShots: XCTestCase {
     /// `view` on `device` at `type`, saved as `<state>-<w>x<h>.png` in `dir`; a picture of one flat
     /// colour fails.
     private func shoot(_ view: some View, _ state: String, on device: FitDevice, type: DynamicTypeSize = .large,
-                       into dir: URL) throws {
-        let controller = UIHostingController(rootView: AnyView(view.environment(\.dynamicTypeSize, type)))
+                       into dir: URL, exactInsets: Bool = false, checkSheet: Bool = false) throws {
+        let placed = exactInsets ? imHereInsetView(AnyView(view), on: device) : AnyView(view)
+        let root = placed.environment(\.dynamicTypeSize, type)
+        let controller = UIHostingController(rootView: checkSheet ? AnyView(root.transaction {
+            $0.disablesAnimations = true
+            $0.animation = nil
+        }) : AnyView(root))
+        if exactInsets { controller.safeAreaRegions = [] }
         controller.overrideUserInterfaceStyle = .light
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         let window = scene.map { FixedInsetWindow(windowScene: $0) }
@@ -58,7 +64,8 @@ final class EvidenceShots: XCTestCase {
         window.layoutIfNeeded()
         controller.view.setNeedsLayout()
         controller.view.layoutIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let settle = exactInsets ? Motion.sheet + 0.3 : 0.3
+        RunLoop.main.run(until: Date().addingTimeInterval(settle))
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 3
         // 8-bit sRGB, as Android's evidence and the spec sheets are. The simulator's default is a
@@ -70,6 +77,17 @@ final class EvidenceShots: XCTestCase {
         var image = renderer.image { _ in
             drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
+        // On a cold host the first draw can start presentation, even after a long wait.
+        // Redraw the same window after the entrance and verify the actual PNG surface.
+        if checkSheet {
+            for _ in 0..<3 {
+                if drawn, let frame = image.cgImage, sheetIsOpaque(frame) { break }
+                RunLoop.main.run(until: Date().addingTimeInterval(Motion.sheet + 0.1))
+                image = renderer.image { _ in
+                    drawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                }
+            }
+        }
         var suffix = ""
         if !drawn || image.cgImage.map { isOneColour($0) } ?? true {
             image = renderer.image { ctx in window.layer.render(in: ctx.cgContext) }
@@ -78,9 +96,28 @@ final class EvidenceShots: XCTestCase {
         window.isHidden = true
         let picture = try XCTUnwrap(image.cgImage, "\(state) on \(device.described): nothing rendered")
         XCTAssertFalse(isOneColour(picture), "\(state) on \(device.described): one flat colour, nothing drawn")
+        if checkSheet {
+            XCTAssertTrue(sheetIsOpaque(picture), "\(state) on \(device.described): sheet is still entering")
+        }
         let data = try XCTUnwrap(image.pngData(), "\(state) on \(device.described): nothing rendered")
         try data.write(to: dir.appendingPathComponent(
             "\(state)-\(Int(device.width))x\(Int(device.height))\(suffix).png"))
+    }
+
+    /// The cream below the quiet button is #fffbf7. During the 28-point entrance the
+    /// scrim shows through it (#f1ecea on the 375 × 667 capture). Images are drawn at 3x.
+    private func sheetIsOpaque(_ image: CGImage) -> Bool {
+        let sample = CGRect(x: 90, y: image.height - 12, width: 1, height: 1)
+        guard let pixel = image.cropping(to: sample) else { return false }
+        var rgba = [UInt8](repeating: 0, count: 4)
+        let ok = rgba.withUnsafeMutableBytes { raw -> Bool in
+            guard let context = CGContext(data: raw.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                          bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            return true
+        }
+        return ok && rgba[0] >= 252 && rgba[1] >= 248 && rgba[2] >= 244
     }
 
     private final class FrameSink {
@@ -479,5 +516,29 @@ final class EvidenceShots: XCTestCase {
         }
         let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
         XCTAssertEqual(written.count, 34, "24 at the three frames, 8 at the largest text, 2 scrolled to the end")
+    }
+
+    /// SHOWUP-216's evidence (Date 03 addendum 1), named as Android's with `ios-`: A, Precise location is off, at 375 x 667
+    /// and 390 x 844; A-partner (Leonie here, `Scan` as the second button) at 390 x 844; B, the card after meet + 30, and C,
+    /// the four-row location step, at 375 x 667 and 390 x 844. Seven in all. The frames are the States page's pictures
+    /// (`ImHereSamples.frame`, `locationStep`).
+    func testAddendumEvidence() throws {
+        let dir = try folder("216-addendum")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        let small = try XCTUnwrap(frames.first { ($0.width, $0.height) == (375, 667) })
+        let phone = try XCTUnwrap(frames.first { ($0.width, $0.height) == (390, 844) })
+        for device in [small, phone] {
+            try shoot(ImHereSamples.locationStep(), "ios-C-location-step", on: device, into: dir, exactInsets: true)
+            try shoot(ImHereSamples.frame("approx"), "ios-A-precise-off", on: device, into: dir,
+                      exactInsets: true, checkSheet: true)
+            // Scrolled to rest with the card at the top: unscrolled, Scan and Open chat sit under the pinned footer at
+            // 375 x 667 (the same device-size trap as SHOWUP-212's A-pill-visible).
+            try shoot(ImHereSamples.frame("N-closed").environment(\.dateScrollsToCoordinate, true),
+                      "ios-B-after-meet-30", on: device, into: dir, exactInsets: true)
+        }
+        try shoot(ImHereSamples.frame("approx-partner"), "ios-A-partner", on: phone, into: dir,
+                  exactInsets: true, checkSheet: true)
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 7, "A at two frames, A-partner at one, B and C at two each")
     }
 }

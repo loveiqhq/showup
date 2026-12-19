@@ -23,7 +23,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -92,6 +91,7 @@ import com.showup.designsystem.ShowUpEasing
 import com.showup.designsystem.Success
 import com.showup.designsystem.SuccessFg
 import com.showup.designsystem.blurBehindModalShell
+import com.showup.designsystem.modalShellBlur
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.rememberMotion
@@ -201,12 +201,7 @@ private fun sheetLabel(route: EndRoute, step: EndStep, name: String): String = w
 /** The screen behind the sheets, blurred as `ModalShell`'s backdrop does, arriving with the sheet. */
 @Composable
 fun DateEndOver(visible: Boolean, sheets: @Composable () -> Unit, content: @Composable () -> Unit) {
-    val motion = rememberMotion()
-    val blur by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (motion.enabled) Motion.SHEET else 0),
-        label = "end-sheet-blur",
-    )
+    val blur = modalShellBlur(visible)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blurBehindModalShell(blur)) { content() }
         sheets()

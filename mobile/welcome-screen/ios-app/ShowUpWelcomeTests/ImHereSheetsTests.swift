@@ -191,7 +191,9 @@ final class ImHereSheetsTests: XCTestCase {
     // MARK: the shell, the labels, the verbs
 
     func testEverySheetIsOneShellTheScannerIsNoneOfThemAndEachIsNamedByItsHeadline() {
-        XCTAssertEqual(imHereSheetPopups.count, 9)
+        XCTAssertEqual(imHereSheetPopups.count, 10)
+        XCTAssertTrue(imHereSheetPopups.contains(.approx))
+        XCTAssertEqual(imHereSheetLabel(.approx, name: leonie), "Precise location is off")
         XCTAssertTrue(imHereSheetPopups.isDisjoint(with: imHereScannerPopups))
         XCTAssertEqual(imHereScannerPopups, [.scanner, .scanFailed])
         XCTAssertEqual(imHereSheetLabel(.qrArrived, name: leonie), "Let Leonie scan your code")

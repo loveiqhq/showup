@@ -9,9 +9,9 @@
 //  THE CTA SITS AT THE SAME Y IN ALL THREE STATES: the footer is pinned at the bottom of the
 //  scaffold in every state, and the content above it is top-anchored with one flexible spacer.
 //
-//  THE TICKET'S ORDER OF SACRIFICE, as `ViewThatFits`: the full design, then the 120 radar, then the
-//  10 row gap as well — the first that fits is drawn — and past the last, a scroll under the pinned
-//  CTA, 09's recorded precedent (E20), so the button is never pushed off screen.
+//  Date 03 addendum 1, A6. To fit four rows at 375 x 667, the radar gives way before the
+//  gaps do. Where even the last level cannot fit (e.g. split screen or enlarged type),
+//  only the content scrolls. The action stays pinned with its usual safe-area margin.
 //
 
 import SwiftUI
@@ -26,6 +26,10 @@ enum LocationCopy {
     static let row2 = "We pick a fair halfway venue for you both"
     static let row2Sub = "No planning, no home advantage — a busy public spot that's neutral ground for both of you."
     static let row3 = "Walking directions on the day"
+    /// Date 03 addendum 1 (A6, frame C): keeps Precise on, so I'm here can prove the person is at the meeting point.
+    /// Apostrophes are U+2019 as all product copy.
+    static let row4 = "Tap I\u{2019}m here at the meeting point"
+    static let row4Sub = "Keep Precise on \u{2014} you\u{2019}ll need it to tap I\u{2019}m here at your date."
 
     // A curly apostrophe (U+2019), per SHOWUP-188's acceptance criteria: the gate shows this note in
     // state A and asks for curly apostrophes throughout. Shared, so Profile 12 shows it curly too
@@ -134,11 +138,48 @@ struct LocationAppContext {
     var backLabel: String = LocationCopy.App.back
 }
 
-/// The ticket's order of sacrifice, as levels.
-private enum LocationFit: CaseIterable {
-    case full, compactRadar, tight
-    var radar: CGFloat { self == .full ? 160 : 120 }
-    var rowGap: CGFloat { self == .tight ? 10 : 14 }
+/// The order of sacrifice, as levels, first that fits wins. Declaration order IS the ladder (`CaseIterable`), and the
+/// ask draws exactly `allCases`: the radar shrinks to nothing before the row gap is touched.
+enum LocationFit: CaseIterable {
+    case full, compactRadar, smallRadar, tinyRadar, noRadar, tightGap, tightestGap
+
+    var radar: CGFloat {
+        switch self {
+        case .full: return 160
+        case .compactRadar: return 120
+        case .smallRadar: return 88
+        case .tinyRadar: return 56
+        case .noRadar, .tightGap, .tightestGap: return 0
+        }
+    }
+
+    /// 14 at every level until the radar is gone, then 10, then 6 (the floor: what the three-row screen used on the
+    /// Fold cover, so 320 x 686 and 360 x 640 never scroll at default type).
+    var rowGap: CGFloat {
+        switch self {
+        case .tightGap: return 10
+        case .tightestGap: return 6
+        default: return 14
+        }
+    }
+
+    /// 22 until the last level, which takes 14 with the 6 row gap.
+    var noteGap: CGFloat { self == .tightestGap ? 14 : 22 }
+}
+
+/// What the fit tests read: the scroll fallback is drawn only when no level fits, which at the default type on the
+/// evidence phones it must never be.
+enum LocationFitAnchor {
+    static let scroll = "location:scroll"
+    static let content = "location:content"
+    static let radar = "location:radar"
+    static let rows = "location:rows"
+    static let note = "location:note"
+    static let allow = "location:allow"
+    static func pip(_ title: String) -> String { "location:pip:\(title)" }
+    static func paragraph(_ title: String) -> String { "location:paragraph:\(title)" }
+    /// A row's sub-line as laid out: as wide as its widest line, at its pretty width.
+    static func sub(_ title: String) -> String { "location:sub:\(title)" }
 }
 
 private struct LocationBenefit: Identifiable {
@@ -152,6 +193,7 @@ private let locationBenefits = [
     LocationBenefit(icon: .compass, title: LocationCopy.row1),
     LocationBenefit(icon: .mapPin, title: LocationCopy.row2, sub: LocationCopy.row2Sub),
     LocationBenefit(icon: .navigation, title: LocationCopy.row3),
+    LocationBenefit(icon: .shieldCheck, title: LocationCopy.row4, sub: LocationCopy.row4Sub),
 ]
 
 struct ProfileLocationView: View {
@@ -183,6 +225,7 @@ struct ProfileLocationView: View {
                     if state == .ask {
                         PrimaryButton(LocationCopy.allow, variant: .sunset,
                                       action: { if !requesting { onAllow() } })
+                            .fitAnchor(LocationFitAnchor.allow)
                     } else {
                         PrimaryButton(LocationCopy.openSettings, variant: .sunset, action: onOpenSettings)
                         // The longest label on any button: a third line at the largest type on the
@@ -197,8 +240,13 @@ struct ProfileLocationView: View {
             ViewThatFits(in: .vertical) {
                 column(.full)
                 column(.compactRadar)
-                column(.tight)
-                ScrollView(.vertical, showsIndicators: false) { column(.tight) }
+                column(.smallRadar)
+                column(.tinyRadar)
+                column(.noRadar)
+                column(.tightGap)
+                column(.tightestGap)
+                ScrollView(.vertical, showsIndicators: false) { column(.tightestGap) }
+                    .fitAnchor(LocationFitAnchor.scroll)
             }
         }
         // No chevron, no swipe-back — as on 09 and 10.
@@ -208,27 +256,30 @@ struct ProfileLocationView: View {
     /// The content at one sacrifice level, ending in the one flexible spacer (min 12).
     private func column(_ fit: LocationFit) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            if state == .ask {
+            if state == .ask, fit.radar > 0 {
                 // The radar block: `padding: 16px 28px 0`, then the hero's own 8 top margin.
                 LocationRadar(height: fit.radar)
                     .padding(.top, Spacing.xxl + Spacing.md)
+                    .fitAnchor(LocationFitAnchor.radar)
             }
             WashHeadline(parts: headlineParts, fontSize: 32, lineHeightMultiple: 1.1, trackingEm: -0.015,
-                         balance: true)
+                         balance: true, cssLineBox: state == .ask)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, state == .ask ? Spacing.xl : 56)
 
             if state == .ask {
                 // THE GAP IS BETWEEN PARAGRAPHS, NOT BETWEEN PIPS (Philipp, 8 October 2026). The
                 // pip no longer sets a row's height (see LocationBenefitRow), so the reference's gap
-                // is widened by the overhang a one-line row used to add: all three paragraphs sit
-                // the same distance apart. The bottom padding keeps row 3's pip clear of the note.
-                VStack(alignment: .leading, spacing: fit.rowGap + LocationBenefitRow.pipOverhang) {
+                // is widened by the overhang a one-line row used to add. The fourth row's sub-line
+                // already clears its pip, so the tightest layout needs no extra clearance below it.
+                LocationBenefitRows(fit: fit) {
                     ForEach(locationBenefits) { LocationBenefitRow(benefit: $0) }
                 }
+                .fitAnchor(LocationFitAnchor.rows)
                 .padding(.top, Spacing.xs + 22)
-                .padding(.bottom, LocationBenefitRow.pipOverhang)
-                PrivacyNote().padding(.top, 22)
+                .padding(.bottom, fit == .tightestGap ? 0 : LocationBenefitRow.pipOverhang)
+                PrivacyNote().padding(.top, fit.noteGap)
+                    .fitAnchor(LocationFitAnchor.note)
             } else {
                 recoveryBody
                     .font(F.manrope(15, .medium))
@@ -237,9 +288,12 @@ struct ProfileLocationView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, Spacing.xxl)
             }
-            Spacer(minLength: Spacing.xl)
+            Spacer(minLength: 0)
         }
+        // Count the minimum gap as part of the scrollable content, even without any flexible space.
+        .padding(.bottom, Spacing.xl)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fitAnchor(LocationFitAnchor.content)
     }
 
     private var headlineParts: [(String, Bool)] {
@@ -278,6 +332,7 @@ struct ProfileLocationView: View {
 /// apart. With the text setting the height, the stack's spacing is the gap the eye sees.
 private struct LocationBenefitRow: View {
     let benefit: LocationBenefit
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     static let pip: CGFloat = 40
     static let pipGap: CGFloat = 14
@@ -298,29 +353,77 @@ private struct LocationBenefitRow: View {
                             BrandIconView(icon: benefit.icon, size: IconSizes.sm, stroke: 1.8, tint: .liqPurple)
                         }
                         .frame(width: Self.pip, height: Self.pip)
+                        .fitAnchor(LocationFitAnchor.pip(benefit.title))
                     }
                     .accessibilityHidden(true)
 
                 // Lora 700 / 17 / 1.25, -0.005em, `text-wrap: balance`.
                 WashHeadline(parts: [(benefit.title, false)], fontSize: 17, lineHeightMultiple: 1.25,
-                             trackingEm: -0.005, balance: true)
+                             trackingEm: -0.005, balance: true, cssLineBox: true)
             }
+            .alignmentGuide(.locationTitleBottom) { $0.height }
             if let sub = benefit.sub {
                 Text(sub)
-                    // 400 in the reference; the bundle carries no Regular cut, so this resolves
-                    // to Medium, as Compose's nearest-weight match does on Android.
                     .font(F.manrope(13.5, .regular))
-                    .lineSpacing(13.5 * 0.35)
+                    // SwiftUI adds spacing to Manrope's own pitch. Adding the entire 35%
+                    // again made the two sub-lines taller than the 1.35 line boxes.
+                    .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: 13.5 * typeScale, multiple: 1.35))
                     // `rgba(0,0,0,0.62)` in the reference, carried as the warm ink at the same
                     // weight — "no pure black" is a brand rule.
                     .foregroundColor(.liqMuted)
+                    .cssLineBox(13.5 * 1.35 * typeScale)
+                    .fitAnchor(LocationFitAnchor.sub(benefit.title))
+                    // `textWrap: 'pretty'`, as the reference sets it: row 2 no longer ends on `you.` at 390. Outside the
+                    // line box, so only the breaks move; the face and size are `F.manrope(13.5)`'s at this type size.
+                    .prettyWrap(sub, fontName: PS.manropeRegular, size: 13.5 * typeScale)
                     .fixedSize(horizontal: false, vertical: true)
                     // Under the title's text, not under the pip.
                     .padding(.leading, Self.pip + Self.pipGap)
                     .padding(.top, 3)
             }
         }
+        .fitAnchor(LocationFitAnchor.paragraph(benefit.title))
         .accessibilityElement(children: .combine)
+    }
+}
+
+// The title begins at the top of the row. The sub-line must not affect the measured title height.
+private extension VerticalAlignment {
+    enum TitleBottom: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { 0 }
+    }
+    static let locationTitleBottom = VerticalAlignment(TitleBottom.self)
+}
+
+/// Keep a single gap between paragraphs. On the smallest screens every title can wrap, leaving
+/// enough room for its icon without spending the one-line allowance three times.
+private struct LocationBenefitRows: Layout {
+    let fit: LocationFit
+
+    private func paragraphGap(_ rows: [ViewDimensions]) -> CGFloat {
+        if fit == .tightestGap, rows.allSatisfy({ $0[.locationTitleBottom] >= LocationBenefitRow.pip }) {
+            return fit.rowGap
+        }
+        return fit.rowGap + LocationBenefitRow.pipOverhang
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = ProposedViewSize(width: proposal.width, height: nil)
+        let rows = subviews.map { $0.dimensions(in: width) }
+        let gaps = CGFloat(max(0, rows.count - 1)) * paragraphGap(rows)
+        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0,
+                      height: rows.reduce(gaps) { $0 + $1.height })
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = ProposedViewSize(width: bounds.width, height: nil)
+        let rows = subviews.map { $0.dimensions(in: width) }
+        let gap = paragraphGap(rows)
+        var y = bounds.minY
+        for (view, row) in zip(subviews, rows) {
+            view.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: width)
+            y += row.height + gap
+        }
     }
 }
 

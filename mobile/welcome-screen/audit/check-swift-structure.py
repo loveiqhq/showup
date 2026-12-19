@@ -14,10 +14,12 @@ following line looks wrong too.
 """
 import io
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "ios-app", "ShowUpWelcome")
+TESTS = os.path.join(ROOT, "ios-app", "ShowUpWelcomeTests")
 
 problems = []
 checked = 0
@@ -142,6 +144,137 @@ def scan(path):
     return src
 
 
+# ── one module, one namespace ───────────────────────────────────────────────
+# Every file in a target shares ONE top-level namespace, so a clash is invisible file by file and
+# only the compiler sees it. That is how SHOWUP-216 broke the first Mac build: LocationFixReader.swift
+# declared `openAppSettings()` beside PhotoPicker.swift's identical one, and two read-only reviews of
+# the diff called it clean because the twin was in a file the diff never touched (CI on 0028e13).
+#
+# Functions are keyed by their whole signature -- labels, parameter types and return type, defaults
+# dropped -- because Swift overloads on all three (`downscaledUploadJPEG(from: Data)` and
+# `(from: UIImage)` are legal). Types and constants are keyed by name. `private` and `fileprivate`
+# are file-scoped and cannot clash. Declarations under different `#if` branches are taken as
+# exclusive; an unconditional one collides with everything.
+DECL = re.compile(
+    r"^(?:@[A-Za-z_][\w.]*(?:\([^)\n]*\))?\s+)*"
+    r"(?:(?:public|internal|package|open|nonisolated|final|indirect)\s+)*"
+    r"(func|struct|enum|class|actor|protocol|typealias|let|var)\s+"
+    r"([A-Za-z_][A-Za-z0-9_]*|`[^`]+`)"
+)
+
+
+def _balanced(src, i, open_c, close_c):
+    """The text from src[i] (an `open_c`) to its matching `close_c`, inclusive."""
+    depth = 0
+    for j in range(i, len(src)):
+        if src[j] == open_c:
+            depth += 1
+        elif src[j] == close_c:
+            depth -= 1
+            if depth == 0:
+                return src[i:j + 1]
+    return src[i:]
+
+
+def _top_level_commas(text):
+    parts, depth, cur = [], 0, ""
+    for ch in text:
+        if ch in "([<{":
+            depth += 1
+        elif ch in ")]>}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    return parts + [cur]
+
+
+def _func_key(name, src, end):
+    """name(label type, ...) -> return, whitespace-normalised and defaults removed."""
+    k = end
+    if k < len(src) and src[k] == "<":
+        k += len(_balanced(src, k, "<", ">"))
+    p = src.find("(", k)
+    if p < 0:
+        return name
+    params = _balanced(src, p, "(", ")")
+    cleaned = []
+    for part in _top_level_commas(params[1:-1]):
+        part = part.split("=", 1)[0]
+        cleaned.append(" ".join(part.split()))
+    rest = src[p + len(params):]
+    stop = min([x for x in (rest.find("{"), rest.find(chr(10) + chr(10)), rest.find(" where ")) if x >= 0] or [len(rest)])
+    ret = " ".join(rest[:stop].split())
+    return "%s(%s) %s" % (name, ", ".join(cleaned), ret)
+
+
+def duplicate_declarations(files):
+    """files: {display name: source}. Returns [(name, line, message)] for every second declaration."""
+    seen = {}      # key -> [(name, line, conditions)]
+    found = []
+    for fname, src in sorted(files.items()):
+        conds = []
+        offset = 0
+        for lineno, ln in enumerate(src.split(chr(10)), 1):
+            t = ln.strip()
+            if t.startswith("#if "):
+                conds.append(t[4:].strip())
+            elif t.startswith("#elseif "):
+                if conds:
+                    conds[-1] = "elseif " + t[8:].strip() + " after " + conds[-1]
+            elif t == "#else" or t.startswith("#else "):
+                if conds:
+                    conds[-1] = "!(" + conds[-1] + ")"
+            elif t.startswith("#endif"):
+                if conds:
+                    conds.pop()
+            m = DECL.match(ln)
+            if m:
+                kind, name = m.group(1), m.group(2)
+                key = _func_key(name, src, offset + m.end()) if kind == "func" else "type-or-value " + name
+                here = tuple(conds)
+                for other_f, other_l, other_c in seen.get(key, []):
+                    if not here or not other_c or here == other_c:
+                        found.append((fname, lineno, "`%s %s` is already declared at %s:%d -- one module, "
+                                                     "one namespace" % (kind, name, other_f, other_l)))
+                        break
+                seen.setdefault(key, []).append((fname, lineno, here))
+            offset += len(ln) + 1
+    return found
+
+
+def _self_test():
+    """The duplicate check must find the clash that broke the build, and pass what Swift allows."""
+    clash = {"LocationFixReader.swift": "/// doc\n@MainActor\nfunc openAppSettings() {\n}\n",
+             "PhotoPicker.swift": "@MainActor\nfunc openAppSettings() {\n    guard true else { return }\n}\n"}
+    assert duplicate_declarations(clash), "self-test: the openAppSettings clash was not found"
+    assert duplicate_declarations({"A.swift": "struct Card: View {\n}\n", "B.swift": "struct Card {\n}\n"}), \
+        "self-test: a type declared twice was not found"
+    assert duplicate_declarations({"A.swift": "func f(x: Int = 1) {}\n", "B.swift": "func f(x: Int) {}\n"}), \
+        "self-test: a default value hid a clash"
+    legal = {"A.swift": "func down(from data: Data) -> Data? {\n}\nfunc down(from image: UIImage) -> Data? {\n}\n",
+             "B.swift": "func pick() -> Int { 0 }\n", "C.swift": "func pick() -> String { \"\" }\n",
+             "D.swift": "#if DEBUG\nfunc demo() {}\n#endif\n", "E.swift": "#if !DEBUG\nfunc demo() {}\n#endif\n",
+             "F.swift": "#if DEBUG\nfunc both() {}\n#else\nfunc both() {}\n#endif\n",
+             "G.swift": "private func local() {}\n", "H.swift": "fileprivate func local() {}\n",
+             "I.swift": "extension X {\n    func member() {}\n}\n", "J.swift": "extension Y {\n    func member() {}\n}\n"}
+    wrong = duplicate_declarations(legal)
+    assert not wrong, "self-test: legal Swift reported as a clash: %r" % (wrong,)
+
+
+_self_test()
+
+
+def module_sources(folder):
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(".swift"):
+            out[name] = io.open(os.path.join(folder, name), encoding="utf-8").read()
+    return out
+
+
 # ── run ─────────────────────────────────────────────────────────────────────
 print("Structural check of the Swift sources")
 print("  NOT a compiler — see the note at the top of this file.")
@@ -180,6 +313,12 @@ for name in sorted(os.listdir(SRC)):
 
     print("  %-32s %4d lines" % (name, src.count(chr(10)) + 1))
 
+# The app and its tests are two targets, so two namespaces.
+for folder in (SRC, TESTS):
+    if os.path.isdir(folder):
+        for fname, lineno, msg in duplicate_declarations(module_sources(folder)):
+            problems.append((os.path.join(folder, fname), lineno, msg))
+
 print()
 if problems:
     print("FOUND %d structural problem(s):" % len(problems))
@@ -188,6 +327,7 @@ if problems:
     sys.exit(1)
 
 print("%d files: brackets, parens, braces, string literals and interpolation all balance." % checked)
+print("No top-level name is declared twice in the app or the test target.")
 print()
 print("What this does NOT tell you:")
 print("  · whether the SwiftUI APIs are used correctly")

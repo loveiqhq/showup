@@ -33,6 +33,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
@@ -441,6 +447,102 @@ class DateScreenTest {
             val b = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
             assertTrue("$tag is at least 44 tall", b.height >= with(density) { 44.dp.toPx() } - 1f)
         }
+    }
+
+    // ── Addendum 1 (SHOWUP-216): the card from meet + 30 ───────────────────────────────────────
+
+    private val closedNow = meet.plusSeconds(31 * 60)
+
+    @Test
+    fun `N after meet plus 30 - no I'm here, the closed line, Scan filled in its place, then Open chat`() = runComposeUiTest {
+        var taps = 0
+        var scans = 0
+        var chat = 0
+        setContent {
+            DateScreen(
+                arrivalUi(closedNow, closedNow.minusSeconds(40 * 60)), zone = berlin,
+                onImHere = { taps++ }, onScan = { scans++ }, onOpenChat = { chat++ },
+            )
+        }
+        onAllNodesWithTag(DATE_IM_HERE_TAP_TAG).assertCountEquals(0)
+        onAllNodesWithText("I’m here").assertCountEquals(0)
+        onNodeWithText("The I’m here window has closed. If Leonie is with you, scan Leonie’s code.").assertExists()
+        val line = onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).top()
+        val scan = onNodeWithTag(DATE_IM_HERE_SCAN_TAG).top()
+        val open = onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).top()
+        assertTrue("line, then Scan, then Open chat", line < scan && scan < open)
+        onNodeWithText("Scan Leonie’s code").assertExists()
+        onNodeWithText("Open chat").assertExists()
+        onNodeWithTag(DATE_IM_HERE_SCAN_TAG).performClick()
+        onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).performClick()
+        assertEquals(0, taps)
+        assertEquals(1, scans)
+        assertEquals(1, chat)
+        // Scan is the main action's size (min 48), Open chat the secondary's (min 46).
+        val scanH = onNodeWithTag(DATE_IM_HERE_SCAN_TAG).fetchSemanticsNode().boundsInRoot.height
+        val chatH = onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).fetchSemanticsNode().boundsInRoot.height
+        assertEquals("Scan is 48 dp", with(density) { 48.dp.toPx() }, scanH, 1f)
+        assertEquals("Open chat is 46 dp", with(density) { 46.dp.toPx() }, chatH, 1f)
+    }
+
+    @Test
+    fun `N flips in place when the clock passes meet plus 30, and until then is unchanged`() = runComposeUiTest {
+        val before = meet.plusSeconds(30 * 60).minusSeconds(1)
+        var now by mutableStateOf(before)
+        setContent { DateScreen(DateUi(date = date().copy(imHere = hereAt(meet, partnerAt = meet.minusSeconds(60))), now = now, loading = false), zone = berlin) }
+        onNodeWithTag(DATE_IM_HERE_TAP_TAG).assertExists()
+        onAllNodesWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertCountEquals(0)
+        // The edge instant is still open (inclusive, like the bar and the server); one second later it is closed.
+        now = meet.plusSeconds(30 * 60)
+        waitForIdle()
+        onNodeWithTag(DATE_IM_HERE_TAP_TAG).assertExists()
+        now = meet.plusSeconds(30 * 60 + 1)
+        waitForIdle()
+        onAllNodesWithTag(DATE_IM_HERE_TAP_TAG).assertCountEquals(0)
+        onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
+    }
+
+    @Test
+    fun `N after meet plus 30 with this person's own I'm here is still just Open chat`() = runComposeUiTest {
+        setContent { DateScreen(arrivalUi(closedNow, closedNow.minusSeconds(40 * 60), you = true), zone = berlin) }
+        onAllNodesWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertCountEquals(0)
+        onAllNodesWithTag(DATE_IM_HERE_SCAN_TAG).assertCountEquals(0)
+        onNodeWithText("Open chat").assertExists()
+    }
+
+    @Test
+    fun `N from meet plus 2 h - no Scan, as the bar, the closed line and Open chat stay, and a second before it Scan is there`() = runComposeUiTest {
+        // The server refuses every scan from meet + 2 h (dateOver), so the card offers none, as the bar does not.
+        var now by mutableStateOf(meet.plusSeconds(2 * 60 * 60).minusSeconds(1))
+        var chat = 0
+        setContent { DateScreen(arrivalUi(now, meet.plusSeconds(20 * 60)), zone = berlin, onOpenChat = { chat++ }) }
+        onNodeWithTag(DATE_IM_HERE_SCAN_TAG).assertExists()
+        onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
+        now = meet.plusSeconds(2 * 60 * 60)
+        waitForIdle()
+        onAllNodesWithTag(DATE_IM_HERE_SCAN_TAG).assertCountEquals(0)
+        onAllNodesWithText("Scan Leonie’s code").assertCountEquals(0)
+        onAllNodesWithTag(DATE_IM_HERE_TAP_TAG).assertCountEquals(0)
+        onNodeWithTag(DATE_IM_HERE_CLOSED_LINE_TAG).assertExists()
+        onNodeWithTag(DATE_IM_HERE_OPEN_CHAT_TAG).performClick()
+        assertEquals(1, chat)
+    }
+
+    @Test
+    fun `N's filled button centres its label when it wraps at the largest type`() = runComposeUiTest {
+        // 320 wide at 200 % type: `Scan Leonie's code` cannot fit one line beside its camera.
+        setContent {
+            val d = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(d.density, fontScale = 2f)) {
+                Box(Modifier.width(320.dp)) { DateScreen(arrivalUi(closedNow, closedNow.minusSeconds(40 * 60)), zone = berlin) }
+            }
+        }
+        val node = onNodeWithText("Scan Leonie’s code", useUnmergedTree = true).fetchSemanticsNode()
+        val layout = mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.first()
+        assertTrue("the label wraps here, or this test proves nothing (${layout.lineCount} line)", layout.lineCount >= 2)
+        // Start-aligned, every line starts at 0; centred, the shorter line is inset.
+        val insets = (0 until layout.lineCount).map { layout.getLineLeft(it) }
+        assertTrue("a wrapped line sits in the middle of the pill, not at its start: $insets", insets.any { it > 1f })
     }
 
     @Test

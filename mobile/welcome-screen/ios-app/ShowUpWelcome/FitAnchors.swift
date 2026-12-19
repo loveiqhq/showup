@@ -223,6 +223,9 @@ enum FitAnchorID {
     /// N's two buttons on the Date screen's hoisted card.
     static let imHereCardTap = "date:im-here-tap"
     static let imHereCardScan = "date:im-here-scan"
+    /// Frame B's (after meet + 30): its `Open chat` and the window line over the scan.
+    static let imHereCardOpen = "date:im-here-open"
+    static let imHereCardClosedLine = "date:im-here-closed-line"
 
     // Match Mate's card on the Date screen (SHOWUP-201): the parts the fit tests hold inside the panel.
     static let matchMate = "date:match-mate"

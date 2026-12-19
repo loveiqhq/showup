@@ -13,6 +13,7 @@ package com.showup.welcome
 
 import com.showup.designsystem.fitWordsOf
 import com.showup.designsystem.cssLineBox
+import com.showup.designsystem.rememberFontVerticals
 import androidx.compose.ui.semantics.semantics
 import com.showup.designsystem.prettyWidthPx
 
@@ -478,6 +479,12 @@ fun WashHeadline(
      */
     cssLineBox: Boolean = false,
     /**
+     * [cssLineBox] in Blink's exact mode (`blinkLineBox`, SHOWUP-211 / 216): the first baseline where Chrome rounds it, from
+     * the Lora file's own ascent and descent. Only for the surfaces the pixel audit holds to the reference (the location
+     * step's benefit rows). OFF BY DEFAULT: it moves a headline by up to a dp, for the same reason [cssLineBox] is off.
+     */
+    exactLineBox: Boolean = false,
+    /**
      * No word broken between two letters at the largest type on the narrowest phone: where the widest word
      * -- the emphasis run is one, its spaces are no-break -- is wider than the box, the whole headline is laid
      * out at that word's width and drawn scaled down to the box, never below 50 % at 200 % type
@@ -548,12 +555,13 @@ fun WashHeadline(
 
     val density = LocalDensity.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val exactVerticals = if (exactLineBox) rememberFontVerticals(TextStyle(fontFamily = Lora, fontSize = fontSize, fontWeight = fontWeight)) else null
 
     val headline: @Composable (Modifier, AnnotatedString) -> Unit = { outer, shown ->
     Text(
         text = shown,
         modifier = outer
-            .then(if (cssLineBox) Modifier.cssLineBox(lineHeight) else Modifier)
+            .then(if (cssLineBox || exactLineBox) Modifier.cssLineBox(lineHeight, exactVerticals) else Modifier)
             .drawBehind {
             val lr = layout ?: return@drawBehind
             if (!wash || start < 0 || end <= start) return@drawBehind
@@ -573,7 +581,7 @@ fun WashHeadline(
                 // 34 / 1.1 headline, 1.5pt too low on the 17 / 1.45 closing line, both measured against
                 // the sheets. Under the CSS line box the CSS anchor is used; elsewhere the old one stays
                 // until those screens are reviewed with it.
-                val bottom = if (cssLineBox) {
+                val bottom = if (cssLineBox || exactLineBox) {
                     lr.getLineBaseline(lr.getLineForOffset(to - 1)) + em * (LORA_DESCENT_EM + 0.08f)
                 } else {
                     bounds.bottom + em * 0.08f

@@ -406,6 +406,7 @@ object Stamp {
      * new, the I'm here value sets (Date 03, SHOWUP-211). 1.4.41–1.4.43 are the Review sets (§11 `review_rate_date`,
      * §47–§51), which nothing here sends yet.
      * 1.4.45 (8 December 2026): §42 `change_entry` `coordinate_tile` respecified to the one Change meet time pill (Date 01 update, SHOWUP-212); no value changes.
+     * 1.4.46–1.4.49 (9–13 December 2026): Date 06 / 07 / 11 vocabulary (§43/§45 respecified, `checkin_bar_link` retired, §46 `change_sent`, §55–§57, §11 rows) and, in 1.4.49, §53 `arrival_check_failed.reason` gains `approximate` (Date 03 addendum 1, SHOWUP-216).
      *
      * 1.4.34 (10 November 2026): §41 `arrival_entry` (Date 03).
      *
@@ -445,7 +446,7 @@ object Stamp {
      * READ IT FROM HERE AND NOWHERE ELSE -- a payload stamped with a version the values did not
      * come from is worse than an unstamped one, because it looks checked.
      */
-    const val FIELD_REGISTRY_VERSION = "1.4.45"
+    const val FIELD_REGISTRY_VERSION = "1.4.49"
 
     fun of(sensitivityClass: Int): Map<String, Any> = mapOf(
         "sensitivity_class" to sensitivityClass,

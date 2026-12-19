@@ -168,6 +168,39 @@ object ImHereSamples {
         ),
     )
 
+    // ── the Date 03 addendum's frames (SHOWUP-216): the sheet's A, A with Leonie here, B and C ──────────
+
+    /** The addendum's frame ids: A (Precise location is off), its partner variant, B (after meet + 30) and C (the location step). */
+    val ADDENDUM: List<String> = listOf("A", "A-partner", "B", "C")
+
+    /** 19:34, four minutes past the window: frame B's clock. */
+    val AFTER_CLOSE_NOW: Instant = closesAt(DATE.meetAt).plusSeconds(4 * 60)
+
+    /** 18:58, when Leonie's I'm here was stored in frame B. */
+    val PARTNER_AT_B: Instant = DATE.meetAt.minusSeconds(2 * 60)
+
+    /**
+     * Addendum frame [id], drawn as the sheet draws it: A the sheet over the Date screen in state B of the bar (window
+     * open, 18:56) with `Show your code instead`; A-partner the same with Leonie already here (`Scan {name}'s code`); B
+     * the {name}-is-here card at 19:34 (closed line, Scan, Open chat; the viewer not here); C the location step with its
+     * fourth row (the REAL screen, whose buttons do nothing here but Not now, which is [leave]). [scroll] drives B's end.
+     */
+    @Composable
+    fun addendum(id: String, scroll: ScrollState? = null, sheetScroll: ScrollState? = null, leave: () -> Unit = {}) {
+        val acts = ImHereActions(onClose = leave, onNotYet = leave)
+        CompositionLocalProvider(LocalSheetScroll provides sheetScroll) {
+            when (id) {
+                "A" -> over(ui(ImHerePopup.Approx), actions = acts) { screen(frameDate(), OPEN_NOW, scroll) }
+                "A-partner" -> over(ui(ImHerePopup.Approx, partnerHere = true), actions = acts) {
+                    screen(frameDate(partnerAt = PARTNER_AT), OPEN_NOW, scroll)
+                }
+                "B" -> screen(frameDate(partnerAt = PARTNER_AT_B), AFTER_CLOSE_NOW, scroll)
+                "C" -> ProfileLocationScreen(state = LocationState.Ask, onNotNow = leave)
+                else -> Text("Unknown state $id (I'm here addendum)")
+            }
+        }
+    }
+
     /**
      * Frame [id] -- a letter of [LETTERS], an [EXTRAS] or a [VARIANTS] name -- drawn as the ticket's kit props draw it
      * (`ScreenMatchCoord`): A to C, N the bar (`checkInFlow`, not here yet) at 18:56, 17:42 or 19:31; K and the sheets

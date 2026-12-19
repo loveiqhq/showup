@@ -284,115 +284,116 @@
 		FEED0000000000000000023B /* Manrope-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000231 /* Manrope-Regular.ttf */; };
 		FEED0000000000000000023C /* Manrope-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000232 /* Manrope-SemiBold.ttf */; };
 		FEED00000000000000000016 /* Flags in Resources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000015 /* Flags */; };
-		FEED000000000000000002D2 /* APIAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000265 /* APIAccessTests.swift */; };
-		FEED000000000000000002D3 /* AsyncTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000266 /* AsyncTestSupport.swift */; };
-		FEED000000000000000002D4 /* BasicsRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000267 /* BasicsRepositoryTests.swift */; };
-		FEED000000000000000002D5 /* BasicsTrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000268 /* BasicsTrackingTests.swift */; };
-		FEED000000000000000002D6 /* BothHereLedgerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000269 /* BothHereLedgerTests.swift */; };
-		FEED000000000000000002D7 /* CSSTextLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026A /* CSSTextLayoutTests.swift */; };
-		FEED000000000000000002D8 /* CancelDateConfirmSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026B /* CancelDateConfirmSheetTests.swift */; };
-		FEED000000000000000002D9 /* CancelFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026C /* CancelFitTests.swift */; };
-		FEED000000000000000002DA /* CancelModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026D /* CancelModelTests.swift */; };
-		FEED000000000000000002DB /* CancelRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026E /* CancelRulesTests.swift */; };
-		FEED000000000000000002DC /* ChangeFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026F /* ChangeFitTests.swift */; };
-		FEED000000000000000002DD /* ChangePickerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000270 /* ChangePickerModelTests.swift */; };
-		FEED000000000000000002DE /* ChangeRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000271 /* ChangeRepositoryTests.swift */; };
-		FEED000000000000000002DF /* ChangeRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000272 /* ChangeRulesTests.swift */; };
-		FEED000000000000000002E0 /* ChangeSheetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000273 /* ChangeSheetsTests.swift */; };
-		FEED000000000000000002E1 /* ChatFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000274 /* ChatFitTests.swift */; };
-		FEED000000000000000002E2 /* ChatModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000275 /* ChatModelTests.swift */; };
-		FEED000000000000000002E3 /* ChatReasonsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000276 /* ChatReasonsTests.swift */; };
-		FEED000000000000000002E4 /* ChatRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000277 /* ChatRepositoryTests.swift */; };
-		FEED000000000000000002E5 /* ChatRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000278 /* ChatRulesTests.swift */; };
-		FEED000000000000000002E6 /* ChatThreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000279 /* ChatThreadTests.swift */; };
-		FEED000000000000000002E7 /* CheckInModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027A /* CheckInModelTests.swift */; };
-		FEED000000000000000002E8 /* CheckInRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027B /* CheckInRulesTests.swift */; };
-		FEED000000000000000002E9 /* ConfettiRainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027C /* ConfettiRainTests.swift */; };
-		FEED000000000000000002EA /* CrashesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027D /* CrashesTests.swift */; };
-		FEED000000000000000002EB /* DateChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027E /* DateChangeTests.swift */; };
-		FEED000000000000000002EC /* DateEndFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027F /* DateEndFitTests.swift */; };
-		FEED000000000000000002ED /* DateEndModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000280 /* DateEndModelTests.swift */; };
-		FEED000000000000000002EE /* DateEndRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000281 /* DateEndRepositoryTests.swift */; };
-		FEED000000000000000002EF /* DateEndRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000282 /* DateEndRulesTests.swift */; };
-		FEED000000000000000002F0 /* DateEndSheetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000283 /* DateEndSheetsTests.swift */; };
-		FEED000000000000000002F1 /* DateFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000284 /* DateFitTests.swift */; };
-		FEED000000000000000002F2 /* DateLocationGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000285 /* DateLocationGateTests.swift */; };
-		FEED000000000000000002F3 /* DateModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000286 /* DateModelTests.swift */; };
-		FEED000000000000000002F4 /* DateOfBirthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000287 /* DateOfBirthTests.swift */; };
-		FEED000000000000000002F5 /* DateRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000288 /* DateRepositoryTests.swift */; };
-		FEED000000000000000002F6 /* DateRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000289 /* DateRulesTests.swift */; };
-		FEED000000000000000002F7 /* DateUpdateFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028A /* DateUpdateFitTests.swift */; };
-		FEED000000000000000002F8 /* DetailsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028B /* DetailsModelTests.swift */; };
-		FEED000000000000000002F9 /* DevDateDemoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028C /* DevDateDemoTests.swift */; };
-		FEED000000000000000002FA /* DevMenuRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028D /* DevMenuRulesTests.swift */; };
-		FEED000000000000000002FB /* DevOfflineUploadsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028E /* DevOfflineUploadsTests.swift */; };
-		FEED000000000000000002FC /* EvidenceShots.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028F /* EvidenceShots.swift */; };
-		FEED000000000000000002FD /* FitDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000290 /* FitDevices.swift */; };
-		FEED000000000000000002FE /* FlowScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000291 /* FlowScreenTests.swift */; };
-		FEED000000000000000002FF /* GateFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000292 /* GateFitTests.swift */; };
-		FEED00000000000000000300 /* IceBreakerDeckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000293 /* IceBreakerDeckTests.swift */; };
-		FEED00000000000000000301 /* ImHereAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000294 /* ImHereAnalyticsTests.swift */; };
-		FEED00000000000000000302 /* ImHereBarsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000295 /* ImHereBarsTests.swift */; };
-		FEED00000000000000000303 /* ImHereCopyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000296 /* ImHereCopyTests.swift */; };
-		FEED00000000000000000304 /* ImHereDateScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000297 /* ImHereDateScreenTests.swift */; };
-		FEED00000000000000000305 /* ImHereFitHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000298 /* ImHereFitHarness.swift */; };
-		FEED00000000000000000306 /* ImHereFitSweeps.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000299 /* ImHereFitSweeps.swift */; };
-		FEED00000000000000000307 /* ImHereModelHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029A /* ImHereModelHarness.swift */; };
-		FEED00000000000000000308 /* ImHereModelRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029B /* ImHereModelRefreshTests.swift */; };
-		FEED00000000000000000309 /* ImHereModelScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029C /* ImHereModelScanTests.swift */; };
-		FEED0000000000000000030A /* ImHereModelTapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029D /* ImHereModelTapTests.swift */; };
-		FEED0000000000000000030B /* ImHereQrTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029E /* ImHereQrTests.swift */; };
-		FEED0000000000000000030C /* ImHereRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029F /* ImHereRepositoryTests.swift */; };
-		FEED0000000000000000030D /* ImHereRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A0 /* ImHereRoutingTests.swift */; };
-		FEED0000000000000000030E /* ImHereRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A1 /* ImHereRulesTests.swift */; };
-		FEED0000000000000000030F /* ImHereScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A2 /* ImHereScannerTests.swift */; };
-		FEED00000000000000000310 /* ImHereScreenSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A3 /* ImHereScreenSupport.swift */; };
-		FEED00000000000000000311 /* ImHereSheetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A4 /* ImHereSheetsTests.swift */; };
-		FEED00000000000000000312 /* ImHereTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A5 /* ImHereTestSupport.swift */; };
-		FEED00000000000000000313 /* LocationGateModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A6 /* LocationGateModelTests.swift */; };
-		FEED00000000000000000314 /* LocationRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A7 /* LocationRulesTests.swift */; };
-		FEED00000000000000000315 /* MatchMateCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A8 /* MatchMateCardTests.swift */; };
-		FEED00000000000000000316 /* MatchMateModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A9 /* MatchMateModelTests.swift */; };
-		FEED00000000000000000317 /* MediaFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AA /* MediaFitTests.swift */; };
-		FEED00000000000000000318 /* MediaFlowRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AB /* MediaFlowRegressionTests.swift */; };
-		FEED00000000000000000319 /* MediaPromptsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AC /* MediaPromptsTests.swift */; };
-		FEED0000000000000000031A /* MediaRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AD /* MediaRulesTests.swift */; };
-		FEED0000000000000000031B /* MeetClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AE /* MeetClockTests.swift */; };
-		FEED0000000000000000031C /* ModalShellFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AF /* ModalShellFitTests.swift */; };
-		FEED0000000000000000031D /* NotificationRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B0 /* NotificationRulesTests.swift */; };
-		FEED0000000000000000031E /* PartnerEndedFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B1 /* PartnerEndedFitTests.swift */; };
-		FEED0000000000000000031F /* PartnerEndedRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B2 /* PartnerEndedRoutingTests.swift */; };
-		FEED00000000000000000320 /* PartnerEndedRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B3 /* PartnerEndedRulesTests.swift */; };
-		FEED00000000000000000321 /* PartnerEndedScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B4 /* PartnerEndedScreenTests.swift */; };
-		FEED00000000000000000322 /* PermissionReconcilerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B5 /* PermissionReconcilerTests.swift */; };
-		FEED00000000000000000323 /* PhoneAuthRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B6 /* PhoneAuthRepositoryTests.swift */; };
-		FEED00000000000000000324 /* PhoneValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B7 /* PhoneValidationTests.swift */; };
-		FEED00000000000000000325 /* PhotoUploadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B8 /* PhotoUploadTests.swift */; };
-		FEED00000000000000000326 /* PhotosReorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B9 /* PhotosReorderTests.swift */; };
-		FEED00000000000000000327 /* PhotosTrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BA /* PhotosTrackingTests.swift */; };
-		FEED00000000000000000328 /* PickModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BB /* PickModelTests.swift */; };
-		FEED00000000000000000329 /* PickRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BC /* PickRulesTests.swift */; };
-		FEED0000000000000000032A /* PremiumFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BD /* PremiumFitTests.swift */; };
-		FEED0000000000000000032B /* PremiumModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BE /* PremiumModelTests.swift */; };
-		FEED0000000000000000032C /* PremiumRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BF /* PremiumRulesTests.swift */; };
-		FEED0000000000000000032D /* PrimaryButtonSoftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C0 /* PrimaryButtonSoftTests.swift */; };
-		FEED0000000000000000032E /* ProfileAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C1 /* ProfileAnalyticsTests.swift */; };
-		FEED0000000000000000032F /* ProfileDetailsRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C2 /* ProfileDetailsRulesTests.swift */; };
-		FEED00000000000000000330 /* PromptsTrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C3 /* PromptsTrackingTests.swift */; };
-		FEED00000000000000000331 /* QrCameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C4 /* QrCameraTests.swift */; };
-		FEED00000000000000000332 /* QrScanSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C5 /* QrScanSessionTests.swift */; };
-		FEED00000000000000000333 /* ReachabilityRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C6 /* ReachabilityRulesTests.swift */; };
-		FEED00000000000000000334 /* RealYouTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C7 /* RealYouTests.swift */; };
-		FEED00000000000000000335 /* ScreenFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C8 /* ScreenFitTests.swift */; };
-		FEED00000000000000000336 /* SearchFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C9 /* SearchFitTests.swift */; };
-		FEED00000000000000000337 /* SearchModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CA /* SearchModelTests.swift */; };
-		FEED00000000000000000338 /* SearchRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CB /* SearchRulesTests.swift */; };
-		FEED00000000000000000339 /* ServerDateTranscoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CC /* ServerDateTranscoderTests.swift */; };
-		FEED0000000000000000033A /* ShowUpCountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CD /* ShowUpCountTests.swift */; };
-		FEED0000000000000000033B /* ShownClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CE /* ShownClockTests.swift */; };
-		FEED0000000000000000033C /* TabBarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CF /* TabBarTests.swift */; };
-		FEED0000000000000000033D /* TapTargetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002D0 /* TapTargetTests.swift */; };
-		FEED0000000000000000033E /* TutorialRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002D1 /* TutorialRoutingTests.swift */; };
+		FEED000000000000000002D3 /* APIAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000265 /* APIAccessTests.swift */; };
+		FEED000000000000000002D4 /* AsyncTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000266 /* AsyncTestSupport.swift */; };
+		FEED000000000000000002D5 /* BasicsRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000267 /* BasicsRepositoryTests.swift */; };
+		FEED000000000000000002D6 /* BasicsTrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000268 /* BasicsTrackingTests.swift */; };
+		FEED000000000000000002D7 /* BothHereLedgerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000269 /* BothHereLedgerTests.swift */; };
+		FEED000000000000000002D8 /* CSSTextLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026A /* CSSTextLayoutTests.swift */; };
+		FEED000000000000000002D9 /* CancelDateConfirmSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026B /* CancelDateConfirmSheetTests.swift */; };
+		FEED000000000000000002DA /* CancelFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026C /* CancelFitTests.swift */; };
+		FEED000000000000000002DB /* CancelModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026D /* CancelModelTests.swift */; };
+		FEED000000000000000002DC /* CancelRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026E /* CancelRulesTests.swift */; };
+		FEED000000000000000002DD /* ChangeFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000026F /* ChangeFitTests.swift */; };
+		FEED000000000000000002DE /* ChangePickerModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000270 /* ChangePickerModelTests.swift */; };
+		FEED000000000000000002DF /* ChangeRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000271 /* ChangeRepositoryTests.swift */; };
+		FEED000000000000000002E0 /* ChangeRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000272 /* ChangeRulesTests.swift */; };
+		FEED000000000000000002E1 /* ChangeSheetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000273 /* ChangeSheetsTests.swift */; };
+		FEED000000000000000002E2 /* ChatFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000274 /* ChatFitTests.swift */; };
+		FEED000000000000000002E3 /* ChatModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000275 /* ChatModelTests.swift */; };
+		FEED000000000000000002E4 /* ChatReasonsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000276 /* ChatReasonsTests.swift */; };
+		FEED000000000000000002E5 /* ChatRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000277 /* ChatRepositoryTests.swift */; };
+		FEED000000000000000002E6 /* ChatRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000278 /* ChatRulesTests.swift */; };
+		FEED000000000000000002E7 /* ChatThreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000279 /* ChatThreadTests.swift */; };
+		FEED000000000000000002E8 /* CheckInModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027A /* CheckInModelTests.swift */; };
+		FEED000000000000000002E9 /* CheckInRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027B /* CheckInRulesTests.swift */; };
+		FEED000000000000000002EA /* ConfettiRainTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027C /* ConfettiRainTests.swift */; };
+		FEED000000000000000002EB /* CrashesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027D /* CrashesTests.swift */; };
+		FEED000000000000000002EC /* DateChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027E /* DateChangeTests.swift */; };
+		FEED000000000000000002ED /* DateEndFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000027F /* DateEndFitTests.swift */; };
+		FEED000000000000000002EE /* DateEndModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000280 /* DateEndModelTests.swift */; };
+		FEED000000000000000002EF /* DateEndRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000281 /* DateEndRepositoryTests.swift */; };
+		FEED000000000000000002F0 /* DateEndRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000282 /* DateEndRulesTests.swift */; };
+		FEED000000000000000002F1 /* DateEndSheetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000283 /* DateEndSheetsTests.swift */; };
+		FEED000000000000000002F2 /* DateFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000284 /* DateFitTests.swift */; };
+		FEED000000000000000002F3 /* DateLocationGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000285 /* DateLocationGateTests.swift */; };
+		FEED000000000000000002F4 /* DateModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000286 /* DateModelTests.swift */; };
+		FEED000000000000000002F5 /* DateOfBirthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000287 /* DateOfBirthTests.swift */; };
+		FEED000000000000000002F6 /* DateRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000288 /* DateRepositoryTests.swift */; };
+		FEED000000000000000002F7 /* DateRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000289 /* DateRulesTests.swift */; };
+		FEED000000000000000002F8 /* DateUpdateFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028A /* DateUpdateFitTests.swift */; };
+		FEED000000000000000002F9 /* DetailsModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028B /* DetailsModelTests.swift */; };
+		FEED000000000000000002FA /* DevDateDemoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028C /* DevDateDemoTests.swift */; };
+		FEED000000000000000002FB /* DevMenuRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028D /* DevMenuRulesTests.swift */; };
+		FEED000000000000000002FC /* DevOfflineUploadsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028E /* DevOfflineUploadsTests.swift */; };
+		FEED000000000000000002FD /* EvidenceShots.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000028F /* EvidenceShots.swift */; };
+		FEED000000000000000002FE /* FitDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000290 /* FitDevices.swift */; };
+		FEED000000000000000002FF /* FlowScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000291 /* FlowScreenTests.swift */; };
+		FEED00000000000000000300 /* GateFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000292 /* GateFitTests.swift */; };
+		FEED00000000000000000301 /* IceBreakerDeckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000293 /* IceBreakerDeckTests.swift */; };
+		FEED00000000000000000302 /* ImHereAddendumTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000294 /* ImHereAddendumTests.swift */; };
+		FEED00000000000000000303 /* ImHereAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000295 /* ImHereAnalyticsTests.swift */; };
+		FEED00000000000000000304 /* ImHereBarsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000296 /* ImHereBarsTests.swift */; };
+		FEED00000000000000000305 /* ImHereCopyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000297 /* ImHereCopyTests.swift */; };
+		FEED00000000000000000306 /* ImHereDateScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000298 /* ImHereDateScreenTests.swift */; };
+		FEED00000000000000000307 /* ImHereFitHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED00000000000000000299 /* ImHereFitHarness.swift */; };
+		FEED00000000000000000308 /* ImHereFitSweeps.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029A /* ImHereFitSweeps.swift */; };
+		FEED00000000000000000309 /* ImHereModelHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029B /* ImHereModelHarness.swift */; };
+		FEED0000000000000000030A /* ImHereModelRefreshTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029C /* ImHereModelRefreshTests.swift */; };
+		FEED0000000000000000030B /* ImHereModelScanTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029D /* ImHereModelScanTests.swift */; };
+		FEED0000000000000000030C /* ImHereModelTapTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029E /* ImHereModelTapTests.swift */; };
+		FEED0000000000000000030D /* ImHereQrTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED0000000000000000029F /* ImHereQrTests.swift */; };
+		FEED0000000000000000030E /* ImHereRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A0 /* ImHereRepositoryTests.swift */; };
+		FEED0000000000000000030F /* ImHereRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A1 /* ImHereRoutingTests.swift */; };
+		FEED00000000000000000310 /* ImHereRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A2 /* ImHereRulesTests.swift */; };
+		FEED00000000000000000311 /* ImHereScannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A3 /* ImHereScannerTests.swift */; };
+		FEED00000000000000000312 /* ImHereScreenSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A4 /* ImHereScreenSupport.swift */; };
+		FEED00000000000000000313 /* ImHereSheetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A5 /* ImHereSheetsTests.swift */; };
+		FEED00000000000000000314 /* ImHereTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A6 /* ImHereTestSupport.swift */; };
+		FEED00000000000000000315 /* LocationGateModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A7 /* LocationGateModelTests.swift */; };
+		FEED00000000000000000316 /* LocationRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A8 /* LocationRulesTests.swift */; };
+		FEED00000000000000000317 /* MatchMateCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002A9 /* MatchMateCardTests.swift */; };
+		FEED00000000000000000318 /* MatchMateModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AA /* MatchMateModelTests.swift */; };
+		FEED00000000000000000319 /* MediaFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AB /* MediaFitTests.swift */; };
+		FEED0000000000000000031A /* MediaFlowRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AC /* MediaFlowRegressionTests.swift */; };
+		FEED0000000000000000031B /* MediaPromptsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AD /* MediaPromptsTests.swift */; };
+		FEED0000000000000000031C /* MediaRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AE /* MediaRulesTests.swift */; };
+		FEED0000000000000000031D /* MeetClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002AF /* MeetClockTests.swift */; };
+		FEED0000000000000000031E /* ModalShellFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B0 /* ModalShellFitTests.swift */; };
+		FEED0000000000000000031F /* NotificationRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B1 /* NotificationRulesTests.swift */; };
+		FEED00000000000000000320 /* PartnerEndedFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B2 /* PartnerEndedFitTests.swift */; };
+		FEED00000000000000000321 /* PartnerEndedRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B3 /* PartnerEndedRoutingTests.swift */; };
+		FEED00000000000000000322 /* PartnerEndedRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B4 /* PartnerEndedRulesTests.swift */; };
+		FEED00000000000000000323 /* PartnerEndedScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B5 /* PartnerEndedScreenTests.swift */; };
+		FEED00000000000000000324 /* PermissionReconcilerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B6 /* PermissionReconcilerTests.swift */; };
+		FEED00000000000000000325 /* PhoneAuthRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B7 /* PhoneAuthRepositoryTests.swift */; };
+		FEED00000000000000000326 /* PhoneValidationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B8 /* PhoneValidationTests.swift */; };
+		FEED00000000000000000327 /* PhotoUploadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002B9 /* PhotoUploadTests.swift */; };
+		FEED00000000000000000328 /* PhotosReorderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BA /* PhotosReorderTests.swift */; };
+		FEED00000000000000000329 /* PhotosTrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BB /* PhotosTrackingTests.swift */; };
+		FEED0000000000000000032A /* PickModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BC /* PickModelTests.swift */; };
+		FEED0000000000000000032B /* PickRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BD /* PickRulesTests.swift */; };
+		FEED0000000000000000032C /* PremiumFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BE /* PremiumFitTests.swift */; };
+		FEED0000000000000000032D /* PremiumModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002BF /* PremiumModelTests.swift */; };
+		FEED0000000000000000032E /* PremiumRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C0 /* PremiumRulesTests.swift */; };
+		FEED0000000000000000032F /* PrimaryButtonSoftTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C1 /* PrimaryButtonSoftTests.swift */; };
+		FEED00000000000000000330 /* ProfileAnalyticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C2 /* ProfileAnalyticsTests.swift */; };
+		FEED00000000000000000331 /* ProfileDetailsRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C3 /* ProfileDetailsRulesTests.swift */; };
+		FEED00000000000000000332 /* PromptsTrackingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C4 /* PromptsTrackingTests.swift */; };
+		FEED00000000000000000333 /* QrCameraTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C5 /* QrCameraTests.swift */; };
+		FEED00000000000000000334 /* QrScanSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C6 /* QrScanSessionTests.swift */; };
+		FEED00000000000000000335 /* ReachabilityRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C7 /* ReachabilityRulesTests.swift */; };
+		FEED00000000000000000336 /* RealYouTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C8 /* RealYouTests.swift */; };
+		FEED00000000000000000337 /* ScreenFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002C9 /* ScreenFitTests.swift */; };
+		FEED00000000000000000338 /* SearchFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CA /* SearchFitTests.swift */; };
+		FEED00000000000000000339 /* SearchModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CB /* SearchModelTests.swift */; };
+		FEED0000000000000000033A /* SearchRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CC /* SearchRulesTests.swift */; };
+		FEED0000000000000000033B /* ServerDateTranscoderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CD /* ServerDateTranscoderTests.swift */; };
+		FEED0000000000000000033C /* ShowUpCountTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CE /* ShowUpCountTests.swift */; };
+		FEED0000000000000000033D /* ShownClockTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002CF /* ShownClockTests.swift */; };
+		FEED0000000000000000033E /* TabBarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002D0 /* TabBarTests.swift */; };
+		FEED0000000000000000033F /* TapTargetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002D1 /* TapTargetTests.swift */; };
+		FEED00000000000000000340 /* TutorialRoutingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEED000000000000000002D2 /* TutorialRoutingTests.swift */; };
 		FEED00000000000000000249 /* PhoneNumberKit in Frameworks */ = {isa = PBXBuildFile; productRef = FEED00000000000000000248 /* PhoneNumberKit */; };
 		FEED0000000000000000024E /* ShowUpAPI in Frameworks */ = {isa = PBXBuildFile; productRef = FEED0000000000000000024D /* ShowUpAPI */; };
 		FEED00000000000000000253 /* Sentry in Frameworks */ = {isa = PBXBuildFile; productRef = FEED00000000000000000252 /* Sentry */; };
@@ -734,68 +735,69 @@
 		FEED00000000000000000291 /* FlowScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowScreenTests.swift; sourceTree = "<group>"; };
 		FEED00000000000000000292 /* GateFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateFitTests.swift; sourceTree = "<group>"; };
 		FEED00000000000000000293 /* IceBreakerDeckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IceBreakerDeckTests.swift; sourceTree = "<group>"; };
-		FEED00000000000000000294 /* ImHereAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereAnalyticsTests.swift; sourceTree = "<group>"; };
-		FEED00000000000000000295 /* ImHereBarsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereBarsTests.swift; sourceTree = "<group>"; };
-		FEED00000000000000000296 /* ImHereCopyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereCopyTests.swift; sourceTree = "<group>"; };
-		FEED00000000000000000297 /* ImHereDateScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereDateScreenTests.swift; sourceTree = "<group>"; };
-		FEED00000000000000000298 /* ImHereFitHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereFitHarness.swift; sourceTree = "<group>"; };
-		FEED00000000000000000299 /* ImHereFitSweeps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereFitSweeps.swift; sourceTree = "<group>"; };
-		FEED0000000000000000029A /* ImHereModelHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelHarness.swift; sourceTree = "<group>"; };
-		FEED0000000000000000029B /* ImHereModelRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelRefreshTests.swift; sourceTree = "<group>"; };
-		FEED0000000000000000029C /* ImHereModelScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelScanTests.swift; sourceTree = "<group>"; };
-		FEED0000000000000000029D /* ImHereModelTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelTapTests.swift; sourceTree = "<group>"; };
-		FEED0000000000000000029E /* ImHereQrTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereQrTests.swift; sourceTree = "<group>"; };
-		FEED0000000000000000029F /* ImHereRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereRepositoryTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A0 /* ImHereRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereRoutingTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A1 /* ImHereRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A2 /* ImHereScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereScannerTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A3 /* ImHereScreenSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereScreenSupport.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A4 /* ImHereSheetsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereSheetsTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A5 /* ImHereTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereTestSupport.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A6 /* LocationGateModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationGateModelTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A7 /* LocationRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A8 /* MatchMateCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchMateCardTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002A9 /* MatchMateModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchMateModelTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002AA /* MediaFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFitTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002AB /* MediaFlowRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFlowRegressionTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002AC /* MediaPromptsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPromptsTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002AD /* MediaRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002AE /* MeetClockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetClockTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002AF /* ModalShellFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModalShellFitTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B0 /* NotificationRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B1 /* PartnerEndedFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedFitTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B2 /* PartnerEndedRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedRoutingTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B3 /* PartnerEndedRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B4 /* PartnerEndedScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedScreenTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B5 /* PermissionReconcilerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionReconcilerTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B6 /* PhoneAuthRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAuthRepositoryTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B7 /* PhoneValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneValidationTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B8 /* PhotoUploadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoUploadTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002B9 /* PhotosReorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosReorderTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002BA /* PhotosTrackingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosTrackingTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002BB /* PickModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickModelTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002BC /* PickRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002BD /* PremiumFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumFitTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002BE /* PremiumModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumModelTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002BF /* PremiumRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C0 /* PrimaryButtonSoftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButtonSoftTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C1 /* ProfileAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileAnalyticsTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C2 /* ProfileDetailsRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileDetailsRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C3 /* PromptsTrackingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptsTrackingTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C4 /* QrCameraTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrCameraTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C5 /* QrScanSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScanSessionTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C6 /* ReachabilityRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReachabilityRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C7 /* RealYouTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealYouTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C8 /* ScreenFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenFitTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002C9 /* SearchFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchFitTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002CA /* SearchModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchModelTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002CB /* SearchRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchRulesTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002CC /* ServerDateTranscoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerDateTranscoderTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002CD /* ShowUpCountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowUpCountTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002CE /* ShownClockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShownClockTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002CF /* TabBarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBarTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002D0 /* TapTargetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapTargetTests.swift; sourceTree = "<group>"; };
-		FEED000000000000000002D1 /* TutorialRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialRoutingTests.swift; sourceTree = "<group>"; };
+		FEED00000000000000000294 /* ImHereAddendumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereAddendumTests.swift; sourceTree = "<group>"; };
+		FEED00000000000000000295 /* ImHereAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereAnalyticsTests.swift; sourceTree = "<group>"; };
+		FEED00000000000000000296 /* ImHereBarsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereBarsTests.swift; sourceTree = "<group>"; };
+		FEED00000000000000000297 /* ImHereCopyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereCopyTests.swift; sourceTree = "<group>"; };
+		FEED00000000000000000298 /* ImHereDateScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereDateScreenTests.swift; sourceTree = "<group>"; };
+		FEED00000000000000000299 /* ImHereFitHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereFitHarness.swift; sourceTree = "<group>"; };
+		FEED0000000000000000029A /* ImHereFitSweeps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereFitSweeps.swift; sourceTree = "<group>"; };
+		FEED0000000000000000029B /* ImHereModelHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelHarness.swift; sourceTree = "<group>"; };
+		FEED0000000000000000029C /* ImHereModelRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelRefreshTests.swift; sourceTree = "<group>"; };
+		FEED0000000000000000029D /* ImHereModelScanTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelScanTests.swift; sourceTree = "<group>"; };
+		FEED0000000000000000029E /* ImHereModelTapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereModelTapTests.swift; sourceTree = "<group>"; };
+		FEED0000000000000000029F /* ImHereQrTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereQrTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A0 /* ImHereRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereRepositoryTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A1 /* ImHereRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereRoutingTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A2 /* ImHereRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A3 /* ImHereScannerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereScannerTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A4 /* ImHereScreenSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereScreenSupport.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A5 /* ImHereSheetsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereSheetsTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A6 /* ImHereTestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImHereTestSupport.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A7 /* LocationGateModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationGateModelTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A8 /* LocationRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002A9 /* MatchMateCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchMateCardTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002AA /* MatchMateModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatchMateModelTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002AB /* MediaFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFitTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002AC /* MediaFlowRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFlowRegressionTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002AD /* MediaPromptsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPromptsTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002AE /* MediaRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002AF /* MeetClockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetClockTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B0 /* ModalShellFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModalShellFitTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B1 /* NotificationRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B2 /* PartnerEndedFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedFitTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B3 /* PartnerEndedRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedRoutingTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B4 /* PartnerEndedRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B5 /* PartnerEndedScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PartnerEndedScreenTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B6 /* PermissionReconcilerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionReconcilerTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B7 /* PhoneAuthRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneAuthRepositoryTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B8 /* PhoneValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneValidationTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002B9 /* PhotoUploadTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoUploadTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002BA /* PhotosReorderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosReorderTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002BB /* PhotosTrackingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosTrackingTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002BC /* PickModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickModelTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002BD /* PickRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PickRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002BE /* PremiumFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumFitTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002BF /* PremiumModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumModelTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C0 /* PremiumRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremiumRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C1 /* PrimaryButtonSoftTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrimaryButtonSoftTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C2 /* ProfileAnalyticsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileAnalyticsTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C3 /* ProfileDetailsRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileDetailsRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C4 /* PromptsTrackingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptsTrackingTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C5 /* QrCameraTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrCameraTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C6 /* QrScanSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QrScanSessionTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C7 /* ReachabilityRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReachabilityRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C8 /* RealYouTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealYouTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002C9 /* ScreenFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenFitTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002CA /* SearchFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchFitTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002CB /* SearchModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchModelTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002CC /* SearchRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchRulesTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002CD /* ServerDateTranscoderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerDateTranscoderTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002CE /* ShowUpCountTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowUpCountTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002CF /* ShownClockTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShownClockTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002D0 /* TabBarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabBarTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002D1 /* TapTargetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapTargetTests.swift; sourceTree = "<group>"; };
+		FEED000000000000000002D2 /* TutorialRoutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TutorialRoutingTests.swift; sourceTree = "<group>"; };
 		FEED0000000000000000023E /* ShowUpWelcomeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ShowUpWelcomeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -1181,68 +1183,69 @@
 				FEED00000000000000000291 /* FlowScreenTests.swift */,
 				FEED00000000000000000292 /* GateFitTests.swift */,
 				FEED00000000000000000293 /* IceBreakerDeckTests.swift */,
-				FEED00000000000000000294 /* ImHereAnalyticsTests.swift */,
-				FEED00000000000000000295 /* ImHereBarsTests.swift */,
-				FEED00000000000000000296 /* ImHereCopyTests.swift */,
-				FEED00000000000000000297 /* ImHereDateScreenTests.swift */,
-				FEED00000000000000000298 /* ImHereFitHarness.swift */,
-				FEED00000000000000000299 /* ImHereFitSweeps.swift */,
-				FEED0000000000000000029A /* ImHereModelHarness.swift */,
-				FEED0000000000000000029B /* ImHereModelRefreshTests.swift */,
-				FEED0000000000000000029C /* ImHereModelScanTests.swift */,
-				FEED0000000000000000029D /* ImHereModelTapTests.swift */,
-				FEED0000000000000000029E /* ImHereQrTests.swift */,
-				FEED0000000000000000029F /* ImHereRepositoryTests.swift */,
-				FEED000000000000000002A0 /* ImHereRoutingTests.swift */,
-				FEED000000000000000002A1 /* ImHereRulesTests.swift */,
-				FEED000000000000000002A2 /* ImHereScannerTests.swift */,
-				FEED000000000000000002A3 /* ImHereScreenSupport.swift */,
-				FEED000000000000000002A4 /* ImHereSheetsTests.swift */,
-				FEED000000000000000002A5 /* ImHereTestSupport.swift */,
-				FEED000000000000000002A6 /* LocationGateModelTests.swift */,
-				FEED000000000000000002A7 /* LocationRulesTests.swift */,
-				FEED000000000000000002A8 /* MatchMateCardTests.swift */,
-				FEED000000000000000002A9 /* MatchMateModelTests.swift */,
-				FEED000000000000000002AA /* MediaFitTests.swift */,
-				FEED000000000000000002AB /* MediaFlowRegressionTests.swift */,
-				FEED000000000000000002AC /* MediaPromptsTests.swift */,
-				FEED000000000000000002AD /* MediaRulesTests.swift */,
-				FEED000000000000000002AE /* MeetClockTests.swift */,
-				FEED000000000000000002AF /* ModalShellFitTests.swift */,
-				FEED000000000000000002B0 /* NotificationRulesTests.swift */,
-				FEED000000000000000002B1 /* PartnerEndedFitTests.swift */,
-				FEED000000000000000002B2 /* PartnerEndedRoutingTests.swift */,
-				FEED000000000000000002B3 /* PartnerEndedRulesTests.swift */,
-				FEED000000000000000002B4 /* PartnerEndedScreenTests.swift */,
-				FEED000000000000000002B5 /* PermissionReconcilerTests.swift */,
-				FEED000000000000000002B6 /* PhoneAuthRepositoryTests.swift */,
-				FEED000000000000000002B7 /* PhoneValidationTests.swift */,
-				FEED000000000000000002B8 /* PhotoUploadTests.swift */,
-				FEED000000000000000002B9 /* PhotosReorderTests.swift */,
-				FEED000000000000000002BA /* PhotosTrackingTests.swift */,
-				FEED000000000000000002BB /* PickModelTests.swift */,
-				FEED000000000000000002BC /* PickRulesTests.swift */,
-				FEED000000000000000002BD /* PremiumFitTests.swift */,
-				FEED000000000000000002BE /* PremiumModelTests.swift */,
-				FEED000000000000000002BF /* PremiumRulesTests.swift */,
-				FEED000000000000000002C0 /* PrimaryButtonSoftTests.swift */,
-				FEED000000000000000002C1 /* ProfileAnalyticsTests.swift */,
-				FEED000000000000000002C2 /* ProfileDetailsRulesTests.swift */,
-				FEED000000000000000002C3 /* PromptsTrackingTests.swift */,
-				FEED000000000000000002C4 /* QrCameraTests.swift */,
-				FEED000000000000000002C5 /* QrScanSessionTests.swift */,
-				FEED000000000000000002C6 /* ReachabilityRulesTests.swift */,
-				FEED000000000000000002C7 /* RealYouTests.swift */,
-				FEED000000000000000002C8 /* ScreenFitTests.swift */,
-				FEED000000000000000002C9 /* SearchFitTests.swift */,
-				FEED000000000000000002CA /* SearchModelTests.swift */,
-				FEED000000000000000002CB /* SearchRulesTests.swift */,
-				FEED000000000000000002CC /* ServerDateTranscoderTests.swift */,
-				FEED000000000000000002CD /* ShowUpCountTests.swift */,
-				FEED000000000000000002CE /* ShownClockTests.swift */,
-				FEED000000000000000002CF /* TabBarTests.swift */,
-				FEED000000000000000002D0 /* TapTargetTests.swift */,
-				FEED000000000000000002D1 /* TutorialRoutingTests.swift */,
+				FEED00000000000000000294 /* ImHereAddendumTests.swift */,
+				FEED00000000000000000295 /* ImHereAnalyticsTests.swift */,
+				FEED00000000000000000296 /* ImHereBarsTests.swift */,
+				FEED00000000000000000297 /* ImHereCopyTests.swift */,
+				FEED00000000000000000298 /* ImHereDateScreenTests.swift */,
+				FEED00000000000000000299 /* ImHereFitHarness.swift */,
+				FEED0000000000000000029A /* ImHereFitSweeps.swift */,
+				FEED0000000000000000029B /* ImHereModelHarness.swift */,
+				FEED0000000000000000029C /* ImHereModelRefreshTests.swift */,
+				FEED0000000000000000029D /* ImHereModelScanTests.swift */,
+				FEED0000000000000000029E /* ImHereModelTapTests.swift */,
+				FEED0000000000000000029F /* ImHereQrTests.swift */,
+				FEED000000000000000002A0 /* ImHereRepositoryTests.swift */,
+				FEED000000000000000002A1 /* ImHereRoutingTests.swift */,
+				FEED000000000000000002A2 /* ImHereRulesTests.swift */,
+				FEED000000000000000002A3 /* ImHereScannerTests.swift */,
+				FEED000000000000000002A4 /* ImHereScreenSupport.swift */,
+				FEED000000000000000002A5 /* ImHereSheetsTests.swift */,
+				FEED000000000000000002A6 /* ImHereTestSupport.swift */,
+				FEED000000000000000002A7 /* LocationGateModelTests.swift */,
+				FEED000000000000000002A8 /* LocationRulesTests.swift */,
+				FEED000000000000000002A9 /* MatchMateCardTests.swift */,
+				FEED000000000000000002AA /* MatchMateModelTests.swift */,
+				FEED000000000000000002AB /* MediaFitTests.swift */,
+				FEED000000000000000002AC /* MediaFlowRegressionTests.swift */,
+				FEED000000000000000002AD /* MediaPromptsTests.swift */,
+				FEED000000000000000002AE /* MediaRulesTests.swift */,
+				FEED000000000000000002AF /* MeetClockTests.swift */,
+				FEED000000000000000002B0 /* ModalShellFitTests.swift */,
+				FEED000000000000000002B1 /* NotificationRulesTests.swift */,
+				FEED000000000000000002B2 /* PartnerEndedFitTests.swift */,
+				FEED000000000000000002B3 /* PartnerEndedRoutingTests.swift */,
+				FEED000000000000000002B4 /* PartnerEndedRulesTests.swift */,
+				FEED000000000000000002B5 /* PartnerEndedScreenTests.swift */,
+				FEED000000000000000002B6 /* PermissionReconcilerTests.swift */,
+				FEED000000000000000002B7 /* PhoneAuthRepositoryTests.swift */,
+				FEED000000000000000002B8 /* PhoneValidationTests.swift */,
+				FEED000000000000000002B9 /* PhotoUploadTests.swift */,
+				FEED000000000000000002BA /* PhotosReorderTests.swift */,
+				FEED000000000000000002BB /* PhotosTrackingTests.swift */,
+				FEED000000000000000002BC /* PickModelTests.swift */,
+				FEED000000000000000002BD /* PickRulesTests.swift */,
+				FEED000000000000000002BE /* PremiumFitTests.swift */,
+				FEED000000000000000002BF /* PremiumModelTests.swift */,
+				FEED000000000000000002C0 /* PremiumRulesTests.swift */,
+				FEED000000000000000002C1 /* PrimaryButtonSoftTests.swift */,
+				FEED000000000000000002C2 /* ProfileAnalyticsTests.swift */,
+				FEED000000000000000002C3 /* ProfileDetailsRulesTests.swift */,
+				FEED000000000000000002C4 /* PromptsTrackingTests.swift */,
+				FEED000000000000000002C5 /* QrCameraTests.swift */,
+				FEED000000000000000002C6 /* QrScanSessionTests.swift */,
+				FEED000000000000000002C7 /* ReachabilityRulesTests.swift */,
+				FEED000000000000000002C8 /* RealYouTests.swift */,
+				FEED000000000000000002C9 /* ScreenFitTests.swift */,
+				FEED000000000000000002CA /* SearchFitTests.swift */,
+				FEED000000000000000002CB /* SearchModelTests.swift */,
+				FEED000000000000000002CC /* SearchRulesTests.swift */,
+				FEED000000000000000002CD /* ServerDateTranscoderTests.swift */,
+				FEED000000000000000002CE /* ShowUpCountTests.swift */,
+				FEED000000000000000002CF /* ShownClockTests.swift */,
+				FEED000000000000000002D0 /* TabBarTests.swift */,
+				FEED000000000000000002D1 /* TapTargetTests.swift */,
+				FEED000000000000000002D2 /* TutorialRoutingTests.swift */,
 			);
 			path = ShowUpWelcomeTests;
 			sourceTree = "<group>";
@@ -1680,115 +1683,116 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				FEED000000000000000002D2 /* APIAccessTests.swift in Sources */,
-				FEED000000000000000002D3 /* AsyncTestSupport.swift in Sources */,
-				FEED000000000000000002D4 /* BasicsRepositoryTests.swift in Sources */,
-				FEED000000000000000002D5 /* BasicsTrackingTests.swift in Sources */,
-				FEED000000000000000002D6 /* BothHereLedgerTests.swift in Sources */,
-				FEED000000000000000002D7 /* CSSTextLayoutTests.swift in Sources */,
-				FEED000000000000000002D8 /* CancelDateConfirmSheetTests.swift in Sources */,
-				FEED000000000000000002D9 /* CancelFitTests.swift in Sources */,
-				FEED000000000000000002DA /* CancelModelTests.swift in Sources */,
-				FEED000000000000000002DB /* CancelRulesTests.swift in Sources */,
-				FEED000000000000000002DC /* ChangeFitTests.swift in Sources */,
-				FEED000000000000000002DD /* ChangePickerModelTests.swift in Sources */,
-				FEED000000000000000002DE /* ChangeRepositoryTests.swift in Sources */,
-				FEED000000000000000002DF /* ChangeRulesTests.swift in Sources */,
-				FEED000000000000000002E0 /* ChangeSheetsTests.swift in Sources */,
-				FEED000000000000000002E1 /* ChatFitTests.swift in Sources */,
-				FEED000000000000000002E2 /* ChatModelTests.swift in Sources */,
-				FEED000000000000000002E3 /* ChatReasonsTests.swift in Sources */,
-				FEED000000000000000002E4 /* ChatRepositoryTests.swift in Sources */,
-				FEED000000000000000002E5 /* ChatRulesTests.swift in Sources */,
-				FEED000000000000000002E6 /* ChatThreadTests.swift in Sources */,
-				FEED000000000000000002E7 /* CheckInModelTests.swift in Sources */,
-				FEED000000000000000002E8 /* CheckInRulesTests.swift in Sources */,
-				FEED000000000000000002E9 /* ConfettiRainTests.swift in Sources */,
-				FEED000000000000000002EA /* CrashesTests.swift in Sources */,
-				FEED000000000000000002EB /* DateChangeTests.swift in Sources */,
-				FEED000000000000000002EC /* DateEndFitTests.swift in Sources */,
-				FEED000000000000000002ED /* DateEndModelTests.swift in Sources */,
-				FEED000000000000000002EE /* DateEndRepositoryTests.swift in Sources */,
-				FEED000000000000000002EF /* DateEndRulesTests.swift in Sources */,
-				FEED000000000000000002F0 /* DateEndSheetsTests.swift in Sources */,
-				FEED000000000000000002F1 /* DateFitTests.swift in Sources */,
-				FEED000000000000000002F2 /* DateLocationGateTests.swift in Sources */,
-				FEED000000000000000002F3 /* DateModelTests.swift in Sources */,
-				FEED000000000000000002F4 /* DateOfBirthTests.swift in Sources */,
-				FEED000000000000000002F5 /* DateRepositoryTests.swift in Sources */,
-				FEED000000000000000002F6 /* DateRulesTests.swift in Sources */,
-				FEED000000000000000002F7 /* DateUpdateFitTests.swift in Sources */,
-				FEED000000000000000002F8 /* DetailsModelTests.swift in Sources */,
-				FEED000000000000000002F9 /* DevDateDemoTests.swift in Sources */,
-				FEED000000000000000002FA /* DevMenuRulesTests.swift in Sources */,
-				FEED000000000000000002FB /* DevOfflineUploadsTests.swift in Sources */,
-				FEED000000000000000002FC /* EvidenceShots.swift in Sources */,
-				FEED000000000000000002FD /* FitDevices.swift in Sources */,
-				FEED000000000000000002FE /* FlowScreenTests.swift in Sources */,
-				FEED000000000000000002FF /* GateFitTests.swift in Sources */,
-				FEED00000000000000000300 /* IceBreakerDeckTests.swift in Sources */,
-				FEED00000000000000000301 /* ImHereAnalyticsTests.swift in Sources */,
-				FEED00000000000000000302 /* ImHereBarsTests.swift in Sources */,
-				FEED00000000000000000303 /* ImHereCopyTests.swift in Sources */,
-				FEED00000000000000000304 /* ImHereDateScreenTests.swift in Sources */,
-				FEED00000000000000000305 /* ImHereFitHarness.swift in Sources */,
-				FEED00000000000000000306 /* ImHereFitSweeps.swift in Sources */,
-				FEED00000000000000000307 /* ImHereModelHarness.swift in Sources */,
-				FEED00000000000000000308 /* ImHereModelRefreshTests.swift in Sources */,
-				FEED00000000000000000309 /* ImHereModelScanTests.swift in Sources */,
-				FEED0000000000000000030A /* ImHereModelTapTests.swift in Sources */,
-				FEED0000000000000000030B /* ImHereQrTests.swift in Sources */,
-				FEED0000000000000000030C /* ImHereRepositoryTests.swift in Sources */,
-				FEED0000000000000000030D /* ImHereRoutingTests.swift in Sources */,
-				FEED0000000000000000030E /* ImHereRulesTests.swift in Sources */,
-				FEED0000000000000000030F /* ImHereScannerTests.swift in Sources */,
-				FEED00000000000000000310 /* ImHereScreenSupport.swift in Sources */,
-				FEED00000000000000000311 /* ImHereSheetsTests.swift in Sources */,
-				FEED00000000000000000312 /* ImHereTestSupport.swift in Sources */,
-				FEED00000000000000000313 /* LocationGateModelTests.swift in Sources */,
-				FEED00000000000000000314 /* LocationRulesTests.swift in Sources */,
-				FEED00000000000000000315 /* MatchMateCardTests.swift in Sources */,
-				FEED00000000000000000316 /* MatchMateModelTests.swift in Sources */,
-				FEED00000000000000000317 /* MediaFitTests.swift in Sources */,
-				FEED00000000000000000318 /* MediaFlowRegressionTests.swift in Sources */,
-				FEED00000000000000000319 /* MediaPromptsTests.swift in Sources */,
-				FEED0000000000000000031A /* MediaRulesTests.swift in Sources */,
-				FEED0000000000000000031B /* MeetClockTests.swift in Sources */,
-				FEED0000000000000000031C /* ModalShellFitTests.swift in Sources */,
-				FEED0000000000000000031D /* NotificationRulesTests.swift in Sources */,
-				FEED0000000000000000031E /* PartnerEndedFitTests.swift in Sources */,
-				FEED0000000000000000031F /* PartnerEndedRoutingTests.swift in Sources */,
-				FEED00000000000000000320 /* PartnerEndedRulesTests.swift in Sources */,
-				FEED00000000000000000321 /* PartnerEndedScreenTests.swift in Sources */,
-				FEED00000000000000000322 /* PermissionReconcilerTests.swift in Sources */,
-				FEED00000000000000000323 /* PhoneAuthRepositoryTests.swift in Sources */,
-				FEED00000000000000000324 /* PhoneValidationTests.swift in Sources */,
-				FEED00000000000000000325 /* PhotoUploadTests.swift in Sources */,
-				FEED00000000000000000326 /* PhotosReorderTests.swift in Sources */,
-				FEED00000000000000000327 /* PhotosTrackingTests.swift in Sources */,
-				FEED00000000000000000328 /* PickModelTests.swift in Sources */,
-				FEED00000000000000000329 /* PickRulesTests.swift in Sources */,
-				FEED0000000000000000032A /* PremiumFitTests.swift in Sources */,
-				FEED0000000000000000032B /* PremiumModelTests.swift in Sources */,
-				FEED0000000000000000032C /* PremiumRulesTests.swift in Sources */,
-				FEED0000000000000000032D /* PrimaryButtonSoftTests.swift in Sources */,
-				FEED0000000000000000032E /* ProfileAnalyticsTests.swift in Sources */,
-				FEED0000000000000000032F /* ProfileDetailsRulesTests.swift in Sources */,
-				FEED00000000000000000330 /* PromptsTrackingTests.swift in Sources */,
-				FEED00000000000000000331 /* QrCameraTests.swift in Sources */,
-				FEED00000000000000000332 /* QrScanSessionTests.swift in Sources */,
-				FEED00000000000000000333 /* ReachabilityRulesTests.swift in Sources */,
-				FEED00000000000000000334 /* RealYouTests.swift in Sources */,
-				FEED00000000000000000335 /* ScreenFitTests.swift in Sources */,
-				FEED00000000000000000336 /* SearchFitTests.swift in Sources */,
-				FEED00000000000000000337 /* SearchModelTests.swift in Sources */,
-				FEED00000000000000000338 /* SearchRulesTests.swift in Sources */,
-				FEED00000000000000000339 /* ServerDateTranscoderTests.swift in Sources */,
-				FEED0000000000000000033A /* ShowUpCountTests.swift in Sources */,
-				FEED0000000000000000033B /* ShownClockTests.swift in Sources */,
-				FEED0000000000000000033C /* TabBarTests.swift in Sources */,
-				FEED0000000000000000033D /* TapTargetTests.swift in Sources */,
-				FEED0000000000000000033E /* TutorialRoutingTests.swift in Sources */,
+				FEED000000000000000002D3 /* APIAccessTests.swift in Sources */,
+				FEED000000000000000002D4 /* AsyncTestSupport.swift in Sources */,
+				FEED000000000000000002D5 /* BasicsRepositoryTests.swift in Sources */,
+				FEED000000000000000002D6 /* BasicsTrackingTests.swift in Sources */,
+				FEED000000000000000002D7 /* BothHereLedgerTests.swift in Sources */,
+				FEED000000000000000002D8 /* CSSTextLayoutTests.swift in Sources */,
+				FEED000000000000000002D9 /* CancelDateConfirmSheetTests.swift in Sources */,
+				FEED000000000000000002DA /* CancelFitTests.swift in Sources */,
+				FEED000000000000000002DB /* CancelModelTests.swift in Sources */,
+				FEED000000000000000002DC /* CancelRulesTests.swift in Sources */,
+				FEED000000000000000002DD /* ChangeFitTests.swift in Sources */,
+				FEED000000000000000002DE /* ChangePickerModelTests.swift in Sources */,
+				FEED000000000000000002DF /* ChangeRepositoryTests.swift in Sources */,
+				FEED000000000000000002E0 /* ChangeRulesTests.swift in Sources */,
+				FEED000000000000000002E1 /* ChangeSheetsTests.swift in Sources */,
+				FEED000000000000000002E2 /* ChatFitTests.swift in Sources */,
+				FEED000000000000000002E3 /* ChatModelTests.swift in Sources */,
+				FEED000000000000000002E4 /* ChatReasonsTests.swift in Sources */,
+				FEED000000000000000002E5 /* ChatRepositoryTests.swift in Sources */,
+				FEED000000000000000002E6 /* ChatRulesTests.swift in Sources */,
+				FEED000000000000000002E7 /* ChatThreadTests.swift in Sources */,
+				FEED000000000000000002E8 /* CheckInModelTests.swift in Sources */,
+				FEED000000000000000002E9 /* CheckInRulesTests.swift in Sources */,
+				FEED000000000000000002EA /* ConfettiRainTests.swift in Sources */,
+				FEED000000000000000002EB /* CrashesTests.swift in Sources */,
+				FEED000000000000000002EC /* DateChangeTests.swift in Sources */,
+				FEED000000000000000002ED /* DateEndFitTests.swift in Sources */,
+				FEED000000000000000002EE /* DateEndModelTests.swift in Sources */,
+				FEED000000000000000002EF /* DateEndRepositoryTests.swift in Sources */,
+				FEED000000000000000002F0 /* DateEndRulesTests.swift in Sources */,
+				FEED000000000000000002F1 /* DateEndSheetsTests.swift in Sources */,
+				FEED000000000000000002F2 /* DateFitTests.swift in Sources */,
+				FEED000000000000000002F3 /* DateLocationGateTests.swift in Sources */,
+				FEED000000000000000002F4 /* DateModelTests.swift in Sources */,
+				FEED000000000000000002F5 /* DateOfBirthTests.swift in Sources */,
+				FEED000000000000000002F6 /* DateRepositoryTests.swift in Sources */,
+				FEED000000000000000002F7 /* DateRulesTests.swift in Sources */,
+				FEED000000000000000002F8 /* DateUpdateFitTests.swift in Sources */,
+				FEED000000000000000002F9 /* DetailsModelTests.swift in Sources */,
+				FEED000000000000000002FA /* DevDateDemoTests.swift in Sources */,
+				FEED000000000000000002FB /* DevMenuRulesTests.swift in Sources */,
+				FEED000000000000000002FC /* DevOfflineUploadsTests.swift in Sources */,
+				FEED000000000000000002FD /* EvidenceShots.swift in Sources */,
+				FEED000000000000000002FE /* FitDevices.swift in Sources */,
+				FEED000000000000000002FF /* FlowScreenTests.swift in Sources */,
+				FEED00000000000000000300 /* GateFitTests.swift in Sources */,
+				FEED00000000000000000301 /* IceBreakerDeckTests.swift in Sources */,
+				FEED00000000000000000302 /* ImHereAddendumTests.swift in Sources */,
+				FEED00000000000000000303 /* ImHereAnalyticsTests.swift in Sources */,
+				FEED00000000000000000304 /* ImHereBarsTests.swift in Sources */,
+				FEED00000000000000000305 /* ImHereCopyTests.swift in Sources */,
+				FEED00000000000000000306 /* ImHereDateScreenTests.swift in Sources */,
+				FEED00000000000000000307 /* ImHereFitHarness.swift in Sources */,
+				FEED00000000000000000308 /* ImHereFitSweeps.swift in Sources */,
+				FEED00000000000000000309 /* ImHereModelHarness.swift in Sources */,
+				FEED0000000000000000030A /* ImHereModelRefreshTests.swift in Sources */,
+				FEED0000000000000000030B /* ImHereModelScanTests.swift in Sources */,
+				FEED0000000000000000030C /* ImHereModelTapTests.swift in Sources */,
+				FEED0000000000000000030D /* ImHereQrTests.swift in Sources */,
+				FEED0000000000000000030E /* ImHereRepositoryTests.swift in Sources */,
+				FEED0000000000000000030F /* ImHereRoutingTests.swift in Sources */,
+				FEED00000000000000000310 /* ImHereRulesTests.swift in Sources */,
+				FEED00000000000000000311 /* ImHereScannerTests.swift in Sources */,
+				FEED00000000000000000312 /* ImHereScreenSupport.swift in Sources */,
+				FEED00000000000000000313 /* ImHereSheetsTests.swift in Sources */,
+				FEED00000000000000000314 /* ImHereTestSupport.swift in Sources */,
+				FEED00000000000000000315 /* LocationGateModelTests.swift in Sources */,
+				FEED00000000000000000316 /* LocationRulesTests.swift in Sources */,
+				FEED00000000000000000317 /* MatchMateCardTests.swift in Sources */,
+				FEED00000000000000000318 /* MatchMateModelTests.swift in Sources */,
+				FEED00000000000000000319 /* MediaFitTests.swift in Sources */,
+				FEED0000000000000000031A /* MediaFlowRegressionTests.swift in Sources */,
+				FEED0000000000000000031B /* MediaPromptsTests.swift in Sources */,
+				FEED0000000000000000031C /* MediaRulesTests.swift in Sources */,
+				FEED0000000000000000031D /* MeetClockTests.swift in Sources */,
+				FEED0000000000000000031E /* ModalShellFitTests.swift in Sources */,
+				FEED0000000000000000031F /* NotificationRulesTests.swift in Sources */,
+				FEED00000000000000000320 /* PartnerEndedFitTests.swift in Sources */,
+				FEED00000000000000000321 /* PartnerEndedRoutingTests.swift in Sources */,
+				FEED00000000000000000322 /* PartnerEndedRulesTests.swift in Sources */,
+				FEED00000000000000000323 /* PartnerEndedScreenTests.swift in Sources */,
+				FEED00000000000000000324 /* PermissionReconcilerTests.swift in Sources */,
+				FEED00000000000000000325 /* PhoneAuthRepositoryTests.swift in Sources */,
+				FEED00000000000000000326 /* PhoneValidationTests.swift in Sources */,
+				FEED00000000000000000327 /* PhotoUploadTests.swift in Sources */,
+				FEED00000000000000000328 /* PhotosReorderTests.swift in Sources */,
+				FEED00000000000000000329 /* PhotosTrackingTests.swift in Sources */,
+				FEED0000000000000000032A /* PickModelTests.swift in Sources */,
+				FEED0000000000000000032B /* PickRulesTests.swift in Sources */,
+				FEED0000000000000000032C /* PremiumFitTests.swift in Sources */,
+				FEED0000000000000000032D /* PremiumModelTests.swift in Sources */,
+				FEED0000000000000000032E /* PremiumRulesTests.swift in Sources */,
+				FEED0000000000000000032F /* PrimaryButtonSoftTests.swift in Sources */,
+				FEED00000000000000000330 /* ProfileAnalyticsTests.swift in Sources */,
+				FEED00000000000000000331 /* ProfileDetailsRulesTests.swift in Sources */,
+				FEED00000000000000000332 /* PromptsTrackingTests.swift in Sources */,
+				FEED00000000000000000333 /* QrCameraTests.swift in Sources */,
+				FEED00000000000000000334 /* QrScanSessionTests.swift in Sources */,
+				FEED00000000000000000335 /* ReachabilityRulesTests.swift in Sources */,
+				FEED00000000000000000336 /* RealYouTests.swift in Sources */,
+				FEED00000000000000000337 /* ScreenFitTests.swift in Sources */,
+				FEED00000000000000000338 /* SearchFitTests.swift in Sources */,
+				FEED00000000000000000339 /* SearchModelTests.swift in Sources */,
+				FEED0000000000000000033A /* SearchRulesTests.swift in Sources */,
+				FEED0000000000000000033B /* ServerDateTranscoderTests.swift in Sources */,
+				FEED0000000000000000033C /* ShowUpCountTests.swift in Sources */,
+				FEED0000000000000000033D /* ShownClockTests.swift in Sources */,
+				FEED0000000000000000033E /* TabBarTests.swift in Sources */,
+				FEED0000000000000000033F /* TapTargetTests.swift in Sources */,
+				FEED00000000000000000340 /* TutorialRoutingTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

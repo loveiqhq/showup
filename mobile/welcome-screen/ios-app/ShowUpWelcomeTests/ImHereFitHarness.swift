@@ -6,7 +6,7 @@
 // States page opens and the evidence photographs -- except the gate's six states, which differ by more than the dev
 // frame's one. Beside A to Q: the dev-only Report entry in and before the window (R15), the states the app draws between
 // the table's frames (`ImHereSamples.variants`), and the date location gate in the six states 195's sweep held it to
-// (its fit left with `ArrivalFitTests` in 6b and comes back here). 31 frames, as Android's.
+// (its fit left with `ArrivalFitTests` in 6b and comes back here). 34 frames including the three addendum states.
 //
 // THE RULES, as Android's, measured through the views' fit anchors (iOS has no element tree to walk -- see the note at
 // the end of `FitDevices.swift`, so "nothing clipped" is held only where an anchor can say it):
@@ -38,6 +38,14 @@ import SwiftUI
 import XCTest
 @testable import ShowUpWelcome
 
+// Use the same safe area in the addendum screenshots and the fit measurements.
+@MainActor
+func imHereInsetView(_ view: AnyView, on device: FitDevice) -> AnyView {
+    AnyView(view
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: device.top) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: device.bottom) })
+}
+
 private final class ImHereFitScale {
     var value: CGFloat = 1
 }
@@ -63,8 +71,8 @@ struct ImHereFitFrame {
 /// The frames and the rules' tables.
 @MainActor
 enum ImHereFit {
-    static let screens = ["A", "B", "C", "K", "K-no-end", "M", "N", "N-you-here"]
-    static let sheetsOverA = ["D", "E", "F", "G", "G-partner", "I"]
+    static let screens = ["A", "B", "C", "K", "K-no-end", "M", "N", "N-you-here", "N-closed"]
+    static let sheetsOverA = ["D", "E", "F", "G", "G-partner", "I", "approx", "approx-partner"]
     static let sheetsAfter = ["H", "H-loading", "J", "J-busy", "L", "Q", "Q-no-list", "first", "first-closed"]
     static let scanner = ["O", "P"]
 
@@ -109,8 +117,11 @@ enum ImHereFit {
         case "N": return ["date:arrival-card", FitAnchorID.imHereCardTap, FitAnchorID.imHereCardScan,
                           FitAnchorID.imHereBarButton]
         case "N-you-here": return ["date:arrival-card", FitAnchorID.endBarButton]
+        // Addendum 1 frame B: no I'm here on the card, the scan and Open chat in its place, the bar under it is C's.
+        case "N-closed": return ["date:arrival-card", FitAnchorID.imHereCardClosedLine, FitAnchorID.imHereCardScan,
+                                 FitAnchorID.imHereCardOpen, FitAnchorID.imHereBarScan]
         case "D": return [FitAnchorID.imHereSecondary]
-        case "E", "G", "G-partner": return [FitAnchorID.imHerePrimary, FitAnchorID.imHereSecondary, FitAnchorID.imHereQuiet]
+        case "E", "G", "G-partner", "approx", "approx-partner": return [FitAnchorID.imHerePrimary, FitAnchorID.imHereSecondary, FitAnchorID.imHereQuiet]
         case "F": return [FitAnchorID.imHerePrimary, FitAnchorID.imHereQuiet]
         case "H", "L": return [FitAnchorID.imHereCode, FitAnchorID.imHerePrimary, FitAnchorID.imHereQuiet]
         case "H-loading": return [FitAnchorID.imHereCodePending, FitAnchorID.imHerePrimary, FitAnchorID.imHereQuiet]
@@ -133,6 +144,7 @@ enum ImHereFit {
     static func absent(_ label: String) -> [String] {
         switch label {
         case "I": return [FitAnchorID.imHereConfirmed, FitAnchorID.imHereQuiet]
+        case "N-closed": return [FitAnchorID.imHereCardTap]
         case "L": return [FitAnchorID.imHereConfirmed]
         case "F": return [FitAnchorID.imHereSecondary]
         case "Q-no-list": return [FitAnchorID.imHereIceBreaker]
@@ -148,7 +160,7 @@ enum ImHereFit {
     /// The surface's copy each frame draws, for rule 5's visibility on the evidence phones.
     static func copy(_ label: String) -> [String] {
         switch label {
-        case "A", "B", "C", "N": return [FitAnchorID.imHereBarText]
+        case "A", "B", "C", "N", "N-closed": return [FitAnchorID.imHereBarText]
         case "K", "K-no-end", "M", "N-you-here": return [FitAnchorID.statusBarText]
         case "O": return [FitAnchorID.imHereScanHint]
         case "P": return [FitAnchorID.imHereScanError]
@@ -189,7 +201,7 @@ enum ImHereFit {
         case "A", "B", "N":
             return [barTitle, Paragraph(anchor: FitAnchorID.imHereBarText,
                                         text: ImHereCopy.barLineText(opens: "18:50", closes: "19:30"), font: barLine)]
-        case "C":
+        case "C", "N-closed":
             return [barTitle, Paragraph(anchor: FitAnchorID.imHereBarText, text: named(ImHereCopy.barClosed), font: barLine)]
         case "K", "K-no-end":
             return [statusTitle, Paragraph(anchor: FitAnchorID.statusBarText, text: named(ImHereCopy.statusWaitingLine),
@@ -200,6 +212,7 @@ enum ImHereFit {
         case "D": return sheet(ImHereCopy.locatingTitle, ImHereCopy.placed(ImHereCopy.locatingBody, place))
         case "E": return sheet(ImHereCopy.noFixTitle, ImHereCopy.noFixBody)
         case "F": return sheet(ImHereCopy.notSavedTitle, ImHereCopy.notSavedBody)
+        case "approx", "approx-partner": return sheet(ImHereCopy.approxTitle, ImHereCopy.placed(ImHereCopy.approxBody, place))
         case "G", "G-partner": return sheet(ImHereCopy.tooFarTitle, ImHereCopy.placed(ImHereCopy.tooFarBody, place))
         case "H", "H-loading": return sheet(ImHereCopy.qrFirstTitle, named(ImHereCopy.qrFirstBody), body145)
         case "I": return sheet(named(ImHereCopy.qrFallbackTitle), named(ImHereCopy.qrFallbackBody), body145)
@@ -266,11 +279,7 @@ class ImHereFitCase: XCTestCase {
     private func shot(_ view: AnyView, on device: FitDevice, type: DynamicTypeSize, settle: TimeInterval,
                       exactInsets: Bool) -> Shot {
         let sink = Sink()
-        let placed = exactInsets
-            ? AnyView(view
-                .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: device.top) }
-                .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: device.bottom) })
-            : view
+        let placed = exactInsets ? imHereInsetView(view, on: device) : view
         let root = placed
             .environment(\.dynamicTypeSize, type)
             .overlayPreferenceValue(FitFrameKey.self) { frames in
@@ -498,7 +507,8 @@ class ImHereFitCase: XCTestCase {
         let surface = f[FitAnchorID.modalShell]
         let middle = f[FitAnchorID.imHereScanMiddle]
         let footerTop = f["date:footer"]?.minY ?? foot
-        let inColumn: Set<String> = ["date:arrival-card", FitAnchorID.imHereCardTap, FitAnchorID.imHereCardScan]
+        let inColumn: Set<String> = ["date:arrival-card", FitAnchorID.imHereCardTap, FitAnchorID.imHereCardScan,
+                                     FitAnchorID.imHereCardOpen, FitAnchorID.imHereCardClosedLine]
         // N's card box is not held whole, as Android's rule does not hold it (`ImHereFitFrames.kt`): its buttons are,
         // and its bottom padding may pass under the footer.
         let held = ImHereFit.primary(frame.label).filter { $0 != "date:arrival-card" } + ImHereFit.copy(frame.label)

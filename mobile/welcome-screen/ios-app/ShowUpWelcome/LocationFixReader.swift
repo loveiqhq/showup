@@ -12,6 +12,7 @@
 
 import CoreLocation
 import Foundation
+import UIKit
 
 /// A position. `accuracyM` is nil when the platform reported none.
 struct LocationFix: Equatable, Sendable {
@@ -78,9 +79,11 @@ final class CLLocationFixReader: NSObject, LocationFixReading, CLLocationManager
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         let now = Date()
         // A cached position `requestLocation` may hand back is no fix at all.
+        // Preserve an invalid reading for the accuracy gate. Converting it to nil would
+        // make it indistinguishable from a provider that reported no accuracy at all.
         let fix = locations.last.flatMap { isFresh($0.timestamp, now: now) ? $0 : nil }.map {
             LocationFix(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude,
-                        accuracyM: $0.horizontalAccuracy >= 0 ? $0.horizontalAccuracy : nil)
+                        accuracyM: $0.horizontalAccuracy)
         }
         // The manager was created on the main actor (see above), so its callbacks arrive there.
         MainActor.assumeIsolated { self.deliver(fix) }
@@ -90,3 +93,37 @@ final class CLLocationFixReader: NSObject, LocationFixReading, CLLocationManager
         MainActor.assumeIsolated { self.deliver(nil) }
     }
 }
+
+// MARK: - precise or approximate (Date 03 addendum 1, A2)
+
+/// Whether the phone gives this app its PRECISE location. With only an approximate one the 50 m check can never pass, so
+/// I'm here asks this before anything else and shows `Precise location is off` instead of reading a fix. Android's
+/// `PreciseLocation`.
+///
+/// `@MainActor` because `CLLocationManager` is read on the main actor, as `CLLocationFixReader` creates its own there.
+protocol PreciseLocation: Sendable {
+    /// True when the person granted Show Up location and chose Approximate for it (`approximateOf`).
+    @MainActor func isApproximate() -> Bool
+}
+
+/// Approximate only while location is actually granted: with no grant there is nothing to make precise, and that is the
+/// fix reader's nil (frame E), never frame A. Android's `approximateOf = coarse && !fine`.
+func approximateOf(status: CLAuthorizationStatus, accuracy: CLAccuracyAuthorization) -> Bool {
+    switch status {
+    case .authorizedWhenInUse, .authorizedAlways: return accuracy == .reducedAccuracy
+    default: return false
+    }
+}
+
+/// The real reader. It is the ONLY one the app builds: the dev demo does not fake it, so a recording can switch Precise
+/// off in Settings and see frame A.
+struct CLPreciseLocation: PreciseLocation {
+    @MainActor func isApproximate() -> Bool {
+        let manager = CLLocationManager()
+        return approximateOf(status: manager.authorizationStatus, accuracy: manager.accuracyAuthorization)
+    }
+}
+
+// `Open settings` on frame A uses the app's one shared `openAppSettings()` (PhotoPicker.swift): the app's own page in
+// Settings, where Precise is a switch under Location. A second module-level copy made every call site ambiguous and
+// broke the build (SHOWUP-216, CI on 0028e13).

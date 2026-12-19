@@ -204,6 +204,9 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         // 212's rows open live on the demo date; the picture is the fallback (D's end is scrolled by the live host).
         in DEV_STATES.filter { it.id.startsWith("212") }.map { it.id } ->
             com.showup.date.DateUpdateSamples.frame(state.removePrefix("212"))
+        // 216's rows A to B open live on the demo date; C is the real location step, drawn still (Not now leaves).
+        in DEV_STATES.filter { it.id.startsWith("216") }.map { it.id } ->
+            com.showup.imhere.ImHereSamples.addendum(state.removePrefix("216"), leave = leave)
         // 211's frames: the ticket's kit props, still; back, a scrim and the scanner's ✕ leave.
         in DEV_STATES.filter { it.id.startsWith("211") }.map { it.id } ->
             com.showup.imhere.ImHereSamples.frame(state.removePrefix("211").removePrefix("-"), leave = leave)

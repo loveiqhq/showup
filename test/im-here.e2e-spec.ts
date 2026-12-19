@@ -338,6 +338,15 @@ describe('I’m here (e2e)', () => {
       expect(await rows()).toHaveLength(1);
     });
 
+    it('refuses a fix worse than 100 m as inaccurate with nothing stored; 40 m at the point is stored', async () => {
+      const bad = await tap('you', tapBody({ accuracyM: 1500 })).expect(409);
+      expect(bad.body.code).toBe('inaccurate');
+      expectNoLeak(bad.body);
+      expect(await rows()).toHaveLength(0);
+      await tap('you', tapBody({ accuracyM: 40 })).expect(200);
+      expect(await rows()).toHaveLength(1);
+    });
+
     it('a date with no meeting point is too_far', async () => {
       await dates.update({ id: dateId }, { venueId: null });
       expect((await tap('you').expect(409)).body.code).toBe('too_far');

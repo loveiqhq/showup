@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.ScrollState
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -456,6 +457,12 @@ class FitFrame internal constructor(
     /** Runs [action] on the UI thread once the frame is idle -- a scroll, say -- and waits for the
      *  frame it caused, so the next read sees where things moved to. */
     fun settle(action: () -> Unit) = settle.invoke(action)
+
+    /** Align the requested card with the top of this viewport, as the evidence capture does. */
+    fun scrollToTag(scroll: ScrollState, tag: String) {
+        val distance = checkNotNull(tagged(tag)) { "No $tag on $screen" }.top * density
+        settle { scroll.dispatchRawDelta(distance) }
+    }
 
     private fun rect(node: SemanticsNode, root: SemanticsNode): FitRect {
         val top = (node.positionInRoot.y - root.positionInRoot.y) / density
