@@ -183,9 +183,9 @@ final class CancelModelTests: XCTestCase {
     }
 
     func testTheSolutionBoxIsGoneWithNeitherThePartsNorTheChat() {
-        XCTAssertFalse(model(date(timeChange: false, chatOpen: false), now: early).ui.solutionShown)
+        XCTAssertFalse(model(date(chatOpen: false, timeChange: false), now: early).ui.solutionShown)
         XCTAssertTrue(model(date(timeChange: true), now: early).ui.solutionShown)
-        XCTAssertTrue(model(date(timeChange: false, chatOpen: true), now: chatNow).ui.solutionShown)
+        XCTAssertTrue(model(date(chatOpen: true, timeChange: false), now: chatNow).ui.solutionShown)
     }
 
     func testTheTileAsksForThePickerKeepsTheMessageAndIsNotAnExit() {
