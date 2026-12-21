@@ -24,11 +24,10 @@ at the meeting point`, `Keep Precise on — you'll need it to tap I'm here at yo
 
 ## Design ruling and colour token
 
-1. **Pip vertical position (row 4): -18.97 dp.** Philipp, 8 Oct 2026: "the gap is between paragraphs, not between pips"
-   (`ProfileLocationScreen.kt`, `BenefitRow`). The pip is centred on the TITLE; the reference centres it on the whole row,
-   which on a row with a sub-line is 19 dp lower. The checker measures vertical centring against the title and
-   checks the other three dimensions against the reference. The same ruling governs inter-row spacing.
-   row 3 title to row 4 title is 44.62 in the reference and 45.00 here (whole-pixel layout), inside the gate.
+1. **Pip vertical position (row 4): none now.** Until 20 Dec 2026 this was an approved -18.97 dp (Philipp, 8 Oct 2026: the pip
+   centred on the title, taking no height). Esma chose the sheet's layout instead: the pip is centred on the row's whole text
+   block and the row is the taller of the two, the reference's own `alignItems: center`. `compare.py` `APPROVED_BOX` is empty and
+   the pip's y is gated at 1 dp like every other box.
 2. **Sub-line ink.** The reference sets `rgba(0,0,0,0.62)`, pure black at 62 %, which CLAUDE.md forbids (no pure black, no
    neutral grey); the app uses warm ink `Muted` (`0x9E1D1129`), as row 2 has since 8 Oct. The gate expects the token composite on cream,
    (115, 106, 119), within 4 (not 2): Skia's text contrast darkens a full-coverage stem by up to 3-4 (measured 112, 102, 119).

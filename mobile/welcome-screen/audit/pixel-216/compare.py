@@ -54,10 +54,10 @@ SHELL = {"card-B": {"1", "Leonie", "IS HERE", "is here · 18:58"}}
 ANDROID_EXTRAS_OK = {"loc-rows": "the whole step is drawn; only rows 3 and 4 are audited (the headline, rows 1 and 2, the note, the footer are not)"}
 
 # Owner-approved deviations: (case, part) -> (axes not gated, the ruling). The delta is measured and printed.
-APPROVED_BOX = {
-    ("loc-rows", "pip4"): ("y", "Philipp, 8 Oct 2026: 'the gap is between paragraphs, not between pips' -- the pip is centred on the TITLE, "
-                                "not on the CSS row (ProfileLocationScreen.kt, BenefitRow); on a row with a sub-line the reference centres it on the whole row"),
-}
+# Esma, 20 Dec 2026, took the sheet's own layout for the location rows (frame C: each pip centred on its row's text block), so the
+# row-4 pip's y is gated like every other box and nothing is approved here. (It was approved on y, -18.97 dp, under Philipp's
+# 8 Oct 2026 pip-on-title rule.)
+APPROVED_BOX = {}
 
 # Colour samples: (name, anchor, fx, fy, dx, dy, mode). The anchor is a part name or "text:<string>"; the point is
 # anchor.x + fx * w + dx, anchor.y + fy * h + dy, in dp from the surface. mode "px" reads that pixel; "max" the brightest
@@ -160,11 +160,6 @@ def main(out):
             d = [x - y for x, y in zip(av, rv)]
             appr = APPROVED_BOX.get((case, name))
             gated = [v for v, axis in zip(d, "xywh") if not (appr and axis in appr[0])]
-            if case == "loc-rows" and name == "pip4":
-                # The ruling changes the target, it does not leave the icon free to move.
-                title = abox.get("title4")
-                if title is not None:
-                    gated.append(ab["y"] + ab["h"] / 2 - title["y"] - title["h"] / 2)
             bad = any(abs(v) > BOX_DP for v in gated); fails += bad
             note = ""
             if appr and any(abs(v) > BOX_DP for v, axis in zip(d, "xywh") if axis in appr[0]):

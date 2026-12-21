@@ -284,10 +284,7 @@ check("each italic run ends its headline (both apps)",
 # here when SHOWUP-212 retired them: they are no longer ALLOWED, so either coming back in any file is a hit, and a
 # mutation below proves it.)
 ALLOWED = {
-    "check in when you": (("ProfileLocationScreen.kt", "ProfileLocation.swift"),
-                          "Search 04 / Profile 12's location gate, context date: consumed by I'm here, not rebuilt"),
     "did you both check in": (("PartnerEndedCopy.kt", "PartnerEndedCopy.swift"), "Date 08's partner-ended copy"),
-    "After check-in, no link": (("CancelPreviews.kt", "CancelPreviews.swift"), "Date 07's preview names, not on screen"),
     "Preview check-in": (("DevMenu.kt", "DevMenu.swift"),
                          "the developer menu's preview of the 48 h Check-In (CheckInIntro), not arrival"),
     "check in and state your available times": (("MatchOnAvailabilityScreen.kt", "MatchOnAvailabilityView.swift"),
@@ -728,6 +725,13 @@ kit_strings += re.findall(r"cta: '([^']+)'", date_block)
 kit_strings += [m.replace("${startsIn}", "{startsIn}").replace("${lateMin}", "{lateMin}")
                 for m in re.findall(r"`((?:Starts in|Started) [^`$]*\$\{[^`]*)`", kit)]
 kit_strings += re.findall(r"\{name\} may be waiting", kit)
+# The gate BODIES are Philipp's of 21 Dec 2026 (03-addendum-1-comment-2 §1), which replaced the kit excerpt's "lets you check
+# in when you arrive": read from that comment at run time, so a reworded body fails here on both platforms. The kit's
+# headlines, buttons and pills stay the authority for everything the comment does not restate.
+C2 = read(os.path.join(ROOT, "design_handoff_showup", "date", "tickets", "03-addendum-1-comment-2.md"))
+c2_bodies = [m.replace("{name}", "{name}") for m in re.findall(r"\|\s*`Urgent![^|]*\|\s*`([^`]+)`\s*\|", C2)]
+check("the comment's three gate bodies were read", len(set(c2_bodies)) == 3)
+kit_strings = [x for x in kit_strings if "check in when you arrive" not in x] + c2_bodies
 kit_strings = list(dict.fromkeys(kit_strings))
 check("the kit's date block was read (%d strings)" % len(kit_strings), len(kit_strings) >= 10)
 check("the kit's `date information` italic was read", any(s.startswith("Urgent! ") for s in kit_strings))

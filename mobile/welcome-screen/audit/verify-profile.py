@@ -1763,8 +1763,8 @@ for label, text in (("kotlin", loc_kt), ("swift", loc_sw)):
               "We can't find dates ", "without", " location.",
               "Your phone has location ", "switched off",
               "Set a search radius around your location",
-              "We pick a fair halfway venue for you both",
-              "No planning, no home advantage — a busy public spot that's neutral ground for both of you.",
+              "We set a fair meeting point for you both",
+              "Halfway between you — no planning, no home advantage.",
               "Walking directions on the day",
               # Curly, unlike ticket 12's copy block: the note is shared with the location gate, whose
               # acceptance criteria (SHOWUP-188) ask for curly apostrophes. Decided 1 Nov 2026.
@@ -1782,6 +1782,13 @@ for label, text in (("kotlin", loc_kt), ("swift", loc_sw)):
 # SHOWUP-216 addendum 1 (A6): the fourth benefit row, Android. Philipp's text from the ticket's addendum comment, read
 # from it so a reworded line fails here; shield-check, after row 3, in the same row list as rows 1 to 3.
 _ADD = read(MOBILE, "..", "..", "design_handoff_showup", "date", "tickets", "03-addendum-1-comment.md")
+# Row 2's text is Philipp's of 21 Dec 2026 (the second comment), which replaced the 13 Dec ticket's: read from it so a
+# reworded row fails here, and the old sentences must be gone from both platforms.
+_ADD2 = read(MOBILE, "..", "..", "design_handoff_showup", "date", "tickets", "03-addendum-1-comment-2.md")
+for _s in ("We set a fair meeting point for you both", "Halfway between you — no planning, no home advantage."):
+    check("216 row 2 text is in the second addendum comment: %s" % _s[:30], "`%s`" % _s in _ADD2)
+for _old in ("We pick a fair halfway venue", "neutral ground for both of you"):
+    check("216 row 2: the retired sentence %r is gone from both apps" % _old, _old not in loc_kt and _old not in loc_sw)
 _ROW4 = ("Tap I’m here at the meeting point", "Keep Precise on — you’ll need it to tap I’m here at your date.")
 
 
