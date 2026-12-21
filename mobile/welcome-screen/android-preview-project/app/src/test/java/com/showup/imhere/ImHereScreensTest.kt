@@ -389,19 +389,28 @@ class ImHereScreensTest {
 
     @Test
     fun `Tap I'm here first, inside the window and outside it`() = runComposeUiTest {
-        var canTap by mutableStateOf(true)
+        var window by mutableStateOf(ImHereWindow.Open)
         var taps = 0
         var notNow = 0
-        setContent { ImHereFirstSheet(canTap, "18:50", onImHere = { taps++ }, onNotNow = { notNow++ }) }
+        setContent { ImHereFirstSheet(window, "18:50", onImHere = { taps++ }, onNotNow = { notNow++ }) }
         assertText("Tap I’m here first.", "So we know you made it to the meeting point.", "I’m here", "Not now")
         onNodeWithText("I’m here").performClick()
         onNodeWithText("Not now").performClick()
         assertEquals(1, taps)
         assertEquals(1, notNow)
-        canTap = false
+        window = ImHereWindow.Before
         waitForIdle()
         onNodeWithText("I’m here opens at 18:50.").assertExists()
         onAllNodesWithText("I’m here").assertCountEquals(0)
+        // After meet + 30 the window never reopens: no line, no button, Not now still leaves.
+        window = ImHereWindow.Closed
+        waitForIdle()
+        onAllNodesWithText("I’m here opens at 18:50.").assertCountEquals(0)
+        onAllNodesWithText("So we know you made it to the meeting point.").assertCountEquals(0)
+        onAllNodesWithText("I’m here").assertCountEquals(0)
+        onNodeWithText("Tap I’m here first.").assertExists()
+        onNodeWithText("Not now").performClick()
+        assertEquals(2, notNow)
     }
 
     @Test

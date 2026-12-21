@@ -69,7 +69,7 @@ class DateLocationGateTest {
         onNodeWithText("Urgent! Turn on location to get access to your", substring = true).assertExists()
         onNodeWithText(
             "Location is off for Show Up, so your date screen is locked. Turn it on to see your date, get directions " +
-                "and check in when you arrive, so Leonie knows you’re there.",
+                "and tap I’m here when you arrive, so Leonie knows you’re there.",
         ).assertExists()
         onAllNodesWithTag(GATE_NOTE_TAG).assertCountEquals(0)
         onNodeWithText("Open Settings").assertExists()

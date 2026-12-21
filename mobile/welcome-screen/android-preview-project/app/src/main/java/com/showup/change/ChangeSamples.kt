@@ -6,7 +6,7 @@
  *
  * The values are the kit's (`screen-change-reference.jsx`): Leonie, 19:00 at Cafe Krone, Oranienstrasse 42,
  * Kreuzberg; the slots 19:15 to 21:30; the five fixture places. Times are the Date screen's sample day (3 Nov 2026,
- * 19:00 Berlin = 18:00Z), the answer-by is 18:30 (binding time - 0:30) and the clock is the sheet's 17:42 (chat open)
+ * 19:00 Berlin = 18:00Z), the answer-by is 18:15 (binding time - 0:45) and the clock is the sheet's 17:42 (chat open)
  * or 15:55 (chat locked).
  */
 package com.showup.change
@@ -29,7 +29,7 @@ import java.time.ZoneId
 object ChangeSamples {
     val ZONE: ZoneId = DateSamples.ZONE
     private val MEET: Instant = Instant.parse("2026-11-03T18:00:00Z")
-    private val DEADLINE: Instant = MEET.minusSeconds(1800)
+    private val DEADLINE: Instant = MEET.minusSeconds(2700)
 
     private fun berlin(hhmm: String): Instant = Instant.parse("2026-11-03T$hhmm:00Z").minusSeconds(3600)
 
@@ -64,7 +64,7 @@ object ChangeSamples {
     /** Leonie's 19:30 suggestion, sent 17:38. */
     val THEIRS_TIME = MINE_TIME.copy(id = "s-theirs-time", byYou = false, createdAt = berlin("17:38"))
 
-    /** H: mine, not agreed by 18:30 -- the server's snapshot of the binding values then. */
+    /** H: mine, not agreed by 18:15 -- the server's snapshot of the binding values then. */
     val EXPIRED_TIME = MINE_TIME.copy(
         id = "s-expired", status = ChangeStatus.Expired, expiredAt = DEADLINE,
         expiredBindingTime = MEET, expiredBindingPlaceName = "Cafe Krone",

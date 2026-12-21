@@ -1,16 +1,16 @@
 /*
  * DateEndFitTest.kt
- * ShowUp · Date 06, end the date and report a problem, on every phone at every type size (SHOWUP-197)
+ * ShowUp · Date 06, end the date and report a problem, on every phone at every type size (SHOWUP-213)
  *
- * The ticket's frames A to C and E to J (D is Date 03's) on every phone of [DEVICES] and [EDGE_DEVICES], all
+ * The ticket's frames A to L (K is Date 03's sheet, drawn in Date 06's one shell) on every phone of [DEVICES] and [EDGE_DEVICES], all
  * seven Android font steps and every Android from 11 to 15, under the shared checks (every touch area 44 dp both
  * ways and none on another, no word broken between two letters, nothing clipped or off the screen) and this
  * ticket's own:
  *
  *  - the sheet's CTA (or, on the guide, its end button) is drawn on every frame -- the sheet scrolls inside the
  *    shell where it is taller than the phone, and the buttons stay reachable by that scroll;
- *  - J draws its box above the CTA on every phone;
- *  - the End Date bar lies wholly inside the screen width.
+ *  - H draws its box above the CTA on every phone;
+ *  - the status bar, locked and unlocked, lies wholly inside the screen width.
  *
  * Split into several tests: this machine reaps a run that renders thousands of frames in one.
  */
@@ -28,13 +28,16 @@ import com.showup.date.DateScreen
 import com.showup.date.DateUi
 import com.showup.date.end.DateEndSheetHost
 import com.showup.date.end.DateEndUi
+import com.showup.date.end.END_BAR_BUTTON_TAG
 import com.showup.date.end.END_BAR_TAG
 import com.showup.date.end.END_CTA_TAG
 import com.showup.date.end.END_ERROR_TAG
 import com.showup.date.end.END_GUIDE_END_TAG
 import com.showup.date.end.END_PICK_NO_SHOW_TAG
+import com.showup.date.end.END_PICK_UNCOMFORTABLE_TAG
 import com.showup.date.end.EndActions
-import com.showup.date.end.EndDateBar
+import com.showup.imhere.DateStatusBar
+import com.showup.imhere.IM_HERE_SHEET_TAG
 import com.showup.date.end.EndRoute
 import com.showup.date.end.EndStep
 import org.junit.Assert.assertTrue
@@ -58,12 +61,12 @@ class DateEndFitTest {
 
     private class Frame(val label: String, val tag: String?, val content: @Composable () -> Unit)
 
-    private fun date(chatOpen: Boolean = true) = ActiveDate(
+    private fun date(chatOpen: Boolean = true, met: Boolean = false, here: Boolean = true) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = true),
+        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = here, partnerAt = if (met) meet else null, met = met),
     )
 
     private fun sheet(
@@ -74,44 +77,54 @@ class DateEndFitTest {
         past: Boolean = true,
         chatOpen: Boolean = true,
         failed: Boolean = false,
+        met: Boolean = false,
+        here: Boolean = true,
+        now: Instant? = null,
     ): Frame {
         val ui = DateEndUi(
-            route = route, step = step, date = date(chatOpen), failed = failed, checkedIn = true,
-            now = if (past) meet.plusSeconds(11 * 60) else meet.minusSeconds(5 * 60),
+            route = route, step = step, date = date(chatOpen, met, here), failed = failed, checkedIn = here,
+            now = now ?: if (past) meet.plusSeconds(11 * 60) else meet.minusSeconds(5 * 60),
         )
         return Frame(label, tag) { DateEndSheetHost(ui, "Leonie", zone, EndActions()) }
     }
 
-    /** A inside the Date screen's footer slot, above the TabBar, as the app draws it. */
-    private val barFrame = {
-        Frame("A bar", END_BAR_TAG) {
-            DateScreen(
-                DateUi(DateSamples.DATE.copy(endsEnabled = true, imHere = hereAt(DateSamples.DATE.meetAt, you = true)), DateSamples.A_NOW, loading = false),
-                zone,
-                statusBar = { EndDateBar("Leonie", onEnd = {}) },
-            )
-        }
+    /** A inside the Date screen's footer slot, above the TabBar, as the app draws it: K or M, End date locked or live. */
+    private fun barFrame(label: String, locked: Boolean, k: Boolean) = Frame(label, END_BAR_TAG) {
+        DateScreen(
+            DateUi(DateSamples.DATE.copy(endsEnabled = true, imHere = hereAt(DateSamples.DATE.meetAt, you = true)), DateSamples.A_NOW, loading = false),
+            zone,
+            statusBar = {
+                DateStatusBar("Leonie", onEnd = {}, onPartnerHere = if (k) ({}) else null, endFrom = if (locked) "19:00" else null)
+            },
+        )
     }
 
     private val menuFrames = listOf(
-        barFrame,
-        { sheet("B how did it go", END_PICK_NO_SHOW_TAG) },
-        { sheet("C we met", END_CTA_TAG, step = EndStep.Met) },
-        { sheet("H report a problem", END_PICK_NO_SHOW_TAG, route = EndRoute.Report) },
+        { barFrame("A bar K locked", locked = true, k = true) },
+        { barFrame("A bar M locked", locked = true, k = false) },
+        { barFrame("A bar K live", locked = false, k = true) },
+        { sheet("B did you meet", END_PICK_NO_SHOW_TAG) },
+        { sheet("C thanks for showing up", END_CTA_TAG, step = EndStep.Met) },
+        { sheet("D met for a fact", END_CTA_TAG, step = EndStep.Met, met = true) },
+        { sheet("I report a problem", END_PICK_NO_SHOW_TAG, route = EndRoute.Report) },
+        { sheet("J report met for a fact", END_PICK_UNCOMFORTABLE_TAG, route = EndRoute.Report, met = true) },
     )
 
     private val guideFrames = listOf(
         { sheet("E not here yet, before", END_GUIDE_END_TAG, step = EndStep.Guide, past = false) },
-        { sheet("F not here yet, after", END_GUIDE_END_TAG, step = EndStep.Guide) },
+        { sheet("F not here yet, after", END_GUIDE_END_TAG, step = EndStep.Guide, now = meet.plusSeconds(14 * 60)) },
         { sheet("E chat locked", END_GUIDE_END_TAG, step = EndStep.Guide, past = false, chatOpen = false) },
         { sheet("G thanks for waiting", END_CTA_TAG, step = EndStep.NoShow) },
-        { sheet("I uncomfortable", END_CTA_TAG, route = EndRoute.Report, step = EndStep.Uncomfortable) },
+        { sheet("K tap I'm here first", IM_HERE_SHEET_TAG, route = EndRoute.Report, step = EndStep.First, here = false, now = meet.minusSeconds(5 * 60)) },
+        { sheet("K closed window", IM_HERE_SHEET_TAG, route = EndRoute.Report, step = EndStep.First, here = false, now = meet.minusSeconds(20 * 60)) },
+        { sheet("L uncomfortable", END_CTA_TAG, route = EndRoute.Report, step = EndStep.Uncomfortable) },
     )
 
     private val failedFrames = listOf(
-        { sheet("J on G", END_CTA_TAG, step = EndStep.NoShow, failed = true) },
-        { sheet("J on C", END_CTA_TAG, step = EndStep.Met, failed = true) },
-        { sheet("J on I", END_CTA_TAG, route = EndRoute.Report, step = EndStep.Uncomfortable, failed = true) },
+        { sheet("H on G", END_CTA_TAG, step = EndStep.NoShow, failed = true) },
+        { sheet("H on C", END_CTA_TAG, step = EndStep.Met, failed = true) },
+        { sheet("H on D", END_CTA_TAG, step = EndStep.Met, met = true, failed = true) },
+        { sheet("H on L", END_CTA_TAG, route = EndRoute.Report, step = EndStep.Uncomfortable, failed = true) },
     )
 
     private fun rules(frame: Frame): (FitFrame) -> List<Violation> = { f ->
@@ -121,13 +134,16 @@ class DateEndFitTest {
         }
         val anchor = frame.tag?.let { f.tagged(it) }
         if (frame.tag != null && anchor == null) fail(frame.tag, "NOT DRAWN", frame.label)
-        if (frame.label.startsWith("J")) {
+        if (frame.label.startsWith("H")) {
             val box = f.tagged(END_ERROR_TAG)
             if (box == null || anchor == null) fail("the error box", "NOT DRAWN", frame.label)
             else if (box.bottom > anchor.top + SLACK) fail("the error box", "NOT ABOVE THE CTA", "box ends %.1f, CTA starts %.1f".format(box.bottom, anchor.top))
         }
         if (frame.label.startsWith("A") && anchor != null) {
             if (anchor.left < -SLACK || anchor.right > f.device.width + SLACK) fail("the bar", "WIDER THAN THE SCREEN", "%.1f..%.1f".format(anchor.left, anchor.right))
+            val button = f.tagged(END_BAR_BUTTON_TAG)
+            if (button == null) fail("End date", "NOT DRAWN", frame.label)
+            else if (button.left < -SLACK || button.right > f.device.width + SLACK) fail("End date", "WIDER THAN THE SCREEN", "%.1f..%.1f".format(button.left, button.right))
         }
         f.tapTargets().forEach { (n, r, _) ->
             if (r.width < TAP_DP - SLACK || r.height < TAP_DP - SLACK) fail(n, "TAP AREA UNDER 44DP", "%.1f x %.1fdp".format(r.width, r.height))
@@ -152,17 +168,17 @@ class DateEndFitTest {
     }
 
     @Test
-    fun `A, B, C and H are clean on every phone at every type size`() {
+    fun `A, B, C, D, I and J are clean on every phone at every type size`() {
         report(sweep(menuFrames, scales), "end-fit-menus.txt")
     }
 
     @Test
-    fun `E, F, G and I are clean on every phone at every type size`() {
+    fun `E, F, G, K and L are clean on every phone at every type size`() {
         report(sweep(guideFrames, scales), "end-fit-steps.txt")
     }
 
     @Test
-    fun `J is clean on every phone at every type size`() {
+    fun `H is clean on every phone at every type size`() {
         report(sweep(failedFrames, scales), "end-fit-failed.txt")
     }
 
@@ -173,14 +189,14 @@ class DateEndFitTest {
     }
 
     /**
-     * "The CTAs and choices are reachable by scrolling" (the ticket, for E, F and I at 375 x 667): the sheet scrolls
+     * "The CTAs and choices are reachable by scrolling" (the ticket, for E, F and L at 375 x 667): the sheet scrolls
      * inside its shell where it is taller than the phone, so each frame's last control must come inside the frame
      * once scrolled to -- driven with `performScrollTo`, not read off the layout. At the largest type as well.
      */
     @Test
     fun `every sheet's CTA is reachable by scrolling at 375 x 667`() {
         val found = mutableListOf<String>()
-        val frames = menuFrames.drop(1) + guideFrames + failedFrames
+        val frames = menuFrames.drop(3) + guideFrames + failedFrames
         for (make in frames) {
             val frame = make()
             for (scale in listOf(1f, 2f)) {

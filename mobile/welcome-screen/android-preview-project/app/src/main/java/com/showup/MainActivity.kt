@@ -90,7 +90,6 @@ import com.showup.date.DateProfileViewModel
 import com.showup.date.DateRepository
 import com.showup.date.ApiDateEndStore
 import com.showup.date.DateEndStore
-import com.showup.date.EndEntry
 import com.showup.date.EndedOutcome
 import com.showup.date.PartnerScreen
 import com.showup.date.partnerend.PartnerEndedRoute
@@ -103,12 +102,14 @@ import com.showup.date.cancel.CancelActions
 import com.showup.date.cancel.CancelDateSheetHost
 import com.showup.date.cancel.CancelViewModel
 import com.showup.date.cancel.EndedRoute
+import com.showup.date.cancel.CancelledByYouScreen
+import com.showup.date.cancel.PartnerCancelledScreen
 import com.showup.date.cancel.endedRoute
-import com.showup.date.cancel.sentLabel
 import com.showup.date.end.DateEndOver
 import com.showup.date.end.DateEndSheetHost
 import com.showup.date.end.DateEndViewModel
 import com.showup.date.end.EndActions
+import com.showup.date.end.pastMeet
 import com.showup.date.end.LandedOnce
 import com.showup.chat.ApiChatStore
 import com.showup.chat.ChatEntry
@@ -140,7 +141,6 @@ import com.showup.imhere.imHereClock
 import com.showup.imhere.imHereView
 import com.showup.imhere.dateOver
 import com.showup.imhere.partnerButtonShown
-import com.showup.imhere.routeReportGate
 import com.showup.chat.ChatViewModel
 import com.showup.change.ApiChangeStore
 import com.showup.change.ChangeEntry
@@ -155,6 +155,7 @@ import com.showup.chat.DateEndedScreen
 import com.showup.chat.chatEntryFor
 import com.showup.chat.openChatFromArrivalCard
 import com.showup.chat.chatRoute
+import com.showup.chat.cancelledRoute
 import com.showup.chat.outcomeRoute
 import com.showup.chat.partnerEndedReferrer
 import com.showup.chat.partnerEndedRoute
@@ -1128,10 +1129,9 @@ class MainActivity : ComponentActivity() {
             /** The date as every screen shows it: the read, with what the one state already holds merged forward. */
             val dateView = dateState.copy(date = dateState.date?.let { imHereView(it, imHereUi) })
 
-            // ── end the date and report a problem (SHOWUP-197) ───────────────────
+            // ── end the date and report a problem (SHOWUP-197, rebuilt by SHOWUP-213) ──
             //
-            // One model per account, beside I'm here's: it owns the open sheet, its step, the step a gated route is
-            // heading for, and the end in flight. A 409 reads the date again; Stay for now's flag runs on the
+            // One model per account, beside I'm here's: it owns the open sheet, its step and the end in flight. A 409 reads the date again; Stay for now's flag runs on the
             // process-wide scope so it outlives this Activity.
             val endStore: DateEndStore = remember(api, dateDemo) { dateDemo ?: ApiDateEndStore(api) }
             val dateEnd: DateEndViewModel = viewModel(
@@ -1150,10 +1150,10 @@ class MainActivity : ComponentActivity() {
             )
             val endUi by dateEnd.ui.collectAsStateWithLifecycle()
 
-            // ── cancel this date (SHOWUP-198) ────────────────────────────────────
+            // ── cancel my date (SHOWUP-198, rebuilt by SHOWUP-214) ───────────────
             //
-            // One model per account beside the end sheets': the guard sheet, the request sent from it and the cancel in
-            // flight. A 409 reads the date again; the pickers open over the sheet and report back through it.
+            // One model per account beside the end sheets': the sheet, the message typed into it and the cancel in
+            // flight. A 409 reads the date again; Date 05's time picker opens over the sheet and reports back through it.
             val cancelStore: CancelStore = remember(api, dateDemo) { dateDemo ?: ApiCancelStore(api) }
             val dateCancel: CancelViewModel = viewModel(
                 key = "date-cancel-$account",
@@ -1547,25 +1547,22 @@ class MainActivity : ComponentActivity() {
                     date.foreground()
                     return@LaunchedEffect
                 }
-                // SHOWUP-197 and 198: the sheet the frame draws, opened by the calls its own taps make. Each model
+                // SHOWUP-213 and 214: the sheet the frame draws, opened by the calls its own taps make. Each model
                 // is bound to the date by the host's own effect, so wait for that first.
                 val steps = demoSteps(frame)
                 if (steps.isNotEmpty()) {
                     dateEnd.ui.first { it.date != null }
                     dateCancel.ui.first { it.date != null }
                     for (step in steps) when (step) {
-                        DemoStep.OpenWrap -> dateEnd.openWrap(EndEntry.EndDateBar)
+                        DemoStep.OpenWrap -> dateEnd.openWrap()
                         DemoStep.OpenReport -> dateEnd.openReport()
                         DemoStep.PickMet -> dateEnd.pick(com.showup.date.end.EndOption.Met)
                         DemoStep.PickNoShow -> dateEnd.pick(com.showup.date.end.EndOption.NoShow)
                         DemoStep.PickUncomfortable -> dateEnd.pick(com.showup.date.end.EndOption.Uncomfortable)
                         DemoStep.ConfirmWait -> dateEnd.confirmWait()
                         DemoStep.OpenCancel -> dateCancel.open()
-                        DemoStep.CancelSent -> {
-                            // The request the demo server holds for D, sent from the sheet: its time is the line's value.
-                            val sent = dateState.date?.change?.pending?.firstOrNull { it.byYou && it.kind == ChangeKind.Time }
-                            dateCancel.pickerSent(ChangeKind.Time, com.showup.date.cancel.sentLabel(ChangeKind.Time, sent?.time, null, ZoneId.systemDefault()))
-                        }
+                        DemoStep.TypeNote -> dateCancel.setNote(com.showup.date.cancel.CancelSamples.SHEET_NOTE)
+                        DemoStep.ConfirmCancel -> dateCancel.cancel()
                     }
                 }
                 val kind = when (demoLanding(frame)) {
@@ -1580,10 +1577,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            /** G or H over whatever is up, with only the flow under it: back from it never reopens the chat. */
+            /** Date 02's G or H over whatever is up, with only the flow under it: back from it never reopens the chat. */
             fun showOutcome(outcome: EndedOutcome, from: ProfileScreen) {
                 outcomeFrom = from
                 navController.navigate(outcomeRoute(outcome, dateState.date?.match?.photoUrl)) {
+                    popUpTo(AppRoute.Flow) { inclusive = false }
+                    launchSingleTop = true
+                }
+            }
+
+            /**
+             * Date 07's F, G or H over whatever is up, with only the flow under it. The sheet is closed first (its model
+             * outlives the screen the pop removes), as Date 08's is. Once per ended date: the success and the read that
+             * follows it can both see one cancel.
+             */
+            val cancelledOnce = remember { LandedOnce() }
+            fun showCancelled(outcome: EndedOutcome, from: ProfileScreen) {
+                if (!cancelledOnce.first(outcome.dateId)) return
+                outcomeFrom = from
+                dateCancel.discardForPartnerEnd()
+                navController.navigate(cancelledRoute(outcome, dateState.date?.match?.photoUrl)) {
                     popUpTo(AppRoute.Flow) { inclusive = false }
                     launchSingleTop = true
                 }
@@ -1651,7 +1664,8 @@ class MainActivity : ComponentActivity() {
             val partnerEndedOnce = remember { LandedOnce() }
             fun routeEnded(outcome: EndedOutcome, from: ProfileScreen?) {
                 when (endedRoute(outcome)) {
-                    EndedRoute.DateEnded, EndedRoute.PartnerCancelled -> showOutcome(outcome, from ?: ProfileScreen.DateScreen)
+                    EndedRoute.DateEnded -> showOutcome(outcome, from ?: ProfileScreen.DateScreen)
+                    EndedRoute.CancelledByYou, EndedRoute.PartnerCancelled -> showCancelled(outcome, from ?: ProfileScreen.DateScreen)
                     // Once per ended date: the chat's poll and the Date screen's read can both see one end.
                     EndedRoute.PartnerEnded -> if (partnerEndedOnce.first(outcome.dateId)) showPartnerEnded(outcome, partnerEndedReferrer(dateState.date, from))
                     EndedRoute.Land -> landAfterEnd(outcome)
@@ -2912,21 +2926,13 @@ class MainActivity : ComponentActivity() {
                         val shown = heldWhileLeaving(dateView, onTop)
                         // THE END SHEETS follow every read and the 1 s tick: pastMeet and the chat's lock are re-evaluated there.
                         LaunchedEffect(shown.date, shown.now) { shown.date?.let { dateEnd.bind(it, shown.now) } }
-                        // A problem route before this person's own I'm here (Date 06 R9): `routeReportGate` starts I'm here
-                        // with entry `report` and reopens the sheet at the picked step, or its menu. Keyed on the waiting
-                        // step and the model, not the ask, so consuming the ask does not end the wait -- and a model that
-                        // does not exist yet (the first frame after a process death) waits instead of answering.
-                        LaunchedEffect(imHere, endUi.gated) {
-                            val vm = imHere
-                            routeReportGate(
-                                waiting = dateEnd.ui.value.gated != null,
-                                ask = dateEnd.ui.value.openGate,
-                                consumeAsk = dateEnd::consumeGate,
-                                imHere = vm?.ui,
-                                tap = { vm?.tap(it) == true },
-                                stored = dateEnd::gateCommitted,
-                                notStored = dateEnd::gateNotYet,
-                            )
+                        // K's `I'm here` (SHOWUP-213 R4): the Report sheet has closed itself; start Date 03's I'm here with entry
+                        // `report`. Nothing resumes afterwards -- the person picks again, as the reference's `onClose(); onImHere()`.
+                        LaunchedEffect(endUi.openImHere, imHere) {
+                            val entry = endUi.openImHere ?: return@LaunchedEffect
+                            val vm = imHere ?: return@LaunchedEffect
+                            dateEnd.consumeImHere()
+                            vm.tap(entry)
                         }
                         LaunchedEffect(endUi.openChat) {
                             if (endUi.openChat) {
@@ -2936,24 +2942,24 @@ class MainActivity : ComponentActivity() {
                         }
                         // THE GUARD SHEET follows the same reads and clock; this person's own I'm here closes it.
                         LaunchedEffect(shown.date, shown.now) { shown.date?.let { dateCancel.bind(it, shown.now) } }
-                        // A tile: Date 05's picker over the sheet, entry `cancel_sheet`. No chip was tapped, so only the picker's own open fires.
+                        // Change meet time: Date 05's time picker over the sheet, entry `cancel_sheet`. No chip was tapped, so only the picker's own open fires.
                         LaunchedEffect(cancelUi.openPicker) {
-                            val kind = cancelUi.openPicker ?: return@LaunchedEffect
+                            if (!cancelUi.openPicker) return@LaunchedEffect
                             dateCancel.consumePicker()
-                            navController.navigate(AppRoute.ChangePicker(kind.wire, ChangeEntry.CancelSheet.wire)) { launchSingleTop = true }
+                            navController.navigate(AppRoute.ChangePicker(ChangeKind.Time.wire, ChangeEntry.CancelSheet.wire)) { launchSingleTop = true }
                         }
-                        // Message instead: the flow is closed, nothing is cancelled, the chat opens.
+                        // Message {name}: the sheet is closed, nothing is cancelled, the chat opens.
                         LaunchedEffect(cancelUi.openChat) {
                             if (cancelUi.openChat) {
                                 dateCancel.consumeOpenChat()
                                 openChat()
                             }
                         }
-                        // The server confirmed: the canceller lands where every end lands (flow 10's slot, R1).
+                        // The server confirmed: the canceller sees F, with no review.
                         LaunchedEffect(cancelUi.landed) {
                             cancelUi.landed?.let {
                                 dateCancel.consumeLanded()
-                                landAfterEnd(it)
+                                showCancelled(it, ProfileScreen.DateScreen)
                             }
                         }
                         LaunchedEffect(endUi.landed) {
@@ -3017,8 +3023,9 @@ class MainActivity : ComponentActivity() {
                                         actions = CancelActions(
                                             onKeep = dateCancel::keep,
                                             onDismiss = dateCancel::dismiss,
-                                            onMessage = dateCancel::messageInstead,
+                                            onMessage = dateCancel::message,
                                             onTile = dateCancel::picker,
+                                            onNote = dateCancel::setNote,
                                             onCancel = dateCancel::cancel,
                                         ),
                                     )
@@ -3034,6 +3041,7 @@ class MainActivity : ComponentActivity() {
                                             onMessage = dateEnd::message,
                                             onEnd = dateEnd::end,
                                             onStay = dateEnd::stay,
+                                            onImHere = dateEnd::imHereFirst,
                                         ),
                                     )
                                 },
@@ -3064,7 +3072,10 @@ class MainActivity : ComponentActivity() {
                                             if (waiting || endsOn) {
                                                 DateStatusBar(
                                                     name = name,
-                                                    onEnd = if (endsOn) ({ dateEnd.openWrap(EndEntry.EndDateBar) }) else null,
+                                                    onEnd = if (endsOn) ({ dateEnd.openWrap() }) else null,
+                                                    // A (R11): before the agreed meet time End date is locked, `From {meet}`; the
+                                                    // screen's 1 s clock lifts it at the meet time, to the second.
+                                                    endFrom = if (pastMeet(d.meetAt, shown.now)) null else imHereClock(d.meetAt, zone),
                                                     onPartnerHere = if (waiting) ({ imHere?.partnerArrived() }) else null,
                                                 )
                                             }
@@ -3080,9 +3091,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     onReport = dateEnd::openReport,
                                     showReport = endsOn,
-                                    // Date 01 update R6: the link's tap does nothing until Date 07's Cancel my date sheet ships (SHOWUP-214);
-                                    // the 198 guard sheet is no longer opened from it. Whether the link or its quiet line shows is `cancelSlot`'s.
-                                    onCancel = null, // SHOWUP-214: drawn, disabled for a screen reader until the sheet ships
+                                    // Date 07's sheet (SHOWUP-214). Whether the link or its quiet line shows is `cancelSlot`'s.
+                                    onCancel = dateCancel::open,
                                     onOpenChat = ::openChatFromCard,
                                     onAgree = date::agreeRequest,
                                     // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
@@ -3391,8 +3401,9 @@ class MainActivity : ComponentActivity() {
                 // happened): back to where it was opened, with the date read again (the chat reads itself on
                 // return). Nothing was shown as changed before this, and a 409 shows no error.
                 LaunchedEffect(ui.done, ui.stale) {
-                    // D: a request sent from the cancel sheet shows there, and the sheet stays open under the pop.
-                    if (ui.done && from == ChangeEntry.CancelSheet) dateCancel.pickerSent(kind, sentLabel(kind, ui.slot, ui.place?.name, zone))
+                    // A time sent from the cancel sheet closes the sheet too (exit `change_sent`): the Date screen shows the
+                    // suggestion and the link is gone for good. Nothing is cancelled.
+                    if (ui.done && from == ChangeEntry.CancelSheet) dateCancel.pickerSent()
                     if (ui.done || ui.stale) {
                         date.foreground()
                         navController.popBackStack()
@@ -3420,7 +3431,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     if (!reported) {
                         reported = true
-                        chatEvents.outcomeShown(outcomeFrom, cancelled = route.cancelled)
+                        chatEvents.outcomeShown(outcomeFrom)
                         // Seen once it has shown: a crash before this frame shows it again next launch.
                         dateScope.launch { chatStore.markEndSeen(route.dateId) }
                     }
@@ -3428,13 +3439,32 @@ class MainActivity : ComponentActivity() {
                 // The date is over: back leaves for Search, as the CTA does -- there is no date to return to.
                 BackHandler { findNextDate() }
                 DateEndedScreen(
-                    outcome = EndedOutcome(
-                        route.dateId, route.name, route.endedByYou,
-                        reason = if (route.cancelled) OutcomeReason.Cancelled else OutcomeReason.Chat,
-                    ),
+                    outcome = EndedOutcome(route.dateId, route.name, route.endedByYou, reason = OutcomeReason.Chat),
                     photoUrl = route.photoUrl,
                     onFindNext = { findNextDate() },
                 )
+            }
+
+            // DATE 07 (SHOWUP-214): F for the canceller, G or H for the person cancelled on. One screen, no back to the date:
+            // back does what the CTA does. The end is marked seen once it has shown.
+            composable<AppRoute.DateCancelled>(
+                enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
+            ) { entry ->
+                val route = entry.toRoute<AppRoute.DateCancelled>()
+                var reported by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(Unit) {
+                    if (!reported) {
+                        reported = true
+                        chatEvents.cancelledShown(route.byYou, outcomeFrom)
+                        dateScope.launch { chatStore.markEndSeen(route.dateId) }
+                    }
+                }
+                BackHandler { findNextDate() }
+                if (route.byYou) {
+                    CancelledByYouScreen(route.name, route.photoUrl, onFindNext = { findNextDate() })
+                } else {
+                    PartnerCancelledScreen(route.name, route.photoUrl, route.message, route.youWereHere, onFindNext = { findNextDate() })
+                }
             }
 
             // DATE 08 (SHOWUP-199): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to

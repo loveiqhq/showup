@@ -1,21 +1,26 @@
 /*
  * CancelDateConfirmSheetTest.kt
- * ShowUp · Date 07's frames: the ticket's copy exactly and in order for B, C, D, E and I, the cost box following the
- * value it is given, the error box between the cost box and the choices, the link at the end of the Date screen's
- * scroll and gone after this user's check-in, and H on Date 02's component (SHOWUP-198)
+ * ShowUp · Date 07's frames: the ticket's copy exactly and in order for A to E, the solution box drawing only what is
+ * on offer, the message field and its counter, the disabled Cancel my date, the error box above the choices, the
+ * link at the end of the Date screen's scroll, and F, G and H on the shared outcome component (SHOWUP-214)
  */
 package com.showup.date.cancel
 
 import com.showup.designsystem.ShowUpRecord
 
-import com.showup.imhere.hereAt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,17 +28,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.showup.change.ChangeKind
+import androidx.compose.ui.unit.toSize
 import com.showup.change.DateChange
-import com.showup.chat.CHAT_CTA_TAG
-import com.showup.chat.DateEndedScreen
-import com.showup.chat.OUTCOME_ROW_TAG
-import com.showup.chat.OUTCOME_TILE_TAG
 import com.showup.date.ActiveDate
 import com.showup.date.DATE_CANCEL_TAG
 import com.showup.date.DATE_MATCH_MATE_TAG
@@ -41,9 +40,10 @@ import com.showup.date.DateMatch
 import com.showup.date.DatePlace
 import com.showup.date.DateScreen
 import com.showup.date.DateUi
-import com.showup.date.EndedOutcome
-import com.showup.date.OutcomeReason
 import com.showup.date.end.END_ERROR_TAG
+import com.showup.date.proof.PROOF_CTA_TAG
+import com.showup.date.proof.PROOF_ROW_TAG
+import com.showup.imhere.hereAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,26 +62,25 @@ class CancelDateConfirmSheetTest {
     private val berlin = ZoneId.of("Europe/Berlin")
     private val meet = Instant.parse("2026-11-21T18:00:00Z") // 19:00 in Berlin
     private val early = meet.minusSeconds(3 * 3600)
+    private val note = "I'm so sorry, something came up tonight."
 
-    private fun date(chatOpen: Boolean = false, penalty: Int = 10, slots: Int = 1, checkedIn: Boolean = false) = ActiveDate(
+    private fun date(chatOpen: Boolean = false, slots: Int = 1, checkedIn: Boolean = false) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = checkedIn),
-        change = DateChange(meet.minusSeconds(30 * 60), true, List(slots) { meet.plusSeconds(900L * (it + 1)) }, null, null, emptyList()),
-        cancelPenaltyPoints = penalty,
+        change = DateChange(meet.minusSeconds(45 * 60), true, List(slots) { meet.plusSeconds(900L * (it + 1)) }, null, null, emptyList()),
     )
 
     private fun ui(
         chatOpen: Boolean = false,
         now: Instant = early,
-        sent: SentRequest? = null,
+        note: String = "",
         failed: Boolean = false,
         cancelling: Boolean = false,
-        penalty: Int = 10,
         slots: Int = 1,
-    ) = CancelUi(open = true, sent = sent, failed = failed, cancelling = cancelling, date = date(chatOpen, penalty, slots), now = now)
+    ) = CancelUi(open = true, note = note, failed = failed, cancelling = cancelling, date = date(chatOpen, slots), now = now)
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(ui: CancelUi, actions: CancelActions = CancelActions()) =
         setContent { CancelDateSheetHost(ui, berlin, actions) }
@@ -91,107 +90,168 @@ class CancelDateConfirmSheetTest {
     /** The node's laid-out box, not clipped to what the scrolling sheet shows: the sheet is taller than the phone. */
     private fun SemanticsNodeInteraction.bounds(): Rect = fetchSemanticsNode().let { Rect(it.positionInRoot, it.size.toSize()) }
 
-    /** The sheet scrolls inside the shell, so a choice below the fold is reached by scrolling to it, then tapped. */
     private fun SemanticsNodeInteraction.tap() {
         performScrollTo()
         performClick()
     }
 
+    /** Every drawn text joined, for a headline the balancer may have set on more than one line. */
+    private fun androidx.compose.ui.test.ComposeUiTest.allText(): String =
+        onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)).fetchSemanticsNodes()
+            .flatMap { it.config[SemanticsProperties.Text] }.joinToString(" ") { it.text }.replace('\u00A0', ' ').replace(Regex("\\s+"), " ")
+
+    /** The field's state for a screen reader: the counter (`n of 300 characters`). Not a content description, which would replace the typed text. */
+    private fun androidx.compose.ui.test.ComposeUiTest.fieldDescription(): String =
+        onNodeWithTag(CANCEL_NOTE_FIELD_TAG).fetchSemanticsNode().config[SemanticsProperties.StateDescription]
+
     private fun androidx.compose.ui.test.ComposeUiTest.gone(tag: String) = onAllNodesWithTag(tag).assertCountEquals(0)
 
-    // ── B ────────────────────────────────────────────────────────────────────
+    // ── A: the sheet, chat not open yet ──────────────────────────────────────────────────────
 
     @Test
-    fun `B reads the ticket's copy in the ticket's order`() = runComposeUiTest {
+    fun `A reads the ticket's copy in the ticket's order`() = runComposeUiTest {
         show(ui())
         assertText(
-            "Today · 19:00 · Cafe Krone", "Leonie is counting on you.",
-            "Are you really ready to disappoint her?",
-            "This isn't a button — it's a real person who cleared her evening, picked something to wear, and is quietly looking forward to meeting you. Cancelling lands on her side of the screen.",
+            "Tonight · 19:00 · Cafe Krone", "Leonie is counting on you.",
+            "Leonie cleared the evening and is looking forward to meeting you. Cancelling lands on Leonie's side of the screen.",
             "Almost every date leaves you glad you went. The hard part is only the front door.",
-            "She chose you out of everyone. That's rare — showing up honours it.",
+            "Leonie chose you out of everyone. That's rare — showing up honours it.",
             "You'll go to sleep proud you stayed real and kept your word.",
             "Sometimes life happens — find a solution with Leonie!",
-            "Would a later time or another place work? Request it — if Leonie agrees, your date goes ahead.",
-            "Change meet time", "Change location",
-            "Cancelling this date counts as a no-show and lowers your Show-up Rate by 10 — a lower rate means fewer likes and matches. Let it stay low and you'll eventually lose access to the app entirely.",
-            "Don't cancel my date", "Cancel anyway and let her down",
-            "This can't be undone — your date is off and you'll never match Leonie again.",
+            "Would a later time work? Request it — if Leonie agrees, your date goes ahead.",
+            "Change meet time",
+            "Counts as one of your last 5 dates, not confirmed.",
+            "Tell Leonie why",
+            "Required, at least 20 characters. Leonie sees this message with your cancellation.",
+            "Keep my date", "Cancel my date",
+            "This can't be undone — your date is off and you and Leonie won't see each other in Search again.",
         )
-        onAllNodesWithText("Message Leonie instead").assertCountEquals(0)
+        // The counter is the field's own description for a screen reader, and drawn beside it.
+        assertTrue(fieldDescription(), fieldDescription().contains("0 of 300 characters"))
         onAllNodesWithTag(CANCEL_REASON_TAG).assertCountEquals(3)
+        gone(CANCEL_MESSAGE_TAG)
         val order = listOf(
-            CANCEL_PORTRAIT_TAG, CANCEL_HEADLINE_TAG, CANCEL_SOLUTION_TAG, CANCEL_COST_TAG, CANCEL_KEEP_TAG, CANCEL_CONFIRM_TAG, CANCEL_WARNING_TAG,
+            CANCEL_PORTRAIT_TAG, CANCEL_HEADLINE_TAG, CANCEL_SOLUTION_TAG, CANCEL_COUNT_TAG, CANCEL_NOTE_TAG, CANCEL_KEEP_TAG, CANCEL_CONFIRM_TAG, CANCEL_WARNING_TAG,
         ).map { onNodeWithTag(it).bounds().top }
         assertEquals(order.sorted(), order)
-        val reasons = onAllNodesWithTag(CANCEL_REASON_TAG).fetchSemanticsNodes().map { it.positionInRoot.y }
-        assertTrue(onNodeWithTag(CANCEL_HEADLINE_TAG).bounds().top < reasons.first() && reasons.last() < onNodeWithTag(CANCEL_SOLUTION_TAG).bounds().top)
+    }
+
+    @Test
+    fun `retired copy is nowhere on the sheet`() = runComposeUiTest {
+        show(ui(chatOpen = true))
+        for (retired in listOf("Show-up Rate", "penalty", "Cancel this date", "Don't cancel my date", "Cancel anyway", "instead", "Change location", "requested. Waiting")) {
+            onAllNodesWithText(retired, substring = true).assertCountEquals(0)
+        }
     }
 
     @Test
     fun `the portrait is 244 tall`() = runComposeUiTest {
         show(ui())
-        val h = onNodeWithTag(CANCEL_PORTRAIT_TAG).bounds().height
-        assertEquals(with(density) { 244.dp.toPx() }, h, 1f)
+        assertEquals(with(density) { 244.dp.toPx() }, onNodeWithTag(CANCEL_PORTRAIT_TAG).bounds().height, 1f)
     }
 
     @Test
-    fun `B's tiles and the buttons send their taps`() = runComposeUiTest {
-        val tiles = mutableListOf<ChangeKind>()
+    fun `the tile, Keep and the field send their taps`() = runComposeUiTest {
+        var tile = 0
         var keep = 0
-        var cancel = 0
-        show(ui(), CancelActions(onKeep = { keep++ }, onTile = { tiles += it }, onCancel = { cancel++ }))
-        onNodeWithTag(CANCEL_TILE_TIME_TAG).tap()
-        onNodeWithTag(CANCEL_TILE_PLACE_TAG).tap()
+        val typed = mutableListOf<String>()
+        show(ui(), CancelActions(onKeep = { keep++ }, onTile = { tile++ }, onNote = { typed += it }))
+        onNodeWithTag(CANCEL_TILE_TAG).tap()
         onNodeWithTag(CANCEL_KEEP_TAG).tap()
-        onNodeWithTag(CANCEL_CONFIRM_TAG).tap()
-        assertEquals(listOf(ChangeKind.Time, ChangeKind.Place), tiles)
+        onNodeWithTag(CANCEL_NOTE_FIELD_TAG).performScrollTo().performTextInput("hello")
+        assertEquals(1, tile)
         assertEquals(1, keep)
+        assertEquals(listOf("hello"), typed)
+    }
+
+    @Test
+    fun `the tile is drawn only while a time change is possible`() = runComposeUiTest {
+        show(ui(slots = 0, chatOpen = false))
+        gone(CANCEL_TILE_TAG)
+    }
+
+    // ── B: a message written ─────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `Cancel my date is disabled below 20 trimmed characters and enabled from 20`() = runComposeUiTest {
+        var cancel = 0
+        show(ui(note = "a".repeat(19) + "   "), CancelActions(onCancel = { cancel++ }))
+        onNodeWithTag(CANCEL_CONFIRM_TAG).performScrollTo().assertIsNotEnabled()
+        onNodeWithTag(CANCEL_CONFIRM_TAG).performClick()
+        assertEquals(0, cancel)
+    }
+
+    @Test
+    fun `Cancel my date sends its tap with a long enough message`() = runComposeUiTest {
+        var cancel = 0
+        show(ui(note = note), CancelActions(onCancel = { cancel++ }))
+        onNodeWithTag(CANCEL_CONFIRM_TAG).performScrollTo().assertIsEnabled()
+        onNodeWithTag(CANCEL_CONFIRM_TAG).performClick()
         assertEquals(1, cancel)
     }
 
     @Test
-    fun `Change meet time hides with no later slot`() = runComposeUiTest {
-        show(ui(slots = 0))
-        gone(CANCEL_TILE_TIME_TAG)
-        onNodeWithTag(CANCEL_TILE_PLACE_TAG).assertExists()
+    fun `the field keeps the typed text for a screen reader - no content description over it`() = runComposeUiTest {
+        show(ui(note = note))
+        val config = onNodeWithTag(CANCEL_NOTE_FIELD_TAG).fetchSemanticsNode().config
+        assertTrue(config.contains(SemanticsProperties.EditableText))
+        assertEquals(note, config[SemanticsProperties.EditableText].text)
+        assertTrue(!config.contains(SemanticsProperties.ContentDescription))
     }
 
-    // ── C ────────────────────────────────────────────────────────────────────
+    @Test
+    fun `the counter reads the raw length over 300`() = runComposeUiTest {
+        show(ui(note = "  $note"))
+        assertTrue(fieldDescription(), fieldDescription().contains("${note.length + 2} of 300 characters"))
+    }
+
+    // ── C: chat open ─────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `C adds Message instead, after the tiles, and it opens the chat`() = runComposeUiTest {
+    fun `C adds Message and its line after the tile, and it opens the chat`() = runComposeUiTest {
         var message = 0
         show(ui(chatOpen = true), CancelActions(onMessage = { message++ }))
-        assertText("Message Leonie instead")
+        assertText("Talk to Leonie first — if you both agree, it won't count for either of you.", "Message Leonie")
         onNodeWithTag(CANCEL_MESSAGE_TAG).tap()
         assertEquals(1, message)
-        assertTrue(onNodeWithTag(CANCEL_TILE_PLACE_TAG).bounds().bottom <= onNodeWithTag(CANCEL_MESSAGE_TAG).bounds().top)
-        assertTrue(onNodeWithTag(CANCEL_MESSAGE_TAG).bounds().bottom <= onNodeWithTag(CANCEL_COST_TAG).bounds().top)
+        assertTrue(onNodeWithTag(CANCEL_TILE_TAG).bounds().bottom <= onNodeWithTag(CANCEL_TALK_TAG).bounds().top)
+        assertTrue(onNodeWithTag(CANCEL_MESSAGE_TAG).bounds().bottom <= onNodeWithTag(CANCEL_COUNT_TAG).bounds().top)
     }
 
-    // ── D ────────────────────────────────────────────────────────────────────
+    // ── D: from meet minus 0:45 ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `D shows the confirmation line in place of the tiles, and the choices are unchanged`() = runComposeUiTest {
-        show(ui(chatOpen = true, sent = SentRequest(ChangeKind.Time, "20:00")))
-        assertText("20:00 requested. Waiting for Leonie to agree — until then your date stays as planned.")
-        gone(CANCEL_TILE_TIME_TAG)
-        gone(CANCEL_TILE_PLACE_TAG)
-        assertText("Would a later time or another place work?", "Don't cancel my date", "Cancel anyway and let her down")
+    fun `D drops the body line and the tile and keeps Message`() = runComposeUiTest {
+        show(ui(chatOpen = true, now = meet.minusSeconds(25 * 60)))
+        assertText("Sometimes life happens — find a solution with Leonie!", "Message Leonie")
+        gone(CANCEL_SOLUTION_BODY_TAG)
+        gone(CANCEL_TILE_TAG)
+        assertText("Keep my date", "Cancel my date")
     }
 
-    // ── E ────────────────────────────────────────────────────────────────────
+    @Test
+    fun `no tile and no chat draws no solution box at all`() = runComposeUiTest {
+        // Past the tile's cutoff, the real chat is always open (meet - 1:30 is earlier), so this state is drawn with a
+        // date whose chat opens at the meet time itself: the box's own rule, not a state a real date reaches.
+        val base = ui(chatOpen = false, now = meet.minusSeconds(25 * 60))
+        show(base.copy(date = base.date!!.copy(unlockAt = meet)))
+        gone(CANCEL_SOLUTION_TAG)
+        gone(CANCEL_TILE_TAG)
+        gone(CANCEL_MESSAGE_TAG)
+        assertText("Counts as one of your last 5 dates, not confirmed.", "Tell Leonie why")
+    }
+
+    // ── E ────────────────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `E puts the box between the cost box and the choices, with the buttons unchanged`() = runComposeUiTest {
-        show(ui(failed = true))
+    fun `E puts the box between the message and the choices, with the buttons unchanged`() = runComposeUiTest {
+        show(ui(failed = true, note = note))
         assertText("Couldn't cancel the date. Check your connection and try again.")
-        val cost = onNodeWithTag(CANCEL_COST_TAG).bounds()
+        val field = onNodeWithTag(CANCEL_NOTE_TAG).bounds()
         val box = onNodeWithTag(END_ERROR_TAG).bounds()
         val keep = onNodeWithTag(CANCEL_KEEP_TAG).bounds()
-        assertTrue(cost.bottom <= box.top && box.bottom <= keep.top)
-        assertText("Don't cancel my date", "Cancel anyway and let her down")
+        assertTrue(field.bottom <= box.top && box.bottom <= keep.top)
+        assertText("Keep my date", "Cancel my date")
     }
 
     @Test
@@ -204,61 +264,32 @@ class CancelDateConfirmSheetTest {
     fun `both buttons are inert while the cancel is in flight`() = runComposeUiTest {
         var keep = 0
         var cancel = 0
-        show(ui(cancelling = true), CancelActions(onKeep = { keep++ }, onCancel = { cancel++ }))
+        show(ui(cancelling = true, note = note), CancelActions(onKeep = { keep++ }, onCancel = { cancel++ }))
         onNodeWithTag(CANCEL_KEEP_TAG).tap()
         onNodeWithTag(CANCEL_CONFIRM_TAG).tap()
         assertEquals(0, keep)
         assertEquals(0, cancel)
-        assertText("Don't cancel my date", "Cancel anyway and let her down")
     }
 
-    // ── I ────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `I keeps the title and Message instead and drops the body line and both tiles`() = runComposeUiTest {
-        show(ui(chatOpen = false, now = meet.minusSeconds(30 * 60)))
-        assertText("Sometimes life happens — find a solution with Leonie!", "Message Leonie instead")
-        gone(CANCEL_SOLUTION_BODY_TAG)
-        gone(CANCEL_TILE_TIME_TAG)
-        gone(CANCEL_TILE_PLACE_TAG)
-        gone(CANCEL_SENT_TAG)
-        assertText("Don't cancel my date", "Cancel anyway and let her down", "Show-up Rate by 10")
-    }
-
-    @Test
-    fun `a request already sent does not show in I`() = runComposeUiTest {
-        show(ui(now = meet.minusSeconds(10 * 60), sent = SentRequest(ChangeKind.Time, "20:00")))
-        gone(CANCEL_SENT_TAG)
-    }
-
-    // ── the cost follows the value ──────────────────────────────────────────────────────────
-
-    @Test
-    fun `the cost box reads the value it is given, 10 and then 7`() = runComposeUiTest {
-        show(ui(penalty = 7))
-        assertText("lowers your Show-up Rate by 7 —")
-        onAllNodesWithText("by 10", substring = true).assertCountEquals(0)
-    }
-
-    // ── 44 ────────────────────────────────────────────────────────────────────
+    // ── 44 ───────────────────────────────────────────────────────────────────────────────────
 
     @Test
     fun `every target is at least 44 dp each way`() = runComposeUiTest {
-        show(ui(chatOpen = true, failed = true))
+        show(ui(chatOpen = true, failed = true, note = note))
         val floor = with(density) { 44.dp.toPx() } - 1f
         val nodes = onAllNodes(hasClickAction()).fetchSemanticsNodes()
-        assertTrue(nodes.size >= 5)
+        assertTrue(nodes.size >= 4)
         nodes.forEach { n ->
             assertTrue("target is ${n.size.width} x ${n.size.height}", n.size.width >= floor && n.size.height >= floor)
         }
     }
 
-    // ── A: the link ─────────────────────────────────────────────────────────
+    // ── the link ─────────────────────────────────────────────────────────────────────────────
 
     private fun dateUi(checkedIn: Boolean) = DateUi(date = date(checkedIn = checkedIn), now = early, loading = false)
 
     @Test
-    fun `A is the last item of the scroll, below Match Mate`() = runComposeUiTest {
+    fun `the link is the last item of the scroll, below Match Mate`() = runComposeUiTest {
         setContent {
             DateScreen(dateUi(false), zone = berlin, matchMate = {
                 Box(Modifier.testTag(DATE_MATCH_MATE_TAG).size(1.dp))
@@ -266,67 +297,68 @@ class CancelDateConfirmSheetTest {
         }
         val mate = onNodeWithTag(DATE_MATCH_MATE_TAG, useUnmergedTree = true).bounds().bottom
         val link = onNodeWithTag(DATE_CANCEL_TAG, useUnmergedTree = true).bounds().top
-        // 24 above it, as the reference's flex column (gap 8) draws it: the 24 spacer plus a gap each side. The
-        // link's own 10 padding is inside its box.
         assertEquals(with(density) { (8 + 24 + 8).dp.toPx() }, link - mate, 2f)
     }
 
     @Test
-    fun `A is gone after this user's check-in`() = runComposeUiTest {
+    fun `the link is gone after this person's I'm here`() = runComposeUiTest {
         setContent { DateScreen(dateUi(true), zone = berlin) }
         onAllNodesWithTag(DATE_CANCEL_TAG, useUnmergedTree = true).assertCountEquals(0)
     }
 
-    // ── H ────────────────────────────────────────────────────────────────────
-
-    private val cancelled = EndedOutcome("d1", "Leonie", endedByYou = false, reason = OutcomeReason.Cancelled)
+    // ── F, G and H ───────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `H reads the ticket's copy with three rows and the Search CTA`() = runComposeUiTest {
+    fun `F reads the ticket's copy with three rows and the Search CTA`() = runComposeUiTest {
         var found = 0
-        setContent { DateEndedScreen(cancelled, photoUrl = null, onFindNext = { found++ }) }
+        setContent { CancelledByYouScreen("Leonie", null, onFindNext = { found++ }) }
         assertText(
-            "Leonie had to cancel — we're truly sorry.",
-            "You made room in your day and you were ready to show up. Don't be discouraged - someone true as you is just a like away from meeting you.",
-            "Your Show-up Rate stays untouched. A date someone else cancels will never count against you. You did everything right.",
-            "Show Up is built on reliability and treasuring each other's time — real, warm, in-person connection. This isn't how our community behaves.",
-            "People who repeatedly cancel or don't show up become less visible, and eventually lose access. Leonie carries that — not you.",
-            "Find someone who shows up",
+            "Date cancelled", "We've let Leonie know and shown Leonie your message.",
+            "Counts as 1 of your last 5 dates, not confirmed.",
+            "You and Leonie won't see each other in Search again.",
+            "Search is open again.",
+            "Find your next date",
         )
-        onAllNodesWithTag(OUTCOME_ROW_TAG).assertCountEquals(3)
-        onNodeWithTag(CHAT_CTA_TAG).performClick()
+        onAllNodesWithTag(PROOF_ROW_TAG).assertCountEquals(3)
+        onAllNodesWithTag(CANCEL_QUOTE_TAG).assertCountEquals(0)
+        onNodeWithTag(PROOF_CTA_TAG).performClick()
         assertEquals(1, found)
-        // No back, no review, no "paused".
-        onAllNodesWithText("Back").assertCountEquals(0)
-        onAllNodesWithText("paused", substring = true).assertCountEquals(0)
-        onAllNodesWithText("review", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun `H's tile tops its row and the text is centred on it, for the multi-line rows`() = runComposeUiTest {
-        setContent { DateEndedScreen(cancelled, photoUrl = null, onFindNext = {}) }
-        val rows = onAllNodesWithTag(OUTCOME_ROW_TAG).fetchSemanticsNodes()
-        val tiles = onAllNodesWithTag(OUTCOME_TILE_TAG).fetchSemanticsNodes()
-        assertEquals(3, rows.size)
-        assertEquals(3, tiles.size)
-        val pad = with(density) { 14.dp.toPx() }
-        rows.zip(tiles).forEach { (row, tile) ->
-            assertTrue("a multi-line row", row.size.height > with(density) { 34.dp.toPx() } + 2 * pad)
-            assertEquals(row.positionInRoot.y + pad, tile.positionInRoot.y, 1f)
+    fun `G shows the quote card, the doesn't count row and the same CTA`() = runComposeUiTest {
+        setContent { PartnerCancelledScreen("Leonie", null, note, youWereHere = false, onFindNext = {}) }
+        assertTrue(allText(), allText().contains("Leonie had to cancel"))
+        for (want in listOf(
+            "You made room in your day and were ready to show up.", "“$note”", "This date doesn't count for you.",
+            "You and Leonie won't see each other in Search again.", "Search is open again.", "Find your next date",
+        )) assertTrue("$want in ${allText()}", allText().contains(want))
+        // Drawn in capitals, read as written.
+        assertEquals("Leonie's message", onNodeWithTag(CANCEL_QUOTE_LABEL_TAG).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
+        onAllNodesWithTag(PROOF_ROW_TAG).assertCountEquals(3)
+        onNodeWithTag(CANCEL_QUOTE_TAG).assertExists()
+        onAllNodesWithText("Your I'm here stays", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `H swaps the body and the first row for the I'm here that stays`() = runComposeUiTest {
+        setContent { PartnerCancelledScreen("Leonie", null, note, youWereHere = true, onFindNext = {}) }
+        for (want in listOf("You were already at the meeting point.", "Your I'm here stays — this date counts as confirmed for you.")) {
+            assertTrue("$want in ${allText()}", allText().contains(want))
         }
+        onAllNodesWithText("This date doesn't count for you.", substring = true).assertCountEquals(0)
+        onAllNodesWithText("ready to show up", substring = true).assertCountEquals(0)
     }
 
     @Test
-    fun `the chat's own G and H are unchanged, one row and Find your next date`() = runComposeUiTest {
-        setContent { DateEndedScreen(cancelled.copy(reason = OutcomeReason.Chat), photoUrl = null, onFindNext = {}) }
-        onAllNodesWithTag(OUTCOME_ROW_TAG).assertCountEquals(1)
-        assertText("Find your next date")
-        onAllNodesWithText("Find someone who shows up").assertCountEquals(0)
+    fun `no stored message means no quote card at all`() = runComposeUiTest {
+        setContent { PartnerCancelledScreen("Leonie", null, null, youWereHere = false, onFindNext = {}) }
+        onAllNodesWithTag(CANCEL_QUOTE_TAG).assertCountEquals(0)
     }
 
     @Test
-    fun `a cancel by you is not H`() = runComposeUiTest {
-        setContent { DateEndedScreen(cancelled.copy(endedByYou = true), photoUrl = null, onFindNext = {}) }
-        onAllNodesWithText("Find someone who shows up").assertCountEquals(0)
+    fun `a blank message draws no quote card either`() = runComposeUiTest {
+        setContent { PartnerCancelledScreen("Leonie", null, "   ", youWereHere = true, onFindNext = {}) }
+        onAllNodesWithTag(CANCEL_QUOTE_TAG).assertCountEquals(0)
     }
 }

@@ -124,12 +124,15 @@ internal object ImHereFit {
 
     private val meet: Instant = DateSamples.DATE.meetAt
 
-    private fun gate(label: String, state: LocationState, now: Instant, day: String = "today", place: String? = "Cafe Krone"): () -> ImHereFitFrame = {
+    private fun gate(
+        label: String, state: LocationState, now: Instant, day: String = "today", place: String? = "Cafe Krone",
+        name: String = "Leonie",
+    ): () -> ImHereFitFrame = {
         ImHereFitFrame(label, null) {
             ProfileLocationScreen(
                 state = state,
                 context = LocationScreenContext.Date(
-                    name = "Leonie", meetDay = day, meetAt = meet, place = place, photoUrl = null,
+                    name = name, meetDay = day, meetAt = meet, place = place, photoUrl = null,
                     now = now, zone = DateSamples.ZONE, onTab = {},
                 ),
             )
@@ -144,6 +147,10 @@ internal object ImHereFit {
         gate("gate denied, after the meet", LocationState.Denied, meet.plusSeconds(10 * 60)),
         gate("gate denied, tomorrow", LocationState.Denied, meet.minusSeconds(20 * 3600), day = "tomorrow"),
         gate("gate denied, no place", LocationState.Denied, meet.minusSeconds(78 * 60), place = null),
+        // SHOWUP-216 (21 Dec): the bodies grew ("tap I'm here ... so {name} knows you're there") and {name} is live, so
+        // the longest body (services off) and the longest name are the 375 x 667 worst case.
+        gate("gate services off, long name", LocationState.ServicesOff, meet.minusSeconds(78 * 60), name = "Maximiliana-Rose"),
+        gate("gate denied, long name", LocationState.Denied, meet.minusSeconds(78 * 60), name = "Maximiliana-Rose"),
     )
 
     val ALL = SCREENS + SHEETS_OVER_A + SHEETS_AFTER + SCANNER + GATES
@@ -339,7 +346,7 @@ internal object ImHereFit {
             val scroll = frame.scroll
             if (scroll != null) {
                 f.settle { scroll.dispatchRawDelta(1e7f) }
-                val last = f.tagged(DATE_CANCEL_TAG)?.let { "Cancel this date" to it } ?: f.tagged(DATE_WORKS_TAG)?.let { "How the date works" to it }
+                val last = f.tagged(DATE_CANCEL_TAG)?.let { "Cancel my date" to it } ?: f.tagged(DATE_WORKS_TAG)?.let { "How the date works" to it }
                 if (last == null) fail("the column's last item", "NOT DRAWN", label)
                 else if (last.second.bottom > footerTop + SLACK) fail(last.first, "HIDDEN BEHIND THE FOOTER", "%.1fdp under it at the end of the scroll".format(last.second.bottom - footerTop))
                 val tabNow = f.tagged(TAB_BAR_TAG)

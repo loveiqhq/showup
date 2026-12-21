@@ -47,8 +47,8 @@ class LocationRowsTest {
     @Test
     fun `rows 1 to 3 are unchanged, the fourth follows them with the shield-check`() = runComposeUiTest {
         assertEquals("Set a search radius around your location", LocationCopy.ROW1)
-        assertEquals("We pick a fair halfway venue for you both", LocationCopy.ROW2)
-        assertEquals("No planning, no home advantage — a busy public spot that's neutral ground for both of you.", LocationCopy.ROW2_SUB)
+        assertEquals("We set a fair meeting point for you both", LocationCopy.ROW2)
+        assertEquals("Halfway between you — no planning, no home advantage.", LocationCopy.ROW2_SUB)
         assertEquals("Walking directions on the day", LocationCopy.ROW3)
         setContent { ProfileLocationScreen(LocationState.Ask) }
         for (t in listOf(LocationCopy.ROW1, LocationCopy.ROW2, LocationCopy.ROW3, LocationCopy.ROW4, LocationCopy.ROW4_SUB)) {
@@ -73,7 +73,7 @@ class LocationRowsTest {
         val pretty = mutableListOf<TextLayoutResult>().also { node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(it) }.first()
         // The control: the same text and style laid out plainly in the row's whole width is the audit's orphan.
         val plain = measurer!!.measure(pretty.layoutInput.text, pretty.layoutInput.style, constraints = Constraints(maxWidth = node.size.width))
-        assertEquals("the plain wrap ends on `you.` at 390, or this test proves nothing", "you.", lastLine(plain))
+        assertEquals("the plain wrap ends on `advantage.` at 390, or this test proves nothing", "advantage.", lastLine(plain))
         assertTrue("more than one word on the last line, was '${lastLine(pretty)}'", lastLine(pretty).contains(' '))
         assertEquals("pretty never changes the line count", plain.lineCount, pretty.lineCount)
     }

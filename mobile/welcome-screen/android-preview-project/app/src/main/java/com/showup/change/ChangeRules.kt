@@ -15,10 +15,13 @@ import com.showup.search.meetTime
 import java.time.Instant
 import java.time.ZoneId
 
-/** How long before the BINDING meet time a suggestion can no longer be answered (3 Nov 2026). */
-private const val DEADLINE_MINUTES = 30L
+/**
+ * How long before the BINDING meet time a suggestion can no longer be answered. Meet - 0:45 since the proof rules (3) and
+ * Date 01's update; it was 0:30 under Date 05, and the Date screen's pill already closed at 0:45.
+ */
+private const val DEADLINE_MINUTES = 45L
 
-/** The answer deadline: the binding meet time less 0:30, counted from the binding time, never the suggested one. */
+/** The answer deadline: the binding meet time less 0:45, counted from the binding time, never the suggested one. */
 fun changeDeadline(binding: Instant): Instant = binding.minusSeconds(DEADLINE_MINUTES * 60)
 
 /** The last slot the server sent, `{latest}`; null when it sent none. */

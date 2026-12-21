@@ -152,10 +152,10 @@ object ImHereSamples {
 
     /** `Tap I’m here first` over the Date screen, blurred as a `ModalShell` blurs what is under it. */
     @Composable
-    private fun first(canTap: Boolean, now: Instant, leave: () -> Unit) =
+    private fun first(window: ImHereWindow, now: Instant, leave: () -> Unit) =
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().blurBehindModalShell(1f)) { screen(frameDate(), now, null) }
-            ImHereFirstSheet(canTap = canTap, opens = OPENS, onImHere = {}, onNotNow = leave)
+            ImHereFirstSheet(window = window, opens = OPENS, onImHere = {}, onNotNow = leave)
         }
 
     /** The date location gate over the Date screen, denied, on the sheet's clock: what location off shows instead. */
@@ -251,8 +251,8 @@ object ImHereSamples {
                     screen(both, OPEN_NOW, scroll, cleared = true)
                 }
                 // The dev frames' extras.
-                "first" -> first(canTap = true, now = OPEN_NOW, leave = leave)
-                "first-closed" -> first(canTap = false, now = DateSamples.B_NOW, leave = leave)
+                "first" -> first(window = ImHereWindow.Open, now = OPEN_NOW, leave = leave)
+                "first-closed" -> first(window = ImHereWindow.Before, now = DateSamples.B_NOW, leave = leave)
                 "gate" -> gate()
                 // Loud, never a quiet fallback: a row with no frame must be seen (and DevStatesTest reads these words).
                 else -> Text("Unknown state $id (I'm here)")

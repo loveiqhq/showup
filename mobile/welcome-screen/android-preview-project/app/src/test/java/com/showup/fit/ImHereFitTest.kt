@@ -31,7 +31,7 @@ class ImHereFitTest {
     @Test
     fun `the sweep includes both precision sheets and the closed card exactly once`() {
         val labels = ImHereFit.ALL.map { it().label }
-        org.junit.Assert.assertEquals(34, labels.size)
+        org.junit.Assert.assertEquals(36, labels.size)
         org.junit.Assert.assertEquals(labels.size, labels.distinct().size)
         assertTrue(labels.containsAll(listOf("approx", "approx-partner", "N-closed")))
         labels.forEach { assertTrue("missing actions for $it", ImHereFit.primary(it).isNotEmpty()) }

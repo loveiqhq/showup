@@ -238,6 +238,8 @@ class EvidenceScreenshots {
         scrolled: ScrollState? = null,
         // A card in the middle of the page needs its own anchor. Jumping to the end hides it above the viewport.
         scrollToTag: String? = null,
+        /** The scroll the shutter opens at: 100 000 is the end; a negative value is the top (SHOWUP-214's sheet, whose shell is held at its end here). */
+        scrollDelta: Float = 100_000f,
         /**
          * Cuts the image to the content's own height: for a full-length capture, whose frame is
          * only an upper bound. A fixed tall frame either cut the bottom off or left a band of
@@ -331,7 +333,7 @@ class EvidenceScreenshots {
                     val root = view.getChildAt(0) as RootForTest
                     repeat(2) {
                         root.measureAndLayoutForTest()
-                        val delta = if (scrollToTag == null) 100_000f else {
+                        val delta = if (scrollToTag == null) scrollDelta else {
                             fun find(node: SemanticsNode): SemanticsNode? {
                                 if (node.config.getOrNull(SemanticsProperties.TestTag) == scrollToTag) return node
                                 return node.children.firstNotNullOfOrNull { find(it) }
@@ -453,8 +455,8 @@ class EvidenceScreenshots {
      * screen for exactly this reason. These are the frames to look at.
      */
     /**
-     * Location's state A (SHOWUP-165), after Philipp's 8 October change to the benefit rows: each
-     * pip level with its bold title, the three paragraphs evenly spaced. The ticket frames, and the
+     * Location's state A (SHOWUP-165), as frame C of the 13 Dec sheet draws the benefit rows (Esma, 20 Dec 2026):
+     * each pip centred on its row's text block, the row the taller of the two. The ticket frames, and the
      * narrowest phone at the largest system font, where a layout change bites first.
      */
     @Test
@@ -1299,61 +1301,74 @@ class EvidenceScreenshots {
     }
 
     /**
-     * SHOWUP-197's evidence: A, B, C and E to J at the three frames the acceptance criteria name -- 27 images, named
-     * `<letter>-<name>` (the iOS twin writes the same names). D is Date 03's gate with the note, which that ticket's
-     * evidence holds. The frames are [com.showup.date.end.DateEndSamples], the ticket's kit props. E, F and I are
-     * taller than the 375 x 667 frame: the sheet scrolls inside its shell and its buttons are reachable by that scroll
-     * (asserted in DateEndFitTest), so the picture shows the top of the sheet.
+     * SHOWUP-213's evidence: A to J and L at the three frames the acceptance criteria name -- 33 images, named
+     * `<letter>-<name>` (the iOS twin writes the same names). K is Date 03's sheet, which that ticket's evidence holds.
+     * The frames are [com.showup.date.end.DateEndSamples], the ticket's kit props. E, F and L are taller than the
+     * 375 x 667 frame: the sheet scrolls inside its shell and its buttons are reachable by that scroll (asserted in
+     * DateEndFitTest), so those three are photographed scrolled to their end, where the CTAs are.
      */
     @Test
-    fun `SHOWUP-197 end the date and report a problem, A B C and E to J`() {
+    fun `SHOWUP-213 end the date and report a problem, A to J and L`() {
         val names = listOf(
-            "A" to "end-date-bar", "B" to "how-did-it-go", "C" to "we-met", "E" to "not-here-before-meet",
-            "F" to "not-here-after-meet", "G" to "thanks-for-waiting", "H" to "report-a-problem",
-            "I" to "not-comfortable", "J" to "end-failed",
+            "A" to "end-date-locked", "B" to "did-you-meet", "C" to "thanks-for-showing-up", "D" to "met-for-a-fact",
+            "E" to "not-here-before-meet-10", "F" to "not-here-from-meet-10", "G" to "thanks-for-waiting",
+            "H" to "end-failed", "I" to "report-a-problem", "J" to "report-met-for-a-fact", "L" to "not-comfortable",
         )
         val before = written.size
-        // E, F and I are told apart by what sits below a short phone's fold (the end button's state, Head out now and
-        // Stay for now), so those three are photographed with the sheet scrolled to its end.
         for ((letter, name) in names) {
-            if (letter in setOf("E", "F", "I")) {
+            if (letter in setOf("E", "F", "L")) {
                 val end = androidx.compose.foundation.ScrollState(0)
-                shoot("SHOWUP-197", "$letter-$name", scrolled = end) { com.showup.date.end.DateEndSamples.frame(letter, scroll = end) }
+                shoot("SHOWUP-213", "$letter-$name", scrolled = end) { com.showup.date.end.DateEndSamples.frame(letter, scroll = end) }
             } else {
-                shoot("SHOWUP-197", "$letter-$name") { com.showup.date.end.DateEndSamples.frame(letter) }
+                shoot("SHOWUP-213", "$letter-$name") { com.showup.date.end.DateEndSamples.frame(letter) }
             }
         }
         val images = written.drop(before)
-        assertEquals("nine frames at the three sizes", 27, images.size)
+        assertEquals("eleven frames at the three sizes", 33, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 
+    /** K after meet + 30 (Esma): no opens-at line, no I'm here, only the title and Not now. One phone, the 390 x 844 frame. */
+    @Test
+    fun `SHOWUP-213 K after meet plus 30`() {
+        shoot("SHOWUP-213", "K-after-meet-30", devices = frames.filter { it.width == 390 }) {
+            com.showup.date.end.DateEndSamples.frame("K-late")
+        }
+    }
+
+    /** I after meet + 30 with no I'm here of yours (Philipp, 21 Dec 2026): one row, `I don't feel comfortable`. Three sizes. */
+    @Test
+    fun `SHOWUP-213 I after meet plus 30`() {
+        shoot("SHOWUP-213", "I-after-meet-30") { com.showup.date.end.DateEndSamples.frame("I-late") }
+    }
+
     /**
-     * SHOWUP-198's evidence: A to F, H and I at the three frames -- 24 images (G is flow 10's). A is driven to the end
-     * of the Date screen's scroll, where the red link sits. The guard sheet is taller than the 375 x 667 frame: it
-     * scrolls inside its shell, and `Don't cancel my date` and `Cancel anyway` are reachable by that scroll (asserted
-     * in CancelFitTest).
+     * SHOWUP-214's evidence: A to H at the three frames -- 24 images -- and A again at 390 x 844 from the top of the
+     * sheet (1 more). A to E are driven to the end of the sheet's scroll, where the message, the buttons and the warning
+     * sit below a short phone's fold; F, G and H are driven to the end of the outcome column, where the CTA is. The top
+     * of the sheet is the extra image, so the portrait and the title are seen as well.
      */
     @Test
-    fun `SHOWUP-198 cancel this date, A to F, H and I`() {
+    fun `SHOWUP-214 cancel my date, A to H`() {
         val names = listOf(
-            "A" to "red-link", "B" to "guard-chat-locked", "C" to "guard-chat-open", "D" to "after-change-request",
-            "E" to "cancel-failed", "F" to "after-check-in", "H" to "match-cancelled", "I" to "guard-from-meet-minus-30",
+            "A" to "sheet-chat-locked", "B" to "message-written", "C" to "sheet-chat-open", "D" to "from-meet-minus-45",
+            "E" to "cancel-failed", "F" to "cancelled-by-you", "G" to "partner-cancelled", "H" to "partner-cancelled-you-were-here",
         )
         val before = written.size
         for ((letter, name) in names) {
-            // A and F end on the Date screen's scroll; B to E and I on the sheet's, whose solution box, cost box, choices
-            // and error sit below a short phone's fold.
-            if (letter != "H") {
-                val end = androidx.compose.foundation.ScrollState(0)
-                shoot("SHOWUP-198", "$letter-$name", scrolled = end) { com.showup.date.cancel.CancelSamples.frame(letter, scroll = end) }
-            } else {
-                shoot("SHOWUP-198", "$letter-$name") { com.showup.date.cancel.CancelSamples.frame(letter) }
-            }
+            val end = androidx.compose.foundation.ScrollState(0)
+            shoot("SHOWUP-214", "$letter-$name", scrolled = end) { com.showup.date.cancel.CancelSamples.frame(letter, scroll = end) }
         }
         val images = written.drop(before)
         assertEquals("eight frames at the three sizes", 24, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
+        // The top of the sheet, once, at the reference's own size.
+        // Robolectric reports the keyboard as up, so the shell holds the sheet at its end (the IME rule): the top shot
+        // pushes the scroll back to 0 once the layout is settled.
+        val top = androidx.compose.foundation.ScrollState(0)
+        shoot("SHOWUP-214", "A-sheet-top", scrolled = top, scrollDelta = -100_000f, devices = frames.filter { it.width == 390 }) {
+            com.showup.date.cancel.CancelSamples.frame("A", scroll = top)
+        }
     }
 
     /**

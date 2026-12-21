@@ -1,6 +1,6 @@
 /*
  * DateEndRepositoryTest.kt
- * ShowUp · the end, Stay for now and cancel calls, and the ended payload they and `GET /me/date` share (SHOWUP-197, 198)
+ * ShowUp · the end, Stay for now and cancel calls, and the ended payload they and `GET /me/date` share (SHOWUP-197, 214)
  *
  * Bytes cross a socket, served in-process, so the generated client parses them as it will in the app.
  */
@@ -15,6 +15,8 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,7 +56,7 @@ class DateEndRepositoryTest {
     @Test
     fun `an end sends its reason and entry by wire value and reads the outcome`() = runTest {
         json(outcome("partner_no_show", "you_no_showed"))
-        val result = ends.end("d1", EndReason.PartnerNoShow, EndEntry.CheckinBarLink)
+        val result = ends.end("d1", EndReason.PartnerNoShow, EndEntry.Report)
         val ended = (result as EndDateResult.Ended).outcome
         assertEquals(OutcomeReason.PartnerNoShow, ended.reason)
         assertEquals(PartnerScreen.YouNoShowed, ended.partnerScreen)
@@ -63,18 +65,18 @@ class DateEndRepositoryTest {
         assertEquals("/dates/d1/end", request.path)
         val body = request.body.readUtf8()
         assertTrue(body, body.contains("\"reason\":\"partner_no_show\""))
-        assertTrue(body, body.contains("\"entry\":\"checkin_bar_link\""))
+        assertTrue(body, body.contains("\"entry\":\"report\""))
     }
 
     @Test
     fun `every end reason and entry has the servers wire value`() {
         assertEquals(listOf("met", "partner_no_show", "uncomfortable"), EndReason.entries.map { it.wire })
-        assertEquals(listOf("end_date_bar", "checkin_bar_link", "report"), EndEntry.entries.map { it.wire })
+        assertEquals(listOf("end_date_bar", "report"), EndEntry.entries.map { it.wire })
     }
 
     @Test
     fun `an end refused with 409 carries the servers code`() = runTest {
-        for (code in listOf("date_not_active", "before_meet", "not_checked_in")) {
+        for (code in listOf("date_not_active", "not_checked_in", "before_meet", "before_no_show_time", "met_for_a_fact")) {
             json(refusal(code), 409)
             assertEquals(EndDateResult.Refused(code), ends.end("d1", EndReason.Met, EndEntry.EndDateBar))
         }
@@ -104,27 +106,52 @@ class DateEndRepositoryTest {
     }
 
     @Test
-    fun `a cancel posts an empty body and reads the outcome`() = runTest {
+    fun `a cancel posts the message with its entry and reads the outcome`() = runTest {
         json(outcome("cancelled"))
-        val cancelled = (cancels.cancel("d1") as CancelResult.Cancelled).outcome
+        val cancelled = (cancels.cancel("d1", "I'm so sorry, something came up.") as CancelResult.Cancelled).outcome
         assertEquals(OutcomeReason.Cancelled, cancelled.reason)
         val request = server.takeRequest()
         assertEquals("/dates/d1/cancel", request.path)
-        assertEquals("{}", request.body.readUtf8())
+        val body = request.body.readUtf8()
+        assertTrue(body, body.contains("\"message\":\"I'm so sorry, something came up.\""))
+        assertTrue(body, body.contains("\"entry\":\"cancel_link\""))
+    }
+
+    @Test
+    fun `the cancel message goes out as typed, untrimmed`() = runTest {
+        json(outcome("cancelled"))
+        cancels.cancel("d1", "  twenty characters or more here  ")
+        assertTrue(server.takeRequest().body.readUtf8().contains("\"message\":\"  twenty characters or more here  \""))
+    }
+
+    @Test
+    fun `an ended cancel carries the message and whether you were here`() = runTest {
+        json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"cancelled\",\"cancelMessage\":\"Sorry\",\"youWereHere\":true}}")
+        val o = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome
+        assertEquals("Sorry", o.cancelMessage)
+        assertTrue(o.youWereHere)
+    }
+
+    @Test
+    fun `an ended cancel without a message or the flag reads as none and false`() = runTest {
+        val o = readEnded("cancelled", null)
+        assertNull(o.cancelMessage)
+        assertFalse(o.youWereHere)
     }
 
     @Test
     fun `a cancel refused with 409 carries the code, 404 is the switch, the rest fail`() = runTest {
-        for (code in listOf("date_not_active", "checked_in")) {
+        val msg = "I'm so sorry, something came up."
+        for (code in listOf("date_not_active", "checked_in", "cancel_link_gone")) {
             json(refusal(code), 409)
-            assertEquals(CancelResult.Refused(code), cancels.cancel("d1"))
+            assertEquals(CancelResult.Refused(code), cancels.cancel("d1", msg))
         }
         json("{}", 404)
-        assertEquals(CancelResult.Refused(REFUSED_NOT_FOUND), cancels.cancel("d1"))
+        assertEquals(CancelResult.Refused(REFUSED_NOT_FOUND), cancels.cancel("d1", msg))
         json("{}", 500)
-        assertEquals(CancelResult.Failed(CallFailure.Server), cancels.cancel("d1"))
+        assertEquals(CancelResult.Failed(CallFailure.Server), cancels.cancel("d1", msg))
         server.shutdown()
-        assertEquals(CancelResult.Failed(CallFailure.Network), cancels.cancel("d1"))
+        assertEquals(CancelResult.Failed(CallFailure.Network), cancels.cancel("d1", msg))
     }
 
     private suspend fun readEnded(reason: String, screen: String?): EndedOutcome {
@@ -162,16 +189,15 @@ class DateEndRepositoryTest {
     }
 
     @Test
-    fun `an active date carries the ends switch and the cancel penalty from the server`() = runTest {
+    fun `an active date carries the ends switch from the server`() = runTest {
         json(
             "{\"date\":{\"id\":\"d1\",\"meetAt\":\"2026-11-03T18:00:00.000Z\",\"meetDay\":\"today\"," +
                 "\"unlockAt\":\"2026-11-03T16:30:00.000Z\",\"coordinateOpen\":false,\"place\":null," +
                 "\"match\":{\"userId\":\"u2\",\"name\":\"Leonie\",\"age\":null,\"district\":null,\"distanceKm\":null,\"photoUrl\":null,\"attendedCount\":0,\"showUp\":{\"confirmed\":0,\"counted\":0}}," +
                 "\"motivations\":{\"you\":null,\"them\":null},\"sharedVibes\":[],\"sharedInterests\":[],\"unread\":null," +
-                "\"imHere\":{\"state\":\"none\",\"met\":false,\"window\":\"before\",\"opensAt\":\"2026-11-03T17:50:00.000Z\",\"closesAt\":\"2026-11-03T18:30:00.000Z\",\"partnerHere\":false,\"partnerHereAt\":null,\"iceBreakerId\":null},\"chatTutorialSeen\":true,\"endsEnabled\":true,\"cancelPenaltyPoints\":7,\"changeAllowed\":false,\"cancelLinkGone\":false,\"cancelLinkGoneCause\":null},\"ended\":null}",
+                "\"imHere\":{\"state\":\"none\",\"met\":false,\"window\":\"before\",\"opensAt\":\"2026-11-03T17:50:00.000Z\",\"closesAt\":\"2026-11-03T18:30:00.000Z\",\"partnerHere\":false,\"partnerHereAt\":null,\"iceBreakerId\":null},\"chatTutorialSeen\":true,\"endsEnabled\":true,\"changeAllowed\":false,\"cancelLinkGone\":false,\"cancelLinkGoneCause\":null},\"ended\":null}",
         )
         val date = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals(true, date.endsEnabled)
-        assertEquals(7, date.cancelPenaltyPoints)
     }
 }

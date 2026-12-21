@@ -11,6 +11,7 @@ import com.showup.api.CallFailure
 import com.showup.api.ShowUpApi
 import com.showup.api.callCatching
 import com.showup.api.generated.model.CancelDateDto
+import com.showup.api.generated.model.CancelEntry
 import com.showup.api.generated.model.EndDateDto
 import com.showup.api.generated.model.EndedOutcomeDto
 import kotlinx.coroutines.CancellationException
@@ -26,11 +27,17 @@ import com.showup.api.generated.model.EndEntry as WireEntry
 /** How the viewer ends the date (registry section 43). */
 enum class EndReason(val wire: String) { Met("met"), PartnerNoShow("partner_no_show"), Uncomfortable("uncomfortable") }
 
-/** Where the end started (registry section 45). */
-enum class EndEntry(val wire: String) { EndDateBar("end_date_bar"), CheckinBarLink("checkin_bar_link"), Report("report") }
+/**
+ * Where the end started (registry section 45). `checkin_bar_link` is retired (SHOWUP-213, R9): the Check-in bar it hung
+ * from is gone, so a client can no longer send it.
+ */
+enum class EndEntry(val wire: String) { EndDateBar("end_date_bar"), Report("report") }
 
 /** The code of a refusal that is a 404: the server has the end and cancel routes switched off. */
 const val REFUSED_NOT_FOUND = "not_found"
+
+/** Registry section 55 `cancel_entry`: the only value this story's endpoint accepts. The call-off paths are Date 11's. */
+internal const val CANCEL_ENTRY_LINK = "cancel_link"
 
 /** The code of a 409 whose body named none. */
 const val REFUSED_UNKNOWN = "unknown"
@@ -39,7 +46,10 @@ const val REFUSED_UNKNOWN = "unknown"
 sealed interface EndDateResult {
     data class Ended(val outcome: EndedOutcome) : EndDateResult
 
-    /** 409 `date_not_active`, `before_meet` or `not_checked_in`; or [REFUSED_NOT_FOUND] when the switch is off. */
+    /**
+     * 409 `date_not_active`, `not_checked_in`, `before_meet`, `before_no_show_time` or `met_for_a_fact`; or [REFUSED_NOT_FOUND]
+     * when the switch is off.
+     */
     data class Refused(val code: String) : EndDateResult
 
     data class Failed(val why: CallFailure) : EndDateResult
@@ -49,7 +59,7 @@ sealed interface EndDateResult {
 sealed interface CancelResult {
     data class Cancelled(val outcome: EndedOutcome) : CancelResult
 
-    /** 409 `date_not_active` or `checked_in`; or [REFUSED_NOT_FOUND] when the switch is off. */
+    /** 409 `date_not_active`, `checked_in` or `cancel_link_gone`; or [REFUSED_NOT_FOUND] when the switch is off. */
     data class Refused(val code: String) : CancelResult
 
     data class Failed(val why: CallFailure) : CancelResult
@@ -63,9 +73,9 @@ interface DateEndStore {
     suspend fun flagDiscomfort(dateId: String): Result<Boolean>
 }
 
-/** Cancel from the red link, behind an interface for the same reason. */
+/** Cancel from the red link, behind an interface for the same reason. [message] is the raw text: the server trims it. */
 interface CancelStore {
-    suspend fun cancel(dateId: String): CancelResult
+    suspend fun cancel(dateId: String, message: String): CancelResult
 }
 
 /** The ended payload, in the app's own types. The photo path becomes a loadable URL here. */
@@ -78,6 +88,9 @@ internal fun EndedOutcomeDto.toOutcome(api: ShowUpApi) = EndedOutcome(
     partnerScreen = PartnerScreen.fromWire(partnerScreen?.value),
     // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
     meetAt = meetAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
+    // Date 07 G / H: the canceller's message and whether this person had their own I'm here, for the person cancelled on.
+    cancelMessage = cancelMessage?.takeIf { it.isNotBlank() },
+    youWereHere = youWereHere == true,
 )
 
 /** The refusal code of a 404 or 409, from the body's `code` (the `error` field carries the same). */
@@ -123,8 +136,10 @@ class ApiDateEndStore(private val api: ShowUpApi) : DateEndStore {
 
 class ApiCancelStore(private val api: ShowUpApi) : CancelStore {
 
-    override suspend fun cancel(dateId: String): CancelResult = try {
-        val response = api.dates.cancelDate(dateId, CancelDateDto())
+    override suspend fun cancel(dateId: String, message: String): CancelResult = try {
+        // The entry by wire value, as End date's is: a regenerated enum constant must not change what is sent.
+        val dto = CancelDateDto(message = message, entry = CancelEntry.entries.first { it.value == CANCEL_ENTRY_LINK })
+        val response = api.dates.cancelDate(dateId, dto)
         val body = response.body()
         when {
             response.isSuccessful && body != null -> CancelResult.Cancelled(body.toOutcome(api))

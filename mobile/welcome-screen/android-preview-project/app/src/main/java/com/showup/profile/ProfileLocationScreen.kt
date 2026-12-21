@@ -76,10 +76,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.layout.HorizontalAlignmentLine
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -164,9 +161,9 @@ internal object LocationCopy {
     const val C_TAIL = "."
 
     const val ROW1 = "Set a search radius around your location"
-    const val ROW2 = "We pick a fair halfway venue for you both"
-    const val ROW2_SUB =
-        "No planning, no home advantage — a busy public spot that's neutral ground for both of you."
+    // Philipp, 21 Dec 2026 (03-addendum-1-comment-2 §2): the sheet's own words, replacing the 13 Dec ticket text.
+    const val ROW2 = "We set a fair meeting point for you both"
+    const val ROW2_SUB = "Halfway between you — no planning, no home advantage."
     const val ROW3 = "Walking directions on the day"
 
     /** Addendum 1 (13 Dec 2026, A6): the fourth row. Philipp's text, apostrophes typographic like all product copy. */
@@ -244,13 +241,13 @@ internal object LocationCopy {
         const val TAIL = "."
 
         fun aBody(name: String) = "Your date screen needs your location. It gets you to the meeting place and " +
-            "lets you check in when you arrive, so $name knows you’re there."
+            "lets you tap I’m here when you arrive, so $name knows you’re there."
 
         fun bBody(name: String) = "Location is off for Show Up, so your date screen is locked. Turn it on to see " +
-            "your date, get directions and check in when you arrive, so $name knows you’re there."
+            "your date, get directions and tap I’m here when you arrive, so $name knows you’re there."
 
         fun cBody(name: String) = "Location is off for every app on this phone, so your date screen is locked. " +
-            "Turn it on to see your date, get directions and check in when you arrive, so $name knows you’re there."
+            "Turn it on to see your date, get directions and tap I’m here when you arrive, so $name knows you’re there."
     }
 }
 
@@ -704,13 +701,8 @@ private fun LocationColumn(state: LocationState, fit: LocationFit) {
         )
 
         if (state == LocationState.Ask) {
-            // Body block 4, rows 22 below it.
-            //
-            // THE GAP IS BETWEEN PARAGRAPHS, NOT BETWEEN PIPS (Philipp, 8 October 2026). The pip
-            // no longer sets a row's height (see BenefitRow), so the reference's gap -- which sat
-            // between 40-tall rows -- is widened by the overhang a one-line row used to add. All
-            // four paragraphs now sit the same distance apart. Row 4's sub-line clears its
-            // pip, so the tightest layout needs no extra clearance below it.
+            // Body block 4, rows 22 below it; the pip sets a one-line row's height (see BenefitRow), so the ladder's
+            // row gap is the reference's own gap between rows.
             BenefitRows(fit)
             PrivacyNote(Modifier.padding(top = fit.noteGap))
         } else {
@@ -737,111 +729,77 @@ private fun recoveryBody(state: LocationState) = buildAnnotatedString {
     }
 }
 
-/** The lilac pip's side, and the gap between it and the title. */
+/** The lilac pip's side, and the gap between it and the text. */
 private val Pip = 40.dp
 private val PipGap = 14.dp
 
-/**
- * How far a pip reaches past a ONE-line title, above and below: the pip is 40, a title line is
- * 17 x 1.25. A two-line title is taller than the pip, and then nothing overhangs.
- */
-private val PipOverhang = (Pip - (17f * 1.25f).dp) / 2
-
-// The title starts at the top of its row. Its bottom tells us whether the centred pip actually
-// overhangs, without counting the sub-line or assuming how many words fit at this font scale.
-private val TitleBottom = HorizontalAlignmentLine { old, new -> minOf(old, new) }
-
 @Composable
 private fun BenefitRows(fit: LocationFit) {
-    val tightest = fit == LocationFit.NoRadarTightest
-    Layout(
-        modifier = Modifier.padding(top = Spacing.xs + 22.dp, bottom = if (tightest) 0.dp else PipOverhang),
-        content = { LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) } },
-    ) { measurables, constraints ->
-        val rows = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
-        // One common paragraph gap. At the last level a wrapped title clears its own pip.
-        val extra = if (tightest && rows.all { it[TitleBottom] >= Pip.roundToPx() }) 0.dp else PipOverhang
-        val gap = (fit.rowGap + extra).roundToPx()
-        layout(constraints.maxWidth, rows.sumOf { it.height } + gap * (rows.size - 1)) {
-            var y = 0
-            rows.forEach {
-                it.placeRelative(0, y)
-                y += it.height + gap
-            }
-        }
-    }
+    // The reference's column: `display: flex; flex-direction: column; gap: 14`, 22 below the body. The row gap is the
+    // ladder's, so the radar gives way first and the gap only tightens when it has no radar left to give.
+    Column(
+        Modifier.padding(top = Spacing.xs + 22.dp),
+        verticalArrangement = Arrangement.spacedBy(fit.rowGap),
+    ) { LOCATION_BENEFITS.forEachIndexed { index, benefit -> BenefitRow(index, benefit) } }
 }
 
 /**
  * One benefit row. ONE GROUP for a screen reader -- title and sub read together -- and the pip is
  * decorative.
  *
- * THE PIP IS CENTRED ON THE TITLE, NOT ON THE ROW (Philipp, 8 October 2026). The reference sets
- * `alignItems: center` on the whole row, which on row 2 -- the only one with a sub-line -- put the
- * map pin halfway down the grey text, a line below the bold title it belongs to. Now the pip sits
- * level with the title on every row, and the sub-line runs beneath the title, aligned to its text.
- *
- * And the pip TAKES NO HEIGHT: the title sets the row. A 40-tall pip beside a 21-tall one-line
- * title used to add invisible space above and below that row, so the paragraphs sat unevenly apart
- * (15 above row 2 and 25 above row 3 in Philipp's screenshot). With the text setting the height,
- * the gap the column puts between rows is the gap the eye sees between paragraphs.
+ * THE PIP IS CENTRED ON THE WHOLE TEXT BLOCK, AND THE ROW IS THE TALLER OF THE TWO (Esma, 20 December 2026).
+ * This is the reference's own row, `display: flex; gap: 14; alignItems: center`, and frame C of the 13 Dec
+ * spec sheet (03-addendum-1) draws it so: on row 2 and row 4, the two with a sub-line, the 40 pip sits halfway
+ * down title plus sub-line. Esma chose the sheet's layout over Philipp's 8 October 2026 rule (pip centred on the
+ * title and taking no height), chosen for even paragraph gaps. The sheet is the design of record
+ * for this step. On a one-line row the pip is taller than the text, so it sets the row's height, as in the
+ * reference, and the column's 14 is the gap between rows.
  */
 @Composable
 private fun BenefitRow(index: Int, benefit: LocationBenefit) {
-    Column(Modifier.semantics(mergeDescendants = true) {}) {
-        Row(
-            modifier = Modifier.layout { measurable, constraints ->
-                val title = measurable.measure(constraints)
-                layout(title.width, title.height, mapOf(TitleBottom to title.height)) { title.place(0, 0) }
-            },
-            horizontalArrangement = Arrangement.spacedBy(PipGap),
-            verticalAlignment = Alignment.CenterVertically,
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(PipGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .testTag(locationRowTag(index, "pip"))
+                .size(Pip)
+                .clip(RoundedCornerShape(12.dp))
+                .background(LilacWash)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier
-                    // Measured at its full 40, reported as no height, drawn centred on the point
-                    // the row aligns it to -- the middle of the title.
-                    .layout { measurable, constraints ->
-                        val pip = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
-                        layout(pip.width, 0) { pip.place(0, -pip.height / 2) }
-                    }
-                    // Inside the zero-height report, so the tag measures the pip as drawn.
-                    .testTag(locationRowTag(index, "pip"))
-                    .size(Pip)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(LilacWash)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(benefit.icon, IconSizes.sm, tint = Purple, strokeWidth = 1.8f)
-            }
+            Icon(benefit.icon, IconSizes.sm, tint = Purple, strokeWidth = 1.8f)
+        }
+        Column(Modifier.weight(1f)) {
             // Lora 700 / 17 / 1.25, -0.005em, `text-wrap: balance`.
             WashHeadline(
                 parts = listOf(benefit.title to false),
                 fontSize = 17.sp,
-                modifier = Modifier.weight(1f).testTag(locationRowTag(index, "title")),
+                modifier = Modifier.testTag(locationRowTag(index, "title")),
                 lineHeight = (17f * 1.25f).sp,
                 letterSpacing = (-0.005).em,
                 balance = true,
                 // Blink's line box: the pixel audit holds the row to Chrome's first baseline (audit/pixel-216).
                 exactLineBox = true,
             )
-        }
-        if (benefit.sub != null) {
-            val subStyle = TextStyle(
-                color = SubLine, fontFamily = Manrope, fontWeight = FontWeight.Normal,
-                fontSize = 13.5.sp, lineHeight = (13.5f * 1.35f).sp,
-            )
-            val sub = AnnotatedString(benefit.sub)
-            Text(
-                sub,
-                // Under the title's text, not under the pip. Blink's line box, as the title (audit/pixel-216). The
-                // reference's `textWrap: 'pretty'`: row 2 no longer ends on an orphan `you.` at 390; pretty only moves
-                // breaks, never the line count, so the row keeps its height.
-                modifier = Modifier.padding(start = Pip + PipGap, top = 3.dp).testTag(locationRowTag(index, "sub"))
-                    .prettyWrap(sub, subStyle).blinkLineBox(subStyle),
-                style = subStyle,
-            )
+            if (benefit.sub != null) {
+                val subStyle = TextStyle(
+                    color = SubLine, fontFamily = Manrope, fontWeight = FontWeight.Normal,
+                    fontSize = 13.5.sp, lineHeight = (13.5f * 1.35f).sp,
+                )
+                val sub = AnnotatedString(benefit.sub)
+                Text(
+                    sub,
+                    // Blink's line box, as the title (audit/pixel-216). The reference's `textWrap: 'pretty'`: row 2 no
+                    // longer ends on an orphan `you.` at 390; pretty only moves breaks, never the line count.
+                    modifier = Modifier.padding(top = 3.dp).testTag(locationRowTag(index, "sub"))
+                        .prettyWrap(sub, subStyle).blinkLineBox(subStyle),
+                    style = subStyle,
+                )
+            }
         }
     }
 }

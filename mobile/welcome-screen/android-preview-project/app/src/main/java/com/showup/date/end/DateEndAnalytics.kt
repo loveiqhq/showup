@@ -1,6 +1,6 @@
 /*
  * DateEndAnalytics.kt
- * ShowUp · Date 06's client events (SHOWUP-197; family N, registry 1.4.39)
+ * ShowUp · Date 06's client events (SHOWUP-213; family N, registry 1.4.50)
  *
  * NOT FROM HERE: `date_ended` and `problem_stay_flagged` (the server's), `screen_viewed` for B to J (they are
  * sheets on `date_screen`), the retired wrapup_prompted / wrapup_confirmed / grace_period_* /
@@ -17,17 +17,21 @@ object DateEndAnalytics {
     const val PROBLEM_REPORT_OPENED = "problem_report_opened"
     const val PROBLEM_CATEGORY_SELECTED = "problem_category_selected"
 
-    /** B opens. [entry] is `end_date_bar` or `checkin_bar_link`. */
-    fun wrapupOpened(dateId: String, entry: EndEntry, checkedIn: Boolean, minutesVsStart: Int) =
+    /**
+     * End date opens (B, or D when met for a fact). The entry is always `end_date_bar` (section 45): `checkin_bar_link` is
+     * retired with the check-in bar, so there is no parameter to pass it in.
+     */
+    fun wrapupOpened(dateId: String, checkedIn: Boolean, metConfirmed: Boolean, minutesVsStart: Int) =
         WRAPUP_OPENED to buildMap<String, Any> {
             put("date_id", dateId)
-            put("entry", entry.wire)
+            put("entry", EndEntry.EndDateBar.wire)
             put("checked_in", checkedIn)
+            put("met_confirmed", metConfirmed)
             put("minutes_vs_start", minutesVsStart)
             putAll(Stamp.of(0))
         }
 
-    /** A B option tapped, before any gate (registry section 43 `outcome`: met or partner_no_show). */
+    /** B's Yes or No tapped (registry section 43 `outcome`: met or partner_no_show). Never fired when met for a fact: B is not shown then. */
     fun wrapupOutcomeSelected(dateId: String, option: EndOption, checkedIn: Boolean) =
         WRAPUP_OUTCOME_SELECTED to buildMap<String, Any> {
             put("date_id", dateId)
@@ -36,16 +40,17 @@ object DateEndAnalytics {
             putAll(Stamp.of(0))
         }
 
-    /** H opens. */
-    fun problemReportOpened(dateId: String, checkedIn: Boolean, minutesVsStart: Int) =
+    /** Report opens (I, or J when met for a fact). */
+    fun problemReportOpened(dateId: String, checkedIn: Boolean, metConfirmed: Boolean, minutesVsStart: Int) =
         PROBLEM_REPORT_OPENED to buildMap<String, Any> {
             put("date_id", dateId)
             put("checked_in", checkedIn)
+            put("met_confirmed", metConfirmed)
             put("minutes_vs_start", minutesVsStart)
             putAll(Stamp.of(0))
         }
 
-    /** An H option tapped, before any gate (section 44 `category`: partner_no_show or uncomfortable). */
+    /** A Report option tapped, before K (Tap I'm here first) (section 44 `category`: partner_no_show or uncomfortable). */
     fun problemCategorySelected(dateId: String, option: EndOption, checkedIn: Boolean) =
         PROBLEM_CATEGORY_SELECTED to buildMap<String, Any> {
             put("date_id", dateId)

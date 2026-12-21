@@ -80,10 +80,10 @@ private fun Sheet(popup: ImHerePopup, partnerHere: Boolean = false, code: QrCode
 @Composable private fun PreviewBothNoList430() = Sheet(ImHerePopup.BothHere, question = null)
 
 @Preview(name = "Report · Tap I'm here first · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewFirst320() = ImHereFirstSheet(canTap = true, opens = ImHereSamples.OPENS, onImHere = {}, onNotNow = {})
+@Composable private fun PreviewFirst320() = ImHereFirstSheet(window = ImHereWindow.Open, opens = ImHereSamples.OPENS, onImHere = {}, onNotNow = {})
 
 @Preview(name = "Report · before the window · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewFirstClosed430() = ImHereFirstSheet(canTap = false, opens = ImHereSamples.OPENS, onImHere = {}, onNotNow = {})
+@Composable private fun PreviewFirstClosed430() = ImHereFirstSheet(window = ImHereWindow.Before, opens = ImHereSamples.OPENS, onImHere = {}, onNotNow = {})
 
 // ── the Date 03 addendum (SHOWUP-216): the sheet with both secondaries, the closed card, the location step with its fourth row ──
 

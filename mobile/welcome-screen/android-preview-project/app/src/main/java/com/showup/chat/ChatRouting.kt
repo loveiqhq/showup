@@ -15,7 +15,7 @@ import com.showup.date.ActiveDate
 import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
 import com.showup.date.PartnerScreen
-import com.showup.date.cancel.cancelledOnYou
+import com.showup.date.cancel.cancelledByYou
 import com.showup.date.partnerend.partnerEndedScreenId
 import com.showup.profile.ProfileAnalytics
 import com.showup.profile.ProfileScreen
@@ -47,11 +47,18 @@ fun openChatFromArrivalCard(date: ActiveDate, arrival: Instant?, arrivalSeen: ()
     open(route)
 }
 
-/** G or H, with everything they draw. */
+/** Date 02's G or H, with everything they draw. */
 fun outcomeRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.DateEnded =
     // The outcome's own photo first: at the next launch no date is held, and [photoUrl] -- the held
     // date's -- is null, so H drew an initial (the SHOWUP-194 review).
-    AppRoute.DateEnded(outcome.dateId, outcome.name, outcome.endedByYou, outcome.photoUrl ?: photoUrl, cancelled = cancelledOnYou(outcome))
+    AppRoute.DateEnded(outcome.dateId, outcome.name, outcome.endedByYou, outcome.photoUrl ?: photoUrl)
+
+/** Date 07's F, G or H, with everything they draw: the outcome's own photo first, as [outcomeRoute] does. */
+fun cancelledRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.DateCancelled =
+    AppRoute.DateCancelled(
+        outcome.dateId, outcome.name, byYou = cancelledByYou(outcome), photoUrl = outcome.photoUrl ?: photoUrl,
+        message = outcome.cancelMessage, youWereHere = outcome.youWereHere,
+    )
 
 /**
  * Date 08's screen: for the match of a Date 06 end (which has a `partnerScreen`, [endedRoute]) and, with Date 09, for both
@@ -109,9 +116,14 @@ class ChatHostEvents(
         analytics?.report(ProfileAnalytics.screenViewed(ProfileScreen.DateChat, referrer))
     }
 
-    /** G or H is shown, from the chat or the Date screen; [cancelled] is Date 07's H (`date_partner_cancelled`). */
-    fun outcomeShown(referrer: ProfileScreen, cancelled: Boolean = false) {
-        val screen = if (cancelled) ProfileScreen.DatePartnerCancelled else ProfileScreen.DateEndedInChat
+    /** Date 02's G or H is shown, from the chat or the Date screen. */
+    fun outcomeShown(referrer: ProfileScreen) {
+        analytics?.report(ProfileAnalytics.screenViewed(ProfileScreen.DateEndedInChat, referrer))
+    }
+
+    /** Date 07's F (`date_cancelled_by_you`) or G / H (`date_partner_cancelled`) is shown. */
+    fun cancelledShown(byYou: Boolean, referrer: ProfileScreen) {
+        val screen = if (byYou) ProfileScreen.DateCancelledByYou else ProfileScreen.DatePartnerCancelled
         analytics?.report(ProfileAnalytics.screenViewed(screen, referrer))
     }
 

@@ -1,6 +1,6 @@
 /*
  * EndDateBar.kt
- * ShowUp · A, the End Date bar (SHOWUP-197), from `DateStatusBar` in `screen-wrap-report-reference.jsx`
+ * ShowUp · A, the End Date bar (SHOWUP-197, 213), from `DateStatusBar` in `screen-end-report-reference.jsx`
  *
  * The footer slot of the Date screen once the person's own I'm here is stored. ONE state here: the kit's "Date
  * complete · Browsing's unlocked · Rate" variant is deleted, because Search stays blocked until the review.
@@ -19,7 +19,7 @@ const val END_BAR_TAG = "end:bar"
 const val END_BAR_TILE_TAG = "end:bar-tile"
 const val END_BAR_BUTTON_TAG = "end:bar-button"
 
-/** M: `Your date with {name}` · `Tap End date when your date is finished.` · `End date`. */
+/** M: `Your date with {name}` · `Tap End date when your date is finished.` · `End date`; [endFrom] set, the locked `From {meet}`. */
 @Composable
-fun EndDateBar(name: String, onEnd: () -> Unit, modifier: Modifier = Modifier) =
-    DateStatusBar(name, onEnd = onEnd, modifier = modifier)
+fun EndDateBar(name: String, onEnd: () -> Unit, modifier: Modifier = Modifier, endFrom: String? = null) =
+    DateStatusBar(name, onEnd = onEnd, modifier = modifier, endFrom = endFrom)

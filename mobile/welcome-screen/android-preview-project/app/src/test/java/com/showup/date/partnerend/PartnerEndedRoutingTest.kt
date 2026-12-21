@@ -39,7 +39,6 @@ import com.showup.chat.partnerEndedRoute
 import com.showup.date.ActiveDate
 import com.showup.date.DateMatch
 import com.showup.date.DatePlace
-import com.showup.date.EndEntry
 import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
 import com.showup.date.PartnerScreen
@@ -138,9 +137,9 @@ class PartnerEndedRoutingTest {
     }
 
     @Test
-    fun `cancel on you is PartnerCancelled, your own cancel lands`() {
+    fun `cancel on you is PartnerCancelled, your own cancel is F`() {
         assertEquals(EndedRoute.PartnerCancelled, endedRoute(ended(OutcomeReason.Cancelled, byYou = false)))
-        assertEquals(EndedRoute.Land, endedRoute(ended(OutcomeReason.Cancelled, byYou = true)))
+        assertEquals(EndedRoute.CancelledByYou, endedRoute(ended(OutcomeReason.Cancelled, byYou = true)))
     }
 
     // -- ids and the route -------------------------------------------------------------------
@@ -331,9 +330,9 @@ class PartnerEndedRoutingTest {
     fun `PartnerEnded closes the Date 06 sheet and its saved state`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val vm = DateEndViewModel(FakeEndStore(), RecordingAnalytics(), saved, reread = {})
-        vm.bind(date(checkedIn = true), meet.minusSeconds(300))
+        vm.bind(date(checkedIn = true), meet.plusSeconds(60))
         runCurrent()
-        vm.openWrap(EndEntry.EndDateBar)
+        vm.openWrap()
         assertEquals(EndRoute.Wrap, vm.ui.value.route)
         vm.discardForPartnerEnd()
         assertNull(vm.ui.value.route)
@@ -399,7 +398,7 @@ class PartnerEndedRoutingTest {
     fun `every other reason keeps its route`() {
         val table = mapOf(
             OutcomeReason.Chat to (EndedRoute.DateEnded to EndedRoute.DateEnded),
-            OutcomeReason.Cancelled to (EndedRoute.PartnerCancelled to EndedRoute.Land),
+            OutcomeReason.Cancelled to (EndedRoute.PartnerCancelled to EndedRoute.CancelledByYou),
             OutcomeReason.Met to (EndedRoute.Land to EndedRoute.Land),
             OutcomeReason.PartnerNoShow to (EndedRoute.Land to EndedRoute.Land),
             OutcomeReason.Uncomfortable to (EndedRoute.Land to EndedRoute.Land),
@@ -465,7 +464,7 @@ class PartnerEndedRoutingTest {
         val end = DateEndViewModel(endStore, RecordingAnalytics(), SavedStateHandle(), reread = { routed += endedRoute(timedOut) })
         end.bind(date(checkedIn = true), meet.plusSeconds(60))
         runCurrent()
-        end.openWrap(EndEntry.EndDateBar)
+        end.openWrap()
         end.pick(EndOption.Met)
         end.end()
         runCurrent()
@@ -483,6 +482,7 @@ class PartnerEndedRoutingTest {
         cancel.bind(date(checkedIn = false), meet.minusSeconds(3 * 3600))
         runCurrent()
         cancel.open()
+        cancel.setNote("I'm so sorry, something came up tonight.")
         cancel.cancel()
         runCurrent()
         assertFalse("no error box", cancel.ui.value.failed)

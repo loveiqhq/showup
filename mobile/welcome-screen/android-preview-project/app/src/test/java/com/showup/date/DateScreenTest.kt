@@ -297,7 +297,7 @@ class DateScreenTest {
     }
 
     @Test
-    fun `tapping Cancel my date calls onCancel exactly once (the host wires the sheet in SHOWUP-214)`() = runComposeUiTest {
+    fun `tapping Cancel my date calls onCancel exactly once`() = runComposeUiTest {
         var cancels = 0
         val scroll = ScrollState(0)
         setContent { DateScreen(ui(), zone = berlin, onCancel = { cancels++ }, scroll = scroll) }

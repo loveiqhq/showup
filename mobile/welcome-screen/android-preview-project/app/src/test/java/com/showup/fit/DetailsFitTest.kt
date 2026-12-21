@@ -369,41 +369,41 @@ class DetailsFitTest {
     }
 
     /**
-     * Philipp, 8 October 2026: the map pin sat a line below "We pick a fair halfway venue for you
-     * both", centred on the title AND its grey sub-line, and the three paragraphs were unevenly
-     * spaced. Every pip is now centred on its own title, and the gap between paragraphs is the same
-     * -- held here on every phone at every type size, not just the frame it was fixed on.
+     * Esma, 20 December 2026: the rows are laid out as frame C of the 13 Dec sheet draws them (the reference's
+     * `alignItems: center`): each 40 pip is centred on its row's whole text block, title plus sub-line, and a row
+     * is the taller of the pip and the text. Held on every phone at every type size, with one common gap
+     * between rows (which the order of sacrifice may tighten, but never unevenly).
      */
     @Test
-    fun `location's pips sit level with their titles, and its three paragraphs are evenly spaced`() {
+    fun `location's pips are centred on their text blocks, and the rows are evenly spaced`() {
         val failures = mutableListOf<String>()
         for (d in DEVICES) for (scale in SCALES) {
             val s = shoot(d.width, d.safeHeight, scale) { ProfileLocationScreen(LocationState.Ask) }
             val pips = (0..3).map { s.tag(locationRowTag(it, "pip")) }
             val titles = (0..3).map { s.tag(locationRowTag(it, "title")) }
-            val sub = s.tag(locationRowTag(1, "sub"))
+            val subs = (0..3).map { s.tags[locationRowTag(it, "sub")] }
+            val texts = (0..3).map { i -> subs[i]?.let { sub -> Box(titles[i].top, sub.bottom) } ?: Box(titles[i].top, titles[i].bottom) }
             for (i in 0..3) {
-                val off = abs((pips[i].top + pips[i].bottom) / 2 - (titles[i].top + titles[i].bottom) / 2)
-                if (off > 0.5f) failures += "$d @$scale  row ${i + 1}: pip centre is $off off its title's"
+                val off = abs((pips[i].top + pips[i].bottom) / 2 - (texts[i].top + texts[i].bottom) / 2)
+                if (off > 0.5f) failures += "$d @$scale  row ${i + 1}: pip centre is $off off its text block's"
             }
-            val gapAboveRow2 = titles[1].top - titles[0].bottom
-            val gapAboveRow3 = titles[2].top - sub.bottom
-            if (abs(gapAboveRow2 - gapAboveRow3) > 0.5f) {
-                failures += "$d @$scale  paragraph gaps differ: $gapAboveRow2 above row 2, $gapAboveRow3 above row 3"
-            }
-            // Addendum 1's fourth row (SHOWUP-216) sits the same distance below row 3's title.
-            val gapAboveRow4 = titles[3].top - titles[2].bottom
-            if (abs(gapAboveRow2 - gapAboveRow4) > 0.5f) {
-                failures += "$d @$scale  paragraph gaps differ: $gapAboveRow2 above row 2, $gapAboveRow4 above row 4"
-            }
-            // Taking no height must never mean overlapping: each pip clears the next.
-            for (i in 0..2) {
-                if (pips[i + 1].top - pips[i].bottom < 4f) failures += "$d @$scale  pips ${i + 1} and ${i + 2} crowd"
+            // The row is the taller of the pip and the text: its edges are the outer ones of the two.
+            val tops = (0..3).map { minOf(pips[it].top, texts[it].top) }
+            val bottoms = (0..3).map { maxOf(pips[it].bottom, texts[it].bottom) }
+            val gaps = (0..2).map { tops[it + 1] - bottoms[it] }
+            if (gaps.max() - gaps.min() > 0.5f) failures += "$d @$scale  gaps between rows differ: $gaps"
+            // Row 2 and row 4 carry a sub-line: their text block, not the pip, sets the height when it is taller.
+            for (i in listOf(1, 3)) {
+                if (texts[i].bottom - texts[i].top > 40f && bottoms[i] - tops[i] < texts[i].bottom - texts[i].top - 0.5f) {
+                    failures += "$d @$scale  row ${i + 1} is shorter than its text"
+                }
             }
         }
-        println(if (failures.isEmpty()) "OK   location: pips level with titles, paragraphs evenly spaced" else failures.joinToString("\n"))
+        println(if (failures.isEmpty()) "OK   location: pips centred on their text blocks, rows evenly spaced" else failures.joinToString("\n"))
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
+
+    private class Box(val top: Float, val bottom: Float)
 
     /**
      * SHOWUP-216, addendum 1 (A6): the fourth row -- `Tap I'm here at the meeting point` -- must still fit 375 x 667
@@ -475,9 +475,10 @@ class DetailsFitTest {
         val less = MID.second - kotlin.math.ceil(spare - floor).toInt() - 1
         val compact = shoot(MID.first, less) { ProfileLocationScreen(LocationState.Ask) }
         assertEquals("the first sacrifice is the 120 radar", 120f, compact.tag(LOCATION_RADAR_TAG).height, 0.5f)
-        assertTrue("the SE gives up the radar", shoot(SE.first, SE.second) {
-            ProfileLocationScreen(LocationState.Ask)
-        }.tags[LOCATION_RADAR_TAG] == null)
+        // Row 2's new copy (21 Dec 2026: a 2-line title, a 1-line sub) is shorter than the old pair, so the SE keeps
+        // the 56 step of the radar where it used to give it up; what still holds is that it is not the full artwork.
+        val seRadar = shoot(SE.first, SE.second) { ProfileLocationScreen(LocationState.Ask) }.tags[LOCATION_RADAR_TAG]?.height ?: 0f
+        assertTrue("the SE gives up part of the radar, was $seRadar", seRadar < 160f)
     }
 
     // ── 6 · Embrace 2 ──────────────────────────────────────────────────────────

@@ -611,33 +611,44 @@ fun BothHereSheet(name: String, question: String?, onClose: () -> Unit) = SheetB
     Primary(ImHereCopy.LETS_GO, onClose)
 }
 
-// ── the Report entry (built here; Date 06 wires it) ─────────────────────────────────────────────
+// ── the Report entry (Date 03's sheet; Date 06 wires it, SHOWUP-213 R4) ─────────────────────────
 
 /**
  * `ImHereFirstSheet`, Report a problem before your own I'm here: the pin hero, `Tap I’m here first.`, then `So we know
  * you made it to the meeting point.` with `I’m here` and `Not now` (muted secondary), gap 10 -- or, outside the window
- * ([canTap] false), `I’m here opens at {meet − 10}.` with `Not now` alone. Its own shell, as the reference draws it.
+ * ([window] Before), `I’m here opens at {meet − 10}.` with `Not now` alone; after meet + 30 ([window] Closed) neither the
+ * line nor the button, only the title and `Not now`. Its own shell, as the reference draws it.
  *
- * SHOWN ONLY IN THE DEV FRAMES (R15): Date 06 wires it to Report. [onImHere] is the host's `tap(entry = report)`.
+ * [onImHere] is the host's `tap(entry = report)`. Date 06 draws the same body inside its one sheet ([ImHereFirstContent])
+ * so the step replaces the menu with no second sheet dropping; this wrapper is what Date 03's own frames and previews show.
  */
 @Composable
-fun ImHereFirstSheet(canTap: Boolean, opens: String, onImHere: () -> Unit, onNotNow: () -> Unit) {
+fun ImHereFirstSheet(window: ImHereWindow, opens: String, onImHere: () -> Unit, onNotNow: () -> Unit) {
     ModalShell(
         label = ImHereCopy.FIRST_TITLE,
         onDismiss = { onNotNow() },
         contentPadding = PaddingValues(0.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().testTag(IM_HERE_SHEET_TAG)) {
-            SheetBody {
-                ProofSheetHero(
-                    BrandIcon.MapPin,
-                    AnnotatedString(ImHereCopy.FIRST_TITLE),
-                    if (canTap) ImHereCopy.FIRST_BODY else ImHereCopy.firstBodyClosed(opens),
-                )
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (canTap) Primary(ImHereCopy.IM_HERE, onImHere)
-                    Secondary(ImHereCopy.NOT_NOW, onNotNow, ink = Muted)
-                }
+    ) { ImHereFirstContent(window, opens, onImHere, onNotNow) }
+}
+
+/** The sheet's body without its shell: one copy, drawn by [ImHereFirstSheet] and by Date 06's Report sheet. */
+@Composable
+fun ImHereFirstContent(window: ImHereWindow, opens: String, onImHere: () -> Unit, onNotNow: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag(IM_HERE_SHEET_TAG)) {
+        SheetBody {
+            ProofSheetHero(
+                BrandIcon.MapPin,
+                AnnotatedString(ImHereCopy.FIRST_TITLE),
+                // After meet + 30 the window never opens again, so "opens at" would be false: title and Not now only.
+                when (window) {
+                    ImHereWindow.Open -> ImHereCopy.FIRST_BODY
+                    ImHereWindow.Before -> ImHereCopy.firstBodyClosed(opens)
+                    ImHereWindow.Closed -> null
+                },
+            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (window == ImHereWindow.Open) Primary(ImHereCopy.IM_HERE, onImHere)
+                Secondary(ImHereCopy.NOT_NOW, onNotNow, ink = Muted)
             }
         }
     }

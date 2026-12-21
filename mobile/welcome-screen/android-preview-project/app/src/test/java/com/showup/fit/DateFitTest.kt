@@ -173,7 +173,7 @@ class DateFitTest {
             if (f.tagged(DATE_MATCH_MATE_TAG) != null || f.tagged(com.showup.date.matchmate.MATCH_MATE_CARD_TAG) != null) {
                 fail("Match Mate card", "DRAWN WITH NO LIST", "an empty slot must emit nothing")
             }
-            if (f.tagged(DATE_CANCEL_TAG) == null) fail("Cancel this date", "MISSING", "the reachability rule had nothing to measure")
+            if (f.tagged(DATE_CANCEL_TAG) == null) fail("Cancel my date", "MISSING", "the reachability rule had nothing to measure")
         }
 
         // Where the pinned footer starts, read before anything scrolls: the bar when it sits on the
@@ -239,7 +239,7 @@ class DateFitTest {
             f.settle { scroll.dispatchRawDelta(1e7f) }
             val cancel = f.tagged(DATE_CANCEL_TAG)!!
             if (cancel.bottom > footerTop + SLACK) {
-                fail("Cancel this date", "HIDDEN BEHIND THE FOOTER",
+                fail("Cancel my date", "HIDDEN BEHIND THE FOOTER",
                     "%.1fdp under it at the end of the scroll".format(cancel.bottom - footerTop))
             }
             val tabNow = f.tagged(TAB_BAR_TAG)
