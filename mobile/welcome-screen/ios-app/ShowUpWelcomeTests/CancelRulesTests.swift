@@ -1,21 +1,15 @@
 // CancelRulesTests.swift
-// ShowUp · Date 07's plain rules: Date 05's gate read for the guard sheet, `Message {name} instead`, the sent label, the
-// link's visibility and where an ended cancel lands (SHOWUP-198, R12). Android's `CancelRulesTest.kt`.
+// ShowUp · Date 07's plain rules: the message's 20 to 300, the counter, the tile and chat gates, the link, the pill and
+// where an ended cancel lands (SHOWUP-214). Android's `CancelRulesTest.kt`.
 
 import XCTest
 @testable import ShowUpWelcome
 
 final class CancelRulesTests: XCTestCase {
     private let berlin = TimeZone(identifier: "Europe/Berlin")!
-    private let meet = Date(timeIntervalSince1970: 1_795_024_800) // 2026-11-21T18:00:00Z, 19:00 in Berlin
-    private var cutoff: Date { meet.addingTimeInterval(-30 * 60) }
+    private let meet = Date(timeIntervalSince1970: 1_795_024_800)
 
-    private func change(allowed: Bool = true, slots: [Date]? = nil) -> DateChange {
-        DateChange(cutoffAt: cutoff, allowed: allowed, slots: slots ?? [meet.addingTimeInterval(900)], timeWas: nil,
-                   placeWas: nil, pending: [])
-    }
-
-    private func date(checkedIn: Bool = false, endsEnabled: Bool = true, chatOpen: Bool = false,
+    private func date(checkedIn: Bool = false, endsEnabled: Bool = true, chatOpen: Bool = false, timeChange: Bool = true,
                       place: DatePlace? = DatePlace(name: "Cafe Krone", address: nil)) -> ActiveDate {
         var d = DateSamples.date
         d.meetAt = meet
@@ -24,109 +18,62 @@ final class CancelRulesTests: XCTestCase {
         d.place = place
         d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = endsEnabled
+        d.changeAllowed = timeChange
         return d
     }
 
-    // MARK: changeClosed -- Date 05's gate, the same function
+    // MARK: the message
 
-    func testChangeClosedIsFalseBeforeTheCutoffWithNoCheckIn() {
-        XCTAssertFalse(changeClosed(change(), now: cutoff.addingTimeInterval(-1)))
+    func testTwentyTrimmedCharactersEnableTheButton() {
+        XCTAssertFalse(canCancelWith(String(repeating: "a", count: 19)))
+        XCTAssertTrue(canCancelWith(String(repeating: "a", count: 20)))
+        XCTAssertFalse(canCancelWith(String(repeating: "a", count: 19) + "   \n "))
+        XCTAssertTrue(canCancelWith("   " + String(repeating: "a", count: 20) + "  "))
     }
 
-    func testChangeClosedIsTrueFromTheCutoffToTheSecond() {
-        XCTAssertTrue(changeClosed(change(), now: cutoff))
-        XCTAssertTrue(changeClosed(change(), now: meet.addingTimeInterval(60)))
+    func testTheCounterCountsRawUtf16UnitsAndTurnsAtTwoHundredEighty() {
+        XCTAssertEqual(cancelNoteCount("ab "), 3)
+        XCTAssertEqual(cancelNoteCount("\u{1F600}"), 2)
+        XCTAssertFalse(cancelCounterDanger(String(repeating: "a", count: 279)))
+        XCTAssertTrue(cancelCounterDanger(String(repeating: "a", count: 280)))
     }
 
-    func testChangeClosedIsTrueOnceEitherPersonHasCheckedInBeforeTheCutoff() {
-        XCTAssertTrue(changeClosed(change(allowed: false), now: cutoff.addingTimeInterval(-3600)))
+    func testACapCutsAtThreeHundredUnitsWithoutSplittingACharacter() {
+        XCTAssertEqual(cappedNote(String(repeating: "a", count: 300)).utf16.count, 300)
+        XCTAssertEqual(cappedNote(String(repeating: "a", count: 301)).utf16.count, 300)
+        let pair = cappedNote(String(repeating: "a", count: 299) + "\u{1F600}")
+        XCTAssertEqual(pair.utf16.count, 299)
+        XCTAssertEqual(cappedNote("short"), "short")
     }
 
-    func testChangeClosedIsFalseWhenTheServerSentNoChangeBlockAndThereAreNoTiles() {
-        // Nothing was ever offered, so I (and its Message button) must not appear: the chat may be locked.
-        let early = cutoff.addingTimeInterval(-3600)
-        XCTAssertFalse(changeClosed(nil, now: early))
-        XCTAssertEqual(cancelTiles(nil, now: early), [])
-        XCTAssertFalse(showMessage(chatOpen: false, changeClosed: changeClosed(nil, now: cutoff)))
-        XCTAssertTrue(showMessage(chatOpen: true, changeClosed: changeClosed(nil, now: cutoff)))
+    // MARK: the sheet's parts
+
+    func testTheTileFollowsTheDateScreensPillAndClosesFromMeetMinus45() {
+        let d = date()
+        XCTAssertTrue(cancelTimeTileShown(d, now: meet.addingTimeInterval(-46 * 60)))
+        XCTAssertFalse(cancelTimeTileShown(d, now: meet.addingTimeInterval(-45 * 60)))
+        XCTAssertFalse(cancelTimeTileShown(date(timeChange: false), now: meet.addingTimeInterval(-3600)))
+        XCTAssertEqual(cancelTimeTileShown(d, now: meet.addingTimeInterval(-3600)),
+                       timeChangePossible(d, now: meet.addingTimeInterval(-3600)))
     }
 
-    func testChangeClosedAgreesWithDate05sTilesWhenABlockIsThere() {
-        let times = [cutoff.addingTimeInterval(-7200), cutoff.addingTimeInterval(-1), cutoff, meet]
-        for allowed in [true, false] {
-            for now in times {
-                let c = change(allowed: allowed)
-                let anyTile = changeKindAvailable(c, kind: .time, now: now) || changeKindAvailable(c, kind: .place, now: now)
-                XCTAssertEqual(!anyTile, changeClosed(c, now: now), "allowed=\(allowed) now=\(now)")
-            }
-        }
+    func testTheChatFollowsTheClockAndNotAnythingElse() {
+        XCTAssertFalse(cancelChatOpen(date(chatOpen: false), now: meet.addingTimeInterval(-3 * 3600)))
+        XCTAssertTrue(cancelChatOpen(date(chatOpen: true), now: meet.addingTimeInterval(-80 * 60)))
     }
 
-    func testChangeWindowOpenIsTheFirstHalfOfChangeKindAvailable() {
-        XCTAssertTrue(changeWindowOpen(change(), now: cutoff.addingTimeInterval(-1)))
-        XCTAssertFalse(changeWindowOpen(change(), now: cutoff))
-        XCTAssertFalse(changeWindowOpen(change(allowed: false), now: cutoff.addingTimeInterval(-3600)))
-        XCTAssertFalse(changeWindowOpen(nil, now: cutoff.addingTimeInterval(-3600)))
-    }
-
-    // MARK: the tiles
-
-    func testBothTilesShowWhileTheWindowIsOpenAndALaterSlotExists() {
-        XCTAssertEqual(cancelTiles(change(), now: cutoff.addingTimeInterval(-60)), [.time, .place])
-    }
-
-    func testChangeMeetTimeHidesWithNoLaterSlotAndChangeLocationStays() {
-        XCTAssertEqual(cancelTiles(change(slots: []), now: cutoff.addingTimeInterval(-60)), [.place])
-    }
-
-    func testNoTileShowsOnceTheChangeIsClosed() {
-        XCTAssertEqual(cancelTiles(change(), now: cutoff), [])
-    }
-
-    func testTheBodyLineNeedsATileOrASentRequestAndNeverShowsInI() {
-        XCTAssertTrue(solutionBodyShown(tiles: [.place], sent: false, changeClosed: false))
-        XCTAssertTrue(solutionBodyShown(tiles: [], sent: true, changeClosed: false))
-        XCTAssertFalse(solutionBodyShown(tiles: [], sent: false, changeClosed: false))
-        XCTAssertFalse(solutionBodyShown(tiles: [.place], sent: true, changeClosed: true))
-    }
-
-    // MARK: Message instead
-
-    func testShowMessageIsChatOpenOrChangeClosed() {
-        XCTAssertFalse(showMessage(chatOpen: false, changeClosed: false))
-        XCTAssertTrue(showMessage(chatOpen: true, changeClosed: false))
-        XCTAssertTrue(showMessage(chatOpen: false, changeClosed: true))
-        XCTAssertTrue(showMessage(chatOpen: true, changeClosed: true))
-    }
-
-    func testTheMatchHavingCheckedInBeforeMeetMinus1h30ShowsCTheChatBeingOpen() {
-        // The server opens the chat on either check-in, and Date 05 closes the change: C, not B.
-        var d = date(chatOpen: true)
-        d.change = change(allowed: false)
-        let closed = changeClosed(d.change, now: meet.addingTimeInterval(-95 * 60))
-        XCTAssertTrue(showMessage(chatOpen: d.coordinateOpen, changeClosed: closed))
-    }
-
-    // MARK: sentLabel
-
-    func testSentLabelForATimeIsTheClockTimeOnThePhoneForAPlaceItsName() {
-        XCTAssertEqual(sentLabel(kind: .time, slot: Date(timeIntervalSince1970: 1_795_028_400), placeName: nil, zone: berlin), "20:00")
-        XCTAssertEqual(sentLabel(kind: .place, slot: nil, placeName: "Bar Lenz", zone: berlin), "Bar Lenz")
-    }
-
-    func testSentLabelIsEmptyWhenNothingWasChosen() {
-        XCTAssertEqual(sentLabel(kind: .time, slot: nil, placeName: nil, zone: berlin), "")
-        XCTAssertEqual(sentLabel(kind: .place, slot: nil, placeName: nil, zone: berlin), "")
+    func testTheSolutionBoxNeedsTheTileOrTheChat() {
+        XCTAssertTrue(cancelSolutionShown(timeTile: true, chatOpen: false))
+        XCTAssertTrue(cancelSolutionShown(timeTile: false, chatOpen: true))
+        XCTAssertFalse(cancelSolutionShown(timeTile: false, chatOpen: false))
     }
 
     // MARK: the link
 
-    func testTheLinkShowsWhileActiveNotCheckedInAndTheEndsAreOn() {
+    func testTheLinkShowsUntilYourOwnImHereAndNotWhileTheEndsAreOff() {
         XCTAssertTrue(cancelLinkShown(date()))
-    }
-
-    func testTheLinkIsGoneAfterThisUsersOwnImHere() {
         XCTAssertFalse(cancelLinkShown(date(checkedIn: true)))
+        XCTAssertFalse(cancelLinkShown(date(endsEnabled: false)))
     }
 
     func testTheOtherPersonsImHereDoesNotHideTheLink() {
@@ -135,45 +82,56 @@ final class CancelRulesTests: XCTestCase {
         XCTAssertTrue(cancelLinkShown(d))
     }
 
-    func testTheLinkIsHiddenWhileTheEndRoutesAreOff() {
-        XCTAssertFalse(cancelLinkShown(date(endsEnabled: false)))
+    func testThePillReadsTonightForAnEveningDateToday() {
+        XCTAssertEqual(guardPill(date(), zone: berlin), "Tonight · 19:00 · Cafe Krone")
+        XCTAssertEqual(guardPill(date(place: nil), zone: berlin), "Tonight · 19:00")
     }
 
-    // MARK: the pill
-
-    func testThePillIsTheChatHeadersLineDayTimeAndPlace() {
-        XCTAssertEqual(guardPill(date(), zone: berlin), "Today · 19:00 · Cafe Krone")
-        XCTAssertEqual(guardPill(date(place: nil), zone: berlin), "Today · 19:00")
+    func testThePillReadsTodayBefore17AndTomorrowForADateTomorrow() {
+        var morning = date()
+        morning.meetAt = meet.addingTimeInterval(-9 * 3600) // 10:00
+        XCTAssertEqual(guardPill(morning, zone: berlin), "Today · 10:00 · Cafe Krone")
+        var fiveSharp = date()
+        fiveSharp.meetAt = meet.addingTimeInterval(-2 * 3600) // 17:00, the first "Tonight"
+        XCTAssertEqual(guardPill(fiveSharp, zone: berlin), "Tonight · 17:00 · Cafe Krone")
+        var tomorrow = date()
+        tomorrow.meetDay = "tomorrow"
+        XCTAssertEqual(guardPill(tomorrow, zone: berlin), "Tomorrow · 19:00 · Cafe Krone")
     }
 
     // MARK: where a cancel lands
 
-    func testWhereAnEndRoutesTheChatsGTheOthersCancelHEverythingElseLands() {
+    func testWhereAnEndRoutes() {
         func outcome(_ reason: OutcomeReason, byYou: Bool) -> EndedOutcome {
             EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: byYou, reason: reason)
         }
         XCTAssertEqual(endedRoute(outcome(.chat, byYou: false)), .dateEnded)
         XCTAssertEqual(endedRoute(outcome(.chat, byYou: true)), .dateEnded)
         XCTAssertEqual(endedRoute(outcome(.cancelled, byYou: false)), .partnerCancelled)
-        XCTAssertEqual(endedRoute(outcome(.cancelled, byYou: true)), .land)
-        // A Date 06 end reaching the person through the chat never shows Date 02's screen.
+        XCTAssertEqual(endedRoute(outcome(.cancelled, byYou: true)), .cancelledByYou)
         for reason in [OutcomeReason.met, .partnerNoShow, .uncomfortable] {
             XCTAssertEqual(endedRoute(outcome(reason, byYou: false)), .land)
             XCTAssertEqual(endedRoute(outcome(reason, byYou: true)), .land)
         }
     }
 
-    func testACancelByTheOtherPersonIsHOneByYouOrAnyOtherReasonIsNot() {
+    func testTheOutcomeScreenIdIsFBeforeGOrHAndDate02sOtherwise() {
+        func outcome(_ reason: OutcomeReason, byYou: Bool) -> EndedOutcome {
+            EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: byYou, reason: reason)
+        }
+        XCTAssertEqual(outcomeScreen(outcome(.cancelled, byYou: true)).rawValue, "date_cancelled_by_you")
+        XCTAssertEqual(outcomeScreen(outcome(.cancelled, byYou: false)).rawValue, "date_partner_cancelled")
+        XCTAssertEqual(outcomeScreen(outcome(.chat, byYou: false)).rawValue, "date_ended_in_chat")
+    }
+
+    func testACancelByTheOtherPersonIsGOrHAndNothingElseIs() {
         func outcome(_ reason: OutcomeReason, byYou: Bool) -> EndedOutcome {
             EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: byYou, reason: reason)
         }
         XCTAssertTrue(cancelledOnYou(outcome(.cancelled, byYou: false)))
         XCTAssertFalse(cancelledOnYou(outcome(.cancelled, byYou: true)))
         XCTAssertFalse(cancelledOnYou(outcome(.chat, byYou: false)))
-        XCTAssertFalse(cancelledOnYou(outcome(.met, byYou: false)))
     }
-
-    // MARK: the entry
 
     func testTheSheetsPickerEntryIsCancelSheetOnTheWire() {
         XCTAssertEqual(ChangeEntry.cancelSheet.rawValue, "cancel_sheet")

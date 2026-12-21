@@ -67,7 +67,7 @@ final class DateChangeTests: XCTestCase {
     func testOneBindingNoteForAnyOwnPendingWithTheCurrentBindingValuesAndDeadline() {
         XCTAssertNil(bindingNoteFor(date(pending: [time(byYou: false)]), zone: berlin))
         XCTAssertEqual(bindingNoteFor(date(pending: [time(byYou: true), place(byYou: true)]), zone: berlin),
-                       BindingNoteValues(time: "19:00", place: "Cafe Krone", deadline: "18:30"))
+                       BindingNoteValues(time: "19:00", place: "Cafe Krone", deadline: "18:15"))
     }
 
     func testTheRequestCardTextCarriesEveryTicketValue() {

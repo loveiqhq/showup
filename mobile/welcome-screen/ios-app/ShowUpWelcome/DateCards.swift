@@ -505,12 +505,12 @@ private struct HoistedCoordinate<Footer: View, Snippet: View>: View {
             // runs out square past the card's rounded corners (found against the spec sheet's H, 13 Nov 2026).
             VStack(alignment: .leading, spacing: 0) {
                 Rectangle()
-                    .fill(tone.fg)
+                    .fill(tone.accent)
                     .frame(height: 4)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .center, spacing: 12) {
-                        MatchAvatar(match: match, count: count, tone: tone.fg)
+                        MatchAvatar(match: match, count: count, tone: tone.fg, ring: tone.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             ViewThatFits(in: .horizontal) {
                                 HStack(alignment: .center, spacing: 8) { name; tagView }
@@ -545,7 +545,7 @@ private struct HoistedCoordinate<Footer: View, Snippet: View>: View {
 
     private var tagView: some View {
         HStack(spacing: 4) {
-            Circle().fill(tone.fg).frame(width: 5, height: 5)
+            Circle().fill(tone.accent).frame(width: 5, height: 5)
             // Shrinks rather than widens the card where even the stacked form leaves it too little room
             // (AX5 on a 320 phone pushed the whole screen 35 wider, the 4 Nov 2026 device audit).
             Text(tag.uppercased())
@@ -887,7 +887,7 @@ private struct CallOffCoordinate: View {
     let onAgree: (() -> Void)?
 
     var body: some View {
-        let tone = ReasonTone.orange
+        let tone = ReasonTone.callOff
         HoistedCoordinate(match: match, count: 1, tone: tone, tag: DateCopy.callOffTag,
                           line: ChangeCopy.needsAnswer(unreadTime(sentAt: callOff.sentAt, now: now, zone: zone)),
                           footer: {
@@ -994,6 +994,8 @@ private struct MatchAvatar: View {
     let match: DateMatch
     let count: Int
     let tone: Color
+    /// The pulse ring's colour: the tone's decorative orange, which may be lighter than the badge disc that carries the digit.
+    var ring: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1002,7 +1004,7 @@ private struct MatchAvatar: View {
                 .aboveWash(.circle)
             if !reduceMotion {
                 Circle()
-                    .fill(tone)
+                    .fill(ring ?? tone)
                     .frame(width: 18, height: 18)
                     .keyframeAnimator(initialValue: PulseRing(), repeating: true) { ring, v in
                         ring.scaleEffect(v.scale).opacity(v.opacity)
@@ -1367,7 +1369,8 @@ struct CancelLink: View {
         dateActionButton(DateCopy.cancelDate, action: onCancel) { title in
             title
                 .font(F.manrope(13, .semibold))
-                .foregroundColor(.liqDanger)
+                // liqDangerFg, not liqDanger: #FB323B is 3.63:1 on the canvas, under AA for 13 pt text; #B71F26 is 6.30:1.
+                .foregroundColor(.liqDangerFg)
                 .padding(.vertical, 10)
                 .overflowTapTarget()
         }

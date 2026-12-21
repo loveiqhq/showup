@@ -386,7 +386,8 @@ final class LocationFourthRowTests: ImHereFitCase {
 
     func testTheFourthRowIsTheAddendumsAndTheFirstThreeAreAsTheyWere() {
         XCTAssertEqual(LocationCopy.row1, "Set a search radius around your location")
-        XCTAssertEqual(LocationCopy.row2, "We pick a fair halfway venue for you both")
+        XCTAssertEqual(LocationCopy.row2, "We set a fair meeting point for you both")
+        XCTAssertEqual(LocationCopy.row2Sub, "Halfway between you — no planning, no home advantage.")
         XCTAssertEqual(LocationCopy.row3, "Walking directions on the day")
         XCTAssertEqual(LocationCopy.row4, "Tap I’m here at the meeting point")
         XCTAssertEqual(LocationCopy.row4Sub, "Keep Precise on — you’ll need it to tap I’m here at your date.")
@@ -402,6 +403,12 @@ final class LocationFourthRowTests: ImHereFitCase {
             let pips = try titles.map { try XCTUnwrap(frames[LocationFitAnchor.pip($0)], device.described) }
             let paragraphs = try titles.map { try XCTUnwrap(frames[LocationFitAnchor.paragraph($0)], device.described) }
             let gap = paragraphs[1].minY - paragraphs[0].maxY
+            // Esma, 20 Dec 2026, frame C of the 13 Dec sheet: each pip is centred on its row, whose height is the taller
+            // of the pip and the text block, and the pip never overflows it.
+            for i in 0..<titles.count {
+                XCTAssertEqual(pips[i].midY, paragraphs[i].midY, accuracy: 0.5, "\(device.described): row \(i + 1) pip is centred on its row")
+                XCTAssertGreaterThanOrEqual(paragraphs[i].height, pips[i].height - 0.5, device.described)
+            }
             for i in 1..<titles.count {
                 XCTAssertGreaterThanOrEqual(pips[i].minY - pips[i - 1].maxY, 4, device.described)
                 XCTAssertEqual(paragraphs[i].minY - paragraphs[i - 1].maxY, gap, accuracy: 1, device.described)
@@ -409,9 +416,10 @@ final class LocationFourthRowTests: ImHereFitCase {
         }
     }
 
-    /// `textWrap: 'pretty'` on a sub-line, as the reference's LocationBenefitRow sets it: at 390 the greedy wrap of row 2
-    /// ends on `you.`, so the line is offered its pretty width -- narrower than the greedy line that held `of` -- and keeps
-    /// its line count. The fit test above holds the rows' heights.
+    /// `textWrap: 'pretty'` on a sub-line, as the reference's LocationBenefitRow sets it: where the greedy wrap of row 2
+    /// would end on an orphan, the line is offered its pretty width -- narrower than the greedy one -- and keeps its line
+    /// count. The 21 Dec 2026 copy ("Halfway between you — no planning, no home advantage.") may need no correction at
+    /// 390, so the narrowing is only required when `prettyWidth` finds one. The fit test above holds the rows' heights.
     func testRowTwosSubLineWrapsPrettyAt390() throws {
         let device = try XCTUnwrap(fitDevices.first { $0.width == 390 })
         let frames = layout(AnyView(ProfileLocationView(state: .ask)), on: device, type: .large, exactInsets: true).frames
@@ -422,10 +430,12 @@ final class LocationFourthRowTests: ImHereFitCase {
         let font = TypeMetrics.uiFont(PS.manropeRegular, 13.5, fallback: .systemFont(ofSize: 13.5))
         let text = NSAttributedString(string: LocationCopy.row2Sub, attributes: [.font: font])
         let pretty = CSSTextLayout.prettyWidth(text, within: full)
-        XCTAssertLessThan(pretty, full, "the greedy wrap at \(full) ends on an orphan")
+        XCTAssertLessThanOrEqual(pretty, full)
         XCTAssertEqual(CSSTextLayout.lines(text, width: pretty).count, CSSTextLayout.lines(text, width: full).count)
         // A third of a point: the text's own width rounds to a pixel. Greedy, it is the line that held `of`, wider.
-        XCTAssertLessThanOrEqual(sub.width, pretty + 0.34, "laid out at its pretty width, not the greedy one")
+        if pretty < full {
+            XCTAssertLessThanOrEqual(sub.width, pretty + 0.34, "laid out at its pretty width, not the greedy one")
+        }
     }
 
     func testOnlyTheContentCanScrollWhenZoomOrSplitScreenLeavesTooLittleRoom() throws {

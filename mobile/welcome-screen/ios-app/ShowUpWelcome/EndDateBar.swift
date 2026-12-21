@@ -1,5 +1,5 @@
 // EndDateBar.swift
-// ShowUp · A, the End Date bar (SHOWUP-197), from `DateStatusBar` in `screen-wrap-report-reference.jsx`. Android's
+// ShowUp · A, the End Date bar (SHOWUP-197, 213), from `DateStatusBar` in `screen-end-report-reference.jsx`. Android's
 // `EndDateBar.kt`.
 //
 // The footer slot of the Date screen once the person's own I'm here is stored. ONE state here: the kit's "Date complete
@@ -11,13 +11,15 @@
 
 import SwiftUI
 
-/// M: `Your date with {name}` · `Tap End date when your date is finished.` · `End date`.
+/// M: `Your date with {name}` · `Tap End date when your date is finished.` · `End date`; `endFrom` set, the locked
+/// `From {meet}`.
 struct EndDateBar: View {
     let name: String
     let onEnd: () -> Void
+    var endFrom: String? = nil
 
     var body: some View {
-        DateStatusBar(name: name, onEnd: onEnd)
+        DateStatusBar(name: name, onEnd: onEnd, endFrom: endFrom)
     }
 }
 

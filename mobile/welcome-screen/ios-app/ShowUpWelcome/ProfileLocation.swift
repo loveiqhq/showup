@@ -23,8 +23,8 @@ enum LocationCopy {
     static let cLead = "Your phone has location ", cEm = "switched off", cTail = "."
 
     static let row1 = "Set a search radius around your location"
-    static let row2 = "We pick a fair halfway venue for you both"
-    static let row2Sub = "No planning, no home advantage — a busy public spot that's neutral ground for both of you."
+    static let row2 = "We set a fair meeting point for you both"
+    static let row2Sub = "Halfway between you — no planning, no home advantage."
     static let row3 = "Walking directions on the day"
     /// Date 03 addendum 1 (A6, frame C): keeps Precise on, so I'm here can prove the person is at the meeting point.
     /// Apostrophes are U+2019 as all product copy.
@@ -84,18 +84,18 @@ enum LocationCopy {
         static let tail = "."
 
         static func aBody(_ name: String) -> String {
-            "Your date screen needs your location. It gets you to the meeting place and lets you check in when you "
+            "Your date screen needs your location. It gets you to the meeting place and lets you tap I\u{2019}m here when you "
                 + "arrive, so \(name) knows you\u{2019}re there."
         }
 
         static func bBody(_ name: String) -> String {
             "Location is off for Show Up, so your date screen is locked. Turn it on to see your date, get directions "
-                + "and check in when you arrive, so \(name) knows you\u{2019}re there."
+                + "and tap I\u{2019}m here when you arrive, so \(name) knows you\u{2019}re there."
         }
 
         static func cBody(_ name: String) -> String {
             "Location is off for every app on this phone, so your date screen is locked. Turn it on to see your "
-                + "date, get directions and check in when you arrive, so \(name) knows you\u{2019}re there."
+                + "date, get directions and tap I\u{2019}m here when you arrive, so \(name) knows you\u{2019}re there."
         }
     }
 }
@@ -268,16 +268,13 @@ struct ProfileLocationView: View {
                 .padding(.top, state == .ask ? Spacing.xl : 56)
 
             if state == .ask {
-                // THE GAP IS BETWEEN PARAGRAPHS, NOT BETWEEN PIPS (Philipp, 8 October 2026). The
-                // pip no longer sets a row's height (see LocationBenefitRow), so the reference's gap
-                // is widened by the overhang a one-line row used to add. The fourth row's sub-line
-                // already clears its pip, so the tightest layout needs no extra clearance below it.
-                LocationBenefitRows(fit: fit) {
+                // The reference's column, gap 14 and 22 below the body. The pip sets a one-line row's height (see
+                // LocationBenefitRow), so the ladder's row gap is the gap between rows.
+                VStack(alignment: .leading, spacing: fit.rowGap) {
                     ForEach(locationBenefits) { LocationBenefitRow(benefit: $0) }
                 }
                 .fitAnchor(LocationFitAnchor.rows)
                 .padding(.top, Spacing.xs + 22)
-                .padding(.bottom, fit == .tightestGap ? 0 : LocationBenefitRow.pipOverhang)
                 PrivacyNote().padding(.top, fit.noteGap)
                     .fitAnchor(LocationFitAnchor.note)
             } else {
@@ -319,111 +316,57 @@ struct ProfileLocationView: View {
     }
 }
 
-/// One benefit row, centre-aligned as the reference sets it. One group for VoiceOver.
 /// One benefit row: the title and its sub-line read as one element; the pip is decorative.
 ///
-/// THE PIP IS CENTRED ON THE TITLE, NOT ON THE ROW (Philipp, 8 October 2026). The reference sets
-/// `alignItems: center` on the whole row, which on row 2 — the only one with a sub-line — put the
-/// map pin halfway down the grey text, a line below the bold title it belongs to. Now the pip sits
-/// level with the title on every row, and the sub-line runs beneath the title, aligned to its text.
-///
-/// And the pip TAKES NO HEIGHT: the title sets the row. A 40-tall pip beside a 21-tall one-line
-/// title used to add invisible space above and below that row, so the paragraphs sat unevenly
-/// apart. With the text setting the height, the stack's spacing is the gap the eye sees.
+/// THE PIP IS CENTRED ON THE WHOLE TEXT BLOCK, AND THE ROW IS THE TALLER OF THE TWO (Esma, 20 December 2026).
+/// This is the reference's own row, `display: flex; gap: 14; alignItems: center`, and frame C of the 13 Dec spec
+/// sheet (03-addendum-1) draws it so: on row 2 and row 4, the two with a sub-line, the 40 pip sits halfway down
+/// title plus sub-line. Esma chose the sheet's layout over Philipp's 8 October 2026 rule (pip centred on the title
+/// and taking no height), chosen for even paragraph gaps. The sheet is the design of record for this step. On a
+/// one-line row the pip is taller than the text, so it sets the row's height, as in the reference.
 private struct LocationBenefitRow: View {
     let benefit: LocationBenefit
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     static let pip: CGFloat = 40
     static let pipGap: CGFloat = 14
-    /// How far a pip reaches past a ONE-line title, above and below: the pip is 40, a title line is
-    /// 17 x 1.25. A two-line title is taller than the pip, and then nothing overhangs.
-    static let pipOverhang: CGFloat = (pip - 17 * 1.25) / 2
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: Self.pipGap) {
-                // A zero-height slot the stack centres on the title; the pip hangs from it at its
-                // full size, overflowing the slot rather than setting the row's height.
-                Color.clear
-                    .frame(width: Self.pip, height: 0)
-                    .overlay {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Gradients.lilac())
-                            BrandIconView(icon: benefit.icon, size: IconSizes.sm, stroke: 1.8, tint: .liqPurple)
-                        }
-                        .frame(width: Self.pip, height: Self.pip)
-                        .fitAnchor(LocationFitAnchor.pip(benefit.title))
-                    }
-                    .accessibilityHidden(true)
+        HStack(alignment: .center, spacing: Self.pipGap) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Gradients.lilac())
+                BrandIconView(icon: benefit.icon, size: IconSizes.sm, stroke: 1.8, tint: .liqPurple)
+            }
+            .frame(width: Self.pip, height: Self.pip)
+            .fitAnchor(LocationFitAnchor.pip(benefit.title))
+            .accessibilityHidden(true)
 
+            VStack(alignment: .leading, spacing: 0) {
                 // Lora 700 / 17 / 1.25, -0.005em, `text-wrap: balance`.
                 WashHeadline(parts: [(benefit.title, false)], fontSize: 17, lineHeightMultiple: 1.25,
                              trackingEm: -0.005, balance: true, cssLineBox: true)
+                if let sub = benefit.sub {
+                    Text(sub)
+                        .font(F.manrope(13.5, .regular))
+                        // SwiftUI adds spacing to Manrope's own pitch. Adding the entire 35%
+                        // again made the two sub-lines taller than the 1.35 line boxes.
+                        .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: 13.5 * typeScale, multiple: 1.35))
+                        // `rgba(0,0,0,0.62)` in the reference, carried as the warm ink at the same
+                        // weight — "no pure black" is a brand rule.
+                        .foregroundColor(.liqMuted)
+                        .cssLineBox(13.5 * 1.35 * typeScale)
+                        .fitAnchor(LocationFitAnchor.sub(benefit.title))
+                        // `textWrap: 'pretty'`, as the reference sets it: row 2 no longer ends on `you.` at 390. Outside the
+                        // line box, so only the breaks move; the face and size are `F.manrope(13.5)`'s at this type size.
+                        .prettyWrap(sub, fontName: PS.manropeRegular, size: 13.5 * typeScale)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 3)
+                }
             }
-            .alignmentGuide(.locationTitleBottom) { $0.height }
-            if let sub = benefit.sub {
-                Text(sub)
-                    .font(F.manrope(13.5, .regular))
-                    // SwiftUI adds spacing to Manrope's own pitch. Adding the entire 35%
-                    // again made the two sub-lines taller than the 1.35 line boxes.
-                    .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: 13.5 * typeScale, multiple: 1.35))
-                    // `rgba(0,0,0,0.62)` in the reference, carried as the warm ink at the same
-                    // weight — "no pure black" is a brand rule.
-                    .foregroundColor(.liqMuted)
-                    .cssLineBox(13.5 * 1.35 * typeScale)
-                    .fitAnchor(LocationFitAnchor.sub(benefit.title))
-                    // `textWrap: 'pretty'`, as the reference sets it: row 2 no longer ends on `you.` at 390. Outside the
-                    // line box, so only the breaks move; the face and size are `F.manrope(13.5)`'s at this type size.
-                    .prettyWrap(sub, fontName: PS.manropeRegular, size: 13.5 * typeScale)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // Under the title's text, not under the pip.
-                    .padding(.leading, Self.pip + Self.pipGap)
-                    .padding(.top, 3)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .fitAnchor(LocationFitAnchor.paragraph(benefit.title))
         .accessibilityElement(children: .combine)
-    }
-}
-
-// The title begins at the top of the row. The sub-line must not affect the measured title height.
-private extension VerticalAlignment {
-    enum TitleBottom: AlignmentID {
-        static func defaultValue(in context: ViewDimensions) -> CGFloat { 0 }
-    }
-    static let locationTitleBottom = VerticalAlignment(TitleBottom.self)
-}
-
-/// Keep a single gap between paragraphs. On the smallest screens every title can wrap, leaving
-/// enough room for its icon without spending the one-line allowance three times.
-private struct LocationBenefitRows: Layout {
-    let fit: LocationFit
-
-    private func paragraphGap(_ rows: [ViewDimensions]) -> CGFloat {
-        if fit == .tightestGap, rows.allSatisfy({ $0[.locationTitleBottom] >= LocationBenefitRow.pip }) {
-            return fit.rowGap
-        }
-        return fit.rowGap + LocationBenefitRow.pipOverhang
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = ProposedViewSize(width: proposal.width, height: nil)
-        let rows = subviews.map { $0.dimensions(in: width) }
-        let gaps = CGFloat(max(0, rows.count - 1)) * paragraphGap(rows)
-        return CGSize(width: proposal.width ?? rows.map(\.width).max() ?? 0,
-                      height: rows.reduce(gaps) { $0 + $1.height })
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let width = ProposedViewSize(width: bounds.width, height: nil)
-        let rows = subviews.map { $0.dimensions(in: width) }
-        let gap = paragraphGap(rows)
-        var y = bounds.minY
-        for (view, row) in zip(subviews, rows) {
-            view.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: width)
-            y += row.height + gap
-        }
     }
 }
 

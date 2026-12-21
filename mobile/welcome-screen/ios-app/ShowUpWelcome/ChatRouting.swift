@@ -26,6 +26,13 @@ func outcomeRoute(_ outcome: EndedOutcome, photoURL: URL?) -> AppRoute {
     .dateEnded(outcome, photoURL: outcome.photoUrl ?? photoURL)
 }
 
+/// The `screen_viewed` id of an outcome screen: a cancel by you is F, a cancel by the other person is G / H, anything else
+/// that reaches Date 02's screen is its own G / H.
+func outcomeScreen(_ outcome: EndedOutcome) -> ProfileScreen {
+    guard outcome.reason == .cancelled else { return .dateEndedInChat }
+    return outcome.endedByYou ? .dateCancelledByYou : .datePartnerCancelled
+}
+
 /// Where the person was when the Date screen's read found an end, for the `referrer_screen_id` of G, H and Date 08 (R7):
 /// the chat (or its tutorial) when it is on the stack over the Date screen, nil when the Date screen itself was on top.
 /// The Date model reads again on every return to the foreground, even with the chat pushed over it, so on that return
@@ -76,9 +83,10 @@ final class ChatHostEvents {
         analytics?.report(ProfileAnalytics.screenViewed(.dateChat, referrer: referrer))
     }
 
-    /// G or H is shown, from the chat or the Date screen; `cancelled` is Date 07's H (`date_partner_cancelled`).
-    func outcomeShown(referrer: ProfileScreen, cancelled: Bool = false) {
-        analytics?.report(ProfileAnalytics.screenViewed(cancelled ? .datePartnerCancelled : .dateEndedInChat, referrer: referrer))
+    /// An outcome is shown, from the chat or the Date screen, one view per showing: Date 02's G / H (`date_ended_in_chat`),
+    /// Date 07's F (`date_cancelled_by_you`) or Date 07's G / H (`date_partner_cancelled`).
+    func outcomeShown(referrer: ProfileScreen, outcome: EndedOutcome) {
+        analytics?.report(ProfileAnalytics.screenViewed(outcomeScreen(outcome), referrer: referrer))
     }
 
     /// Date 08 is shown, one view per showing. `referrer` is where the person was; nil on a launch, when nothing led

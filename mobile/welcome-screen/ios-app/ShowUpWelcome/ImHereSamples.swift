@@ -143,10 +143,10 @@ enum ImHereSamples {
     }
 
     /// `Tap I’m here first` over the Date screen, blurred as a `ModalShell` blurs what is under it.
-    private static func first(canTap: Bool, now: Date, leave: @escaping () -> Void) -> some View {
+    private static func first(window: ImHereWindow, now: Date, leave: @escaping () -> Void) -> some View {
         ZStack {
             screen(frameDate(), now: now).blur(radius: modalShellBlur)
-            ImHereFirstSheet(canTap: canTap, opens: opens, onImHere: {}, onNotNow: leave)
+            ImHereFirstSheet(window: window, opens: opens, onImHere: {}, onNotNow: leave)
         }
     }
 
@@ -214,8 +214,8 @@ enum ImHereSamples {
                 screen(both, now: openNow, cleared: true)
             }
         // The dev frames' extras.
-        case "first": first(canTap: true, now: openNow, leave: leave)
-        case "first-closed": first(canTap: false, now: DateSamples.bNow, leave: leave)
+        case "first": first(window: .open, now: openNow, leave: leave)
+        case "first-closed": first(window: .before, now: DateSamples.bNow, leave: leave)
         case "gate": gate()
         // Loud, never a quiet fallback: a row with no frame must be seen.
         default:
@@ -281,7 +281,7 @@ enum ImHereSamples {
 #Preview("I'm here · Tap I'm here first · 430") {
     ZStack {
         Color.liqCream
-        ImHereFirstSheet(canTap: true, opens: "18:50", onImHere: {}, onNotNow: {})
+        ImHereFirstSheet(window: .open, opens: "18:50", onImHere: {}, onNotNow: {})
     }
     .frame(width: 430, height: 932)
 }

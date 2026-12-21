@@ -157,8 +157,10 @@ enum ProfileScreen: String {
     case dateChat = "date_chat"
     /// G and H, after a date ended in the chat: one screen id for both.
     case dateEndedInChat = "date_ended_in_chat"
-    /// Date 07 H: what the match of a red-link cancel sees (§11 row added 21 Nov 2026, registry 1.4.37).
+    /// Date 07 G / H: what the person cancelled on sees, with the message (§11, respecified 10 Dec 2026, registry 1.4.47).
     case datePartnerCancelled = "date_partner_cancelled"
+    /// Date 07 F: what the canceller sees after Cancel my date (§11 row NEW, registry 1.4.47).
+    case dateCancelledByYou = "date_cancelled_by_you"
     /// Date 08, what the match of a Date 06 end sees: one row per payload (SHOWUP-199, §11 rows added 17 Nov 2026,
     /// registry 1.4.39).
     case datePartnerEndedNoShow = "date_partner_ended_no_show"
@@ -214,6 +216,7 @@ enum ProfileScreen: String {
         case .dateChat: return "Date - Coordinate chat"
         case .dateEndedInChat: return "Date - Ended in chat"
         case .datePartnerCancelled: return "Date - Partner cancelled"
+        case .dateCancelledByYou: return "Date - Cancelled by you"
         case .datePartnerEndedNoShow: return "Date - Partner ended no-show"
         case .datePartnerEndedUncomfortable: return "Date - Partner ended uncomfortable"
         case .datePartnerEndedMet: return "Date - Partner ended met"
@@ -393,7 +396,7 @@ enum Stamp {
     /// new, the I'm here value sets (Date 03, SHOWUP-211). 1.4.41–1.4.43 are the Review sets (§11 `review_rate_date`,
     /// §47–§51), which nothing here sends yet.
     /// 1.4.45 (8 December 2026): §42 `change_entry` `coordinate_tile` respecified to the one Change meet time pill (Date 01 update, SHOWUP-212); no value changes.
-    /// 1.4.46–1.4.49 (9–13 December 2026): Date 06 / 07 / 11 vocabulary (§43/§45 respecified, `checkin_bar_link` retired, §46 `change_sent`, §55–§57, §11 rows) and, in 1.4.49, §53 `arrival_check_failed.reason` gains `approximate` (Date 03 addendum 1, SHOWUP-216).
+    /// 1.4.46–1.4.50 (9–19 December 2026): Date 06 / 07 / 11 vocabulary (§43/§45 respecified, `checkin_bar_link` retired, §46 `change_sent`, §55–§57, §11 rows) and, in 1.4.49, §53 `arrival_check_failed.reason` gains `approximate` (Date 03 addendum 1, SHOWUP-216); 1.4.50 is Date 06's rebuild (SHOWUP-213: `met_confirmed` on the end events) and Date 08's two screen ids.
     ///
     /// 1.4.34 (10 November 2026): §41 `arrival_entry` (Date 03).
     ///
@@ -408,7 +411,7 @@ enum Stamp {
     ///
     /// 1.4.29 (21 October 2026) is the Date search registry (SHOWUP-184 to 186). No value an event
     /// here sends moved between 1.4.25 and 1.4.29 - the stamp follows the file the code reads.
-    static let fieldRegistryVersion = "1.4.49"
+    static let fieldRegistryVersion = "1.4.50"
 
     static func of(_ sensitivityClass: Int) -> [String: any Sendable] {
         ["sensitivity_class": sensitivityClass, "field_registry_version": fieldRegistryVersion]

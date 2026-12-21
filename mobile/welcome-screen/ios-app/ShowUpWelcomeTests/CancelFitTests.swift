@@ -1,17 +1,17 @@
 // CancelFitTests.swift
-// ShowUp · Date 07, the guard sheet and what the match sees, on every phone at every Dynamic Type size (SHOWUP-198).
+// ShowUp · Date 07, the Cancel my date sheet and its outcomes, on every phone at every Dynamic Type size (SHOWUP-214).
 // Android's `CancelFitTest.kt`, frame for frame.
 //
-// Frames B, C, D, E and I (one sheet, parts replaced in place) over the Date screen, and H on the shared outcome
-// screen, on every phone of `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes, xSmall to AX5, under
-// the shared checks (every touch area 44 both ways and none partly on another) and this ticket's own:
+// Frames A to E (one sheet, parts replaced in place) over the Date screen, and F, G and H on the shared outcome screen,
+// on every phone of `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes, xSmall to AX5, under the shared
+// checks (every touch area 44 both ways and none partly on another) and this ticket's own:
 //
 //  - the choices are drawn on every sheet frame: the sheet scrolls inside its shell where it is taller than the phone,
-//    and the keep button and `Cancel anyway` stay reachable by that scroll;
+//    and Keep my date and Cancel my date stay reachable by that scroll;
 //  - every control lies inside the screen's width;
-//  - E draws its box between the cost box and the choices;
-//  - I draws no body line and no tile;
-//  - H's Search CTA is drawn on every phone, and its three rows.
+//  - E draws its box between the message and the choices;
+//  - D draws no tile and no line about changing the time, only Message;
+//  - the outcome's Search CTA is drawn on every phone, with its three rows.
 //
 // THE RUNNER CUTS A TEST OFF AT TEN MINUTES (the 8 Nov 2026 CI runs), so the sweep is 18 tests: three groups of frames
 // times six pairs of two Dynamic Type sizes, every layout inside an `autoreleasepool`.
@@ -93,6 +93,8 @@ final class CancelFitTests: XCTestCase {
         let view: AnyView
     }
 
+    private let note = "I'm so sorry, something came up and I cannot make it tonight."
+
     private func date(chatOpen: Bool) -> ActiveDate {
         var d = DateSamples.date
         d.meetAt = meet
@@ -100,43 +102,44 @@ final class CancelFitTests: XCTestCase {
         d.coordinateOpen = chatOpen
         d = ImHereSamples.here(d, ImHereState.none)
         d.endsEnabled = true
-        d.cancelPenaltyPoints = 10
-        d.change = DateChange(cutoffAt: meet.addingTimeInterval(-30 * 60), allowed: true,
-                              slots: [meet.addingTimeInterval(900)], timeWas: nil, placeWas: nil, pending: [])
+        d.changeAllowed = true
         return d
     }
 
-    private func sheet(_ label: String, chatOpen: Bool = false, closed: Bool = false, sent: SentRequest? = nil,
+    private func sheet(_ label: String, chatOpen: Bool = false, closed: Bool = false, typed: Bool = false,
                        failed: Bool = false) -> Frame {
-        let now = closed ? meet.addingTimeInterval(-10 * 60) : meet.addingTimeInterval(-3 * 3600)
-        let ui = CancelUi(open: true, sent: sent, failed: failed, date: date(chatOpen: chatOpen), now: now)
+        let now = closed ? meet.addingTimeInterval(-25 * 60) : meet.addingTimeInterval(-3 * 3600)
+        let ui = CancelUi(open: true, note: typed ? note : "", failed: failed, date: date(chatOpen: chatOpen), now: now)
         let behind = DateScreen(ui: DateUi(date: date(chatOpen: chatOpen), now: now, loading: false), zone: zone)
         return Frame(label: label, anchor: FitAnchorID.cancelKeep, view: AnyView(
             DateEndOver(visible: true, name: "Leonie", zone: zone, ui: DateEndUi(), actions: EndActions(),
                         cancelUi: ui, cancelActions: CancelActions()) { behind }))
     }
 
-    private var partnerCancelled: Frame {
-        Frame(label: "H partner cancelled", anchor: "chat:cta", view: AnyView(
-            DateEndedScreen(outcome: EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false, reason: .cancelled),
-                            photoURL: nil)))
+    private func outcome(_ label: String, endedByYou: Bool, youWereHere: Bool = false, message: String? = nil) -> Frame {
+        let o = EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: endedByYou, reason: .cancelled, cancelMessage: message,
+                             youWereHere: youWereHere)
+        let view: AnyView = endedByYou ? AnyView(CancelledByYouScreen(outcome: o)) : AnyView(PartnerCancelledScreen(outcome: o))
+        return Frame(label: label, anchor: FitAnchorID.proofCta, view: view)
     }
 
     private var guardFrames: [Frame] {
-        [sheet("B guard, chat locked"),
-         sheet("C guard, chat open", chatOpen: true),
-         sheet("D request sent", chatOpen: true, sent: SentRequest(kind: .place, label: "Osteria Nove"))]
+        [sheet("A sheet, chat locked"),
+         sheet("B message written", typed: true),
+         sheet("C sheet, chat open", chatOpen: true)]
     }
 
     private var stateFrames: [Frame] {
-        [sheet("E cancel failed", chatOpen: true, failed: true),
-         sheet("I from meet minus 0:30", closed: true),
-         sheet("D time request", sent: SentRequest(kind: .time, label: "20:00")),
-         sheet("D long place request", chatOpen: true,
-               sent: SentRequest(kind: .place, label: "Café Fräulein am Landwehrkanal"))]
+        [sheet("E cancel failed", chatOpen: true, typed: true, failed: true),
+         sheet("D from meet minus 0:45", chatOpen: true, closed: true)]
     }
 
-    private var partnerFrames: [Frame] { [partnerCancelled] }
+    private var partnerFrames: [Frame] {
+        [outcome("F you cancelled", endedByYou: true),
+         outcome("G partner cancelled", endedByYou: false, message: note),
+         outcome("H partner cancelled, you were here", endedByYou: false, youWereHere: true, message: note),
+         outcome("G without a message", endedByYou: false)]
+    }
 
     // MARK: the rules
 
@@ -173,24 +176,23 @@ final class CancelFitTests: XCTestCase {
             found.append("\(tag): \(frame.anchor) is off the side (\(anchor.minX)...\(anchor.maxX))")
         }
         if frame.label.hasPrefix("E") {
-            guard let box = f[FitAnchorID.endError], let cost = f[FitAnchorID.cancelCost] else {
-                return found + ["\(tag): the error box or the cost box is NOT DRAWN"]
+            guard let box = f[FitAnchorID.endError], let count = f[FitAnchorID.cancelNoteCount] else {
+                return found + ["\(tag): the error box or the counter is NOT DRAWN"]
             }
             if box.maxY > anchor.minY + 0.75 {
                 found.append("\(tag): the error box is NOT ABOVE THE CHOICES (box ends \(box.maxY), keep starts \(anchor.minY))")
             }
-            if box.minY < cost.maxY - 0.75 {
-                found.append("\(tag): the error box is NOT BELOW THE COST BOX (box starts \(box.minY), cost ends \(cost.maxY))")
+            if box.minY < count.maxY - 0.75 {
+                found.append("\(tag): the error box is NOT BELOW THE MESSAGE (box starts \(box.minY), counter ends \(count.maxY))")
             }
         }
-        if frame.label.hasPrefix("I") {
-            for id in [FitAnchorID.cancelSolutionBody, FitAnchorID.cancelTileTime, FitAnchorID.cancelTilePlace] where f[id] != nil {
-                found.append("\(tag): \(id) is DRAWN IN I")
+        if frame.label.hasPrefix("D") {
+            for id in [FitAnchorID.cancelSolutionBody, FitAnchorID.cancelTileTime] where f[id] != nil {
+                found.append("\(tag): \(id) is DRAWN IN D")
             }
-            if f[FitAnchorID.cancelMessage] == nil { found.append("\(tag): the message button is NOT DRAWN in I") }
         }
-        if frame.label.hasPrefix("H") {
-            for index in 0..<3 where f["outcome:row:\(index)"] == nil { found.append("\(tag): row \(index) is NOT DRAWN") }
+        if frame.label.hasPrefix("F") || frame.label.hasPrefix("G") || frame.label.hasPrefix("H") {
+            for index in 0..<3 where f[FitAnchorID.proofRow(index)] == nil { found.append("\(tag): row \(index) is NOT DRAWN") }
         }
         return found
     }

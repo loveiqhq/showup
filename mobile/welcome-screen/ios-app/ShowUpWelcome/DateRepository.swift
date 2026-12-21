@@ -197,7 +197,6 @@ extension ActiveDate {
             change: dto.change.map { DateChange($0.value1) },
             changeRequest: dto.changeRequest.flatMap { ChangeSuggestion($0.value1) },
             endsEnabled: dto.endsEnabled,
-            cancelPenaltyPoints: dto.cancelPenaltyPoints,
             imHereBlock: here,
             changeAllowed: dto.changeAllowed,
             // By wire value, not case name: a regenerated enum case must not change what is read.

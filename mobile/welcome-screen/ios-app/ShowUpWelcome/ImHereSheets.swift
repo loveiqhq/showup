@@ -725,36 +725,64 @@ struct BothHereSheet: View {
     }
 }
 
-// MARK: - the Report entry (built here; Date 06 wires it)
+// MARK: - the Report entry (Date 03's sheet; Date 06 wires it, SHOWUP-213 R4)
 
 /// `ImHereFirstSheet`, Report a problem before your own I'm here: the pin hero, `Tap I’m here first.`, then `So we know
 /// you made it to the meeting point.` with `I’m here` and `Not now` (muted secondary), gap 10 -- or, outside the window
-/// (`canTap` false), `I’m here opens at {meet − 10}.` with `Not now` alone. Its own shell, as the reference draws it.
+/// (`window` .before), `I’m here opens at {meet − 10}.` with `Not now` alone; after meet + 30 (`.closed`) neither the line
+/// nor the button, only the title and `Not now`. Its own shell, as the reference draws it.
 ///
-/// SHOWN ONLY IN THE DEV FRAMES (R15): Date 06 wires it to Report. `onImHere` is the host's `tap(.report)`.
+/// `onImHere` is the host's `tap(.report)`. Date 06 draws the same body inside its one sheet (`ImHereFirstContent`) so
+/// the step replaces the menu with no second sheet dropping; this wrapper is what Date 03's own frames and previews show.
 struct ImHereFirstSheet: View {
-    let canTap: Bool
+    let window: ImHereWindow
     let opens: String
     let onImHere: () -> Void
     let onNotNow: () -> Void
 
     var body: some View {
-        ModalShell(label: ImHereCopy.firstTitle, onDismiss: { _ in onNotNow() },
-                   contentPadding: EdgeInsets(top: 14, leading: 24, bottom: 22, trailing: 24)) {
-            VStack(spacing: 0) {
-                ProofSheetHero(icon: .mapPin, title: [(ImHereCopy.firstTitle, false)],
-                               text: canTap ? ImHereCopy.firstBody : ImHereCopy.firstBodyClosedText(opens))
-                VStack(spacing: 10) {
-                    if canTap {
-                        SheetPrimaryButton(label: ImHereCopy.imHere, anchor: FitAnchorID.imHerePrimary, action: onImHere)
-                    }
-                    SheetSecondaryButton(label: ImHereCopy.notNow, anchor: FitAnchorID.imHereSecondary,
-                                         textColor: .liqMuted, action: onNotNow)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .fitAnchor(FitAnchorID.imHereSheet)
+        ModalShell(label: ImHereCopy.firstTitle, onDismiss: { _ in onNotNow() }, contentPadding: ImHereFirstContent.padding) {
+            ImHereFirstContent(window: window, opens: opens, onImHere: onImHere, onNotNow: onNotNow, padded: false)
         }
         .fitModal()
+    }
+}
+
+/// The sheet's body without its shell: one copy, drawn by `ImHereFirstSheet` and by Date 06's Report sheet. `padded`
+/// adds the shell's own content padding for a host whose shell has none (Date 06's, whose steps pad themselves).
+struct ImHereFirstContent: View {
+    let window: ImHereWindow
+    let opens: String
+    let onImHere: () -> Void
+    let onNotNow: () -> Void
+    var padded = true
+
+    /// 14 24 22, the padding `ImHereFirstSheet` gives its shell.
+    static let padding = EdgeInsets(top: 14, leading: 24, bottom: 22, trailing: 24)
+
+    /// After meet + 30 the window never opens again, so "opens at" would be false: title and `Not now` only.
+    private var bodyText: String? {
+        switch window {
+        case .open: return ImHereCopy.firstBody
+        case .before: return ImHereCopy.firstBodyClosedText(opens)
+        case .closed: return nil
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ProofSheetHero(icon: .mapPin, title: [(ImHereCopy.firstTitle, false)],
+                           text: bodyText)
+            VStack(spacing: 10) {
+                if window == .open {
+                    SheetPrimaryButton(label: ImHereCopy.imHere, anchor: FitAnchorID.imHerePrimary, action: onImHere)
+                }
+                SheetSecondaryButton(label: ImHereCopy.notNow, anchor: FitAnchorID.imHereSecondary,
+                                     textColor: .liqMuted, action: onNotNow)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(padded ? Self.padding : EdgeInsets())
+        .fitAnchor(FitAnchorID.imHereSheet)
     }
 }

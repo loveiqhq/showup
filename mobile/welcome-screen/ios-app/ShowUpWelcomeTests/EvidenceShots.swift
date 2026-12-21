@@ -351,39 +351,40 @@ final class EvidenceShots: XCTestCase {
         }
     }
 
-    /// SHOWUP-197's evidence: A, B, C and E to J at the three frames the acceptance criteria name -- 27 images, named
-    /// `<letter>-<name>.png` as Android's. D is Date 03's gate with the note, which that ticket's evidence holds. E, F and
-    /// I are taller than the 375 x 667 frame: the sheet scrolls inside its shell and the picture is taken at the end of
-    /// that scroll, where the end button's state, Head out now and Stay for now sit.
+    /// SHOWUP-213's evidence: A to J and L at the three frames the acceptance criteria name -- 33 images, named
+    /// `<letter>-<name>.png` as Android's. K is Date 03's sheet, which that ticket's evidence holds. E, F and L are taller
+    /// than the 375 x 667 frame: the sheet scrolls inside its shell and the picture is taken at the end of that scroll,
+    /// where the end button's state and Head out now and Stay for now sit.
     func testEndAndReportEvidence() throws {
-        let dir = try folder("197-end-report")
+        let dir = try folder("213-end-report")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
         let names: [(String, String)] = [
-            ("A", "end-date-bar"), ("B", "how-did-it-go"), ("C", "we-met"), ("E", "not-here-before-meet"),
-            ("F", "not-here-after-meet"), ("G", "thanks-for-waiting"), ("H", "report-a-problem"),
-            ("I", "not-comfortable"), ("J", "end-failed"),
+            ("A", "end-date-locked"), ("B", "did-you-meet"), ("C", "thanks-for-showing-up"), ("D", "met-for-a-fact"),
+            ("E", "not-here-before-meet-10"), ("F", "not-here-after-meet-10"), ("G", "thanks-for-waiting"),
+            ("H", "end-failed"), ("I", "report-a-problem"), ("J", "report-met-for-a-fact"), ("L", "not-comfortable"),
         ]
+        XCTAssertEqual(names.map(\.0), DateEndSamples.evidenceLetters)
         for device in frames {
             for (letter, name) in names {
-                try shoot(DateEndSamples.frame(letter, scrollToEnd: ["E", "F", "I"].contains(letter)),
+                try shoot(DateEndSamples.frame(letter, scrollToEnd: ["E", "F", "L"].contains(letter)),
                           "\(letter)-\(name)", on: device, into: dir)
             }
         }
     }
 
-    /// SHOWUP-198's evidence: A to F, H and I at the three frames -- 24 images (G is flow 10's). A and F come to rest at
-    /// the end of the Date screen's scroll, where the red link sits; the guard sheet (B to E, I) is taller than the
-    /// 375 x 667 frame and is taken at the end of its own scroll, where the solution box, cost box, choices and error sit.
+    /// SHOWUP-214's evidence: A to H at the three frames -- 24 images. The sheet (A to E) is taller than the 375 x 667
+    /// frame and is taken at the end of its own scroll, where the message, choices and error sit; F, G and H come to rest
+    /// at the end of their column, where the CTA is.
     func testCancelDateEvidence() throws {
-        let dir = try folder("198-cancel")
+        let dir = try folder("214-cancel")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
         let names: [(String, String)] = [
-            ("A", "red-link"), ("B", "guard-chat-locked"), ("C", "guard-chat-open"), ("D", "after-change-request"),
-            ("E", "cancel-failed"), ("F", "after-check-in"), ("H", "match-cancelled"), ("I", "guard-from-meet-minus-30"),
+            ("A", "sheet-chat-locked"), ("B", "message-written"), ("C", "sheet-chat-open"), ("D", "from-meet-minus-45"),
+            ("E", "cancel-failed"), ("F", "you-cancelled"), ("G", "they-cancelled"), ("H", "they-cancelled-you-were-here"),
         ]
         for device in frames {
             for (letter, name) in names {
-                try shoot(CancelSamples.frame(letter, scrollToEnd: letter != "H"), "\(letter)-\(name)", on: device, into: dir)
+                try shoot(CancelSamples.frame(letter, scrollToEnd: true), "\(letter)-\(name)", on: device, into: dir)
             }
         }
     }

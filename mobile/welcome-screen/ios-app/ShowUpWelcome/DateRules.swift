@@ -46,8 +46,15 @@ let changePillClosesMin = 45
 func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
     state == .locked
         && date.changeRequest == nil && date.callOff == nil
-        && date.changeAllowed
-        && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
+        && timeChangePossible(date, now: now)
+}
+
+/// A later time can still be asked for: the server's three conditions (`changeAllowed`: nobody has a stored I'm here, a
+/// later slot exists) and the clock before meet - 0:45. ONE check for the Date screen's pill and Date 07's `Change meet
+/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's
+/// `timeChangePossible`.
+func timeChangePossible(_ date: ActiveDate, now: Date) -> Bool {
+    date.changeAllowed && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
 }
 
 /// What the end of the scroll holds in place of Date 07's old link (R6 to R8).

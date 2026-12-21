@@ -294,7 +294,7 @@ private struct TutorialFlow: View {
     /// The open picker's selection, field and send id (`ChangePickerDraft`), epoch-scoped like every key here. The
     /// pushed destination is not restored after the process dies; opening the same picker again finds this.
     @SceneStorage private var changeStored: String
-    /// The open Date 06 sheet, its step and the gated step (`DateEndDraft`), epoch-scoped like every key here.
+    /// The open Date 06 sheet and its step (`DateEndDraft`), epoch-scoped like every key here.
     @SceneStorage private var dateEndStored: String
     /// The open Date 07 guard sheet and the request sent from it (`CancelDraft`), epoch-scoped like every key here.
     @SceneStorage private var cancelStored: String
@@ -358,8 +358,6 @@ private struct TutorialFlow: View {
     // date read goes through `bind` (the chat's own reads too, while it is up), the screen's clock through `tick`.
     @State private var imHereModel: ImHereModel?
     @State private var imHereDateId: String?
-    /// Date 06's problem route is waiting on a sheet of I'm here's it started, or found up (`routeReportGate`).
-    @State private var imHereGateAwaiting = false
     /// The Date screen is on screen (between its appear and disappear): with a sheet or the scanner up, the 5 s re-read.
     @State private var dateScreenLive = false
     // ── end the date and report a problem (SHOWUP-197) ────────────────────────
@@ -1184,44 +1182,38 @@ private struct TutorialFlow: View {
         .onChange(of: shownDate.now) { _, _ in bindDateCancel() }
     }
 
-    /// Date 07's guard sheet asking for the picker, the chat, or the canceller's landing.
+    /// Date 07's sheet asking for the picker, the chat, or the canceller's landing.
     private func dateScreenCancelRoutes(_ base: some View) -> some View {
         base
-        // A tile: Date 05's picker over the sheet, entry `cancel_sheet`. No chip was tapped, so only the picker's own open fires.
-        .onChange(of: dateCancel.ui.openPicker) { _, kind in
-            guard let kind else { return }
+        // The tile: Date 05's time picker over the sheet, entry `cancel_sheet`. Only the picker's own open fires.
+        .onChange(of: dateCancel.ui.openPicker) { _, asked in
+            guard asked else { return }
             dateCancel.consumePicker()
-            openChangePicker(.changePicker(kind: kind, entry: .cancelSheet))
+            openChangePicker(.changePicker(kind: .time, entry: .cancelSheet))
         }
-        // Message instead: the flow is closed, nothing is cancelled, the chat opens.
+        // Message {name}: the sheet is closed, nothing is cancelled, the chat opens.
         .onChange(of: dateCancel.ui.openChat) { _, asked in
             if asked {
                 dateCancel.consumeOpenChat()
                 openChat()
             }
         }
-        // The server confirmed: the canceller lands where every end lands (flow 10's slot, R1).
+        // The server confirmed: the canceller goes to F, with Search, Likes and Instant open (`Find your next date`).
         .onChange(of: dateCancel.ui.landed) { _, outcome in
             if let outcome {
                 dateCancel.consumeLanded()
-                landAfterEnd(outcome)
+                routeEnded(outcome, from: .dateScreen)
             }
         }
     }
 
-    /// Date 06's problem routes waiting on this person's own I'm here.
+    /// K's `I'm here` (SHOWUP-213 R4): the Report sheet has closed itself; start Date 03's I'm here with entry `report`.
+    /// Nothing resumes afterwards -- the person picks again, as the reference's `onClose(); onImHere()`. Run when the ask
+    /// is set and when the date's model is made, so an ask made before the model exists waits instead of being lost.
     private func dateScreenImHereRoutes(_ base: some View) -> some View {
         base
-        // A problem route before this person's own I'm here (Date 06 R9): `routeReportGate` starts I'm here with entry
-        // `report` and reopens the sheet at the picked step once its sheets close, or its menu. Run when the ask or the
-        // waiting step changes, when the date's model is made, and when one of I'm here's sheets goes away -- and a model
-        // that does not exist yet (the first frame after a process death) waits instead of answering.
-        .onChange(of: dateEnd.ui.openGate) { _, _ in routeImHereGate(sheetClosed: false) }
-        .onChange(of: dateEnd.ui.gated) { _, _ in routeImHereGate(sheetClosed: false) }
-        .onChange(of: imHereDateId) { _, _ in routeImHereGate(sheetClosed: false) }
-        .onChange(of: imHereModel?.ui.popup) { old, new in
-            if old != nil && new == nil { routeImHereGate(sheetClosed: true) }
-        }
+        .onChange(of: dateEnd.ui.openImHere) { _, _ in startImHereFromReport() }
+        .onChange(of: imHereDateId) { _, _ in startImHereFromReport() }
     }
 
     /// Date 06's sheet asking for the chat, or the ender's landing.
@@ -1307,7 +1299,6 @@ private struct TutorialFlow: View {
             imHereModel?.dateGone()
             imHereDateId = held
             imHereModel = held == nil ? nil : makeImHere()
-            imHereGateAwaiting = false
             applyImHereLive()
         }
         return imHereModel
@@ -1319,7 +1310,6 @@ private struct TutorialFlow: View {
         imHereModel?.dateGone()
         imHereModel = nil
         imHereDateId = nil
-        imHereGateAwaiting = false
     }
 
     /// Every date read goes through `bind`, unless the date has ended or gone (an ended date stays held until its
@@ -1339,13 +1329,10 @@ private struct TutorialFlow: View {
         imHereModel?.onScreen(imHereLive)
     }
 
-    /// Date 06's problem route waiting on your own I'm here, decided by `routeReportGate`.
-    private func routeImHereGate(sheetClosed: Bool) {
-        let model = imHereModel
-        routeReportGate(waiting: dateEnd.ui.gated != nil, ask: dateEnd.ui.openGate, consumeAsk: { dateEnd.consumeGate() },
-                        imHere: model?.ui, sheetClosed: sheetClosed, awaiting: &imHereGateAwaiting,
-                        tap: { model?.tap($0) == true }, stored: { dateEnd.gateCommitted() },
-                        notStored: { dateEnd.gateNotYet() })
+    private func startImHereFromReport() {
+        guard let entry = dateEnd.ui.openImHere, let model = imHereModel else { return }
+        dateEnd.consumeImHere()
+        _ = model.tap(entry)
     }
 
     /// Q's question: the viewer's id in Date 10's cached list; nil (no list, or no id yet) draws Q without the card.
@@ -1429,9 +1416,9 @@ private struct TutorialFlow: View {
                 dateModel.leftFor(.searchProfile)
                 dateProfileModel.open()
             },
-            // Date 01 update R6: the link's tap does nothing until Date 07's Cancel my date sheet ships (SHOWUP-214); the 198
-            // guard sheet is no longer opened from it. Whether the link or its quiet line shows is `cancelSlot`'s.
-            onCancel: nil,  // SHOWUP-214: Date 07's sheet wires this; until then the link is drawn but not enabled
+            // The red link opens Date 07's Cancel my date sheet (SHOWUP-214). Whether the link or its quiet line shows is
+            // `cancelSlot`'s; the model opens only while the link shows.
+            onCancel: { dateCancel.open() },
             // A · B · C until this person's own I'm here (R15: swapped on the state, never by Y).
             imHereBar: { imHereFooterBar(shown) },
             // K, then M. End date waits for the switch (R1): K keeps `{name} is here` without it; M, which is only End
@@ -1478,10 +1465,13 @@ private struct TutorialFlow: View {
         let waiting = partnerButtonShown(d, now: shown.now)
         guard waiting || d.endsEnabled else { return AnyView(EmptyView()) }
         var onEnd: (() -> Void)? = nil
-        if d.endsEnabled { onEnd = { dateEnd.openWrap(.endDateBar) } }
+        if d.endsEnabled { onEnd = { dateEnd.openWrap() } }
         var onPartnerHere: (() -> Void)? = nil
         if waiting { onPartnerHere = { _ = imHereModel?.partnerArrived() } }
-        return AnyView(DateStatusBar(name: d.match.name, onEnd: onEnd, onPartnerHere: onPartnerHere))
+        // A (R11): before the agreed meet time End date is locked, `From {meet}`; the screen's 1 s clock lifts it at the
+        // meet time, to the second.
+        let endFrom = pastMeet(d.meetAt, shown.now) ? nil : imHereClock(d.meetAt, zone: .current)
+        return AnyView(DateStatusBar(name: d.match.name, onEnd: onEnd, onPartnerHere: onPartnerHere, endFrom: endFrom))
     }
 
     /// Match Mate's list and deck for the held date. Built here so a debug frame's demo server and its in-memory deck
@@ -1531,8 +1521,8 @@ private struct TutorialFlow: View {
     /// Every tap the guard sheet can send, bound to the model.
     private var cancelActions: CancelActions {
         CancelActions(onKeep: { dateCancel.keep() }, onDismiss: { dateCancel.dismiss() },
-                      onMessage: { dateCancel.messageInstead() }, onTile: { dateCancel.picker($0) },
-                      onCancel: { dateCancel.cancel() })
+                      onMessage: { dateCancel.messageName() }, onChangeTime: { dateCancel.picker() },
+                      onNote: { dateCancel.setNote($0) }, onCancel: { dateCancel.cancel() })
     }
 
     /// Binds the cancel model to scene storage (once) and to the date as read.
@@ -1548,7 +1538,8 @@ private struct TutorialFlow: View {
     private var endActions: EndActions {
         EndActions(onPick: { dateEnd.pick($0) }, onBack: { dateEnd.back() }, onClose: { dateEnd.close() },
                    onConfirmWait: { dateEnd.confirmWait() }, onMessage: { dateEnd.message() },
-                   onEnd: { dateEnd.end() }, onStay: { dateEnd.stay() })
+                   onEnd: { dateEnd.end() }, onStay: { dateEnd.stay() },
+                   onImHere: { dateEnd.imHereFirst() })
     }
 
     /// Binds the end model to scene storage (once) and to the date as read, shown with this session's commit.
@@ -1566,7 +1557,7 @@ private struct TutorialFlow: View {
     /// referrer is `partnerEndedReferrer`: none only when no date was held, the launch.
     private func routeEnded(_ ended: EndedOutcome, from: ProfileScreen?) {
         switch endedRoute(ended) {
-        case .dateEnded, .partnerCancelled: showOutcome(ended, from: from ?? .dateScreen)
+        case .dateEnded, .cancelledByYou, .partnerCancelled: showOutcome(ended, from: from ?? .dateScreen)
         case .partnerEnded:
             // Once per ended date: the chat's poll and the Date screen's read can both see one end.
             guard let screen = partnerEndedToShow(ended, once: &partnerEndedOnce) else { return }
@@ -1711,11 +1702,9 @@ private struct TutorialFlow: View {
                 // itself on its poll). Nothing was shown as changed before this.
                 .onChange(of: model.ui.done) { _, done in
                     if done {
-                        // D: a request sent from the cancel sheet shows there, and the sheet stays open under the pop.
-                        if model.ui.entry == .cancelSheet {
-                            dateCancel.pickerSent(kind: model.ui.kind, label: sentLabel(
-                                kind: model.ui.kind, slot: model.ui.slot, placeName: model.ui.place?.name, zone: .current))
-                        }
+                        // A time sent from the cancel sheet closes the sheet too (`change_sent`): the Date screen shows the
+                        // suggestion and the link is gone for good. Nothing is cancelled.
+                        if model.ui.entry == .cancelSheet { dateCancel.changeSent() }
                         dateModel.foreground()
                         popChangePicker()
                     }
@@ -1847,13 +1836,28 @@ private struct TutorialFlow: View {
         }
     }
 
-    /// G or H. Seen once it has shown: a crash before this frame shows it again next launch.
+    /// Which outcome screen a cancelled or chat-ended date shows: Date 07's F for the canceller, its G / H for the person
+    /// cancelled on (both `ProofOutcome`), Date 02's G / H for an end in the chat. `Find your next date` opens Search.
+    @ViewBuilder
+    private func outcomeScreenView(_ outcome: EndedOutcome, photoURL: URL?) -> some View {
+        if outcome.reason == .cancelled {
+            if outcome.endedByYou {
+                CancelledByYouScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
+            } else {
+                PartnerCancelledScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
+            }
+        } else {
+            DateEndedScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
+        }
+    }
+
+    /// F, G or H, or Date 02's G / H. Seen once it has shown: a crash before this frame shows it again next launch.
     private func dateEndedView(_ outcome: EndedOutcome, photoURL: URL?) -> some View {
-        DateEndedScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
+        outcomeScreenView(outcome, photoURL: photoURL)
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
             .onFirstAppear {
-                chatEvents.outcomeShown(referrer: outcomeFrom, cancelled: cancelledOnYou(outcome))
+                chatEvents.outcomeShown(referrer: outcomeFrom, outcome: outcome)
                 let store = chatStore
                 let id = outcome.dateId
                 Task { await store.markEndSeen(dateId: id) }
@@ -2463,7 +2467,7 @@ private struct TutorialFlow: View {
             if demoLanding(frame) != .chat { dateModel.foreground() }
             return
         }
-        // SHOWUP-197 and 198: the sheet the frame draws, opened by the calls its own taps make. Each model is bound to
+        // SHOWUP-197 and 214: the sheet the frame draws, opened by the calls its own taps make. Each model is bound to
         // the date by the host's own effect, so wait for that first.
         let steps = demoSteps(frame)
         if !steps.isEmpty {
@@ -2472,18 +2476,15 @@ private struct TutorialFlow: View {
             }
             for step in steps {
                 switch step {
-                case .openWrap: dateEnd.openWrap(.endDateBar)
+                case .openWrap: dateEnd.openWrap()
                 case .openReport: dateEnd.openReport()
                 case .pickMet: dateEnd.pick(.met)
                 case .pickNoShow: dateEnd.pick(.noShow)
                 case .pickUncomfortable: dateEnd.pick(.uncomfortable)
                 case .confirmWait: dateEnd.confirmWait()
                 case .openCancel: dateCancel.open()
-                case .cancelSent:
-                    // The request the demo server holds for D, sent from the sheet: its time is the line's value.
-                    let sent = dateModel.state.date?.change?.pending.first { $0.byYou && $0.kind == .time }
-                    dateCancel.pickerSent(kind: .time, label: sentLabel(kind: .time, slot: sent?.time, placeName: nil,
-                                                                        zone: .current))
+                case .typeNote: dateCancel.setNote(demoTypedNote)
+                case .confirmCancel: dateCancel.cancel()
                 }
             }
         }

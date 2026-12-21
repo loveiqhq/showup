@@ -24,6 +24,25 @@ final class DateEndRepositoryTests: XCTestCase {
         }
     }
 
+    /// Records the body it was sent, and answers a canned response.
+    private actor Sent {
+        private(set) var body = ""
+        func set(_ value: String) { body = value }
+    }
+
+    private struct RecordingTransport: ClientTransport {
+        let sent: Sent
+        let status: Int
+        let responseBody: String
+
+        func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL,
+                  operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+            if let body { await sent.set(try await String(collecting: body, upTo: 64 * 1024)) }
+            return (HTTPResponse(status: .init(code: status), headerFields: [.contentType: "application/json"]),
+                    HTTPBody(responseBody))
+        }
+    }
+
     /// Remembers the operation ids it was sent, and answers 204.
     private actor Operations {
         private(set) var ids: [String] = []
@@ -70,7 +89,7 @@ final class DateEndRepositoryTests: XCTestCase {
 
     func testAnEndReadsTheOutcomeWithItsReasonAndTheMatchsScreen() async {
         let result = await ends(200, outcome("partner_no_show", screen: "you_no_showed"))
-            .end(dateId: "d1", reason: .partnerNoShow, entry: .checkinBarLink)
+            .end(dateId: "d1", reason: .partnerNoShow, entry: .report)
         guard case .ended(let ended) = result else { return XCTFail("expected an outcome, got \(result)") }
         XCTAssertEqual(ended.reason, .partnerNoShow)
         XCTAssertEqual(ended.partnerScreen, .youNoShowed)
@@ -80,11 +99,11 @@ final class DateEndRepositoryTests: XCTestCase {
 
     func testEveryEndReasonAndEntryHasTheServersWireValue() {
         XCTAssertEqual(EndReason.allCases.map(\.rawValue), ["met", "partner_no_show", "uncomfortable"])
-        XCTAssertEqual(EndEntry.allCases.map(\.rawValue), ["end_date_bar", "checkin_bar_link", "report"])
+        XCTAssertEqual(EndEntry.allCases.map(\.rawValue), ["end_date_bar", "report"])
     }
 
     func testAnEndRefusedWith409CarriesTheServersCode() async {
-        for code in ["date_not_active", "before_meet", "not_checked_in"] {
+        for code in ["date_not_active", "not_checked_in", "before_meet", "before_no_show_time", "met_for_a_fact"] {
             let result = await ends(409, refusal(code)).end(dateId: "d1", reason: .met, entry: .endDateBar)
             XCTAssertEqual(result, .refused(code: code))
         }
@@ -110,22 +129,46 @@ final class DateEndRepositoryTests: XCTestCase {
         XCTAssertFalse(failed)
     }
 
+    private let note = "I'm so sorry, something came up and I cannot make it tonight."
+
     func testACancelReadsTheOutcome() async {
-        let result = await cancels(200, outcome("cancelled")).cancel(dateId: "d1")
+        let result = await cancels(200, outcome("cancelled")).cancel(dateId: "d1", message: note)
         guard case .cancelled(let cancelled) = result else { return XCTFail("expected an outcome, got \(result)") }
         XCTAssertEqual(cancelled.reason, .cancelled)
+        XCTAssertNil(cancelled.cancelMessage)
+        XCTAssertFalse(cancelled.youWereHere)
+    }
+
+    func testACancelSendsTheMessageAndTheCancelLinkEntry() async {
+        let sent = Sent()
+        let transport = RecordingTransport(sent: sent, status: 200, responseBody: outcome("cancelled"))
+        let repo = CancelRepository(api: ShowUpAPI(tokens: InMemoryTokenStore(accessToken: "t"), transport: transport))
+        _ = await repo.cancel(dateId: "d1", message: note)
+        let body = await sent.body
+        let json = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any]
+        XCTAssertEqual(json?["message"] as? String, note)
+        XCTAssertEqual(json?["entry"] as? String, "cancel_link")
+    }
+
+    func testTheOutcomeCarriesTheCancelMessageAndWhetherYouWereHere() async {
+        let body = "{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"cancelled\","
+            + "\"cancelMessage\":\"Sorry\",\"youWereHere\":true}"
+        guard case .success(.ended(let out)) = await DateRepository(api: api(status: 200, body: "{\"date\":null,\"ended\":" + body + "}"))
+            .active(zone: "UTC") else { return XCTFail("expected an ended read") }
+        XCTAssertEqual(out.cancelMessage, "Sorry")
+        XCTAssertTrue(out.youWereHere)
     }
 
     func testACancelRefusedWith409CarriesTheCode404IsTheSwitchTheRestFail() async {
-        for code in ["date_not_active", "checked_in"] {
-            let result = await cancels(409, refusal(code)).cancel(dateId: "d1")
+        for code in ["date_not_active", "checked_in", "cancel_link_gone"] {
+            let result = await cancels(409, refusal(code)).cancel(dateId: "d1", message: note)
             XCTAssertEqual(result, .refused(code: code))
         }
-        let off = await cancels(404, "{}").cancel(dateId: "d1")
+        let off = await cancels(404, "{}").cancel(dateId: "d1", message: note)
         XCTAssertEqual(off, .refused(code: refusedNotFound))
-        let server = await cancels(500, "{}").cancel(dateId: "d1")
+        let server = await cancels(500, "{}").cancel(dateId: "d1", message: note)
         XCTAssertEqual(server, .failed(.server))
-        let network = await CancelRepository(api: dead()).cancel(dateId: "d1")
+        let network = await CancelRepository(api: dead()).cancel(dateId: "d1", message: note)
         XCTAssertEqual(network, .failed(.network))
     }
 
@@ -179,12 +222,11 @@ final class DateEndRepositoryTests: XCTestCase {
         "motivations":{"you":null,"them":null},"sharedVibes":[],"sharedInterests":[],"unread":null,\
         "imHere":{"state":"none","met":false,"window":"before","opensAt":"2026-11-03T17:50:00Z",\
         "closesAt":"2026-11-03T18:30:00Z","partnerHere":false,"partnerHereAt":null,"iceBreakerId":null},\
-        "chatTutorialSeen":true,"endsEnabled":true,"cancelPenaltyPoints":7,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
+        "chatTutorialSeen":true,"endsEnabled":true,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
         """
         guard case .success(.active(let date)) = await DateRepository(api: api(status: 200, body: body)).active(zone: "UTC") else {
             return XCTFail("expected an active date")
         }
         XCTAssertTrue(date.endsEnabled)
-        XCTAssertEqual(date.cancelPenaltyPoints, 7)
     }
 }

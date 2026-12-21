@@ -230,11 +230,16 @@ final class ImHereSheetsTests: XCTestCase {
         XCTAssertEqual(ImHereCopy.firstTitle, "Tap I’m here first.")
         XCTAssertEqual(ImHereCopy.firstBody, "So we know you made it to the meeting point.")
         XCTAssertEqual(ImHereCopy.firstBodyClosedText("18:50"), "I’m here opens at 18:50.")
-        let inside = imHereShot(ImHereFirstSheet(canTap: true, opens: "18:50", onImHere: {}, onNotNow: {}), settle: 0.5)
+        let inside = imHereShot(ImHereFirstSheet(window: .open, opens: "18:50", onImHere: {}, onNotNow: {}), settle: 0.5)
         XCTAssertTrue(inside.has(FitAnchorID.imHerePrimary))
         XCTAssertTrue(inside.has(FitAnchorID.imHereSecondary))
-        let outside = imHereShot(ImHereFirstSheet(canTap: false, opens: "18:50", onImHere: {}, onNotNow: {}), settle: 0.5)
+        let outside = imHereShot(ImHereFirstSheet(window: .before, opens: "18:50", onImHere: {}, onNotNow: {}), settle: 0.5)
         XCTAssertFalse(outside.has(FitAnchorID.imHerePrimary), "no I'm here outside the window")
         XCTAssertTrue(outside.has(FitAnchorID.imHereSecondary))
+        XCTAssertTrue(outside.has(FitAnchorID.imHereBody), "before the window the opens-at line shows")
+        let late = imHereShot(ImHereFirstSheet(window: .closed, opens: "18:50", onImHere: {}, onNotNow: {}), settle: 0.5)
+        XCTAssertFalse(late.has(FitAnchorID.imHerePrimary), "no I'm here after meet + 30")
+        XCTAssertFalse(late.has(FitAnchorID.imHereBody), "no opens-at line after meet + 30: it never opens again")
+        XCTAssertTrue(late.has(FitAnchorID.imHereSecondary))
     }
 }
