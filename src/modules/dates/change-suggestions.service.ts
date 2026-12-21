@@ -44,6 +44,7 @@ import {
   DateChangeSuggestion,
 } from './entities/date-change-suggestion.entity';
 import { DateEntity } from './entities/date.entity';
+import { sentTimeSuggestion } from './util/cancel-link';
 import { PLACE_TYPES, changeDeadline } from './util/change-rules';
 import {
   type VenueIdentity,
@@ -123,7 +124,7 @@ export class ChangeSuggestionsService {
   ) {}
 
   /**
-   * Store a suggestion. 409 when the date is over, past meet - 0:30, once either person is here,
+   * Store a suggestion. 409 when the date is over, past meet - 0:45, once either person is here,
    * for a time that is not one of the match's slots or for the date's current place; 400 for a
    * missing value or a place that is not a public café, bar or restaurant; 503 when places cannot be
    * fetched. A repeat of a `clientId` answers with the stored row and fires nothing.
@@ -176,7 +177,7 @@ export class ChangeSuggestionsService {
         }
         if (refusal === 'cutoff') {
           throw new ConflictException(
-            'Changes close 30 minutes before the meet time',
+            'Changes close 45 minutes before the meet time',
           );
         }
         if (refusal === 'checked_in') {
@@ -342,7 +343,7 @@ export class ChangeSuggestionsService {
         if (row.kind === ChangeKind.Time) {
           const newTime = row.valueTime as Date;
           await em.update(DateEntity, { id: dateId }, { scheduledAt: newTime });
-          // The place suggestion still open now answers to the NEW meet time - 0:30.
+          // The place suggestion still open now answers to the NEW meet time - 0:45.
           await em.query(
             `UPDATE "date_change_suggestions" SET "deadline" = $2
             WHERE "date_id" = $1 AND "kind" = 'place' AND "status" = 'pending'`,
@@ -544,9 +545,7 @@ export class ChangeSuggestionsService {
       changeRequest: request ? toPendingDto(request, viewerId) : null,
       // The viewer's first suggestion removes the link permanently, including after
       // replacement or expiry. Use the same rows that supplied the pending card.
-      suggestedTime: rows.some(
-        (row) => row.senderId === viewerId && row.kind === ChangeKind.Time,
-      ),
+      suggestedTime: sentTimeSuggestion(rows, viewerId),
     };
   }
 

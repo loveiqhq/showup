@@ -1,3 +1,4 @@
+import { CancelEntry } from '../../dates/util/date-cancel';
 import { SearchProfileDto } from '../../search/dto/search.dto';
 import { EndReason } from '../../dates/util/date-end';
 import { DateStatus } from '../../dates/util/date-lifecycle';
@@ -241,12 +242,14 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
     endedById: null as string | null,
     scheduledAt: MEET,
     cancelledById: VIEWER as string | null,
-    penaltyPoints: 10 as number | null,
+    cancelEntry: 'cancel_link' as CancelEntry | null,
+    cancelMessage: 'Something came up, so sorry.' as string | null,
+    partnerCheckedIn: false as boolean | null,
     aEndSeenAt: null,
     bEndSeenAt: null,
   };
 
-  it('reports it to both people: endedByYou for the canceller only', () => {
+  it('reports it to both people: endedByYou for the canceller only, who never gets the message back', () => {
     expect(endedOutcomeOf(cancelled, VIEWER, 'Leonie')).toEqual({
       dateId: 'date-1',
       name: 'Leonie',
@@ -260,7 +263,24 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
       endedByYou: false,
       reason: 'cancelled',
       meetAt: MEET_ISO,
+      cancelMessage: 'Something came up, so sorry.',
+      youWereHere: false,
     });
+  });
+
+  it('youWereHere is the other person’s stored I’m here; no message omits cancelMessage', () => {
+    const here = endedOutcomeOf(
+      { ...cancelled, partnerCheckedIn: true, cancelMessage: null },
+      PARTNER,
+      'Max',
+    );
+    expect(here?.youWereHere).toBe(true);
+    expect(here).not.toHaveProperty('cancelMessage');
+    // A cancel from before the fact was stored reads as not here.
+    expect(
+      endedOutcomeOf({ ...cancelled, partnerCheckedIn: null }, PARTNER, 'M')
+        ?.youWereHere,
+    ).toBe(false);
   });
 
   it('sends no partnerScreen, and is reported until each side has seen it', () => {
@@ -275,9 +295,9 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
     ).not.toBeNull();
   });
 
-  it('ignores a cancel from before Date 07 (no penalty stored)', () => {
+  it('ignores a cancel from before Date 07 and a quiet dev end (no entry stored)', () => {
     expect(
-      endedOutcomeOf({ ...cancelled, penaltyPoints: null }, PARTNER, 'M'),
+      endedOutcomeOf({ ...cancelled, cancelEntry: null }, PARTNER, 'M'),
     ).toBeNull();
   });
 });
@@ -299,7 +319,6 @@ describe('toActiveDate', () => {
     coordinateUnlockedAt: null as Date | null,
     meetDay: 'today' as const,
     endsEnabled: true,
-    cancelPenaltyPoints: 10,
     partnerShowUp: { confirmed: 4, counted: 5 },
     suggestedTime: false,
     cantMakeIt: false,
@@ -391,19 +410,14 @@ describe('toActiveDate', () => {
     ).toBe(false);
   });
 
-  it('carries the ends switch and the cancel penalty from its source', () => {
+  it('carries the ends switch from its source, and no cancel penalty (retired by SHOWUP-214)', () => {
     const now = at('2026-11-03T15:00:00Z');
     const on = toActiveDate({ ...base, now });
     expect(on.endsEnabled).toBe(true);
-    expect(on.cancelPenaltyPoints).toBe(10);
-    const off = toActiveDate({
-      ...base,
-      now,
-      endsEnabled: false,
-      cancelPenaltyPoints: 15,
-    });
-    expect(off.endsEnabled).toBe(false);
-    expect(off.cancelPenaltyPoints).toBe(15);
+    expect(on).not.toHaveProperty('cancelPenaltyPoints');
+    expect(toActiveDate({ ...base, now, endsEnabled: false }).endsEnabled).toBe(
+      false,
+    );
   });
 
   it('an I’m here never opens the chat early: before meet − 1:30 only a stamp does (Date 03, R4)', () => {

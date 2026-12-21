@@ -26,10 +26,6 @@
             "description": "`cant_make_it` wins when both happened; null while the link is there",
             "nullable": true
           },
-          "cancelPenaltyPoints": {
-            "description": "Date 07: the Show-up Rate points a cancel costs, from the rate config (a placeholder until the Show-up Rate screens)",
-            "type": "integer"
-          },
           "change": {
             "allOf": [
               {
@@ -147,7 +143,6 @@
           "chatTutorialSeen",
           "imHere",
           "endsEnabled",
-          "cancelPenaltyPoints",
           "changeAllowed",
           "cancelLinkGone",
           "cancelLinkGoneCause"
@@ -359,13 +354,33 @@
       },
       "CancelDateDto": {
         "properties": {
-          "reason": {
-            "deprecated": true,
-            "description": "Ignored. No reason is asked for a cancel (Date 07).",
+          "entry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelEntry"
+              }
+            ],
+            "default": "cancel_link",
+            "description": "Where the cancel started (registry §55). Only `cancel_link` is accepted until Date 11 defines the call-off paths."
+          },
+          "message": {
+            "description": "Why, for the other person to read. Trimmed by the server, then 20 to 300 characters (UTF-16 code units).",
+            "maxLength": 300,
+            "minLength": 20,
             "type": "string"
           }
         },
+        "required": [
+          "message"
+        ],
         "type": "object"
+      },
+      "CancelEntry": {
+        "description": "Where the cancel started (registry §55). Only `cancel_link` is accepted until Date 11 defines the call-off paths.",
+        "enum": [
+          "cancel_link"
+        ],
+        "type": "string"
       },
       "CancelLinkGoneCause": {
         "description": "`cant_make_it` wins when both happened; null while the link is there",
@@ -404,7 +419,7 @@
             "type": "string"
           },
           "deadline": {
-            "description": "Meet time - 0:30; unanswered by then, it expires",
+            "description": "Meet time - 0:45; unanswered by then, it expires",
             "format": "date-time",
             "type": "string"
           },
@@ -531,7 +546,7 @@
             "type": "boolean"
           },
           "cutoffAt": {
-            "description": "Meet time - 0:30: from here nobody can suggest or agree",
+            "description": "Meet time - 0:45: from here nobody can suggest or agree",
             "format": "date-time",
             "type": "string"
           },
@@ -596,7 +611,7 @@
             "type": "string"
           },
           "deadline": {
-            "description": "Meet time - 0:30; unanswered by then, it expires",
+            "description": "Meet time - 0:45; unanswered by then, it expires",
             "format": "date-time",
             "type": "string"
           },
@@ -1278,7 +1293,7 @@
         "type": "object"
       },
       "DateEndReason": {
-        "description": "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and the caller's own I'm here; `uncomfortable` needs the caller's own I'm here; `met` needs neither.",
+        "description": "How the person ended the date (registry §43). Every end needs the caller's own I'm here. `met` needs the agreed meet time to have come. `partner_no_show` needs meet + 10 minutes and the two not to have met for a fact. `uncomfortable` has no time rule. `met` and `uncomfortable` also confirm the other person.",
         "enum": [
           "met",
           "partner_no_show",
@@ -1568,7 +1583,7 @@
                 "$ref": "#/components/schemas/DateEndReason"
               }
             ],
-            "description": "How the person ended the date (registry §43). `partner_no_show` needs the agreed time to have come and the caller's own I'm here; `uncomfortable` needs the caller's own I'm here; `met` needs neither."
+            "description": "How the person ended the date (registry §43). Every end needs the caller's own I'm here. `met` needs the agreed meet time to have come. `partner_no_show` needs meet + 10 minutes and the two not to have met for a fact. `uncomfortable` has no time rule. `met` and `uncomfortable` also confirm the other person."
           }
         },
         "required": [
@@ -1581,13 +1596,16 @@
         "description": "Where the end started (registry §45)",
         "enum": [
           "end_date_bar",
-          "checkin_bar_link",
           "report"
         ],
         "type": "string"
       },
       "EndedOutcomeDto": {
         "properties": {
+          "cancelMessage": {
+            "description": "Date 07, reason `cancelled` with `endedByYou` false only: the canceller's message, trimmed. Never set for the canceller. Absent when none is stored (a cancel from before the message, or the canceller deleted the account).",
+            "type": "string"
+          },
           "dateId": {
             "type": "string"
           },
@@ -1620,6 +1638,10 @@
                 "$ref": "#/components/schemas/EndedReason"
               }
             ]
+          },
+          "youWereHere": {
+            "description": "Date 07, reason `cancelled` with `endedByYou` false only: the viewer had a stored I'm here when the date was cancelled. Picks H over G.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -5617,7 +5639,7 @@
               }
             }
           },
-          "required": false
+          "required": true
         },
         "responses": {
           "200": {

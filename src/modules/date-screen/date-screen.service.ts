@@ -6,7 +6,7 @@ import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
 import { DateTimeoutService } from '../dates/date-timeout.service';
 import { ImHereService } from '../dates/im-here.service';
 import { ShowUpRecordService } from '../dates/show-up-record.service';
-import { ChatReason } from '../dates/util/pre-date-chat';
+import { sentCantMakeIt } from '../dates/util/cancel-link';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
@@ -19,7 +19,6 @@ import { SearchService } from '../search/search.service';
 import { isTimeZone, meetDay } from '../search/util/search';
 import { ConfigService } from '@nestjs/config';
 import { dateEndsEnabled } from '../dates/util/date-end';
-import { SHOW_UP_RATE } from '../dates/util/show-up-rate.config';
 import { ActiveDateDto, EndedOutcomeDto } from './dto/active-date.dto';
 import { endedOutcomeOf, toActiveDate, unreadOf } from './util/active-date';
 
@@ -167,15 +166,12 @@ export class DateScreenService {
       partnerShowUp,
       suggestedTime,
       // Read the same history as the card. A separate query could see a different send.
-      cantMakeIt: messages.some(
-        (m) => m.senderId === viewerId && m.reason === ChatReason.CantMakeIt,
-      ),
+      cantMakeIt: sentCantMakeIt(messages, viewerId),
       coordinateUnlockedAt: date.coordinateUnlockedAt,
       change,
       changeRequest,
       meetDay: meetDay(date.scheduledAt, now, tz),
       endsEnabled: this.endsEnabled(),
-      cancelPenaltyPoints: SHOW_UP_RATE.noShowPenalty,
       now,
     });
   }

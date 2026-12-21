@@ -144,7 +144,8 @@ describe('Date 09 the +2 h switch (e2e)', () => {
   const cancel = (who: string) =>
     request(server)
       .post(`/dates/${dateId}/cancel`)
-      .set('Authorization', as(who));
+      .set('Authorization', as(who))
+      .send({ message: 'Something came up and I am so sorry.' });
   const discomfort = (who: string) =>
     request(server)
       .post(`/dates/${dateId}/discomfort`)

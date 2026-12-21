@@ -33,7 +33,7 @@ const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   wasTime: BINDING,
   wasPlaceName: 'Cafe Krone',
   status: ChangeStatus.Pending,
-  deadline: at('2026-11-17T18:30:00Z'),
+  deadline: at('2026-11-17T18:15:00Z'),
   createdAt: at('2026-11-17T17:00:00Z'),
   answeredAt: null,
   expiredAt: null,
@@ -64,7 +64,7 @@ describe('suggestRefusal', () => {
   });
   it('refuses an ended date, the cutoff and a stored I’m here', () => {
     expect(suggestRefusal({ ...base, status: 'cancelled' })).toBe('ended');
-    expect(suggestRefusal({ ...base, now: at('2026-11-17T18:30:00Z') })).toBe(
+    expect(suggestRefusal({ ...base, now: at('2026-11-17T18:15:00Z') })).toBe(
       'cutoff',
     );
     expect(suggestRefusal({ ...base, anyConfirmed: true })).toBe('checked_in');
@@ -76,7 +76,7 @@ describe('agreeRefusal', () => {
     status: ChangeStatus.Pending,
     senderId: THEM,
     viewerId: ME,
-    deadline: at('2026-11-17T18:30:00Z'),
+    deadline: at('2026-11-17T18:15:00Z'),
     now: at('2026-11-17T17:00:00Z'),
   };
   it('lets the receiver agree to a pending one', () => {
@@ -93,7 +93,7 @@ describe('agreeRefusal', () => {
     expect(agreeRefusal({ ...base, status: ChangeStatus.Expired })).toBe(
       'not_pending',
     );
-    expect(agreeRefusal({ ...base, now: at('2026-11-17T18:30:00Z') })).toBe(
+    expect(agreeRefusal({ ...base, now: at('2026-11-17T18:15:00Z') })).toBe(
       'expired',
     );
   });
@@ -173,7 +173,7 @@ describe('toPendingDto / toSuggestionDto', () => {
       time: '2026-11-17T19:30:00.000Z',
       wasTime: '2026-11-17T19:00:00.000Z',
       wasPlace: { name: 'Cafe Krone' },
-      deadline: '2026-11-17T18:30:00.000Z',
+      deadline: '2026-11-17T18:15:00.000Z',
       createdAt: '2026-11-17T17:00:00.000Z',
     });
   });
@@ -269,7 +269,7 @@ describe('changeStateOf', () => {
       ...base,
       rows: [pending, row({ status: ChangeStatus.Replaced })],
     });
-    expect(state.cutoffAt).toBe('2026-11-17T18:30:00.000Z');
+    expect(state.cutoffAt).toBe('2026-11-17T18:15:00.000Z');
     expect(state.allowed).toBe(true);
     expect(state.slots).toEqual([
       '2026-11-17T19:15:00.000Z',

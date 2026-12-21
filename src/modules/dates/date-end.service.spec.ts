@@ -9,6 +9,8 @@ import { DateEndService } from './date-end.service';
 import { DateImHere } from './entities/date-im-here.entity';
 import { DateEntity } from './entities/date.entity';
 import { Match } from '../matching/entities/match.entity';
+import { DatePairBlock } from './entities/date-pair-block.entity';
+import { dateRecordFor } from './util/show-up-record';
 import { EndEntry, EndReason } from './util/date-end';
 import { DateStatus } from './util/date-lifecycle';
 
@@ -28,6 +30,8 @@ function build(
   opts: {
     row?: Record<string, unknown>;
     committed?: string[];
+    /** Marks every stored I'm here row as met for a fact. */
+    met?: boolean;
     affected?: number;
     flag?: string;
     nodeEnv?: string;
@@ -35,12 +39,28 @@ function build(
   } = {},
 ) {
   const row = opts.row ?? dateRow();
+  const inserts: Array<{ entity?: unknown; values?: Record<string, unknown> }> =
+    [];
   const em = {
     findOne: jest.fn().mockResolvedValue(row),
-    find: jest
-      .fn()
-      .mockResolvedValue((opts.committed ?? []).map((userId) => ({ userId }))),
+    find: jest.fn().mockResolvedValue(
+      (opts.committed ?? []).map((userId) => ({
+        userId,
+        met: opts.met ?? false,
+      })),
+    ),
     update: jest.fn().mockResolvedValue({ affected: opts.affected ?? 1 }),
+    createQueryBuilder: jest.fn(() => {
+      const call: { entity?: unknown; values?: Record<string, unknown> } = {};
+      const qb = {
+        insert: () => qb,
+        into: (entity: unknown) => ((call.entity = entity), qb),
+        values: (v: Record<string, unknown>) => ((call.values = v), qb),
+        orIgnore: () => qb,
+        execute: () => (inserts.push(call), Promise.resolve({})),
+      };
+      return qb;
+    }),
     create: jest.fn((_: unknown, v: unknown) => v),
     save: jest.fn().mockResolvedValue(undefined),
   };
@@ -73,7 +93,7 @@ function build(
     config as never,
     dispatch as never,
   );
-  return { service, em, analytics, flags, dispatch };
+  return { service, em, analytics, flags, dispatch, inserts };
 }
 
 const body = (reason: EndReason, entry = EndEntry.EndDateBar) => ({
@@ -118,6 +138,8 @@ describe('DateEndService.end', () => {
         endEntry: EndEntry.Report,
         enderCheckedIn: true,
         partnerCheckedIn: false,
+        endMetConfirmed: false,
+        endConfirmedPartner: true,
       },
     );
     expect(em.update).toHaveBeenCalledWith(
@@ -128,11 +150,11 @@ describe('DateEndService.end', () => {
     // "Checked in" is a stored I'm here of that person (Date 03), read under the date's lock.
     expect(em.find).toHaveBeenCalledWith(DateImHere, {
       where: { dateId: 'd1' },
-      select: { userId: true },
+      select: { userId: true, met: true },
     });
   });
 
-  it('fires date_ended once, with the six fields and checked_in_count', async () => {
+  it('fires date_ended once, with met_confirmed, the I’m here booleans and checked_in_count', async () => {
     const { service, analytics } = build({ committed: [ME, THEM] });
     await service.end('d1', ME, body(EndReason.PartnerNoShow), NOW);
     expect(analytics.trackServerEvent).toHaveBeenCalledTimes(1);
@@ -146,6 +168,7 @@ describe('DateEndService.end', () => {
         checked_in_count: 2,
         ender_checked_in: true,
         partner_checked_in: true,
+        met_confirmed: false,
         minutes_vs_start: 30,
       },
     });
@@ -222,47 +245,243 @@ describe('DateEndService.end', () => {
     expect(analytics.trackServerEvent).not.toHaveBeenCalled();
   });
 
-  it('refuses a no-show before the agreed time, and a no-show or discomfort end with no check-in', async () => {
-    const early = new Date('2026-11-21T18:00:00Z');
-    expect(
+  it.each([
+    // [label, reason, now, committed, met, code]
+    [
+      'met before the meet time',
+      EndReason.Met,
+      '18:59:59',
+      [ME],
+      false,
+      'before_meet',
+    ],
+    [
+      'a no-show before meet + 10',
+      EndReason.PartnerNoShow,
+      '19:09:59',
+      [ME],
+      false,
+      'before_no_show_time',
+    ],
+    [
+      'a no-show after met for a fact',
+      EndReason.PartnerNoShow,
+      '19:30:00',
+      [ME, THEM],
+      true,
+      'met_for_a_fact',
+    ],
+    [
+      'a no-show with no I’m here',
+      EndReason.PartnerNoShow,
+      '19:30:00',
+      [],
+      false,
+      'not_checked_in',
+    ],
+    [
+      'an uncomfortable end with only their I’m here',
+      EndReason.Uncomfortable,
+      '19:30:00',
+      [THEM],
+      false,
+      'not_checked_in',
+    ],
+    [
+      'met with no I’m here',
+      EndReason.Met,
+      '19:30:00',
+      [],
+      false,
+      'not_checked_in',
+    ],
+  ] as const)(
+    'refuses %s with 409 %s, storing, firing and pushing nothing',
+    async (_label, reason, time, committed, met, expected) => {
+      const b = build({ committed: [...committed], met });
+      const res = await code(
+        b.service.end('d1', ME, body(reason), new Date(`2026-11-21T${time}Z`)),
+      );
+      expect(res).toMatchObject({ statusCode: 409, code: expected });
+      expect(b.em.update).not.toHaveBeenCalled();
+      expect(b.inserts).toEqual([]);
+      expect(b.analytics.trackServerEvent).not.toHaveBeenCalled();
+      expect(b.dispatch.sendPush).not.toHaveBeenCalled();
+    },
+  );
+
+  it('answers each refusal with its own text', async () => {
+    const text = async (reason: EndReason, time: string, met = false) =>
       (
-        await code(
-          build({ committed: [ME] }).service.end(
-            'd1',
-            ME,
-            body(EndReason.PartnerNoShow),
-            early,
-          ),
-        )
-      ).code,
-    ).toBe('before_meet');
-    expect(
-      (
-        await code(
-          build().service.end('d1', ME, body(EndReason.PartnerNoShow), NOW),
-        )
-      ).code,
-    ).toBe('not_checked_in');
-    expect(
-      (
-        await code(
-          build({ committed: [THEM] }).service.end(
-            'd1',
-            ME,
-            body(EndReason.Uncomfortable),
-            NOW,
-          ),
-        )
-      ).code,
-    ).toBe('not_checked_in');
+        (await (async () => {
+          try {
+            await build({ committed: [ME], met }).service.end(
+              'd1',
+              ME,
+              body(reason),
+              new Date(`2026-11-21T${time}Z`),
+            );
+          } catch (e) {
+            return (e as ConflictException).getResponse();
+          }
+        })()) as { message: string }
+      ).message;
+    expect(await text(EndReason.Met, '18:00:00')).toBe(
+      'The date can be ended from the agreed meet time',
+    );
+    expect(await text(EndReason.PartnerNoShow, '19:05:00')).toBe(
+      'A no-show can be reported only from 10 minutes after the agreed meet time',
+    );
+    expect(await text(EndReason.PartnerNoShow, '19:30:00', true)).toBe(
+      "You two met for a fact, so a no-show can't be reported",
+    );
   });
 
-  it('refuses We met with no I’m here of your own, firing nothing', async () => {
-    const { service, analytics, dispatch } = build();
-    const res = await code(service.end('d1', ME, body(EndReason.Met), NOW));
-    expect(res).toMatchObject({ statusCode: 409, code: 'not_checked_in' });
-    expect(analytics.trackServerEvent).not.toHaveBeenCalled();
-    expect(dispatch.sendPush).not.toHaveBeenCalled();
+  describe('R6: Yes and Head out now confirm the other person', () => {
+    it.each([EndReason.Met, EndReason.Uncomfortable])(
+      'inserts their I’m here as partner after %s, and the stored booleans keep the moment before',
+      async (reason) => {
+        const b = build({ committed: [ME] });
+        await b.service.end('d1', ME, body(reason), NOW);
+        const here = b.inserts.find((i) => i.entity === DateImHere);
+        expect(here?.values).toEqual({
+          dateId: 'd1',
+          userId: THEM,
+          method: 'partner',
+          met: false,
+          confirmedById: ME,
+        });
+        expect(b.em.update).toHaveBeenCalledWith(
+          DateEntity,
+          expect.anything(),
+          expect.objectContaining({
+            partnerCheckedIn: false,
+            endConfirmedPartner: true,
+          }),
+        );
+      },
+    );
+
+    it('inserts nothing for a no-show, and nothing when they are already confirmed', async () => {
+      const noShow = build({ committed: [ME] });
+      await noShow.service.end('d1', ME, body(EndReason.PartnerNoShow), NOW);
+      expect(noShow.inserts.filter((i) => i.entity === DateImHere)).toEqual([]);
+      expect(noShow.em.update).toHaveBeenCalledWith(
+        DateEntity,
+        expect.anything(),
+        expect.objectContaining({ endConfirmedPartner: false }),
+      );
+      const both = build({ committed: [ME, THEM] });
+      await both.service.end('d1', ME, body(EndReason.Met), NOW);
+      expect(both.inserts.filter((i) => i.entity === DateImHere)).toEqual([]);
+    });
+
+    it('their show-up record reads confirmed after a Yes when they never tapped', async () => {
+      const b = build({ committed: [ME] });
+      await b.service.end('d1', ME, body(EndReason.Met), NOW);
+      const stored = b.inserts
+        .filter((i) => i.entity === DateImHere)
+        .map((i) => i.values?.userId as string);
+      const record = (userId: string, here: string[]) =>
+        dateRecordFor(
+          {
+            status: DateStatus.Ended,
+            userAId: ME,
+            userBId: THEM,
+            scheduledAt: new Date('2026-11-21T19:00:00Z'),
+            cancelledById: null,
+            aConfirmedHappened: false,
+            bConfirmedHappened: false,
+            hereUserIds: here,
+          },
+          userId,
+        );
+      expect(record(THEM, [ME])).toEqual({ counts: true, confirmed: false });
+      expect(record(THEM, [ME, ...stored])).toEqual({
+        counts: true,
+        confirmed: true,
+      });
+    });
+  });
+
+  describe('R8: the pair block', () => {
+    it('is written once on uncomfortable, for the ordered pair, and on nothing else', async () => {
+      const b = build({ committed: [ME] });
+      await b.service.end('d1', ME, body(EndReason.Uncomfortable), NOW);
+      const [low, high] = [ME, THEM].sort();
+      expect(b.inserts.filter((i) => i.entity === DatePairBlock)).toEqual([
+        {
+          entity: DatePairBlock,
+          values: {
+            userLow: low,
+            userHigh: high,
+            dateId: 'd1',
+            reason: 'uncomfortable',
+          },
+        },
+      ]);
+      for (const reason of [EndReason.Met, EndReason.PartnerNoShow]) {
+        const other = build({ committed: [ME] });
+        await other.service.end('d1', ME, body(reason), NOW);
+        expect(other.inserts.filter((i) => i.entity === DatePairBlock)).toEqual(
+          [],
+        );
+      }
+    });
+  });
+
+  it('met_confirmed follows the stored met flag on date_ended and the date row', async () => {
+    const b = build({ committed: [ME, THEM], met: true });
+    await b.service.end('d1', ME, body(EndReason.Met), NOW);
+    expect(b.analytics.trackServerEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        properties: expect.objectContaining({ met_confirmed: true }),
+      }),
+    );
+    expect(b.em.update).toHaveBeenCalledWith(
+      DateEntity,
+      expect.anything(),
+      expect.objectContaining({ endMetConfirmed: true }),
+    );
+  });
+
+  it('two concurrent ends end it once: one 200, one 409 date_not_active, one date_ended', async () => {
+    // A stateful date row and a transaction queue stand in for the row lock.
+    const row = dateRow() as Record<string, unknown>;
+    const b = build({ row, committed: [ME, THEM] });
+    b.em.update.mockImplementation(
+      (entity: unknown, where: { status?: string }, set: object) => {
+        if (entity !== DateEntity) return Promise.resolve({ affected: 1 });
+        if (row.status !== where.status)
+          return Promise.resolve({ affected: 0 });
+        Object.assign(row, set);
+        return Promise.resolve({ affected: 1 });
+      },
+    );
+    let queue: Promise<unknown> = Promise.resolve();
+    (b.service as unknown as { db: unknown }).db = {
+      transaction: (cb: (e: unknown) => Promise<unknown>) => {
+        const run = queue.then(() => cb(b.em));
+        queue = run.catch(() => undefined);
+        return run;
+      },
+    };
+    const results = await Promise.allSettled([
+      b.service.end('d1', ME, body(EndReason.Met), NOW),
+      b.service.end('d1', THEM, body(EndReason.Met), NOW),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    const lost = results.find(
+      (r) => r.status === 'rejected',
+    ) as PromiseRejectedResult;
+    expect((lost.reason as ConflictException).getResponse()).toMatchObject({
+      code: 'date_not_active',
+    });
+    expect(b.analytics.trackServerEvent).toHaveBeenCalledTimes(1);
+    expect(b.dispatch.sendPush).toHaveBeenCalledTimes(1);
   });
 
   it('lets We met end once you are here', async () => {

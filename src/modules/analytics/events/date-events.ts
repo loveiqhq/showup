@@ -35,23 +35,26 @@ export function dateCompletedEvent(date: DateEventInput): AnalyticsEventSpec {
 }
 
 /**
- * A date was cancelled from the red link (Date 07, registry 1.4.37). Server-sent, once, on success only.
- * No `initiator`, no `reason`: one canceller, no reason asked. `hours_notice` is to the latest agreed
- * meet time (negative after it).
+ * A date was cancelled with Cancel my date (Date 07, SHOWUP-214; registry 1.4.50). Server-sent, once,
+ * on success only. `entry` is §55, `note_chars` the trimmed length of the canceller's message (20-300)
+ * and `partner_checked_in` whether the other person had a stored I'm here. The message itself is never
+ * sent. `hours_notice` is to the latest agreed meet time (negative after it).
  */
 export function dateCancelledEvent(input: {
   dateId: string;
   hoursNotice: number;
-  penaltyPoints: number;
-  changeRequested: boolean;
+  entry: string;
+  noteChars: number;
+  partnerCheckedIn: boolean;
 }): AnalyticsEventSpec {
   return {
     eventName: DATE_CANCELLED,
     properties: {
       date_id: input.dateId,
       hours_notice: input.hoursNotice,
-      penalty_points: input.penaltyPoints,
-      change_requested: input.changeRequested,
+      entry: input.entry,
+      note_chars: input.noteChars,
+      partner_checked_in: input.partnerCheckedIn,
     },
   };
 }
@@ -187,7 +190,7 @@ export function changeAgreedEvent(p: {
   };
 }
 
-/** `change_expired`: the expiry job found it still pending at meet - 0:30. A replaced one never expires. */
+/** `change_expired`: the expiry job found it still pending at meet - 0:45. A replaced one never expires. */
 export function changeExpiredEvent(
   dateId: string,
   suggestionId: string,
@@ -215,6 +218,7 @@ export function dateEndedEvent(p: {
   checkedInCount: number;
   enderCheckedIn?: boolean;
   partnerCheckedIn?: boolean;
+  metConfirmed?: boolean;
   minutesVsStart: number;
 }): AnalyticsEventSpec {
   const properties: Record<string, unknown> = {
@@ -229,6 +233,9 @@ export function dateEndedEvent(p: {
   }
   if (p.partnerCheckedIn !== undefined) {
     properties.partner_checked_in = p.partnerCheckedIn;
+  }
+  if (p.metConfirmed !== undefined) {
+    properties.met_confirmed = p.metConfirmed;
   }
   properties.minutes_vs_start = p.minutesVsStart;
   return { eventName: DATE_ENDED, properties };
