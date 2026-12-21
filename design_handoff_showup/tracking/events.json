@@ -4344,9 +4344,9 @@
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Not built",
+          "backend_status": "Built (SHOWUP-214)",
           "trigger": "RESPECIFIED (1.4.41, Date 07 rebuild, 10 Dec 2026). The Cancel my date sheet is shown (the red link on the Date screen tapped). Fires each time it opens. penalty_points REMOVED — there are no penalty points. Was: the Cancel this date guard sheet (1.4.30, 1.4.37).",
-          "implemented": false
+          "implemented": true
         },
         {
           "name": "cancel_abandoned_at_guard",
@@ -4364,9 +4364,9 @@
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Not built",
+          "backend_status": "Built (SHOWUP-214)",
           "trigger": "RESPECIFIED (1.4.41, Date 07 rebuild, 10 Dec 2026). The Cancel my date sheet closed without a cancel: Keep my date, scrim / swipe, Message {name} (opens the chat), or a time sent from Change meet time (the sheet closes and the Date screen shows the suggestion; the link is gone for good). Opening the picker is not an exit; closing it without sending is not an exit either. change_requested REMOVED — a sent time now closes the sheet (exit change_sent).",
-          "implemented": false
+          "implemented": true
         },
         {
           "name": "date_cancelled",
@@ -4396,10 +4396,9 @@
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Partial",
+          "backend_status": "Built (SHOWUP-214)",
           "trigger": "RESPECIFIED (1.4.41, Date 07 rebuild, 10 Dec 2026). The server cancelled the date: Cancel my date (Date 07) or a call-off that turned into a cancel (Date 11). Fires once, on success only; a failed or losing (simultaneous) attempt fires nothing. For the canceller the date counts as 1 of the last 5, not confirmed; for the other it doesn't count unless partner_checked_in. penalty_points, reached_out and change_requested REMOVED — no points, no reach-out rule, and no cancel after a sent change. NOT fired for Call it off together agreed (Date 11) or a Date 06 end (date_ended).",
-          "implemented": true,
-          "code_delta": "Replace had_reason with the four spec properties. Show-up Rate cannot be computed without hours_notice and penalty_points — this is a requirement, not a preference."
+          "implemented": true
         },
         {
           "name": "calloff_requested",
@@ -5409,8 +5408,8 @@
           "code_anchor": null,
           "tier": "T2",
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "implemented": false,
+          "backend_status": "Built (SHOWUP-213)",
+          "implemented": true,
           "payload": [
             {
               "name": "date_id",
@@ -5505,8 +5504,8 @@
           "code_anchor": null,
           "tier": "T2",
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "implemented": false,
+          "backend_status": "Built (SHOWUP-213)",
+          "implemented": true,
           "payload": [
             {
               "name": "date_id",

@@ -42,7 +42,7 @@ Whoever taps "I'm here" first gets the **QR screen**. The second person's main a
 - Nobody ends it → closes automatically at **meet + 2 h**; each outcome follows the facts.
   - **Only one tapped "I'm here"** (7 Dec 2026): that person is confirmed and gets the review that opens with **"Did you meet {name}?"**. Their **Yes confirms the other** after all (a positive statement from someone proven there, §1) — the other then sees "{name} confirmed you met" and the same review. No → the other stays not confirmed. Until then the other sees "not confirmed — unless {name} confirms in her review that you met".
   - **Nobody tapped** → not confirmed for both, no review. Deliberately **no** mutual "was the other there?" here (7 Dec 2026): with no fact at all, two accounts could confirm each other without meeting.
-- "I don't feel comfortable" (needs the reporter's own "I'm here" — confirmed 9 Dec 2026: before it, Report shows "Tap I'm here first" and the way out is Cancel my date) stays: discomfort form for the reporter, and for the other a review with the discomfort headline and **only "Tell us your side"** (required, never shown to the reporter) — in every case, met or not (7 Dec 2026). No attendance questions, no "How was your time", no charms; they don't match again. The other's date follows their own facts: confirmed if they tapped "I'm here", not confirmed if they didn't — never because of the report (§1). The reporter's form promises no sanctions (§10): "Our team reviews every report and acts on it."
+- "I don't feel comfortable" (needs the reporter's own "I'm here" — confirmed 9 Dec 2026: before it, Report shows "Tap I'm here first" and the way out is Cancel my date) stays: discomfort form for the reporter, and for the other a review with the discomfort headline and **only "Tell us your side"** (required, never shown to the reporter) — in every case, met or not (7 Dec 2026). No attendance questions, no "How was your time", no charms; they don't match again. **The date counts as confirmed for both** (14 Dec 2026, was: each by their own facts): feeling uncomfortable with {name} means they met, so the report confirms {name} like "Yes, we met" does. The reporter's form promises no sanctions (§10): "Our team reviews every report and acts on it."
 
 ## 7 · Can't make it
 Two paths (29 Nov 2026): the **Cancel my date** link (renamed 8 Dec 2026, was "Cancel this date" / "Cancel alone") · the chat (after "I can't make it today") = Call it off together. The chat's "End the date" card is replaced by the Call it off together card.
@@ -65,6 +65,7 @@ Two paths (29 Nov 2026): the **Cancel my date** link (renamed 8 Dec 2026, was "C
 | A "I'm here", B never came | ✓ | date, ✗ | none |
 | A "I'm here", B didn't tap, auto-close, A says "we met" (7 Dec 2026) | ✓ | ✓ | both, "Did you meet?" first |
 | Nobody "I'm here" (met or not) | date, ✗ | date, ✗ | none |
+| A "I don't feel comfortable" → Head out now (14 Dec 2026) | ✓ | ✓ | A: discomfort form · B: only "Tell us your side" |
 | Account blocked / deleted before the date | — | — | none |
 | B's account blocked / deleted during the date (7 Dec 2026, rare) | own facts: ✓ if tapped, else — | — | none |
 

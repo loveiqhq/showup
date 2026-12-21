@@ -1,6 +1,11 @@
 {
-  "registry_version": "1.4.49",
+  "registry_version": "1.4.50",
   "registry_version_note": "Bump this on ANY change to a value set below. This is the string stamped into field_registry_version on every attribute event — it versions the vocabulary, not the taxonomy document.",
+  "changed_in_1_4_50": [
+    "Date 08 — what the other side sees (rebuild), 14 Dec 2026.",
+    "§11 date_partner_ended_no_show · date_partner_ended_met · date_partner_ended_uncomfortable RESPECIFIED; date_partner_ended_didnt_find and date_partner_confirmed_you NEW.",
+    "Rule change 14 Dec 2026: I don't feel comfortable confirms both people (Date 06 addendum 1)."
+  ],
   "changed_in_1_4_49": [
     "Date 03 addendum 1 — developer questions, 13 Dec 2026.",
     "§53 arrival_fail_reason — approximate NEW (Precise location off). Accuracy worse than 100 m with Precise on → no_fix."
@@ -1360,7 +1365,7 @@
               "screen_name": "Date - Partner cancelled",
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 07",
-              "status": "ticketed — not built",
+              "status": "built (SHOWUP-214)",
               "notes": "RESPECIFIED 1.4.47, Date 07 rebuild, 10 Dec 2026: shown to the person whose match cancelled — \"{name} had to cancel\" with {name}'s message (ScreenPartnerCancelledAlone). Two variants on one screen_id: the date doesn't count · or, if this person had already tapped I'm here, it counts as confirmed. No review. Exit: Find your next date → Search. Also shown after a call-off that turned into a cancel (Date 11). Added 16 Nov 2026 (registry 1.4.37)."
             },
             {
@@ -1368,7 +1373,7 @@
               "screen_name": "Date - Cancelled by you",
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 07",
-              "status": "ticketed — not built",
+              "status": "built (SHOWUP-214)",
               "notes": "Shown to the canceller after Cancel my date (ScreenCancelledAlone): Date cancelled · counts as 1 of the last 5, not confirmed · never in Search again · Search open. No review. Exit: Find your next date → Search. NEW 1.4.47, Date 07 rebuild, 10 Dec 2026."
             },
             {
@@ -1393,7 +1398,15 @@
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 08",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match ended the date with My date isn't showing up (end_reason partner_no_show) — whether or not this person had checked in. A claim, not a verdict (ScreenNoShowClosed). Only exit: Proceed to review → flow 10 with the claim headline. Added 17 Nov 2026 (registry 1.4.39)."
+              "notes": "RESPECIFIED 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} ended with No / My date isn't showing up and you never tapped I'm here → \"{name} ended the date\" · counts as not confirmed · no review (ScreenNotConfirmedEnded). If you HAD tapped I'm here, the screen is date_partner_ended_didnt_find instead."
+            },
+            {
+              "screen_id": "date_partner_ended_didnt_find",
+              "screen_name": "Date - Partner ended, didn't find each other",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 08",
+              "status": "ticketed — not built",
+              "notes": "NEW 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} ended with No and you had tapped I'm here too → \"{name} ended the date — you didn't find each other\" · your I'm here stays, confirmed · no review (ScreenEndedDidntFind)."
             },
             {
               "screen_id": "date_partner_ended_uncomfortable",
@@ -1401,7 +1414,7 @@
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 08",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match ended the date with I don't feel comfortable → Head out now (end_reason uncomfortable). No verdict (ScreenDateEndedDiscomfort). Only exit: Proceed to review → flow 10. Added 17 Nov 2026 (registry 1.4.39)."
+              "notes": "RESPECIFIED 1.4.50, Date 08 rebuild, 14 Dec 2026: \"{name} didn't feel comfortable and ended the date\" · counts as confirmed for you (14 Dec 2026: the report means you met) · won't match again · review = only Tell us your side (ScreenDateEndedDiscomfort). Same screen met for a fact or not."
             },
             {
               "screen_id": "date_partner_ended_met",
@@ -1409,7 +1422,15 @@
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 08",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match ended the date with We met (end_reason met) (ScreenDateClosed). Only exit: Proceed to review → flow 10. Added 17 Nov 2026 (registry 1.4.39)."
+              "notes": "RESPECIFIED 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} ended with Yes, we met — or after you'd met for a fact (End date skips the question) → \"{name} ended the date, stating you both have met\" · confirmed (ScreenConfirmedByPartner via yes). One screen; the review it opens differs: met for a fact → the met review, otherwise the Did you meet? review."
+            },
+            {
+              "screen_id": "date_partner_confirmed_you",
+              "screen_name": "Date - Partner confirmed you",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 08",
+              "status": "ticketed — not built",
+              "notes": "NEW 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} confirmed you with \"{name} is here\" (you hadn't confirmed yourself) and the date ended → \"{name} confirmed you were there\" · confirmed · the met review (ScreenConfirmedByPartner via guard)."
             },
             {
               "screen_id": "date_timed_out",
