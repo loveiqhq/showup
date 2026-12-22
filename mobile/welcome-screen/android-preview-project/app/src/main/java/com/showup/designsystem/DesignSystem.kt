@@ -63,12 +63,6 @@ val Border = Color(0x1F1D1129)         // --liq-border      · rgba(29,17,41,.12
 val Danger = Color(0xFFFB323B)         // --liq-danger      · invalid borders, the ! glyph
 val DangerFg = Color(0xFFB71F26)       // --liq-danger-fg   · error helper text
 val DangerDigit = Color(0xFF7A1F26)    // mismatch digit colour — a one-off, not a token
-/**
- * Orange as INK, for text and for a fill under white text. #FE6839 is 2.90:1 on white and 2.58:1 on its own 11 % tint, under
- * WCAG AA (4.5:1 normal text). The same hue at 70 % value is 5.19:1 on white and 4.62:1 on the tint. Used by the Date
- * screen's call-off card only (SHOWUP-212 contrast fix); the CTA orange [Orange] is unchanged. No `--liq-` token yet.
- */
-val OrangeFg = Color(0xFFB84A28)       // call-off card ink; the orange that passes AA
 val Lavender = Color(0xFFA78BFA)       // --liq-lavender-400
 
 /**

@@ -12,8 +12,8 @@
 //
 // Numbers are the reference's, with CSS's border-in-the-box counted into the padding where SwiftUI only draws a border
 // inside (a row's 13 + its 1 pt), and the line boxes as `PrettyText`'s. Colours are the reference's own too (R12, the
-// contrast swaps, was withdrawn on 21 Dec 2026): `Message {name}` in the CTA orange, the counter and the placeholder in the
-// subtle ink. They are listed under "Contrast (not applied)" in the ticket's file log.
+// contrast swaps, was withdrawn on 21 Dec 2026): `Message {name}` in the CTA orange and the counter in the subtle ink. The
+// placeholder is muted, the lightness the spec sheet draws it at (the reference leaves it to the browser).
 
 import SwiftUI
 
@@ -400,9 +400,10 @@ private struct CancelNoteBlock: View {
         let editorHeight = 3 * size * multiple + 2 * editorInsetY
         return ZStack(alignment: .topLeading) {
             if typed.isEmpty {
+                // Muted, as Android: the spec sheet draws the placeholder at muted's lightness (117 vs muted 115; subtle is 151).
                 Text(CancelCopy.notePlaceholder(name))
                     .font(F.manrope(size, .regular))
-                    .foregroundColor(.liqSubtle)
+                    .foregroundColor(.liqMuted)
                     .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: size, multiple: multiple))
                     .padding(.horizontal, editorInsetX)
                     .padding(.vertical, editorInsetY)
