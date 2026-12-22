@@ -40,7 +40,7 @@ All decided 13 Oct 2026. The kit already matches every point below.
 
 ⚠ **Layout is flex, not absolute.**
 
-**Step shell (from Check-In 02, never copied):** StatusBar (54) → AppHeader (52: back leading, title `Check-in`, `CheckInCloseButton` trailing) → content (`flex: 1`, padding `4 24 0`: StepProgress `steps={6} current={3}` mb 22 → step body `flex: 1` → `CheckInFooter` mb 22) → HomeIndicator (28).
+**Step shell (from Check-In 02, never copied):** StatusBar (54) → AppHeader (52: back leading, title `Check-In`, `CheckInCloseButton` trailing) → content (`flex: 1`, padding `4 24 0`: StepProgress `steps={6} current={3}` mb 22 → step body `flex: 1` → `CheckInFooter` mb 22) → HomeIndicator (28).
 
 **Step body:** header block (`flex: none`: headline mt 8 → CoachNote mt 14) → **option list (`flex: 1`, `min-height: 0`, `overflow-y: auto`, mt 14, gap 10, pb 12)**.
 
@@ -60,7 +60,7 @@ All decided 13 Oct 2026. The kit already matches every point below.
 
 ## Copy — final strings
 
-Header: `Check-in` · ✕ accessible label `Close Check-In`
+Header: `Check-In` · ✕ accessible label `Close Check-In`
 Headline: `What is your motivation to date?` — em on **motivation**
 Coach note: `This will be highly visible on your profile and a key decision point for someone to date you.`
 

@@ -171,7 +171,7 @@ function CheckInIntro({ onStart, onClose }) {
           letterSpacing: '-0.015em', lineHeight: 1.1,
           color: 'var(--liq-fg)', margin: 0, textWrap: 'balance',
         }}>
-          Check-in to be <em>dated soon.</em>
+          Check-In to be <em>dated soon.</em>
         </h1>
       </div>
 
@@ -212,7 +212,7 @@ function CheckInIntro({ onStart, onClose }) {
             onClick={onStart}
             trailing={<CheckInArrow/>}
           >
-            Check-in for a date
+            Check-In for a date
           </Button>
         </div>
       </div>
@@ -255,7 +255,7 @@ function ScreenCheckInNeeded({ onCheckIn = () => {} }) {
             fontFamily: 'var(--liq-font-serif)', fontWeight: 700, fontSize: 30,
             letterSpacing: '-0.015em', lineHeight: 1.12, color: 'var(--liq-fg)',
             margin: '22px 0 0', textWrap: 'balance',
-          }}>Check-in to <em>start dating.</em></h1>
+          }}>Check-In to <em>start dating.</em></h1>
           <p style={{
             fontFamily: 'var(--liq-font-sans)', fontWeight: 500, fontSize: 14.5,
             lineHeight: 1.5, color: 'var(--liq-neutral-200)',
@@ -265,7 +265,7 @@ function ScreenCheckInNeeded({ onCheckIn = () => {} }) {
 
         <div style={{ padding: '0 24px 22px', flex: 'none' }}>
           <Button variant="sunset" size="lg" fullWidth onClick={onCheckIn} trailing={<CheckInArrow/>}>
-            Check-in for a date
+            Check-In for a date
           </Button>
         </div>
 

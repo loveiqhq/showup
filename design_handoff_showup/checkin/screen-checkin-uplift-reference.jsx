@@ -75,8 +75,8 @@
 //     390 × 844; scrolls at 375 × 667 and whenever the keyboard is open.
 const UPLIFT_MAX = 100;
 const UPLIFT_CONTACT_ERROR = 'No emails, phone numbers or links allowed.';
-// UI string keeps "Check-in" as drawn (epic: copy rule), not the doc term.
-const UPLIFT_SAVE_ERROR = "Couldn't save your Check-in. Check your connection and try again.";
+// Check-In, as everywhere (Philipp, 22 Dec 2026: never "Check-in").
+const UPLIFT_SAVE_ERROR = "Couldn't save your Check-In. Check your connection and try again.";
 const UPLIFT_INSPIRATIONS = [
   'have 2x tickets for Eminem today',
   'will take you out on my boat on Wannsee',

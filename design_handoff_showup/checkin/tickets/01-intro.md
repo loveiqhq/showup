@@ -18,7 +18,7 @@ Entered from:
 
 Exits from A:
 
-- **CTA `Check-in for a date`** → Check-In step 2 (Today).
+- **CTA `Check-In for a date`** → Check-In step 2 (Today).
 - **✕** → **B**.
 - There is **no back**. Profile 23 is never re-entered from here.
 
@@ -35,7 +35,7 @@ Decided 12–13 Oct 2026. Every point matches the kit as drawn.
 - **Headline is 34**, the bridge group's size (Profiles 05, 13; was 36). One size per screen group — `CLAUDE.md`.
 - **The list has five rows** — one per step, with Today and Tomorrow sharing row 1. The heads-up time step was removed from the flow (13 Oct 2026), and its row with it.
 - **CTA arrow is an SVG icon** (`CheckInArrow`), as on Embrace — not a `→` text glyph.
-- **Copy kept as drawn:** `Check-in` (lower-case i, with hyphen) in the headline, the CTA and B; `The rest is magic to happen.`
+- **Copy:** `Check-In` in the headline, the CTA and B (was `Check-in`, kept as drawn until 22 Dec 2026); `The rest is magic to happen.`
 - **A Check-In window is opened when profile creation completes**, so `window_id` is never null here — see *Build inventory*.
 
 ## Layout — read this before building
@@ -61,16 +61,16 @@ Decided 12–13 Oct 2026. Every point matches the kit as drawn.
 ## Copy — final strings
 
 **A**
-Headline: `Check-in to be dated soon.` — em on **dated soon.**
+Headline: `Check-In to be dated soon.` — em on **dated soon.**
 List: `Define your availability` · `Show your motivation` · `Define your desired dating vibe` · `Filter who you wish to date` · `Give reasons to match you`
 Closing line: `The rest is magic to happen.` — em on **magic**
-CTA: `Check-in for a date` + arrow icon
+CTA: `Check-In for a date` + arrow icon
 ✕ accessible label: `Close Check-In`
 
 **B**
-Headline: `Check-in to start dating.` — em on **start dating.**
+Headline: `Check-In to start dating.` — em on **start dating.**
 Body: `Date search and Instant open once you've told us when you're free to date.`
-CTA: `Check-in for a date` + arrow icon
+CTA: `Check-In for a date` + arrow icon
 
 The em wash is the shared `.su-underlined em` rule. One em per headline.
 
@@ -104,7 +104,7 @@ The em wash is the shared `.su-underlined em` rule. One em per headline.
 - [ ] The ✕ is `CheckInCloseButton`: 36 target, Icon `x` 22 / stroke 2, in a **52-high row** at the leading inset 16. The headline sits directly below that row with no extra top padding
 - [ ] Headline Lora 700 / **34** / 1.1, two lines at 390, one em on `dated soon.`
 - [ ] The list has **five rows in the order in *Copy***, each a 26 orange disc with a white numeral — an element, not a list-style
-- [ ] CTA full-width sunset, label `Check-in for a date` with the **SVG arrow**, never disabled
+- [ ] CTA full-width sunset, label `Check-In for a date` with the **SVG arrow**, never disabled
 - [ ] A **never scrolls** at 375 × 667, 390 × 844 or 430 × 932. Exactly one flexible element (the spacer), no absolute Y in the content
 - [ ] Android back and the ✕ both go to B; iOS swipe-back does nothing. Profile 23 is never re-entered
 - [ ] B is **the Search tab's root** for a user with no completed Check-In — after the ✕ and on every later app open
@@ -175,4 +175,4 @@ Check-In steps (stories 02–06) and their ✕. Instant's own 15-second flow. Th
 - **An expired Check-In.** When a 48-hour window ends with no new Check-In, does the user see B as drawn, or different copy ("Check in again…")? B's copy is written for a first-time user.
 - ~~**`check_in_completed` vs `check_in_created`.**~~ ⚠ *Settled 13 Oct 2026 by Check-In 06:* `check_in_created` is the one commit event; `check_in_completed` is retired.
 - **`quick_checkin_completed`** (Instant) keeps the old prefix until Instant is ticketed.
-- **`Check-in` vs the product term `Check-In`.** Kept as drawn by decision. The terminology rule in `CLAUDE.md` names `Check-In`; if the two are ever unified, it is a copy change across A, B and the step header.
+- **`Check-in` vs the product term `Check-In`.** Settled 22 Dec 2026: `Check-In` everywhere. **Superseded 22 Dec 2026 (Philipp): always `Check-In` / `Check-Ins`, never `Check-in`, and no verb "check in"; see `check-in-wording-2026-12-22.md`.**
