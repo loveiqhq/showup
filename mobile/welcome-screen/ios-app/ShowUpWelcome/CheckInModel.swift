@@ -427,7 +427,7 @@ final class CheckInModel {
 
     // MARK: the intro and the gate (Check-In 01)
 
-    /// `Check-in for a date`: sets the intro-passed flag and starts the Check-In. Single-fire.
+    /// `Check-In for a date`: sets the intro-passed flag and starts the Check-In. Single-fire.
     func introStarted(onAdvance: () -> Void) {
         guard onScreen(.intro) else { return }
         currentStep = nil

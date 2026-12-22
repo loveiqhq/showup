@@ -1870,7 +1870,7 @@
       "id": "e27",
       "num": "27",
       "name": "check_in_gate_target",
-      "note": "WHAT REOPENED THE CHECK-IN from checkin_search_unavailable. cta: the screen's \"Check-in for a date\" button. search_tab / instant_tab: the bottom tabs — both lead to the Check-In, because a search needs stated availability first. Settings is not a value: it does not reopen anything. Created 12 Oct 2026 with the Check-In 01 ticket.",
+      "note": "WHAT REOPENED THE CHECK-IN from checkin_search_unavailable. cta: the screen's \"Check-In for a date\" button. search_tab / instant_tab: the bottom tabs — both lead to the Check-In, because a search needs stated availability first. Settings is not a value: it does not reopen anything. Created 12 Oct 2026 with the Check-In 01 ticket.",
       "values": [
         "cta",
         "search_tab",

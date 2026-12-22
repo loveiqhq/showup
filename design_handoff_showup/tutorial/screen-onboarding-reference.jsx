@@ -62,7 +62,7 @@ const ONBOARD_CARDS = [
     body: (
       <span style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {[
-          ['Visible only when you’re free to date', 'check in and state your available times to meet'],
+          ['Visible only when you’re free to date', 'do a Check-In with the times you’re free to meet'],
           ['Synchronised schedules', 'we only show you people to date who are available when you are'],
           ['Different day, different vibe', 'match on what you’re in the mood for right now, not a static bio'],
         ].map(([label, rest]) => (

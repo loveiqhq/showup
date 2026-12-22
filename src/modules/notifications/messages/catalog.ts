@@ -149,11 +149,11 @@ const CATALOG: Record<NotificationType, Record<Locale, Template>> = {
     // Deliberately discreet — a check-in is tied to the user's real-world location (privacy/safety).
     en: () => ({
       title: 'Still up for meeting?',
-      body: 'Your availability is about to end. Check in again to stay visible.',
+      body: 'Your availability is about to end. Do a new Check-In to stay visible.',
     }),
     de: () => ({
       title: 'Noch bereit für ein Treffen?',
-      body: 'Deine Verfügbarkeit endet bald. Checke erneut ein, um sichtbar zu bleiben.',
+      body: 'Deine Verfügbarkeit endet bald. Mach einen neuen Check-In, um sichtbar zu bleiben.',
     }),
   },
   new_match: {

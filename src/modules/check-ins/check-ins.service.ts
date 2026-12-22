@@ -204,9 +204,9 @@ export class CheckInsService {
   /** Cancel a check-in. Only the owner may cancel their own. */
   async cancel(userId: string, id: string): Promise<CheckIn> {
     const checkIn = await this.checkIns.findOne({ where: { id } });
-    if (!checkIn) throw new NotFoundException('Check-in not found');
+    if (!checkIn) throw new NotFoundException('Check-In not found');
     if (checkIn.userId !== userId) {
-      throw new ForbiddenException('You can only cancel your own check-in');
+      throw new ForbiddenException('You can only cancel your own Check-In');
     }
     checkIn.status = CheckInStatus.Cancelled;
     return this.checkIns.save(checkIn);

@@ -81,7 +81,7 @@ internal const val INTRO_LIST_TAG = "check-in-intro-list"
 internal const val GATE_STATEMENT_TAG = "check-in-gate-statement"
 
 /**
- * A -- the intro. [onStart] is `Check-in for a date` (single-fire in the view model); [onClose] is the
+ * A -- the intro. [onStart] is `Check-In for a date` (single-fire in the view model); [onClose] is the
  * ✕ AND Android back: "No back. Suppress iOS swipe-back. Android back = ✕."
  */
 @Composable

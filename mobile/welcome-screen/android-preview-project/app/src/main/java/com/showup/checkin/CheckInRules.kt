@@ -419,11 +419,11 @@ fun upliftAnswerValue(text: String): String = if (text.trim().isEmpty()) "empty"
 /** Every string the Check-In draws, verbatim from the tickets. */
 object CheckInCopy {
     // Header and close (every step).
-    const val HEADER = "Check-in"
+    const val HEADER = "Check-In"
     const val CLOSE_LABEL = "Close Check-In"
 
     // 01 · A
-    val INTRO_HEADLINE = listOf("Check-in to be " to false, "dated soon." to true)
+    val INTRO_HEADLINE = listOf("Check-In to be " to false, "dated soon." to true)
     val INTRO_LIST = listOf(
         "Define your availability",
         "Show your motivation",
@@ -432,10 +432,10 @@ object CheckInCopy {
         "Give reasons to match you",
     )
     val INTRO_CLOSING = listOf("The rest is " to false, "magic" to true, " to happen." to false)
-    const val CHECK_IN_CTA = "Check-in for a date"
+    const val CHECK_IN_CTA = "Check-In for a date"
 
     // 01 · B
-    val GATE_HEADLINE = listOf("Check-in to " to false, "start dating." to true)
+    val GATE_HEADLINE = listOf("Check-In to " to false, "start dating." to true)
     const val GATE_BODY = "Date search and Instant open once you've told us when you're free to date."
 
     // 02
@@ -537,7 +537,7 @@ object CheckInCopy {
     )
     const val FIND_MY_DATE = "Find my date"
     const val CONTACT_ERROR = "No emails, phone numbers or links allowed."
-    const val SAVE_ERROR = "Couldn't save your Check-in. Check your connection and try again."
+    const val SAVE_ERROR = "Couldn't save your Check-In. Check your connection and try again."
 
     /**
      * Filters opened from Search could not save: the screen stays, changes kept, with this toast in

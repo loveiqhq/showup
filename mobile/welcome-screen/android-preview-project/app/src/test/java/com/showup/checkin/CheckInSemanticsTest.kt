@@ -61,7 +61,7 @@ class CheckInSemanticsTest {
         // The merged tree: what TalkBack reads.
         for (n in 1..5) assertEquals("numeral $n is decoration", 0, onAllNodesWithText("$n").fetchSemanticsNodes().size)
         // The em run is joined by a no-break space, so match the words before it.
-        assertTrue(onAllNodesWithText("Check-in to be dated", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithText("Check-In to be dated", substring = true).fetchSemanticsNodes().isNotEmpty())
         onNode(isHeading() and hasText("dated", substring = true)).assertExists()
     }
 
