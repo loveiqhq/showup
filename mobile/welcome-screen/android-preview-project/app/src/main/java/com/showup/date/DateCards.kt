@@ -108,7 +108,6 @@ import com.showup.designsystem.Chip
 import com.showup.designsystem.ChipSize
 import com.showup.designsystem.ChipTone
 import com.showup.designsystem.Danger
-import com.showup.designsystem.DangerFg
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
 import com.showup.designsystem.FgSubtle
@@ -599,10 +598,10 @@ private fun HoistedCoordinate(
     // out square past the card's rounded corners (found against the spec sheet's H, 13 Nov 2026).
     Card(modifier, border = BorderStroke(1.5.dp, tone.chipBorder), contentPadding = PaddingValues(1.5.dp)) {
         Column(Modifier.clip(RoundedCornerShape(18.5.dp))) {
-            Box(Modifier.fillMaxWidth().height(4.dp).background(tone.accent))
+            Box(Modifier.fillMaxWidth().height(4.dp).background(tone.fg))
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    MatchAvatar(match, count, tone.fg, tone.accent)
+                    MatchAvatar(match, count, tone.fg)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         InlineOrStack(gap = 8.dp) {
@@ -614,7 +613,7 @@ private fun HoistedCoordinate(
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(Modifier.size(5.dp).background(tone.accent, CircleShape))
+                                Box(Modifier.size(5.dp).background(tone.fg, CircleShape))
                                 Spacer(Modifier.width(4.dp))
                                 Text(
                                     tag.uppercase(),
@@ -1006,7 +1005,7 @@ private fun CallOffCoordinate(
     onAgree: (() -> Unit)?,
     modifier: Modifier,
 ) {
-    val tone = ReasonTone.CallOff
+    val tone = ReasonTone.Orange
     HoistedCoordinate(
         match, 1, tone, DateCopy.CALLOFF_TAG,
         ChangeCopy.NEEDS_ANSWER.format(unreadTime(callOff.sentAt, now, zone)),
@@ -1090,7 +1089,7 @@ private fun CallOffButtons(tone: ReasonTone, onKeep: (() -> Unit)?, onAgree: (()
  * Under reduced motion the ring stays still and hidden.
  */
 @Composable
-private fun MatchAvatar(match: DateMatch, count: Int, tone: Color, ring: Color = tone) {
+private fun MatchAvatar(match: DateMatch, count: Int, tone: Color) {
     val motion = rememberMotion()
     Box(Modifier.size(46.dp)) {
         MatchPhoto(match.name, match.photoUrl, 46.dp, Modifier.aboveWash("avatar", CircleShape))
@@ -1120,7 +1119,7 @@ private fun MatchAvatar(match: DateMatch, count: Int, tone: Color, ring: Color =
                     .offset(x = 3.dp, y = (-3).dp)
                     .size(18.dp)
                     .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
-                    .background(ring, CircleShape),
+                    .background(tone, CircleShape),
             )
         }
         val digit = with(LocalDensity.current) { 10.5.dp.toSp() }
@@ -1606,8 +1605,7 @@ internal fun CancelLink(onCancel: (() -> Unit)?, modifier: Modifier = Modifier) 
             Text(
                 DateCopy.CANCEL_DATE,
                 modifier = press.padding(vertical = 10.dp),
-                // DangerFg, not Danger: #FB323B is 3.63:1 on the canvas, under AA for 13 px text; #B71F26 is 6.30:1.
-                color = DangerFg,
+                color = Danger,
                 fontFamily = Manrope,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp,
@@ -1617,12 +1615,12 @@ internal fun CancelLink(onCancel: (() -> Unit)?, modifier: Modifier = Modifier) 
 }
 
 /**
- * ⑧ The quiet line in the link's place: 12.5 / 1.5 muted (Esma, 13 Dec 2026: the ticket's subtle is 3.03:1, under WCAG AA), centred, `max-width: 320` as a centred box, padding 10 28 0
+ * ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, as the ticket says (Esma, 22 Dec 2026), centred, `max-width: 320` as a centred box, padding 10 28 0
  * (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
  */
 @Composable
 private fun QuietLine(text: String, modifier: Modifier = Modifier) {
-    val style = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = Muted, textAlign = TextAlign.Center)
+    val style = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = FgSubtle, textAlign = TextAlign.Center)
     val annotated = AnnotatedString(text)
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         // Two boxes, two tags (one layout node holds one test tag): the 320 box with its padding, and the text's own box

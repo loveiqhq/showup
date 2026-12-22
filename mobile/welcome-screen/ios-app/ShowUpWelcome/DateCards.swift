@@ -505,12 +505,12 @@ private struct HoistedCoordinate<Footer: View, Snippet: View>: View {
             // runs out square past the card's rounded corners (found against the spec sheet's H, 13 Nov 2026).
             VStack(alignment: .leading, spacing: 0) {
                 Rectangle()
-                    .fill(tone.accent)
+                    .fill(tone.fg)
                     .frame(height: 4)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .center, spacing: 12) {
-                        MatchAvatar(match: match, count: count, tone: tone.fg, ring: tone.accent)
+                        MatchAvatar(match: match, count: count, tone: tone.fg)
                         VStack(alignment: .leading, spacing: 2) {
                             ViewThatFits(in: .horizontal) {
                                 HStack(alignment: .center, spacing: 8) { name; tagView }
@@ -545,7 +545,7 @@ private struct HoistedCoordinate<Footer: View, Snippet: View>: View {
 
     private var tagView: some View {
         HStack(spacing: 4) {
-            Circle().fill(tone.accent).frame(width: 5, height: 5)
+            Circle().fill(tone.fg).frame(width: 5, height: 5)
             // Shrinks rather than widens the card where even the stacked form leaves it too little room
             // (AX5 on a 320 phone pushed the whole screen 35 wider, the 4 Nov 2026 device audit).
             Text(tag.uppercased())
@@ -887,7 +887,7 @@ private struct CallOffCoordinate: View {
     let onAgree: (() -> Void)?
 
     var body: some View {
-        let tone = ReasonTone.callOff
+        let tone = ReasonTone.orange
         HoistedCoordinate(match: match, count: 1, tone: tone, tag: DateCopy.callOffTag,
                           line: ChangeCopy.needsAnswer(unreadTime(sentAt: callOff.sentAt, now: now, zone: zone)),
                           footer: {
@@ -994,8 +994,6 @@ private struct MatchAvatar: View {
     let match: DateMatch
     let count: Int
     let tone: Color
-    /// The pulse ring's colour: the tone's decorative orange, which may be lighter than the badge disc that carries the digit.
-    var ring: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -1004,7 +1002,7 @@ private struct MatchAvatar: View {
                 .aboveWash(.circle)
             if !reduceMotion {
                 Circle()
-                    .fill(ring ?? tone)
+                    .fill(tone)
                     .frame(width: 18, height: 18)
                     .keyframeAnimator(initialValue: PulseRing(), repeating: true) { ring, v in
                         ring.scaleEffect(v.scale).opacity(v.opacity)
@@ -1338,8 +1336,8 @@ struct DateWorksCard: View {
 
 // MARK: - ⑱ Cancel my date
 
-/// ⑧ The quiet line in the link's place: 12.5 / 1.5 muted (the ticket draws subtle, 3.03:1 on cream, under AA for this size;
-/// Esma chose muted, 5.03:1, on 13 Dec 2026), centred, `max-width: 320` as a centred box, padding 10 28 0
+/// ⑧ The quiet line in the link's place: 12.5 / 1.5 subtle, as the ticket says (Esma, 22 Dec 2026), centred,
+/// `max-width: 320` as a centred box, padding 10 28 0
 /// (CSS `border-box`: the 320 counts the padding), `text-wrap: pretty`. Not tappable, no role.
 /// Drawn by `DateScreen`'s column under a bare `if case`, as the link is: a view that is present and draws nothing would
 /// take the column's 8 on both sides (the empty-slot trap).
@@ -1347,7 +1345,7 @@ struct QuietLine: View {
     let text: String
 
     var body: some View {
-        PrettyText(text, font: uiFont(PS.manropeRegular, 12.5, .regular), lineHeight: 12.5 * 1.5, color: .liqMuted,
+        PrettyText(text, font: uiFont(PS.manropeRegular, 12.5, .regular), lineHeight: 12.5 * 1.5, color: .liqSubtle,
                    centered: true)
             // The text alone, before the padding: the fit sweep holds it inside the column and its slot.
             .fitAnchor("date:quiet-text")
@@ -1369,8 +1367,7 @@ struct CancelLink: View {
         dateActionButton(DateCopy.cancelDate, action: onCancel) { title in
             title
                 .font(F.manrope(13, .semibold))
-                // liqDangerFg, not liqDanger: #FB323B is 3.63:1 on the canvas, under AA for 13 pt text; #B71F26 is 6.30:1.
-                .foregroundColor(.liqDangerFg)
+                .foregroundColor(.liqDanger)
                 .padding(.vertical, 10)
                 .overflowTapTarget()
         }

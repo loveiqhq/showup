@@ -51,10 +51,6 @@ extension Color {
     static let liqDanger     = Color(hex: 0xFB323B)                  // invalid borders, the ! glyph
     static let liqDangerFg   = Color(hex: 0xB71F26)                  // error helper text
     static let liqCancelRed  = Color(hex: 0xDC2626)                  // Date 07's own red (reference #dc2626): the link and the warning line
-    /// Orange as INK, for text and for a fill under white text. #FE6839 is 2.90:1 on white and 2.58:1 on its own 11 % tint,
-    /// under WCAG AA (4.5:1 normal text); the same hue at 70 % value is 5.19:1 and 4.62:1. Used by the Date screen's
-    /// call-off card only (SHOWUP-212 contrast fix); the CTA orange `liqOrange` is unchanged. No `--liq-` token yet.
-    static let liqOrangeFg   = Color(hex: 0xB84A28)                  // call-off card ink; the orange that passes AA
     static let liqDangerDigit = Color(hex: 0x7A1F26)                 // mismatch digits - a one-off
     static let liqLavender   = Color(hex: 0xA78BFA)
 
