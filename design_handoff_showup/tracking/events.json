@@ -2953,7 +2953,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Live",
-          "trigger": "User taps “Check-in for a date” on the Check-In intro (checkin_intro). Not fired when the gate reopens at Today — that path (intro passed before) skips the intro.",
+          "trigger": "User taps “Check-In for a date” on the Check-In intro (checkin_intro). Not fired when the gate reopens at Today — that path (intro passed before) skips the intro.",
           "implemented": true
         },
         {

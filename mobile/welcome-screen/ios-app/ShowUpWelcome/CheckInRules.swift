@@ -545,11 +545,11 @@ func upliftAnswerValue(_ text: String) -> String {
 /// `("...", bold: ...)` so `audit/verify-checkin.py` reads a run list as the one sentence it is.
 enum CheckInCopy {
     // Header and close (every step).
-    static let header = "Check-in"
+    static let header = "Check-In"
     static let closeLabel = "Close Check-In"
 
     // 01 · A
-    static let introHeadline: [(String, Bool)] = [("Check-in to be ", bold: false), ("dated soon.", bold: true)]
+    static let introHeadline: [(String, Bool)] = [("Check-In to be ", bold: false), ("dated soon.", bold: true)]
     static let introList = [
         "Define your availability",
         "Show your motivation",
@@ -558,10 +558,10 @@ enum CheckInCopy {
         "Give reasons to match you",
     ]
     static let introClosing: [(String, Bool)] = [("The rest is ", bold: false), ("magic", bold: true), (" to happen.", bold: false)]
-    static let checkInCta = "Check-in for a date"
+    static let checkInCta = "Check-In for a date"
 
     // 01 · B
-    static let gateHeadline: [(String, Bool)] = [("Check-in to ", bold: false), ("start dating.", bold: true)]
+    static let gateHeadline: [(String, Bool)] = [("Check-In to ", bold: false), ("start dating.", bold: true)]
     static let gateBody = "Date search and Instant open once you've told us when you're free to date."
 
     // 02
@@ -670,5 +670,5 @@ enum CheckInCopy {
     /// Filters opened from Search could not save: the screen stays, changes kept, with this toast in
     /// the shape of `saveError`. Approved by Philipp 27 Oct 2026; SHOWUP-184 Copy -> States.
     static let filtersSaveError = "Couldn't save your filters. Check your connection and try again."
-    static let saveError = "Couldn't save your Check-in. Check your connection and try again."
+    static let saveError = "Couldn't save your Check-In. Check your connection and try again."
 }

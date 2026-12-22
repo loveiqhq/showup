@@ -24,7 +24,7 @@
 // State props for the sheet: map = {} (empty), dialogOpen (B), toast (C).
 //
 // THIS STORY BUILDS THE STEP SHELL every later step consumes (03–06):
-//   StatusBar 54 → AppHeader 52 (title "Check-in", back leading,
+//   StatusBar 54 → AppHeader 52 (title "Check-In", back leading,
 //   CheckInCloseButton trailing) → content (flex: 1, padding 4/24/0:
 //   StepProgress steps={6} mb 22 → step body flex 1 → CheckInFooter mb 22)
 //   → HomeIndicator 28.
@@ -104,7 +104,7 @@ function AvailabilityScreen({ day, map, setMap, cycle, onBack, onClose, onContin
     }}>
       <div style={{ position: 'relative', zIndex: 2 }}>
         <StatusBar time="4:20" dark={false}/>
-        <AppHeader title="Check-in" leading="back" onBack={onBack} trailing={<CheckInCloseButton onClick={onClose}/>}/>
+        <AppHeader title="Check-In" leading="back" onBack={onBack} trailing={<CheckInCloseButton onClick={onClose}/>}/>
       </div>
 
       <div className="su-noscroll" style={{

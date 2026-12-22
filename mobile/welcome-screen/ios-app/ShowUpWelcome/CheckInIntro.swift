@@ -18,7 +18,7 @@
 
 import SwiftUI
 
-/// A -- the intro. `onStart` is `Check-in for a date` (single-fire in the model); `onClose` is the
+/// A -- the intro. `onStart` is `Check-In for a date` (single-fire in the model); `onClose` is the
 /// close: "No back. Suppress iOS swipe-back."
 struct CheckInIntroView: View {
     var onStart: () -> Void = {}

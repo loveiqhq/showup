@@ -90,7 +90,7 @@ export function locationError(
   longitude?: number | null,
 ): string | null {
   if (latitude == null || longitude == null) {
-    return 'A meeting location (latitude and longitude) is required to check in';
+    return 'A meeting location (latitude and longitude) is required for a Check-In';
   }
   return null;
 }

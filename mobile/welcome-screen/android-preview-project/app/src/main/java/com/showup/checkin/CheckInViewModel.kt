@@ -431,7 +431,7 @@ open class CheckInViewModel(
 
     // ── the intro and the gate (Check-In 01) ───────────────────────────────────────────────────
 
-    /** `Check-in for a date`: sets the intro-passed flag and starts the Check-In. Single-fire. */
+    /** `Check-In for a date`: sets the intro-passed flag and starts the Check-In. Single-fire. */
     fun introStarted(onAdvance: () -> Unit) {
         if (!onScreen(CheckInStep.Intro)) return
         currentStep = null

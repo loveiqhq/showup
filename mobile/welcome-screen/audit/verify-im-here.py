@@ -287,8 +287,6 @@ ALLOWED = {
     "did you both check in": (("PartnerEndedCopy.kt", "PartnerEndedCopy.swift"), "Date 08's partner-ended copy"),
     "Preview check-in": (("DevMenu.kt", "DevMenu.swift"),
                          "the developer menu's preview of the 48 h Check-In (CheckInIntro), not arrival"),
-    "check in and state your available times": (("MatchOnAvailabilityScreen.kt", "MatchOnAvailabilityView.swift"),
-                                                "tutorial card 03 describes the 48 h Check-In, not arrival"),
 }
 CHECK_IN_UI = re.compile(r"(?i)\bcheck(?:ed|s)?[- ]in\b")
 

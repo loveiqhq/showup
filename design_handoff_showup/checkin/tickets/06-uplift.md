@@ -40,7 +40,7 @@ All decided 13 Oct 2026. The kit already matches every point below.
 
 ⚠ **Layout is flex, not absolute.**
 
-**Step shell (from Check-In 02, never copied):** StatusBar (54) → AppHeader (52: back leading, title `Check-in`, `CheckInCloseButton` trailing) → content (`flex: 1`, padding `4 24 0`: StepProgress `steps={6} current={6}` mb 22 → step body `flex: 1` → `CheckInFooter` mb 22) → HomeIndicator (28), or the keyboard when it is open.
+**Step shell (from Check-In 02, never copied):** StatusBar (54) → AppHeader (52: back leading, title `Check-In`, `CheckInCloseButton` trailing) → content (`flex: 1`, padding `4 24 0`: StepProgress `steps={6} current={6}` mb 22 → step body `flex: 1` → `CheckInFooter` mb 22) → HomeIndicator (28), or the keyboard when it is open.
 
 **Step body:** headline mt 8 → CoachNote mt 14 → field mt 14 → counter mt 6 → (contact-info card mt 10) → inspirations mt 22. **All of it is one scroll container** (`flex: 1`, `min-height: 0`, `overflow-y: auto`, pb 12).
 
@@ -63,7 +63,7 @@ All decided 13 Oct 2026. The kit already matches every point below.
 
 ## Copy — final strings
 
-Header: `Check-in` · ✕ accessible label `Close Check-In`
+Header: `Check-In` · ✕ accessible label `Close Check-In`
 Headline: `Give people a reason to date you over others!` — em on **you**
 Coach note: `Your place to offer something special and get preferred over others! This will be highly visible on your profile.`
 Field placeholder: `e.g. If we meet today, I will take you on a rafting tour on Wannsee with Picnic :)`
@@ -80,7 +80,7 @@ Inspirations, in this order, each in “ ” quotes:
 
 CTA: `Find my date` + arrow icon
 Contact-info error (card and toast): `No emails, phone numbers or links allowed.`
-Save failed: `Couldn't save your Check-in. Check your connection and try again.`
+Save failed: `Couldn't save your Check-In. Check your connection and try again.`
 
 ## Behaviour
 

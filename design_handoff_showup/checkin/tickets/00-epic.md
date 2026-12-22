@@ -53,7 +53,7 @@ A second copy of any of these is a bug.
 
 - **`CheckInCloseButton`** — the ✕ on every Check-In screen. Built by 01. Leading slot on the intro; **trailing** slot on 02–06, with back leading
 - **`CheckInArrow`** and **`NumberedRow`** — built by 01. `CheckInArrow` is on **every** Check-In CTA, step footers included (13 Oct 2026)
-- **The step shell** — StatusBar → `AppHeader` title `Check-in`, back + ✕ → `StepProgress steps={6}` → content → `CheckInFooter`. Built by 02, consumed by 03–06
+- **The step shell** — StatusBar → `AppHeader` title `Check-In`, back + ✕ → `StepProgress steps={6}` → content → `CheckInFooter`. Built by 02, consumed by 03–06
 - **`CheckInFooter`** — a **full-width** sunset Button with `CheckInArrow`, plus the floating validation toast. Label is a prop (`Continue` / `Find my date`). Built by 02. ⚠ *Superseded 13 Oct 2026 (Check-In 02): this line said "small bottom-right `NextButton`", which the kit never drew.*
 - **`HowItWorks`** — the expandable explainer. Built by 02
 - **The availability grid** — one `AvailabilityStep` for Today and Tomorrow; `day` and `startHour` are props. Built by 02
@@ -99,7 +99,7 @@ A second copy of any of these is a bug.
 
 **No absolute Y positioning, anywhere.** Nested flex columns, one `flex: 1` element per screen, chrome on `env(safe-area-inset-*)`.
 
-**Copy is final and lives in the stories.** The UI string is `Check-in` (as drawn, by decision); the product term in docs is **Check-In**.
+**Copy is final and lives in the stories.** The UI string is `Check-In`, the same as the product term. **Superseded 22 Dec 2026 (Philipp): always `Check-In` / `Check-Ins`, never `Check-in`, and no verb "check in"; see `check-in-wording-2026-12-22.md`.**
 
 ## Tracking
 

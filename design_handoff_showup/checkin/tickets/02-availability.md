@@ -45,7 +45,7 @@ All decided 13 Oct 2026. The kit already matches every point below.
 
 ⚠ **Layout is flex, not absolute.**
 
-**Step shell (built here, consumed by 03–06):** StatusBar (54) → AppHeader (52: back leading, title `Check-in`, `CheckInCloseButton` trailing) → content (`flex: 1`, padding `4 24 0`: StepProgress `steps={6}` mb 22 → step body `flex: 1` → `CheckInFooter` mb 22) → HomeIndicator (28).
+**Step shell (built here, consumed by 03–06):** StatusBar (54) → AppHeader (52: back leading, title `Check-In`, `CheckInCloseButton` trailing) → content (`flex: 1`, padding `4 24 0`: StepProgress `steps={6}` mb 22 → step body `flex: 1` → `CheckInFooter` mb 22) → HomeIndicator (28).
 
 **Step body:** header block (`flex: none`: headline mt 8 → subline mt 10 → HowItWorks row mt 12) → **grid (`flex: 1`, `min-height: 0`, `overflow-y: auto`, mt 13)** → summary (`flex: none`, mt 8) → legend (`flex: none`, mt 6, pt 9, mb 8).
 
@@ -66,7 +66,7 @@ All decided 13 Oct 2026. The kit already matches every point below.
 
 ## Copy — final strings
 
-**Header (both):** `Check-in` · ✕ accessible label `Close Check-In`
+**Header (both):** `Check-In` · ✕ accessible label `Close Check-In`
 
 **Today**
 Headline: `When can you date today?` — em on **today**
@@ -137,7 +137,7 @@ Primary: `Continue to tomorrow` + arrow icon · Secondary: `Cancel, pick hours t
 
 ## Acceptance criteria
 
-- [ ] The step shell is **one component**: StatusBar → AppHeader (`Check-in`, back leading, `CheckInCloseButton` trailing) → StepProgress `steps={6}` → body → `CheckInFooter` → HomeIndicator. Check-In 03–06 render from it with content props only
+- [ ] The step shell is **one component**: StatusBar → AppHeader (`Check-In`, back leading, `CheckInCloseButton` trailing) → StepProgress `steps={6}` → body → `CheckInFooter` → HomeIndicator. Check-In 03–06 render from it with content props only
 - [ ] StepProgress is `current={1}` on Today and `current={2}` on Tomorrow
 - [ ] Headline Lora 700 / **30** / 1.15, one em per headline. **30 is the step size** — no Check-In step renders 28
 - [ ] Today and Tomorrow render from **one `AvailabilityStep`** with `day` / `startHour` props — no second grid component
