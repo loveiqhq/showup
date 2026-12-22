@@ -118,7 +118,7 @@ final class LocationRulesTests: XCTestCase {
         let text = Bundle.main.object(forInfoDictionaryKey: "NSLocationWhenInUseUsageDescription")
         XCTAssertEqual(
             text as? String,
-            "We use your location to find people nearby and choose a halfway meeting spot for your date.")
+            "Show Up uses your location to suggest a meeting point and to confirm you’re there when you tap I’m here.")
         // And never the Always key: the app needs location only while it is open.
         XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "NSLocationAlwaysAndWhenInUseUsageDescription"))
     }

@@ -5,7 +5,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  *
  * `date_change_suggestions`: one row per suggestion of a new time or a new place. The place is a
  * snapshot (id, name, type, address, point) so the evidence survives whatever Google later returns;
- * `was_*` is what the suggestion would replace, `deadline` is meet - 0:30 at the moment it was made.
+ * `was_*` is what the suggestion would replace, `deadline` is meet - 0:45 at the moment it was made.
  * At most one PENDING suggestion per kind per date (partial unique index), and a phone's resend of
  * the same tap is the same row (`client_id`).
  *

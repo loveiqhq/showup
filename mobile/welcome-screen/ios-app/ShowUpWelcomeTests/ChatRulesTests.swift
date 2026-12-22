@@ -121,11 +121,13 @@ final class ChatRulesTests: XCTestCase {
         let events = ChatHostEvents(analytics: analytics)
         events.chatShown(referrer: .dateChatTutorial)
         events.chatShown(referrer: .dateScreen)
-        events.outcomeShown(referrer: .dateChat)
+        events.outcomeShown(referrer: .dateChat, outcome: EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false))
+        events.outcomeShown(referrer: .dateScreen, outcome: EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: true,
+                                                                         reason: .cancelled))
         XCTAssertEqual(analytics.entries.map { $0.properties["screen_id"] as? String },
-                       ["date_chat", "date_chat", "date_ended_in_chat"])
+                       ["date_chat", "date_chat", "date_ended_in_chat", "date_cancelled_by_you"])
         XCTAssertEqual(analytics.entries.map { $0.properties["referrer_screen_id"] as? String },
-                       ["date_chat_tutorial", "date_screen", "date_chat"])
+                       ["date_chat_tutorial", "date_screen", "date_chat", "date_screen"])
     }
 
     func testAnOutcomeRoutesToTheOutcomeScreenWithEverythingItDraws() {

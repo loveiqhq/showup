@@ -46,8 +46,15 @@ let changePillClosesMin = 45
 func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
     state == .locked
         && date.changeRequest == nil && date.callOff == nil
-        && date.changeAllowed
-        && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
+        && timeChangePossible(date, now: now)
+}
+
+/// A later time can still be asked for: the server's three conditions (`changeAllowed`: nobody has a stored I'm here, a
+/// later slot exists) and the clock before meet - 0:45. ONE check for the Date screen's pill and Date 07's `Change meet
+/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's
+/// `timeChangePossible`.
+func timeChangePossible(_ date: ActiveDate, now: Date) -> Bool {
+    date.changeAllowed && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
 }
 
 /// What the end of the scroll holds in place of Date 07's old link (R6 to R8).
@@ -88,6 +95,15 @@ func arrivalCard(_ date: ActiveDate, seenAt: Date?) -> Date? {
     guard date.imHere.partnerHere, let at = date.imHere.partnerHereAt else { return nil }
     if let seenAt, at <= seenAt { return nil }
     return at
+}
+
+/// Date 03 addendum 1 (A4), frame B: the I'm here window is closed on `now`. Derived from the bar's own `windowAt`, which
+/// keeps meet + 30 itself open: closed strictly after `imHere.closesAt`, so the bar and the card never disagree about a
+/// second the server would still take. The "{name} is here" card then has no `I'm here`: it would be a button the server
+/// refuses. Evaluated with the screen's clock (`DateUi.now`), so the card flips in place while it is open.
+/// Android's `hereClosed`.
+func hereClosed(date: ActiveDate, now: Date) -> Bool {
+    windowAt(date.imHere.opensAt, date.imHere.closesAt, now) == .closed
 }
 
 /// Whole minutes from `now` to the latest agreed meet time, negative after it, rounded toward zero --

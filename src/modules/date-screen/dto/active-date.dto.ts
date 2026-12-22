@@ -213,13 +213,6 @@ export class ActiveDateDto {
   endsEnabled: boolean;
 
   @ApiProperty({
-    type: 'integer',
-    description:
-      'Date 07: the Show-up Rate points a cancel costs, from the rate config (a placeholder until the Show-up Rate screens)',
-  })
-  cancelPenaltyPoints: number;
-
-  @ApiProperty({
     description:
       'Date 01 update: the Change meet time pill may show -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.',
   })
@@ -295,6 +288,18 @@ export class EndedOutcomeDto {
       'ISO 8601: the latest agreed meet time of the date that ended. Set on every outcome the read returns.',
   })
   meetAt?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Date 07, reason `cancelled` with `endedByYou` false only: the canceller's message, trimmed. Never set for the canceller. Absent when none is stored (a cancel from before the message, or the canceller deleted the account).",
+  })
+  cancelMessage?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Date 07, reason `cancelled` with `endedByYou` false only: the viewer had a stored I'm here when the date was cancelled. Picks H over G.",
+  })
+  youWereHere?: boolean;
 }
 
 /**

@@ -223,8 +223,11 @@ enum class ProfileScreen(val screenId: String, val screenName: String) {
     /** G and H, after a date ended in the chat: one screen id for both. */
     DateEndedInChat("date_ended_in_chat", "Date - Ended in chat"),
 
-    /** Date 07 H: what the match of a red-link cancel sees (§11 row added 21 Nov 2026, registry 1.4.37). */
+    /** Date 07 G and H: what the person cancelled on sees, two variants (§11, SHOWUP-214). */
     DatePartnerCancelled("date_partner_cancelled", "Date - Partner cancelled"),
+
+    /** Date 07 F: what the canceller sees after the server confirmed (§11, SHOWUP-214). */
+    DateCancelledByYou("date_cancelled_by_you", "Date - Cancelled by you"),
 
     /** Date 08, what the match of a Date 06 end sees: one row per payload (SHOWUP-199, §11 rows added 22 Nov 2026). */
     DatePartnerEndedNoShow("date_partner_ended_no_show", "Date - Partner ended no-show"),
@@ -406,6 +409,7 @@ object Stamp {
      * new, the I'm here value sets (Date 03, SHOWUP-211). 1.4.41–1.4.43 are the Review sets (§11 `review_rate_date`,
      * §47–§51), which nothing here sends yet.
      * 1.4.45 (8 December 2026): §42 `change_entry` `coordinate_tile` respecified to the one Change meet time pill (Date 01 update, SHOWUP-212); no value changes.
+     * 1.4.46–1.4.50 (9–19 December 2026): Date 06 / 07 / 11 vocabulary (§43/§45 respecified, `checkin_bar_link` retired, §46 `change_sent`, §55–§57, §11 rows) and, in 1.4.49, §53 `arrival_check_failed.reason` gains `approximate` (Date 03 addendum 1, SHOWUP-216); 1.4.50 is Date 06's rebuild (SHOWUP-213: `met_confirmed` on the end events) and Date 08's two screen ids.
      *
      * 1.4.34 (10 November 2026): §41 `arrival_entry` (Date 03).
      *
@@ -445,7 +449,7 @@ object Stamp {
      * READ IT FROM HERE AND NOWHERE ELSE -- a payload stamped with a version the values did not
      * come from is worse than an unstamped one, because it looks checked.
      */
-    const val FIELD_REGISTRY_VERSION = "1.4.45"
+    const val FIELD_REGISTRY_VERSION = "1.4.50"
 
     fun of(sensitivityClass: Int): Map<String, Any> = mapOf(
         "sensitivity_class" to sensitivityClass,

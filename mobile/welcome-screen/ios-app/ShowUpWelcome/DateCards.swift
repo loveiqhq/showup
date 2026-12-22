@@ -405,8 +405,10 @@ struct CoordinateModule: View {
     var body: some View {
         // Date 03 N: the other person's I'm here outranks an unread message and a change request (R11), locked or not.
         if let arrival {
-            ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere, onImHere: onImHere,
-                             onScan: onScan, onOpenChat: onOpenChat)
+            // The scan goes at meet + 2 h, as the bar's does (`scanShown`): the server refuses every scan from then on.
+            ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere,
+                             closed: hereClosed(date: date, now: now), scanShown: !dateOver(date.meetAt, now: now),
+                             onImHere: onImHere, onScan: onScan, onOpenChat: onOpenChat)
         } else if callOffShown(date, arrival: arrival), let callOff = date.callOff {
             // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
             CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
@@ -503,12 +505,12 @@ private struct HoistedCoordinate<Footer: View, Snippet: View>: View {
             // runs out square past the card's rounded corners (found against the spec sheet's H, 13 Nov 2026).
             VStack(alignment: .leading, spacing: 0) {
                 Rectangle()
-                    .fill(tone.fg)
+                    .fill(tone.accent)
                     .frame(height: 4)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .center, spacing: 12) {
-                        MatchAvatar(match: match, count: count, tone: tone.fg)
+                        MatchAvatar(match: match, count: count, tone: tone.fg, ring: tone.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             ViewThatFits(in: .horizontal) {
                                 HStack(alignment: .center, spacing: 8) { name; tagView }
@@ -543,7 +545,7 @@ private struct HoistedCoordinate<Footer: View, Snippet: View>: View {
 
     private var tagView: some View {
         HStack(spacing: 4) {
-            Circle().fill(tone.fg).frame(width: 5, height: 5)
+            Circle().fill(tone.accent).frame(width: 5, height: 5)
             // Shrinks rather than widens the card where even the stacked form leaves it too little room
             // (AX5 on a 320 phone pushed the whole screen 35 wider, the 4 Nov 2026 device audit).
             Text(tag.uppercased())
@@ -730,6 +732,10 @@ private struct ImHereCoordinate: View {
     let now: Date
     let zone: TimeZone
     let youHere: Bool
+    /// The I'm here window has closed (`hereClosed`) and this person has no I'm here: no `I'm here` button, frame B.
+    let closed: Bool
+    /// False from meet + 2 h (`dateOver`): the closed card keeps its line and `Open chat`, and drops the scan.
+    let scanShown: Bool
     let onImHere: () -> Void
     let onScan: () -> Void
     let onOpenChat: () -> Void
@@ -752,6 +758,56 @@ private struct ImHereCoordinate: View {
     @ViewBuilder private func footer(_ tone: ReasonTone) -> some View {
         if youHere {
             ToneCta(tone: tone, label: ImHereCopy.openChat, action: onOpenChat)
+        } else if closed {
+            // After meet + 30 (addendum 1, A4): the window line, then the scan in the I'm here button's place and look, then
+            // `Open chat`. A scan still counts as this person's own I'm here until the date ends.
+            VStack(alignment: .leading, spacing: Spacing.md) {
+                PrettyText(ImHereCopy.named(ImHereCopy.barClosed, match.name), font: uiFont(PS.manropeRegular, 12.5, .regular),
+                           lineHeight: 12.5 * 1.45, color: .liqMuted)
+                    .padding(.horizontal, 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fitAnchor(FitAnchorID.imHereCardClosedLine)
+                // Dropped, not reserved: the card sits in the scroll and nothing below it is pinned to its height, so
+                // it closes up as the bar does once its own scan goes.
+                if scanShown {
+                    let scanLabel = ImHereCopy.named(ImHereCopy.scanCode, match.name)
+                    Button(action: onScan) {
+                        HStack(spacing: 8) {
+                            BrandIconView(icon: .camera, size: 18, stroke: 2.2, tint: .liqElevated)
+                                .accessibilityHidden(true)
+                            Text(scanLabel)
+                                .font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                                .multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: ComponentSizes.controlHeightMedium)
+                        .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+                        .fitTapArea()
+                    }
+                    .buttonStyle(PressScale())
+                    #if DEBUG
+                    .modifier(FitButtonProbe(title: scanLabel, action: onScan))
+                    #endif
+                    .fitAnchor(FitAnchorID.imHereCardScan)
+                }
+                Button(action: onOpenChat) {
+                    HStack(spacing: 8) {
+                        BrandIconView(icon: .messageCircle, size: 17, stroke: 2.2, tint: tone.fg)
+                            .accessibilityHidden(true)
+                        Text(ImHereCopy.openChat).font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 46)
+                    .background(Capsule().fill(Color.liqElevated))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+                    .fitTapArea()
+                }
+                .buttonStyle(PressScale())
+                #if DEBUG
+                .modifier(FitButtonProbe(title: ImHereCopy.openChat, action: onOpenChat))
+                #endif
+                .fitAnchor(FitAnchorID.imHereCardOpen)
+            }
+            .padding(.top, 14)
         } else {
             VStack(spacing: 8) {
                 Button(action: onImHere) {
@@ -759,6 +815,7 @@ private struct ImHereCoordinate: View {
                         BrandIconView(icon: .mapPin, size: 18, stroke: 2.2, tint: .liqElevated)
                             .accessibilityHidden(true)
                         Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                            .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
@@ -830,7 +887,7 @@ private struct CallOffCoordinate: View {
     let onAgree: (() -> Void)?
 
     var body: some View {
-        let tone = ReasonTone.orange
+        let tone = ReasonTone.callOff
         HoistedCoordinate(match: match, count: 1, tone: tone, tag: DateCopy.callOffTag,
                           line: ChangeCopy.needsAnswer(unreadTime(sentAt: callOff.sentAt, now: now, zone: zone)),
                           footer: {
@@ -937,6 +994,8 @@ private struct MatchAvatar: View {
     let match: DateMatch
     let count: Int
     let tone: Color
+    /// The pulse ring's colour: the tone's decorative orange, which may be lighter than the badge disc that carries the digit.
+    var ring: Color? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -945,7 +1004,7 @@ private struct MatchAvatar: View {
                 .aboveWash(.circle)
             if !reduceMotion {
                 Circle()
-                    .fill(tone)
+                    .fill(ring ?? tone)
                     .frame(width: 18, height: 18)
                     .keyframeAnimator(initialValue: PulseRing(), repeating: true) { ring, v in
                         ring.scaleEffect(v.scale).opacity(v.opacity)
@@ -1310,7 +1369,8 @@ struct CancelLink: View {
         dateActionButton(DateCopy.cancelDate, action: onCancel) { title in
             title
                 .font(F.manrope(13, .semibold))
-                .foregroundColor(.liqDanger)
+                // liqDangerFg, not liqDanger: #FB323B is 3.63:1 on the canvas, under AA for 13 pt text; #B71F26 is 6.30:1.
+                .foregroundColor(.liqDangerFg)
                 .padding(.vertical, 10)
                 .overflowTapTarget()
         }

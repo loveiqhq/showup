@@ -21,6 +21,8 @@ import {
   trustedClientTime,
   windowStateAt,
   withinReach,
+  ACCURACY_LIMIT_METRES,
+  gpsRefusal,
 } from './im-here';
 
 /**
@@ -195,6 +197,35 @@ describe('tapInWindow (window × skew table)', () => {
     expect(tapInWindow(MEET, null, t('19:30:00'))).toBe(true);
     expect(tapInWindow(MEET, null, t('19:30:01'))).toBe(false);
     expect(tapInWindow(MEET, undefined, t('18:49:59'))).toBe(false);
+  });
+});
+
+describe('gpsRefusal (accuracy worse than 100 m is inaccurate, checked before the distance)', () => {
+  it('names the 100 m limit once', () => {
+    expect(ACCURACY_LIMIT_METRES).toBe(100);
+  });
+
+  it.each<[number | null | undefined, string | null]>([
+    [99.9, null],
+    [100, null],
+    [100.1, 'inaccurate'],
+    [1500, 'inaccurate'],
+    [null, null],
+    [undefined, null],
+  ])('accuracy %s with the fix at the point → %s', (accuracyM, expected) => {
+    expect(gpsRefusal(accuracyM, 0)).toBe(expected);
+  });
+
+  it('an inaccurate fix is never too_far, even when it is far away', () => {
+    expect(gpsRefusal(2000, 5_000)).toBe('inaccurate');
+    expect(gpsRefusal(2000, null)).toBe('inaccurate');
+  });
+
+  it('a good fix keeps the distance rule: far is too_far, 50 m is fine, no point is too_far', () => {
+    expect(gpsRefusal(8, 50.1)).toBe('too_far');
+    expect(gpsRefusal(8, 50)).toBeNull();
+    expect(gpsRefusal(8, null)).toBe('too_far');
+    expect(gpsRefusal(null, 5_000)).toBe('too_far');
   });
 });
 

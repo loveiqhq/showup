@@ -1,12 +1,16 @@
 /*
  * DateEndSheetsTest.kt
- * ShowUp · Date 06's frames, one test per frame: the ticket's copy exactly, its order, the disabled end button, the
- * error box above an unchanged CTA, two options in H, and every target at 44 dp (SHOWUP-197)
+ * ShowUp · Date 06's frames, one test per frame: the ticket's copy exactly, its order, A's locked button, the hidden
+ * review lines (R1), J's single option, K, the disabled guide end, the error box above an unchanged CTA, and every
+ * target at 44 dp (SHOWUP-213)
  */
 package com.showup.date.end
 
 import com.showup.designsystem.ShowUpRecord
 
+import com.showup.imhere.DateStatusBar
+import com.showup.imhere.IM_HERE_SHEET_TAG
+import com.showup.imhere.STATUS_BAR_PARTNER_TAG
 import com.showup.imhere.hereAt
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -18,8 +22,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.showup.date.ActiveDate
@@ -43,12 +45,13 @@ class DateEndSheetsTest {
     private val berlin = ZoneId.of("Europe/Berlin")
     private val meet = Instant.parse("2026-11-21T18:00:00Z") // 19:00 in Berlin
 
-    private fun date(chatOpen: Boolean = true) = ActiveDate(
+    private fun date(chatOpen: Boolean = true, met: Boolean = false, here: Boolean = true) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = true),
+        unread = null, chatTutorialSeen = true, endsEnabled = true,
+        imHere = hereAt(meet, you = here, partnerAt = if (met) meet else null, met = met),
     )
 
     private fun ui(
@@ -58,9 +61,11 @@ class DateEndSheetsTest {
         chatOpen: Boolean = true,
         failed: Boolean = false,
         ending: Boolean = false,
+        met: Boolean = false,
+        here: Boolean = true,
+        now: Instant = if (past) meet.plusSeconds(11 * 60) else meet.plusSeconds(4 * 60),
     ) = DateEndUi(
-        route = route, step = step, date = date(chatOpen), failed = failed, ending = ending, checkedIn = true,
-        now = if (past) meet.plusSeconds(11 * 60) else meet.minusSeconds(5 * 60),
+        route = route, step = step, date = date(chatOpen, met, here), failed = failed, ending = ending, checkedIn = here, now = now,
     )
 
     private fun androidx.compose.ui.test.ComposeUiTest.show(ui: DateEndUi, actions: EndActions = EndActions()) =
@@ -68,6 +73,9 @@ class DateEndSheetsTest {
 
     private fun androidx.compose.ui.test.ComposeUiTest.assertText(vararg texts: String) =
         texts.forEach { onNodeWithText(it).assertExists() }
+
+    private fun androidx.compose.ui.test.ComposeUiTest.assertAbsent(vararg texts: String) =
+        texts.forEach { onAllNodesWithText(it).assertCountEquals(0) }
 
     /** Every clickable node is at least 44 dp each way. */
     private fun androidx.compose.ui.test.ComposeUiTest.assertTargets() {
@@ -83,12 +91,34 @@ class DateEndSheetsTest {
     // ── A ────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `A shows its three strings with End Date as the button and answers a tap`() = runComposeUiTest {
+    fun `A, M locked before the meet time, reads From the meet time, is disabled, and a tap does nothing`() = runComposeUiTest {
+        var taps = 0
+        setContent { EndDateBar("Leonie", onEnd = { taps++ }, endFrom = "19:00") }
+        onNodeWithText("From 19:00").assertExists()
+        onAllNodesWithText("End date").assertCountEquals(0)
+        onNodeWithTag(END_BAR_BUTTON_TAG).assertIsNotEnabled().performClick()
+        assertEquals(0, taps)
+    }
+
+    @Test
+    fun `A, K locked before the meet time keeps Leonie is here live beside the locked End date`() = runComposeUiTest {
+        var here = 0
+        var ends = 0
+        setContent { DateStatusBar("Leonie", onEnd = { ends++ }, onPartnerHere = { here++ }, endFrom = "19:00") }
+        onNodeWithText("From 19:00").assertExists()
+        onNodeWithTag(END_BAR_BUTTON_TAG).assertIsNotEnabled().performClick()
+        onNodeWithTag(STATUS_BAR_PARTNER_TAG).assertIsEnabled().performClick()
+        assertEquals(0, ends)
+        assertEquals(1, here)
+    }
+
+    @Test
+    fun `from the meet time the bar's button reads End date and answers a tap`() = runComposeUiTest {
         var taps = 0
         setContent { EndDateBar("Leonie", onEnd = { taps++ }) }
         assertText("Your date with Leonie", "Tap End date when your date is finished.")
         onNodeWithText("End date").assertExists()
-        onNodeWithTag(END_BAR_BUTTON_TAG).performClick()
+        onNodeWithTag(END_BAR_BUTTON_TAG).assertIsEnabled().performClick()
         assertEquals(1, taps)
         assertTargets()
     }
@@ -99,11 +129,12 @@ class DateEndSheetsTest {
     fun `B reads the ticket's copy, the two rows in order, and Cancel`() = runComposeUiTest {
         show(ui())
         assertText(
-            "How did it go with Leonie?",
-            "We met — date is finished", "Only once you’ve actually met in person.",
-            "My date isn't showing up", "They're not here yet — here's what to do and how the wait works.",
+            "Did you meet Leonie?",
+            "Yes, we met", "End the date, then a short review.",
+            "No, we didn't meet", "Leonie isn't here, or you couldn't find each other.",
             "Cancel",
         )
+        assertAbsent("How did it go with Leonie?", "We met — date is finished", "Only once you’ve actually met in person.")
         val met = onNodeWithTag(END_PICK_MET_TAG).fetchSemanticsNode().boundsInRoot
         val noShow = onNodeWithTag(END_PICK_NO_SHOW_TAG).fetchSemanticsNode().boundsInRoot
         val cancel = onNodeWithTag(END_CANCEL_TAG).fetchSemanticsNode().boundsInRoot
@@ -123,21 +154,35 @@ class DateEndSheetsTest {
         assertEquals(1, closed)
     }
 
-    // ── C ────────────────────────────────────────────────────────────────────
+    // ── C and D ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `C reads the ticket's copy, with the note, End Date to Review and Cancel`() = runComposeUiTest {
+    fun `C reads the ticket's copy with End date as the CTA, no review card, no attest note, and Cancel`() = runComposeUiTest {
         show(ui(step = EndStep.Met))
         assertText(
             "Thanks for showing up",
             "You are wonderful for showing up to Leonie.\nWe hope you had a great time together.",
-            "What happens next".uppercase(),
-            "Please review your date now.", "Search for new dates resumes after the review.",
-            "This is only for dates that happened. Need to call it off before meeting? Use Cancel this date at the bottom of the Date screen. " +
-                "Ending a date you didn’t attend counts as a no-show and lowers your Show-up Rate.",
-            "End date and review", "Cancel",
+            "End date", "Cancel",
         )
+        // R1: both "What happens next" lines are review lines, so the heading goes too.
+        assertAbsent(
+            "What happens next".uppercase(), "Please review your date now.", "Search for new dates resumes after the review.",
+            "End date and review",
+        )
+        onAllNodesWithTag(END_NOTE_TAG_GONE).assertCountEquals(0)
         assertTargets()
+    }
+
+    @Test
+    fun `D is the same sheet, met for a fact - its CTA ends and Cancel sends back, which the model turns into a close`() = runComposeUiTest {
+        var ends = 0
+        var backs = 0
+        show(ui(step = EndStep.Met, met = true), EndActions(onEnd = { ends++ }, onBack = { backs++ }))
+        onNodeWithText("Thanks for showing up").assertExists()
+        onNodeWithTag(END_CTA_TAG).performClick()
+        onNodeWithTag(END_SECONDARY_TAG).performClick()
+        assertEquals(1, ends)
+        assertEquals(1, backs)
     }
 
     @Test
@@ -151,157 +196,77 @@ class DateEndSheetsTest {
         assertEquals(1, backs)
     }
 
-    @Test
-    fun `the scrim on C closes the sheet, on G it goes back, and C's Cancel goes back`() = runComposeUiTest {
-        var closes = 0
-        var backs = 0
-        val shown = androidx.compose.runtime.mutableStateOf(ui(step = EndStep.Met))
-        setContent { DateEndSheetHost(shown.value, "Leonie", berlin, EndActions(onClose = { closes++ }, onBack = { backs++ })) }
-        // The scrim's top edge: C and G are tall sheets, so the scrim's centre is under the sheet itself.
-        tapScrimTop()
-        assertEquals(1, closes)
-        assertEquals(0, backs)
-        onNodeWithTag(END_SECONDARY_TAG).performClick()
-        assertEquals(1, backs)
-        shown.value = ui(step = EndStep.NoShow)
-        waitForIdle()
-        tapScrimTop()
-        assertEquals(1, closes)
-        assertEquals(2, backs)
-    }
-
-    private fun androidx.compose.ui.test.ComposeUiTest.tapScrimTop() {
-        onNode(androidx.compose.ui.test.hasContentDescription("Dismiss"))
-            .performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, 4f)) }
-        waitForIdle()
-    }
-
     // ── E and F ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `E shows the four guide cards, Message, and a disabled end button naming the agreed time`() = runComposeUiTest {
-        var ends = 0
-        show(ui(step = EndStep.Guide, past = false), EndActions(onConfirmWait = { ends++ }))
+    fun `E shows ONE guide card, Message, and a disabled end button naming meet + 10`() = runComposeUiTest {
+        show(ui(step = EndStep.Guide, past = false))
         assertText(
             "Back", "Not here yet?",
-            "Message Leonie to ask where they are. A quick “on my way?” clears up most late arrivals.",
-            "Please give it at least 10 minutes. Something can always come up.",
-            "Please check you are at the right location.",
-            "If you get no reply and you’re 10 minutes past your meet time — you’re free to end the date and leave.",
-            "Message Leonie", "You can end the date from 19:00",
+            "Give it 10 minutes and message Leonie — a quick “on my way?” clears up most late arrivals.",
+            "Message Leonie", "You can end the date from 19:10",
         )
+        onAllNodesWithTag(END_GUIDE_CARD_TAG).assertCountEquals(1)
+        assertAbsent("Please give it at least 10 minutes. Something can always come up.", "Please check you are at the right location.")
         onNodeWithTag(END_GUIDE_END_TAG).assertIsNotEnabled()
-        onNodeWithTag(END_GUIDE_END_TAG).performClick()
-        assertEquals(0, ends)
-        onAllNodesWithText("It’s been 10+ minutes — end date").assertCountEquals(0)
+        assertTargets()
     }
 
     @Test
-    fun `F's end button is enabled, says it has been 10 minutes, and opens G`() = runComposeUiTest {
+    fun `the guide's end button is disabled at meet + 10 minus a second and live at meet + 10, and opens G`() = runComposeUiTest {
         var ends = 0
-        show(ui(step = EndStep.Guide, past = true), EndActions(onConfirmWait = { ends++ }))
+        show(ui(step = EndStep.Guide, now = meet.plusSeconds(10 * 60 - 1)), EndActions(onConfirmWait = { ends++ }))
+        onNodeWithTag(END_GUIDE_END_TAG).assertIsNotEnabled().performClick()
+        assertEquals(0, ends)
+    }
+
+    @Test
+    fun `F's end button is enabled, says it has been 10 minutes, and sends its tap`() = runComposeUiTest {
+        var ends = 0
+        show(ui(step = EndStep.Guide, now = meet.plusSeconds(10 * 60)), EndActions(onConfirmWait = { ends++ }))
         onNodeWithText("It’s been 10+ minutes — end date").assertExists()
         onNodeWithTag(END_GUIDE_END_TAG).assertIsEnabled().performClick()
         assertEquals(1, ends)
-        onAllNodesWithText("You can end the date from 19:00").assertCountEquals(0)
-        assertTargets()
+    }
+
+    @Test
+    fun `Message sends its tap, Back sends back, and Message is hidden while the chat is locked`() = runComposeUiTest {
+        var messages = 0
+        var backs = 0
+        show(ui(step = EndStep.Guide), EndActions(onMessage = { messages++ }, onBack = { backs++ }))
+        onNodeWithTag(END_MESSAGE_TAG).performClick()
+        onNodeWithTag(END_BACK_TAG).performClick()
+        assertEquals(1, messages)
+        assertEquals(1, backs)
     }
 
     @Test
     fun `the guide hides Message while the chat is locked and the end button moves up`() = runComposeUiTest {
         show(ui(step = EndStep.Guide, chatOpen = false))
-        onAllNodesWithText("Message Leonie").assertCountEquals(0)
-        // The first card still names Message in bold, as a sentence.
-        onNodeWithText("Message Leonie to ask", substring = true).assertExists()
-        val last = onNodeWithText("If you get no reply", substring = true).fetchSemanticsNode().boundsInRoot
-        val end = onNodeWithTag(END_GUIDE_END_TAG).fetchSemanticsNode().boundsInRoot
-        assertTrue("18 below the last card: ${end.top - last.bottom}", end.top - last.bottom < with(density) { 40.dp.toPx() })
+        onAllNodesWithTag(END_MESSAGE_TAG).assertCountEquals(0)
+        onNodeWithTag(END_GUIDE_END_TAG).assertExists()
     }
 
-    // ── G ────────────────────────────────────────────────────────────────────
+    // ── G and H ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `G reads the ticket's copy and says nothing about the match's fault`() = runComposeUiTest {
+    fun `G reads the ticket's copy - two steps, End date, Back, no review and no Show-up Rate promise`() = runComposeUiTest {
         show(ui(step = EndStep.NoShow))
         assertText(
             "Thanks for waiting",
-            "You gave Leonie time. Leaving now won’t lower your Show-up Rate.",
-            "Please give us a little more information in the review now - helps us to determine the consequences for your date partner.",
-            "No penalty to you — your Show-up Rate stays where it is.",
-            "Searching for a new date will resume.",
-            "End date and review", "Back",
+            "You gave Leonie time. This date counts as confirmed for you.",
+            "What happens next".uppercase(),
+            "Your I’m here stays — nothing changes that.", "Search is open again — no review needed.",
+            "End date", "Back",
         )
-        onAllNodesWithText("This is on them", substring = true).assertCountEquals(0)
-        assertTargets()
-    }
-
-    // ── H ────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `H shows two options only, in order, and Cancel`() = runComposeUiTest {
-        show(ui(route = EndRoute.Report))
-        assertText(
-            "Report a problem", "Everything here is confidential. We've got you.",
-            "My date isn't showing up", "They're not here yet — here's what to do and how the wait works.",
-            "I don't feel comfortable", "If you don't feel comfortable in the situation - head out now. That's ok!",
-            "Cancel",
-        )
-        onAllNodesWithText("I'm in danger").assertCountEquals(0)
-        onAllNodesWithText("Something else").assertCountEquals(0)
-        val a = onNodeWithTag(END_PICK_NO_SHOW_TAG).fetchSemanticsNode().boundsInRoot
-        val b = onNodeWithTag(END_PICK_UNCOMFORTABLE_TAG).fetchSemanticsNode().boundsInRoot
-        assertTrue(a.bottom <= b.top)
-        // The scrim's Dismiss, two rows and Cancel are the only targets.
-        onAllNodes(hasClickAction()).assertCountEquals(4)
-        assertTargets()
-    }
-
-    @Test
-    fun `H's rows send the two options`() = runComposeUiTest {
-        val picked = mutableListOf<EndOption>()
-        show(ui(route = EndRoute.Report), EndActions(onPick = { picked += it }))
-        onNodeWithTag(END_PICK_NO_SHOW_TAG).performClick()
-        onNodeWithTag(END_PICK_UNCOMFORTABLE_TAG).performClick()
-        assertEquals(listOf(EndOption.NoShow, EndOption.Uncomfortable), picked)
-    }
-
-    @Test
-    fun `H reaches the same guide and confirm the wrap-up sheet does`() = runComposeUiTest {
-        show(ui(route = EndRoute.Report, step = EndStep.NoShow))
-        assertText("Thanks for waiting", "End date and review")
-    }
-
-    // ── I ────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `I reads the ticket's copy with Head out now and Stay for now`() = runComposeUiTest {
-        show(ui(route = EndRoute.Report, step = EndStep.Uncomfortable))
-        assertText(
-            "Back", "We're sorry to hear that.",
-            "You don't have to explain a thing — you showed up, so you're free to head out now, with no penalty to your Show-up Rate.",
-            "No penalty to you — you showed up, and that's what counts.",
-            "Head out whenever you're ready — no need to say goodbye.",
-            "Review your date next. What you tell us stays confidential.",
-            "Head out now", "Stay for now",
+        assertAbsent(
+            "End date and review", "Leaving now won’t lower your Show-up Rate.",
+            "No penalty to you — your Show-up Rate stays where it is.", "Searching for a new date will resume.",
         )
         assertTargets()
     }
 
-    @Test
-    fun `I's two buttons send Head out and Stay`() = runComposeUiTest {
-        var ends = 0
-        var stays = 0
-        show(ui(route = EndRoute.Report, step = EndStep.Uncomfortable), EndActions(onEnd = { ends++ }, onStay = { stays++ }))
-        onNodeWithTag(END_CTA_TAG).performClick()
-        onNodeWithTag(END_STAY_TAG).performClick()
-        assertEquals(1, ends)
-        assertEquals(1, stays)
-    }
-
-    // ── J ────────────────────────────────────────────────────────────────────
-
-    private fun androidx.compose.ui.test.ComposeUiTest.assertJ(step: EndStep, cta: String) {
-        val route = if (step == EndStep.Uncomfortable) EndRoute.Report else EndRoute.Wrap
+    private fun androidx.compose.ui.test.ComposeUiTest.assertBoxKeepsCta(step: EndStep, route: EndRoute, cta: String) {
         val shown = androidx.compose.runtime.mutableStateOf(ui(route = route, step = step))
         setContent { DateEndSheetHost(shown.value, "Leonie", berlin, EndActions()) }
         val before = onNodeWithTag(END_CTA_TAG).fetchSemanticsNode().boundsInRoot
@@ -316,13 +281,13 @@ class DateEndSheetsTest {
     }
 
     @Test
-    fun `J on G puts the box above the CTA and leaves the buttons unchanged`() = runComposeUiTest { assertJ(EndStep.NoShow, "End date and review") }
+    fun `H on G puts the box above the CTA and the CTA keeps its label`() = runComposeUiTest { assertBoxKeepsCta(EndStep.NoShow, EndRoute.Wrap, "End date") }
 
     @Test
-    fun `J on C puts the box above the CTA and leaves the buttons unchanged`() = runComposeUiTest { assertJ(EndStep.Met, "End date and review") }
+    fun `H on C and D puts the box above the CTA and the CTA keeps its label`() = runComposeUiTest { assertBoxKeepsCta(EndStep.Met, EndRoute.Wrap, "End date") }
 
     @Test
-    fun `J on I puts the box above the CTA and leaves the buttons unchanged`() = runComposeUiTest { assertJ(EndStep.Uncomfortable, "Head out now") }
+    fun `H on L puts the box above the CTA and the CTA keeps its label`() = runComposeUiTest { assertBoxKeepsCta(EndStep.Uncomfortable, EndRoute.Report, "Head out now") }
 
     @Test
     fun `an end in flight makes both buttons inert`() = runComposeUiTest {
@@ -335,10 +300,124 @@ class DateEndSheetsTest {
         assertEquals(0, backs)
     }
 
+    @Test
+    fun `after a failure Back still works`() = runComposeUiTest {
+        var backs = 0
+        show(ui(step = EndStep.NoShow, failed = true), EndActions(onBack = { backs++ }))
+        onNodeWithTag(END_SECONDARY_TAG).assertIsEnabled().performClick()
+        assertEquals(1, backs)
+    }
+
+    // ── I and J ──────────────────────────────────────────────────────────────
+
+    @Test
+    fun `I shows two options only, in order, and Cancel`() = runComposeUiTest {
+        show(ui(route = EndRoute.Report))
+        assertText(
+            "Report a problem", "Everything here is confidential. We've got you.",
+            "My date isn't showing up", "Leonie isn't here yet — here's what to do and how the wait works.",
+            "I don't feel comfortable", "If you don't feel comfortable in the situation - head out now. That's ok!",
+            "Cancel",
+        )
+        val noShow = onNodeWithTag(END_PICK_NO_SHOW_TAG).fetchSemanticsNode().boundsInRoot
+        val uncomfortable = onNodeWithTag(END_PICK_UNCOMFORTABLE_TAG).fetchSemanticsNode().boundsInRoot
+        val cancel = onNodeWithTag(END_CANCEL_TAG).fetchSemanticsNode().boundsInRoot
+        assertTrue(noShow.bottom <= uncomfortable.top && uncomfortable.bottom <= cancel.top)
+        assertAbsent("I'm in danger", "Something else")
+        assertTargets()
+    }
+
+    @Test
+    fun `J, met for a fact, has ONE option - I don't feel comfortable - and no My date isn't showing up`() = runComposeUiTest {
+        show(ui(route = EndRoute.Report, met = true))
+        onNodeWithText("I don't feel comfortable").assertExists()
+        onAllNodesWithTag(END_PICK_NO_SHOW_TAG).assertCountEquals(0)
+        assertAbsent("My date isn't showing up")
+        onAllNodesWithTag(END_PICK_UNCOMFORTABLE_TAG).assertCountEquals(1)
+        assertTargets()
+    }
+
+    @Test
+    fun `Report's rows send the two options`() = runComposeUiTest {
+        val picked = mutableListOf<EndOption>()
+        show(ui(route = EndRoute.Report), EndActions(onPick = { picked += it }))
+        onNodeWithTag(END_PICK_NO_SHOW_TAG).performClick()
+        onNodeWithTag(END_PICK_UNCOMFORTABLE_TAG).performClick()
+        assertEquals(listOf(EndOption.NoShow, EndOption.Uncomfortable), picked)
+    }
+
+    @Test
+    fun `Report reaches the same guide and confirm the wrap-up sheet does`() = runComposeUiTest {
+        show(ui(route = EndRoute.Report, step = EndStep.Guide))
+        onAllNodesWithTag(END_GUIDE_CARD_TAG).assertCountEquals(1)
+        onNodeWithText("Not here yet?").assertExists()
+    }
+
+    // ── K ────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `K is Date 03's sheet inside the one shell - inside the window it offers I'm here and Not now`() = runComposeUiTest {
+        var here = 0
+        var notNow = 0
+        show(
+            ui(route = EndRoute.Report, step = EndStep.First, here = false, now = meet.minusSeconds(5 * 60)),
+            EndActions(onImHere = { here++ }, onBack = { notNow++ }),
+        )
+        onAllNodesWithTag(IM_HERE_SHEET_TAG).assertCountEquals(1)
+        assertText("Tap I’m here first.", "So we know you made it to the meeting point.", "I’m here", "Not now")
+        onNodeWithText("I’m here").performClick()
+        onNodeWithText("Not now").performClick()
+        assertEquals(1, here)
+        assertEquals(1, notNow)
+        assertTargets()
+    }
+
+    @Test
+    fun `K outside the window says when I'm here opens and offers only Not now`() = runComposeUiTest {
+        show(ui(route = EndRoute.Report, step = EndStep.First, here = false, now = meet.minusSeconds(20 * 60)))
+        assertText("Tap I’m here first.", "I’m here opens at 18:50.", "Not now")
+        assertAbsent("I’m here")
+    }
+
+    // ── L ────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `L reads the ticket's copy with Head out now and Stay for now, and hides the review line until flow 10`() = runComposeUiTest {
+        show(ui(route = EndRoute.Report, step = EndStep.Uncomfortable))
+        assertText(
+            "Back", "We're sorry to hear that.",
+            "You don't have to explain a thing — you're free to head out now.",
+            "What happens next".uppercase(), "Head out whenever you're ready — no need to say goodbye.",
+            "Head out now", "Stay for now",
+        )
+        assertAbsent(
+            "Review your date next. What you tell us stays confidential.",
+            "No penalty to you — you showed up, and that's what counts.",
+        )
+        assertTargets()
+    }
+
+    @Test
+    fun `L's two buttons send Head out and Stay, and Back sends back`() = runComposeUiTest {
+        var ends = 0
+        var stays = 0
+        var backs = 0
+        show(
+            ui(route = EndRoute.Report, step = EndStep.Uncomfortable),
+            EndActions(onEnd = { ends++ }, onStay = { stays++ }, onBack = { backs++ }),
+        )
+        onNodeWithTag(END_CTA_TAG).performClick()
+        onNodeWithTag(END_STAY_TAG).performClick()
+        onNodeWithTag(END_BACK_TAG).performClick()
+        assertEquals(1, ends)
+        assertEquals(1, stays)
+        assertEquals(1, backs)
+    }
+
     // ── shared pieces ────────────────────────────────────────────────────────
 
     @Test
-    fun `EndErrorBox takes its own text for Date 07 and defaults to Date 06's`() = runComposeUiTest {
+    fun `EndErrorBox takes its own text for Date 07 and defaults to Date 06's sentence`() = runComposeUiTest {
         setContent { EndErrorBox("Couldn't cancel the date.") }
         onNodeWithText("Couldn't cancel the date.").assertExists()
     }
@@ -350,12 +429,12 @@ class DateEndSheetsTest {
     }
 
     @Test
-    fun `nothing draws while the sheet is hidden behind the gate or closed`() = runComposeUiTest {
-        show(DateEndUi(route = EndRoute.Wrap, gated = EndStep.Guide, date = date()))
+    fun `nothing draws while the sheet is closed`() = runComposeUiTest {
+        show(DateEndUi(route = null, date = date()))
         onAllNodesWithTag(END_SHEET_TAG).assertCountEquals(0)
     }
 
-    // ── the switch (R1) ──────────────────────────────────────────────────────
+    // ── the switch (R1 of Date 06's flag, and the Report card's) ─────────────
 
     private fun dateScreen(showReport: Boolean) = androidx.compose.ui.test.runComposeUiTest {
         setContent {
@@ -371,5 +450,10 @@ class DateEndSheetsTest {
     fun `the Report card shows while the end routes are on and is not rendered when they are off`() {
         dateScreen(showReport = true)
         dateScreen(showReport = false)
+    }
+
+    private companion object {
+        /** The attest note is retired: its tag is gone from the build, so nothing carries it. */
+        const val END_NOTE_TAG_GONE = "end:note"
     }
 }

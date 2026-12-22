@@ -100,8 +100,16 @@ export class UsersService {
     return this.users.save(user);
   }
 
-  /** Scrub PII and mark deleted. Final purge scheduling comes with BullMQ (Epic 17). */
-  anonymize(user: User): Promise<User> {
+  /**
+   * Scrub PII and mark deleted. Final purge scheduling comes with BullMQ (Epic 17). The message a
+   * person wrote when cancelling a date (Date 07) is their free text, so it goes too; the other
+   * person's outcome then shows without the quote card.
+   */
+  async anonymize(user: User): Promise<User> {
+    await this.users.query(
+      `UPDATE "dates" SET "cancel_message" = NULL WHERE "cancelled_by_id" = $1`,
+      [user.id],
+    );
     user.phone = null;
     user.email = null;
     user.appleUserId = null;

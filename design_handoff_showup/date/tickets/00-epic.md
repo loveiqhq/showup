@@ -80,7 +80,7 @@ The source of truth is `showup-proof-rules.md` §5–§8. ✓ = counts, confirme
 | **End date · Yes**, both tapped I'm here by GPS, no scan | ✓ | ✓ | A: met review · B: "Did you meet?" first |
 | **End date · Yes**, B never tapped I'm here | ✓ | ✓ (A's Yes confirms B) | B: "Did you meet?" first |
 | **End date · No / "My date isn't showing up"** (from meet + 10) | ✓ | ✗, or ✓ if B had tapped | none |
-| **"I don't feel comfortable"** (needs A's I'm here) | own facts | own facts | A: discomfort form · B: only "Tell us your side" (required) |
+| **"I don't feel comfortable"** (needs A's I'm here) | ✓ | ✓ (the report means they met — 14 Dec 2026) | A: discomfort form · B: only "Tell us your side" (required) |
 | **Auto-close + 2 h · met for a fact** | ✓ | ✓ | both: met review |
 | **Auto-close · both tapped by GPS** | ✓ | ✓ | both: "Did you meet?" first |
 | **Auto-close · only A tapped** | ✓ | ✗ — ✓ if A's review says they met | A: "Did you meet?" first · B: none (later "{name} confirmed you met" → review) |

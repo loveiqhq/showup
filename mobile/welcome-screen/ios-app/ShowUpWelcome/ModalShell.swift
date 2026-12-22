@@ -14,6 +14,29 @@ import UIKit
 /// review, 24 Oct 2026). iOS passes the CSS value as the radius, as the Check-In dialog's 3 does.
 let modalShellBlur: CGFloat = 8
 
+extension View {
+    /// The screen under a `ModalShell` sheet, blurred by `modalShellBlur` while `shown`. The one backdrop every host uses,
+    /// so the four cannot drift apart on curve or timing again.
+    func modalShellBackdrop(_ shown: Bool) -> some View {
+        modifier(ModalShellBackdrop(shown: shown))
+    }
+}
+
+/// In with the sheet's rise (`Motion.sheet` on the brand curve, as `SheetScaffold`); out in the same frame the sheet and its
+/// scrim leave, or a blurred page would sit there with nothing over it for 360 ms. Scoped by `animation(_:body:)` to the
+/// blur alone: an `.animation(_:value:)` on the whole screen animated every other change made in the same update (the
+/// I'm here footer swapping as a sheet closed).
+private struct ModalShellBackdrop: ViewModifier {
+    let shown: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content.animation(shown && !reduceMotion ? Motion.brand(Motion.sheet) : nil) { view in
+            view.blur(radius: shown ? modalShellBlur : 0)
+        }
+    }
+}
+
 /// The id at the very end of a sheet's surface, for `endOnKeyboard`. File scope because a generic
 /// type cannot hold a static stored property; a `let` String, so nothing for concurrency to question.
 private let modalShellEnd = "modal.shell.end"

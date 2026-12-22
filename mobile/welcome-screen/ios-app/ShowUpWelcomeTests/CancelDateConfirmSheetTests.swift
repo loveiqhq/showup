@@ -1,7 +1,7 @@
 // CancelDateConfirmSheetTests.swift
-// ShowUp · Date 07's frames: the ticket's copy exactly and in order for B, C, D, E and I, the cost box following the
-// value it is given, the error box between the cost box and the choices, the link at the end of the Date screen's
-// scroll and gone after this user's check-in, and H on Date 02's component (SHOWUP-198). Android's
+// ShowUp · Date 07's frames: the ticket's copy exactly and in order for A to E, the solution box following the date it
+// is given, the error box between the message and the choices, the link at the end of the Date screen's scroll and gone
+// after this user's check-in, and F, G and H on the shared outcome screen (SHOWUP-214). Android's
 // `CancelDateConfirmSheetTest.kt`.
 //
 // The strings are asserted as `CancelCopy` builds them (they are the contract, quoted from the ticket), the order and
@@ -18,24 +18,23 @@ final class CancelDateConfirmSheetTests: XCTestCase {
     private let meet = Date(timeIntervalSince1970: 1_795_024_800) // 19:00 in Berlin
     private var early: Date { meet.addingTimeInterval(-3 * 3600) }
 
-    private func date(chatOpen: Bool = false, penalty: Int = 10, slots: Int = 1, checkedIn: Bool = false) -> ActiveDate {
+    private let note = "I'm so sorry, something came up and I cannot make it tonight."
+
+    private func date(chatOpen: Bool = false, timeChange: Bool = true, checkedIn: Bool = false) -> ActiveDate {
         var d = DateSamples.date
         d.meetAt = meet
         d.unlockAt = meet.addingTimeInterval(-90 * 60)
         d.coordinateOpen = chatOpen
         d = ImHereSamples.here(d, checkedIn ? .you : ImHereState.none)
         d.endsEnabled = true
-        d.cancelPenaltyPoints = penalty
-        d.change = DateChange(cutoffAt: meet.addingTimeInterval(-30 * 60), allowed: true,
-                              slots: (0..<slots).map { meet.addingTimeInterval(900 * Double($0 + 1)) }, timeWas: nil,
-                              placeWas: nil, pending: [])
+        d.changeAllowed = timeChange
         return d
     }
 
-    private func ui(chatOpen: Bool = false, now: Date? = nil, sent: SentRequest? = nil, failed: Bool = false,
-                    cancelling: Bool = false, penalty: Int = 10, slots: Int = 1) -> CancelUi {
-        CancelUi(open: true, sent: sent, cancelling: cancelling, failed: failed,
-                 date: date(chatOpen: chatOpen, penalty: penalty, slots: slots), now: now ?? early)
+    private func ui(chatOpen: Bool = false, now: Date? = nil, note: String = "", failed: Bool = false,
+                    cancelling: Bool = false, timeChange: Bool = true) -> CancelUi {
+        CancelUi(open: true, note: note, cancelling: cancelling, failed: failed,
+                 date: date(chatOpen: chatOpen, timeChange: timeChange), now: now ?? early)
     }
 
     // MARK: laying frames out
@@ -82,147 +81,94 @@ final class CancelDateConfirmSheetTests: XCTestCase {
         XCTAssertGreaterThan(host.sizeThatFits(in: CGSize(width: 375, height: 667)).height, 0)
     }
 
-    // MARK: B
+    // MARK: the sheet
 
-    func testBReadsTheTicketsCopyInTheTicketsOrder() {
-        XCTAssertEqual(CancelCopy.link, "Cancel this date")
-        XCTAssertEqual(guardPill(date(), zone: berlin), "Today · 19:00 · Cafe Krone")
+    func testTheTicketsCopyExactly() {
+        XCTAssertEqual(guardPill(date(), zone: berlin), "Tonight · 19:00 · Cafe Krone")
         XCTAssertEqual(CancelCopy.counting("Leonie"), "Leonie is counting on you.")
-        XCTAssertEqual(CancelCopy.headlineLead + CancelCopy.headlineItalic, "Are you really ready to disappoint her?")
-        XCTAssertEqual(plain(CancelCopy.body),
-                       "This isn't a button — it's a real person who cleared her evening, picked something to wear, and is quietly looking forward to meeting you. Cancelling lands on her side of the screen.")
-        XCTAssertEqual(CancelCopy.reasons.map(plain), [
+        XCTAssertEqual(CancelCopy.titleLead + CancelCopy.titleItalic, "Cancel your date?")
+        XCTAssertEqual(plain(CancelCopy.body("Leonie")),
+                       "Leonie cleared the evening and is looking forward to meeting you. Cancelling lands on Leonie's side of the screen.")
+        XCTAssertEqual(CancelCopy.reasons("Leonie").map(plain), [
             "Almost every date leaves you glad you went. The hard part is only the front door.",
-            "She chose you out of everyone. That's rare — showing up honours it.",
+            "Leonie chose you out of everyone. That's rare — showing up honours it.",
             "You'll go to sleep proud you stayed real and kept your word.",
         ])
         XCTAssertEqual(CancelCopy.solutionTitle("Leonie"), "Sometimes life happens — find a solution with Leonie!")
         XCTAssertEqual(CancelCopy.solutionBody("Leonie"),
-                       "Would a later time or another place work? Request it — if Leonie agrees, your date goes ahead.")
+                       "Would a later time work? Request it — if Leonie agrees, your date goes ahead.")
         XCTAssertEqual(CancelCopy.changeTime, "Change meet time")
-        XCTAssertEqual(CancelCopy.changePlace, "Change location")
-        XCTAssertEqual(plain(CancelCopy.cost(10)),
-                       "Cancelling this date counts as a no-show and lowers your Show-up Rate by 10 — a lower rate means fewer likes and matches. Let it stay low and you'll eventually lose access to the app entirely.")
-        XCTAssertEqual(CancelCopy.keep, "Don't cancel my date")
-        XCTAssertEqual(CancelCopy.confirm, "Cancel anyway and let her down")
-        XCTAssertEqual(CancelCopy.warning("Leonie"), "This can't be undone — your date is off and you'll never match Leonie again.")
-
-        let f = anchors(sheet(ui()))
-        XCTAssertNil(f[FitAnchorID.cancelMessage])
-        XCTAssertNotNil(f["\(FitAnchorID.cancelReason)-2"])
-        XCTAssertNil(f["\(FitAnchorID.cancelReason)-3"])
-        let order = [FitAnchorID.cancelPortrait, FitAnchorID.cancelHeadline, FitAnchorID.cancelSolution, FitAnchorID.cancelCost,
-                     FitAnchorID.cancelKeep, FitAnchorID.cancelConfirm, FitAnchorID.cancelWarning].map { f[$0]?.minY ?? -1 }
-        XCTAssertEqual(order, order.sorted())
-        XCTAssertFalse(order.contains(-1))
-        XCTAssertLessThan(f[FitAnchorID.cancelHeadline]!.minY, f["\(FitAnchorID.cancelReason)-0"]!.minY)
-        XCTAssertLessThan(f["\(FitAnchorID.cancelReason)-2"]!.maxY, f[FitAnchorID.cancelSolution]!.minY)
-        layoutHost(sheet(ui()))
-    }
-
-    func testThePortraitIs244Tall() {
-        XCTAssertEqual(anchors(sheet(ui()))[FitAnchorID.cancelPortrait]?.height ?? 0, 244, accuracy: 0.5)
-    }
-
-    func testBTilesAndTheButtonsSendTheirTaps() {
-        var tiles: [ChangeKind] = []
-        var keep = 0
-        var cancel = 0
-        let actions = CancelActions(onKeep: { keep += 1 }, onTile: { tiles.append($0) }, onCancel: { cancel += 1 })
-        actions.onTile(.time)
-        actions.onTile(.place)
-        actions.onKeep()
-        actions.onCancel()
-        XCTAssertEqual(tiles, [.time, .place])
-        XCTAssertEqual(keep, 1)
-        XCTAssertEqual(cancel, 1)
-        let f = anchors(sheet(ui(), actions: actions))
-        XCTAssertNotNil(f[FitAnchorID.cancelTileTime])
-        XCTAssertNotNil(f[FitAnchorID.cancelTilePlace])
-    }
-
-    func testChangeMeetTimeHidesWithNoLaterSlot() {
-        let f = anchors(sheet(ui(slots: 0)))
-        XCTAssertNil(f[FitAnchorID.cancelTileTime])
-        XCTAssertNotNil(f[FitAnchorID.cancelTilePlace])
-    }
-
-    // MARK: C
-
-    func testCAddsMessageInsteadAfterTheTilesAndBeforeTheCostBox() {
-        XCTAssertEqual(CancelCopy.message("Leonie"), "Message Leonie instead")
-        let f = anchors(sheet(ui(chatOpen: true)))
-        let tile = f[FitAnchorID.cancelTilePlace]!
-        let message = f[FitAnchorID.cancelMessage]!
-        XCTAssertLessThanOrEqual(tile.maxY, message.minY)
-        XCTAssertLessThanOrEqual(message.maxY, f[FitAnchorID.cancelCost]!.minY)
-        layoutHost(sheet(ui(chatOpen: true)))
-    }
-
-    // MARK: D
-
-    func testDShowsTheConfirmationLineInPlaceOfTheTilesAndTheChoicesAreUnchanged() {
-        XCTAssertEqual(CancelCopy.sentTail("Leonie"), " requested. Waiting for Leonie to agree — until then your date stays as planned.")
-        let f = anchors(sheet(ui(chatOpen: true, sent: SentRequest(kind: .time, label: "20:00"))))
-        XCTAssertNotNil(f[FitAnchorID.cancelSent])
-        XCTAssertNil(f[FitAnchorID.cancelTileTime])
-        XCTAssertNil(f[FitAnchorID.cancelTilePlace])
-        XCTAssertNotNil(f[FitAnchorID.cancelSolutionBody])
-        XCTAssertNotNil(f[FitAnchorID.cancelKeep])
-        XCTAssertNotNil(f[FitAnchorID.cancelConfirm])
-    }
-
-    // MARK: E
-
-    func testEPutsTheBoxBetweenTheCostBoxAndTheChoices() {
+        XCTAssertEqual(CancelCopy.talkFirst("Leonie"), "Talk to Leonie first — if you both agree, it won't count for either of you.")
+        XCTAssertEqual(CancelCopy.message("Leonie"), "Message Leonie")
+        XCTAssertEqual(CancelCopy.counts, "Counts as one of your last 5 dates, not confirmed.")
+        XCTAssertEqual(CancelCopy.noteLabel("Leonie"), "Tell Leonie why")
+        XCTAssertEqual(CancelCopy.noteHelper("Leonie"), "Required, at least 20 characters. Leonie sees this message with your cancellation.")
+        XCTAssertEqual(CancelCopy.notePlaceholder("Leonie"), "Explain why and say sorry to Leonie…")
+        XCTAssertEqual(CancelCopy.counter(12), "12/300")
+        XCTAssertEqual(CancelCopy.keep, "Keep my date")
+        XCTAssertEqual(CancelCopy.confirm, "Cancel my date")
+        XCTAssertEqual(CancelCopy.warning("Leonie"),
+                       "This can't be undone — your date is off and you and Leonie won't see each other in Search again.")
         XCTAssertEqual(CancelCopy.cancelFailed, "Couldn't cancel the date. Check your connection and try again.")
-        let f = anchors(sheet(ui(failed: true)))
-        let cost = f[FitAnchorID.cancelCost]!
-        let box = f[FitAnchorID.endError]!
-        let keep = f[FitAnchorID.cancelKeep]!
-        XCTAssertLessThanOrEqual(cost.maxY, box.minY)
-        XCTAssertLessThanOrEqual(box.maxY, keep.minY)
-        XCTAssertNotNil(f[FitAnchorID.cancelConfirm])
     }
 
-    func testACalmSheetHasNoErrorBox() {
-        XCTAssertNil(anchors(sheet(ui()))[FitAnchorID.endError])
+    func testThePartsAreInTheReferencesOrder() {
+        let f = anchors(sheet(ui(chatOpen: true, note: note)))
+        let order = [FitAnchorID.cancelPortrait, FitAnchorID.cancelHeadline, "\(FitAnchorID.cancelReason)-0",
+                     FitAnchorID.cancelSolution, FitAnchorID.cancelCounts, FitAnchorID.cancelNote,
+                     FitAnchorID.cancelNoteCount, FitAnchorID.cancelKeep, FitAnchorID.cancelConfirm,
+                     FitAnchorID.cancelWarning].map { f[$0]?.minY ?? -1 }
+        XCTAssertFalse(order.contains(-1))
+        XCTAssertEqual(order, order.sorted())
+        XCTAssertEqual(f[FitAnchorID.cancelPortrait]?.height ?? 0, 244, accuracy: 0.5)
+        XCTAssertNil(f["\(FitAnchorID.cancelReason)-3"])
     }
 
-    func testABothButtonsAreInertWhileTheCancelIsInFlightFrameStillLaysOut() {
-        let f = anchors(sheet(ui(cancelling: true)))
-        XCTAssertNotNil(f[FitAnchorID.cancelKeep])
-        XCTAssertNotNil(f[FitAnchorID.cancelConfirm])
-        layoutHost(sheet(ui(cancelling: true)))
+    func testTheTileAndItsLineShowWhileATimeChangeIsPossible() {
+        let f = anchors(sheet(ui()))
+        XCTAssertNotNil(f[FitAnchorID.cancelTileTime])
+        XCTAssertNotNil(f[FitAnchorID.cancelSolutionBody])
+        XCTAssertNil(f[FitAnchorID.cancelMessage])
     }
 
-    // MARK: I
+    func testMessageShowsOnlyWhileTheChatIsOpenAndTheBoxIsGoneWithNeither() {
+        let open = anchors(sheet(ui(chatOpen: true, now: chatNow, timeChange: false)))
+        XCTAssertNotNil(open[FitAnchorID.cancelMessage])
+        XCTAssertNil(open[FitAnchorID.cancelTileTime])
+        XCTAssertNil(open[FitAnchorID.cancelSolutionBody])
+        let neither = anchors(sheet(ui(timeChange: false)))
+        XCTAssertNil(neither[FitAnchorID.cancelSolution])
+        XCTAssertNotNil(neither[FitAnchorID.cancelKeep])
+    }
 
-    func testIKeepsTheTitleAndMessageInsteadAndDropsTheBodyLineAndBothTiles() {
-        let f = anchors(sheet(ui(chatOpen: false, now: meet.addingTimeInterval(-30 * 60))))
-        XCTAssertNotNil(f[FitAnchorID.cancelSolution])
+    func testBothTilesShowTogetherWhenBothApply() {
+        let f = anchors(sheet(ui(chatOpen: true, now: chatNow)))
+        XCTAssertNotNil(f[FitAnchorID.cancelTileTime])
         XCTAssertNotNil(f[FitAnchorID.cancelMessage])
-        XCTAssertNil(f[FitAnchorID.cancelSolutionBody])
-        XCTAssertNil(f[FitAnchorID.cancelTileTime])
-        XCTAssertNil(f[FitAnchorID.cancelTilePlace])
-        XCTAssertNil(f[FitAnchorID.cancelSent])
-        XCTAssertNotNil(f[FitAnchorID.cancelKeep])
+        XCTAssertLessThan(f[FitAnchorID.cancelTileTime]!.maxY, f[FitAnchorID.cancelMessage]!.minY)
     }
 
-    func testARequestAlreadySentDoesNotShowInI() {
-        let f = anchors(sheet(ui(now: meet.addingTimeInterval(-10 * 60), sent: SentRequest(kind: .time, label: "20:00"))))
-        XCTAssertNil(f[FitAnchorID.cancelSent])
+    func testEDrawsItsBoxBetweenTheMessageAndTheChoices() {
+        let f = anchors(sheet(ui(note: note, failed: true)))
+        let box = f[FitAnchorID.endError]!
+        XCTAssertGreaterThanOrEqual(box.minY, f[FitAnchorID.cancelNoteCount]!.maxY)
+        XCTAssertLessThanOrEqual(box.maxY, f[FitAnchorID.cancelKeep]!.minY)
+        XCTAssertNil(anchors(sheet(ui(note: note)))[FitAnchorID.endError])
     }
 
-    // MARK: the cost follows the value
-
-    func testTheCostBoxReadsTheValueItIsGiven10AndThen7() {
-        XCTAssertTrue(plain(CancelCopy.cost(7)).contains("lowers your Show-up Rate by 7 —"))
-        XCTAssertFalse(plain(CancelCopy.cost(7)).contains("by 10"))
-        XCTAssertEqual(ui(penalty: 7).drop, 7)
-        XCTAssertEqual(ui(penalty: 10).drop, 10)
-        layoutHost(sheet(ui(penalty: 7)))
+    func testTheKeepButtonIs54TallAndEveryFrameBuilds() {
+        XCTAssertGreaterThanOrEqual(anchors(sheet(ui()))[FitAnchorID.cancelKeep]?.height ?? 0, 54)
+        for state in [ui(), ui(note: note), ui(chatOpen: true, now: chatNow), ui(note: note, failed: true),
+                      ui(note: note, cancelling: true)] {
+            layoutHost(sheet(state))
+        }
     }
+
+    func testTheMessageHelpersAreCombinedWithTheCountersState() {
+        XCTAssertEqual(cancelNoteAccessibilityLabel(name: "Leonie", count: 12), "Tell Leonie why, 12 of 300 characters")
+    }
+
+    private var chatNow: Date { meet.addingTimeInterval(-80 * 60) }
 
     // MARK: A: the link
 
@@ -242,34 +188,42 @@ final class CancelDateConfirmSheetTests: XCTestCase {
         XCTAssertNil(f["date:cancel"])
     }
 
-    // MARK: H
+    // MARK: F, G and H
 
-    private let cancelled = EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false, reason: .cancelled)
+    private func outcome(byYou: Bool, here: Bool = false, message: String? = nil) -> EndedOutcome {
+        EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: byYou, reason: .cancelled, cancelMessage: message, youWereHere: here)
+    }
 
-    func testHReadsTheTicketsCopyWithThreeRowsAndTheSearchCta() {
-        XCTAssertEqual(CancelCopy.hHeadlineLead("Leonie") + CancelCopy.hHeadlineItalic + CancelCopy.hHeadlineRest,
-                       "Leonie had to cancel — we're truly sorry.")
-        XCTAssertEqual(plain(CancelCopy.hBody),
-                       "You made room in your day and you were ready to show up. Don't be discouraged - someone true as you is just a like away from meeting you.")
-        XCTAssertEqual(CancelCopy.hRows("Leonie").map(plain), [
-            "Your Show-up Rate stays untouched. A date someone else cancels will never count against you. You did everything right.",
-            "Show Up is built on reliability and treasuring each other's time — real, warm, in-person connection. This isn't how our community behaves.",
-            "People who repeatedly cancel or don't show up become less visible, and eventually lose access. Leonie carries that — not you.",
-        ])
-        XCTAssertEqual(CancelCopy.hCta, "Find someone who shows up")
-        XCTAssertTrue(cancelledOnYou(cancelled))
-        let f = anchors(DateEndedScreen(outcome: cancelled, photoURL: nil), height: 844)
-        XCTAssertNotNil(f["outcome:row:2"])
-        XCTAssertNil(f["outcome:row:3"])
-        XCTAssertNotNil(f["chat:cta"])
-        // The tile tops its row, 14 below the row's top.
-        for index in 0..<3 {
-            XCTAssertEqual(f["outcome:tile:\(index)"]!.minY, f["outcome:row:\(index)"]!.minY + 14, accuracy: 1)
-        }
-        // No back, no review, no "paused".
-        let everything = ([CancelCopy.hHeadlineRest, CancelCopy.hCta] + CancelCopy.hRows("Leonie").map(plain) + [plain(CancelCopy.hBody)]).joined()
-        XCTAssertFalse(everything.contains("paused"))
-        XCTAssertFalse(everything.lowercased().contains("review"))
+    func testFReadsTheTicketsCopyWithThreeRowsAndTheSearchCta() {
+        XCTAssertEqual(CancelCopy.fTitleLead + CancelCopy.fTitleItalic, "Date cancelled")
+        XCTAssertEqual(CancelCopy.fBody("Leonie"), "We've let Leonie know and shown Leonie your message.")
+        XCTAssertEqual(plain(CancelCopy.rowNotConfirmed), "Counts as 1 of your last 5 dates, not confirmed.")
+        XCTAssertEqual(plain(CancelCopy.rowNeverAgain("Leonie")), "You and Leonie won't see each other in Search again.")
+        XCTAssertEqual(plain(CancelCopy.rowSearchOpen), "Search is open again.")
+        XCTAssertEqual(CancelCopy.cta, "Find your next date")
+        let f = anchors(CancelledByYouScreen(outcome: outcome(byYou: true)), height: 844)
+        XCTAssertNotNil(f[FitAnchorID.proofRow(2)])
+        XCTAssertNil(f[FitAnchorID.proofRow(3)])
+        XCTAssertNil(f[FitAnchorID.proofQuote])
+        XCTAssertNotNil(f[FitAnchorID.proofCta])
+    }
+
+    func testGAndHReadTheTicketsCopyAndTheQuoteOnlyWhenThereIsAMessage() {
+        XCTAssertEqual(CancelCopy.gTitleLead("Leonie") + CancelCopy.gTitleItalic, "Leonie had to cancel")
+        XCTAssertEqual(CancelCopy.gBody, "You made room in your day and were ready to show up.")
+        XCTAssertEqual(CancelCopy.hBody, "You were already at the meeting point.")
+        XCTAssertEqual(CancelCopy.quoteLabel("Leonie"), "Leonie's message")
+        XCTAssertEqual(CancelCopy.quote("Sorry"), "“Sorry”")
+        XCTAssertEqual(plain(CancelCopy.rowDoesntCount), "This date doesn't count for you.")
+        XCTAssertEqual(plain(CancelCopy.rowConfirmed), "Your I'm here stays — this date counts as confirmed for you.")
+        let with = anchors(PartnerCancelledScreen(outcome: outcome(byYou: false, message: note)), height: 844)
+        XCTAssertNotNil(with[FitAnchorID.proofQuote])
+        XCTAssertLessThan(with[FitAnchorID.proofHero]!.maxY, with[FitAnchorID.proofQuote]!.minY)
+        XCTAssertLessThan(with[FitAnchorID.proofQuote]!.maxY, with[FitAnchorID.proofRow(0)]!.minY)
+        let without = anchors(PartnerCancelledScreen(outcome: outcome(byYou: false)), height: 844)
+        XCTAssertNil(without[FitAnchorID.proofQuote])
+        XCTAssertNotNil(anchors(PartnerCancelledScreen(outcome: outcome(byYou: false, here: true, message: note)),
+                                height: 844)[FitAnchorID.proofRow(2)])
     }
 
     func testTheChatsOwnGAndHAreUnchangedOneRowAndFindYourNextDate() {
@@ -279,13 +233,6 @@ final class CancelDateConfirmSheetTests: XCTestCase {
         XCTAssertNotNil(f["outcome:row:0"])
         XCTAssertNil(f["outcome:row:1"])
         XCTAssertEqual(ChatCopy.findNext, "Find your next date")
-    }
-
-    func testACancelByYouIsNotH() {
-        let mine = EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: true, reason: .cancelled)
-        XCTAssertFalse(cancelledOnYou(mine))
-        let f = anchors(DateEndedScreen(outcome: mine, photoURL: nil), height: 844)
-        XCTAssertNil(f["outcome:row:1"])
     }
 
     // MARK: the host

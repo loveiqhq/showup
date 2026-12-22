@@ -12,6 +12,7 @@ export enum EndReason {
 /** Where an end started (registry §45 `end_entry`). */
 export enum EndEntry {
   EndDateBar = 'end_date_bar',
+  /** Legacy rows only (retired 9 Dec 2026, SHOWUP-213): the Postgres enum still holds it, no client may send it. */
   CheckinBarLink = 'checkin_bar_link',
   Report = 'report',
   /** Set by the +2 h switch (Date 09), never by a client. */
@@ -26,7 +27,6 @@ export const CLIENT_END_REASONS = [
 ] as const;
 export const CLIENT_END_ENTRIES = [
   EndEntry.EndDateBar,
-  EndEntry.CheckinBarLink,
   EndEntry.Report,
 ] as const;
 
@@ -41,8 +41,11 @@ export type PartnerScreen =
 export type RefusalCode =
   | 'date_not_active'
   | 'before_meet'
+  | 'before_no_show_time'
+  | 'met_for_a_fact'
   | 'not_checked_in'
-  | 'checked_in';
+  | 'checked_in'
+  | 'cancel_link_gone';
 
 /**
  * Whether Date 06's end and discomfort routes and Date 07's cancel are on (R1). `flag` is the
@@ -77,12 +80,15 @@ export function partnerScreenFor(reason: EndReason): PartnerScreen {
   }
 }
 
+/** A no-show may be reported this long after the agreed meet time (proof rules §6, 6 Dec 2026). */
+export const NO_SHOW_AFTER_MS = 10 * 60_000;
+
 /**
- * The first rule an end breaks, or null. The date must still be confirmed; a no-show end waits for
- * the agreed meet time; EVERY end needs the ender's own I'm here (Date 03; proof rules §6: "Only after your own
- * I'm here"). Being confirmed by the other person counts as your own I'm here, so "We met" after their scan, or
- * after their "{name} is here", still passes. Without it, a date could be ended before the other person could prove
- * they came, and the date is then closed to them.
+ * The first rule an end breaks, or null (SHOWUP-213, R5). Order: the date must still be confirmed;
+ * EVERY end needs the ender's own I'm here (proof rules §6; being confirmed by the other person counts);
+ * then the reason's own rule. `met` waits for the meet time. `partner_no_show` is never allowed once
+ * the two met for a fact (`met`: any I'm here row with met = true), and waits for meet + 10 min.
+ * `uncomfortable` is not held to the clock: leaving is allowed as soon as you are there.
  */
 export function endRefusal(input: {
   status: DateStatus;
@@ -90,16 +96,15 @@ export function endRefusal(input: {
   meetAt: Date;
   reason: EndReason;
   enderCheckedIn: boolean;
+  met: boolean;
 }): RefusalCode | null {
   if (input.status !== DateStatus.Confirmed) return 'date_not_active';
-  if (
-    input.reason === EndReason.PartnerNoShow &&
-    input.now.getTime() < input.meetAt.getTime()
-  ) {
-    return 'before_meet';
-  }
-  if (!input.enderCheckedIn) {
-    return 'not_checked_in';
+  if (!input.enderCheckedIn) return 'not_checked_in';
+  const sinceMeet = input.now.getTime() - input.meetAt.getTime();
+  if (input.reason === EndReason.Met && sinceMeet < 0) return 'before_meet';
+  if (input.reason === EndReason.PartnerNoShow) {
+    if (input.met) return 'met_for_a_fact';
+    if (sinceMeet < NO_SHOW_AFTER_MS) return 'before_no_show_time';
   }
   return null;
 }

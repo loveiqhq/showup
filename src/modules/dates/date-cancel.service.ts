@@ -21,30 +21,27 @@ import {
   refusalException,
 } from './date-end.service';
 import {
-  ChangeEntry,
-  DateChangeSuggestion,
-} from './entities/date-change-suggestion.entity';
-import {
   DatePairBlock,
-  PAIR_BLOCK_RED_LINK_CANCEL,
+  PAIR_BLOCK_CANCEL_MY_DATE,
 } from './entities/date-pair-block.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
 import { confirmedUserIds } from './im-here-confirmed';
-import { cancelRefusal, hoursNotice } from './util/date-cancel';
+import { cancelLinkGoneCauseFor } from './util/cancel-link';
+import { CancelEntry, cancelRefusal, hoursNotice } from './util/date-cancel';
 import { DateStatus } from './util/date-lifecycle';
-import { SHOW_UP_RATE } from './util/show-up-rate.config';
 
 /**
- * Date 07, cancel this date (SHOWUP-198): the red link. A cancel without reaching out is a no-show.
+ * Date 07, Cancel my date (SHOWUP-214): the red link.
  *
  * ONE TRANSACTION UNDER A ROW LOCK, as `DateEndService.end` does: the first of two simultaneous
- * cancels (or an end and a cancel) wins; the rest get 409 `date_not_active` and fire nothing. A
- * canceller with a stored I'm here (Date 03) gets 409 `checked_in`. On success the date is `cancelled`, the
- * no-show is recorded (`penalty_points` from the rate config, `hours_notice`, both I'm here states,
- * `change_requested` derived from the canceller's `cancel_sheet` suggestions), the pair gets a
- * permanent block, and the match is closed. `date_cancelled` and the match's push go out once, after
- * the commit. The Show-up Rate itself is not computed here (its formula is not built).
+ * cancels (or an end and a cancel) wins; the rest get 409 `date_not_active` and fire nothing. Refused
+ * in order: not active, the canceller has a stored I'm here (`checked_in`), the canceller suggested a
+ * time or sent "I can't make it today" (`cancel_link_gone`, read with the Date screen's own
+ * predicates). On success the date is `cancelled` with its entry, the trimmed message and both I'm
+ * here states, the pair gets a permanent block, open suggestions close and the match is closed. The
+ * chat and the + 2 h switch follow the status. `date_cancelled` and the match's push go out once,
+ * after the commit. The message is never logged or sent to analytics.
  */
 @Injectable()
 export class DateCancelService {
@@ -61,10 +58,11 @@ export class DateCancelService {
     private readonly ends: DateEndService,
   ) {}
 
-  /** 404 when the switch is off or the date is unknown, 403 for a stranger, 409 `date_not_active | checked_in`. */
+  /** 404 when the switch is off or the date is unknown, 403 for a stranger, 409 `date_not_active | checked_in | cancel_link_gone`. */
   async cancel(
     dateId: string,
     userId: string,
+    dto: { message: string; entry?: CancelEntry },
     now: Date = new Date(),
   ): Promise<EndedOutcomeDto> {
     if (!this.ends.endsEnabled()) throw new NotFoundException();
@@ -90,17 +88,15 @@ export class DateCancelService {
       const refusal = cancelRefusal({
         status: locked.status,
         cancellerCheckedIn,
+        linkGone: (await cancelLinkGoneCauseFor(em, dateId, userId)) !== null,
       });
       if (refusal !== null) {
         throw refusalException(refusal, REFUSAL_TEXT[refusal]);
       }
 
-      const changeRequested =
-        (await em.count(DateChangeSuggestion, {
-          where: { dateId, senderId: userId, entry: ChangeEntry.CancelSheet },
-        })) > 0;
       const notice = hoursNotice(now, locked.scheduledAt);
-      const penalty = SHOW_UP_RATE.noShowPenalty;
+      const message = dto.message.trim();
+      const entry = dto.entry ?? CancelEntry.CancelLink;
 
       const updated = await em.update(
         DateEntity,
@@ -110,15 +106,26 @@ export class DateCancelService {
           cancelledById: userId,
           cancelledAt: now,
           hoursNotice: notice,
-          penaltyPoints: penalty,
           enderCheckedIn: cancellerCheckedIn,
           partnerCheckedIn,
-          cancelChangeRequested: changeRequested,
+          cancelEntry: entry,
+          cancelMessage: message,
         },
       );
       if (!updated.affected) {
         throw refusalException('date_not_active', REFUSAL_TEXT.date_not_active);
       }
+      // Open suggestions close with the date: the other person's pending "later time" would otherwise
+      // sit pending forever (the expiry sweep reads confirmed dates only). No push, no event: the
+      // cancel is the news. Call-off requests are not stored yet (Date 11 is unbuilt), so none to close.
+      await em.query(
+        `UPDATE "date_change_suggestions"
+            SET "status" = 'expired', "expired_at" = $2, "expired_binding_time" = $3,
+                "expired_binding_place_name" =
+                  (SELECT v."name" FROM "venues" v JOIN "dates" d ON d."venue_id" = v."id" WHERE d."id" = $1)
+          WHERE "date_id" = $1 AND "status" = 'pending'`,
+        [dateId, now, locked.scheduledAt],
+      );
       const [userLow, userHigh] = orderedUserPair(
         locked.userAId,
         locked.userBId,
@@ -131,7 +138,7 @@ export class DateCancelService {
           userLow,
           userHigh,
           dateId,
-          reason: PAIR_BLOCK_RED_LINK_CANCEL,
+          reason: PAIR_BLOCK_CANCEL_MY_DATE,
         })
         .orIgnore()
         .execute();
@@ -148,7 +155,13 @@ export class DateCancelService {
           changedByUserId: userId,
         }),
       );
-      return { partnerId, notice, penalty, changeRequested };
+      return {
+        partnerId,
+        notice,
+        entry,
+        noteChars: message.length,
+        partnerCheckedIn,
+      };
     });
 
     void this.analytics.trackServerEvent({
@@ -156,8 +169,9 @@ export class DateCancelService {
       ...dateCancelledEvent({
         dateId,
         hoursNotice: done.notice,
-        penaltyPoints: done.penalty,
-        changeRequested: done.changeRequested,
+        entry: done.entry,
+        noteChars: done.noteChars,
+        partnerCheckedIn: done.partnerCheckedIn,
       }),
     });
 

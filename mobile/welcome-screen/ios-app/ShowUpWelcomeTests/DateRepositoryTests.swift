@@ -38,7 +38,7 @@ final class DateRepositoryTests: XCTestCase {
     "unread":{"count":2,"reason":"running_late","body":"Ten minutes late!","sentAt":"2026-11-03T17:10:00Z"},\
     "imHere":{"state":"none","met":false,"window":"open","opensAt":"2026-11-03T17:50:00Z","closesAt":"2026-11-03T18:30:00Z",\
     "partnerHere":true,"partnerHereAt":"2026-11-03T17:50:00Z","iceBreakerId":null},\
-    "chatTutorialSeen":true,"endsEnabled":false,"cancelPenaltyPoints":10,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
+    "chatTutorialSeen":true,"endsEnabled":false,"changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null},"ended":null}
     """
 
     func testADateMapsFieldForField() async {

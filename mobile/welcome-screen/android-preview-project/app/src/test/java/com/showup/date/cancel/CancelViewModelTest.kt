@@ -1,7 +1,7 @@
 /*
  * CancelViewModelTest.kt
- * ShowUp · Date 07's model: the guard's open and its exits, the picker over it, the cancel in flight, E and its
- * retry, the two 409s, the landing and process death (SHOWUP-198)
+ * ShowUp · Date 07's model: the sheet's open and its exits, the message, the picker over it, the cancel in flight, E and
+ * its retry, the 409s, the landing and process death (SHOWUP-214)
  */
 package com.showup.date.cancel
 
@@ -10,16 +10,16 @@ import com.showup.designsystem.ShowUpRecord
 import androidx.lifecycle.SavedStateHandle
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
-import com.showup.change.ChangeKind
 import com.showup.change.DateChange
 import com.showup.date.ActiveDate
+import com.showup.date.CancelLinkGone
 import com.showup.date.CancelResult
 import com.showup.date.CancelStore
-import com.showup.imhere.hereAt
 import com.showup.date.DateMatch
 import com.showup.date.DatePlace
 import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
+import com.showup.imhere.hereAt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -40,12 +40,12 @@ import org.junit.Test
 import java.time.Instant
 
 class FakeCancelStore : CancelStore {
-    val calls = mutableListOf<String>()
+    val calls = mutableListOf<Pair<String, String>>()
     val answers = mutableListOf<CancelResult>()
     var holdMs = 0L
 
-    override suspend fun cancel(dateId: String): CancelResult {
-        calls += dateId
+    override suspend fun cancel(dateId: String, message: String): CancelResult {
+        calls += dateId to message
         if (holdMs > 0) delay(holdMs)
         return if (answers.isEmpty()) CancelResult.Cancelled(outcome()) else answers.removeAt(0)
     }
@@ -60,13 +60,14 @@ class CancelViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val meet = Instant.parse("2026-11-21T18:00:00Z")
     private val early = meet.minusSeconds(3 * 3600)
+    private val cutoff = meet.minusSeconds(45 * 60)
     private val analytics = RecordingAnalytics()
     private val store = FakeCancelStore()
     private var rereads = 0
+    private val note = "I'm so sorry, something came up tonight."
 
-    private fun change(allowed: Boolean = true) = DateChange(
-        cutoffAt = meet.minusSeconds(30 * 60), allowed = allowed, slots = listOf(meet.plusSeconds(900)),
-        timeWas = null, placeWas = null, pending = emptyList(),
+    private fun change(allowed: Boolean = true, slots: List<Instant> = listOf(meet.plusSeconds(900))) = DateChange(
+        cutoffAt = cutoff, allowed = allowed, slots = slots, timeWas = null, placeWas = null, pending = emptyList(),
     )
 
     private fun date(
@@ -74,15 +75,15 @@ class CancelViewModelTest {
         checkedIn: Boolean = false,
         endsEnabled: Boolean = true,
         chatOpen: Boolean = false,
-        penalty: Int = 10,
         change: DateChange? = change(),
+        gone: CancelLinkGone? = null,
     ) = ActiveDate(
         id = id, meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
-        change = change, cancelPenaltyPoints = penalty,
+        change = change, cancelLinkGone = gone,
     )
 
     private fun SavedStateHandle.copy() = SavedStateHandle(keys().associateWith { get<Any>(it) })
@@ -101,29 +102,49 @@ class CancelViewModelTest {
         return vm
     }
 
+    /** An open sheet with a valid message typed. */
+    private fun TestScope.typed(date: ActiveDate = date(), now: Instant = early): CancelViewModel {
+        val vm = vm(date, now)
+        vm.open()
+        vm.setNote(note)
+        return vm
+    }
+
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    // ── the guard opens ─────────────────────────────────────────────────────────────────────
+    // ── the sheet opens ─────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `open shows the sheet and fires cancel_guard_shown with the chat, the penalty and the minutes`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = true, penalty = 7))
+    fun `open shows the sheet and fires cancel_guard_shown with the chat, change_allowed and the minutes`() = runTest(dispatcher) {
+        val vm = vm(date(chatOpen = true))
         vm.open()
         assertTrue(vm.ui.value.open)
         val e = analytics.of("cancel_guard_shown").single().properties
         assertEquals("d1", e["date_id"])
         assertEquals(true, e["chat_open"])
-        assertEquals(7, e["penalty_points"])
+        assertEquals(true, e["change_allowed"])
         assertEquals(180, e["minutes_before_start"])
+        assertFalse("penalty_points is retired", e.containsKey("penalty_points"))
     }
 
     @Test
-    fun `chat_open is false while the chat is locked`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = false))
+    fun `change_allowed is false from the cutoff and chat_open follows the Date screen's reading`() = runTest(dispatcher) {
+        // meet - 0:45 is past unlockAt (meet - 1:30): the clock says the chat is open although the last read said locked.
+        val vm = vm(date(chatOpen = false), now = cutoff)
+        vm.open()
+        val e = analytics.of("cancel_guard_shown").single().properties
+        assertEquals(false, e["change_allowed"])
+        assertEquals(true, e["chat_open"])
+        assertEquals(45, e["minutes_before_start"])
+    }
+
+    @Test
+    fun `chat_open is false before the chat opens on both the flag and the clock`() = runTest(dispatcher) {
+        val vm = vm(date(chatOpen = false), now = early)
         vm.open()
         assertEquals(false, analytics.of("cancel_guard_shown").single().properties["chat_open"])
     }
@@ -136,427 +157,482 @@ class CancelViewModelTest {
     }
 
     @Test
-    fun `it fires on every open, not once per session`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.keep()
-        vm.open()
-        vm.dismiss()
-        vm.open()
-        assertEquals(3, analytics.of("cancel_guard_shown").size)
-    }
-
-    @Test
-    fun `a second open while it is up fires nothing`() = runTest(dispatcher) {
+    fun `it fires once per open, and again for the next open`() = runTest(dispatcher) {
         val vm = vm()
         vm.open()
         vm.open()
         assertEquals(1, analytics.of("cancel_guard_shown").size)
+        vm.keep()
+        vm.open()
+        assertEquals(2, analytics.of("cancel_guard_shown").size)
     }
 
     @Test
-    fun `nothing opens when the ends are off, after this user's check-in, or with no date`() = runTest(dispatcher) {
-        val off = vm(date(endsEnabled = false))
-        off.open()
-        val checked = vm(date(checkedIn = true))
-        checked.open()
-        val unbound = fresh()
-        unbound.open()
-        assertFalse(off.ui.value.open || checked.ui.value.open || unbound.ui.value.open)
+    fun `it does not open without the link, after the person's own I'm here, or once the link is gone for good`() = runTest(dispatcher) {
+        for (d in listOf(date(endsEnabled = false), date(checkedIn = true), date(gone = CancelLinkGone.SuggestedTime), date(gone = CancelLinkGone.CantMakeIt))) {
+            val vm = vm(d)
+            vm.open()
+            assertFalse(vm.ui.value.open)
+        }
         assertEquals(emptyList<String>(), analytics.names())
     }
 
     @Test
-    fun `the other person's I'm here does not stop it opening`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = true).copy(imHere = hereAt(meet, partnerAt = meet.minusSeconds(600))))
+    fun `it does not open before a date is bound`() = runTest(dispatcher) {
+        val vm = fresh()
         vm.open()
-        assertTrue(vm.ui.value.open)
-    }
-
-    // ── the exits ─────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `Don't cancel my date closes and fires one abandoned with exit keep`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.keep()
         assertFalse(vm.ui.value.open)
+    }
+
+    // ── the exits store nothing ─────────────────────────────────────────────────────────────
+
+    @Test
+    fun `Keep my date closes, discards the message, stores nothing and fires keep once`() = runTest(dispatcher) {
+        val vm = typed()
+        vm.keep()
+        runCurrent()
+        assertFalse(vm.ui.value.open)
+        assertEquals("", vm.ui.value.note)
+        assertTrue(store.calls.isEmpty())
         val e = analytics.of("cancel_abandoned_at_guard").single().properties
-        assertEquals("d1", e["date_id"])
         assertEquals("keep", e["exit"])
-        assertEquals(false, e["change_requested"])
-        assertEquals(emptyList<String>(), store.calls)
+        assertFalse("change_requested is retired", e.containsKey("change_requested"))
     }
 
     @Test
-    fun `the scrim and a swipe close with exit dismissed, once`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
+    fun `the scrim and a swipe are dismissed`() = runTest(dispatcher) {
+        val vm = typed()
         vm.dismiss()
+        assertFalse(vm.ui.value.open)
+        assertEquals("dismissed", analytics.of("cancel_abandoned_at_guard").single().properties["exit"])
+        assertTrue(store.calls.isEmpty())
+    }
+
+    @Test
+    fun `a second close fires nothing more`() = runTest(dispatcher) {
+        val vm = typed()
+        vm.keep()
         vm.dismiss()
         vm.keep()
-        val all = analytics.of("cancel_abandoned_at_guard")
-        assertEquals(1, all.size)
-        assertEquals("dismissed", all.single().properties["exit"])
+        assertEquals(1, analytics.of("cancel_abandoned_at_guard").size)
     }
 
     @Test
-    fun `Message instead closes the flow, asks the host for the chat and fires exit message`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = true))
+    fun `the message does not come back on the next open`() = runTest(dispatcher) {
+        val vm = typed()
+        vm.keep()
         vm.open()
-        vm.messageInstead()
+        assertEquals("", vm.ui.value.note)
+    }
+
+    // ── Message {name} ──────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `Message closes the sheet, asks for the chat, cancels nothing and fires message`() = runTest(dispatcher) {
+        val vm = typed(date(chatOpen = true))
+        vm.message()
+        runCurrent()
         assertFalse(vm.ui.value.open)
         assertTrue(vm.ui.value.openChat)
+        assertTrue(store.calls.isEmpty())
         assertEquals("message", analytics.of("cancel_abandoned_at_guard").single().properties["exit"])
-        assertEquals(emptyList<String>(), store.calls)
         vm.consumeOpenChat()
         assertFalse(vm.ui.value.openChat)
     }
 
     @Test
-    fun `Message instead is inert while the chat is locked and the change is open`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = false))
-        vm.open()
-        vm.messageInstead()
+    fun `Message follows the clock - the server flag still false, the clock past unlock, the button shows and the tap works`() = runTest(dispatcher) {
+        val vm = typed(date(chatOpen = false), now = meet.minusSeconds(80 * 60))
+        assertTrue(vm.ui.value.messageShown)
+        vm.message()
+        assertFalse(vm.ui.value.open)
+        assertTrue(vm.ui.value.openChat)
+        assertEquals("message", analytics.of("cancel_abandoned_at_guard").single().properties["exit"])
+    }
+
+    @Test
+    fun `Message does nothing while the chat is locked`() = runTest(dispatcher) {
+        val vm = typed(date(chatOpen = false))
+        vm.message()
         assertTrue(vm.ui.value.open)
         assertFalse(vm.ui.value.openChat)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
+        assertEquals(emptyList<String>(), analytics.names().filter { it == "cancel_abandoned_at_guard" })
     }
 
-    @Test
-    fun `Message instead answers at the cutoff, the chat being open by then (I)`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = false), now = meet.minusSeconds(10 * 60))
-        vm.open()
-        assertTrue(vm.ui.value.changeClosed)
-        vm.messageInstead()
-        assertTrue(vm.ui.value.openChat)
-    }
+    // ── Change meet time ────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `the clock passing the cutoff while the sheet is open closes the change in place`() = runTest(dispatcher) {
-        val vm = vm(date(chatOpen = false), now = meet.minusSeconds(31 * 60))
-        vm.open()
-        assertFalse(vm.ui.value.changeClosed)
-        assertFalse(vm.ui.value.showMessage)
-        vm.bind(date(chatOpen = false), meet.minusSeconds(30 * 60))
-        assertTrue(vm.ui.value.changeClosed)
-        assertTrue(vm.ui.value.showMessage)
+    fun `the tile asks for the picker and is not an exit`() = runTest(dispatcher) {
+        val vm = typed()
+        vm.picker()
+        assertTrue(vm.ui.value.openPicker)
         assertTrue(vm.ui.value.open)
-    }
-
-    @Test
-    fun `with no change block the sheet is not closed, and Message instead follows the chat alone`() = runTest(dispatcher) {
-        val locked = vm(date(chatOpen = false, change = null), now = meet.minusSeconds(10 * 60))
-        locked.open()
-        assertFalse(locked.ui.value.changeClosed)
-        assertFalse(locked.ui.value.showMessage)
-        locked.messageInstead()
-        assertTrue(locked.ui.value.open)
-        assertFalse(locked.ui.value.openChat)
-        locked.picker(ChangeKind.Time)
-        assertNull(locked.ui.value.openPicker)
-
-        val open = vm(date(chatOpen = true, change = null))
-        open.open()
-        assertTrue(open.ui.value.showMessage)
-        open.messageInstead()
-        assertTrue(open.ui.value.openChat)
-    }
-
-    @Test
-    fun `a clock tick writes nothing to the saved state`() = runTest(dispatcher) {
-        val handle = SavedStateHandle()
-        val vm = vm(saved = handle)
-        vm.open()
-        val before = handle.keys().associateWith { handle.get<Any>(it) }
-        vm.bind(date(), early.plusSeconds(1))
-        vm.bind(date(), early.plusSeconds(2))
-        assertEquals(before, handle.keys().associateWith { handle.get<Any>(it) })
-    }
-
-    // ── the pickers over the sheet ──────────────────────────────────────────────────────────
-
-    @Test
-    fun `a tile asks the host for its picker and is not an exit`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.picker(ChangeKind.Time)
-        assertEquals(ChangeKind.Time, vm.ui.value.openPicker)
-        assertTrue(vm.ui.value.open)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
+        assertEquals(emptyList<String>(), analytics.names().filter { it == "cancel_abandoned_at_guard" })
         vm.consumePicker()
-        assertNull(vm.ui.value.openPicker)
-        // Back from the picker unchanged: the sheet is still there and nothing was sent.
-        assertTrue(vm.ui.value.open)
-        assertNull(vm.ui.value.sent)
+        assertFalse(vm.ui.value.openPicker)
     }
 
     @Test
-    fun `a tile that Date 05 hides asks for nothing`() = runTest(dispatcher) {
-        val vm = vm(date(change = change(allowed = false)))
-        vm.open()
-        vm.picker(ChangeKind.Place)
-        assertNull(vm.ui.value.openPicker)
-    }
-
-    @Test
-    fun `a sent request shows D with its value, keeps the sheet open and marks the session`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.picker(ChangeKind.Time)
+    fun `closing the picker without sending keeps the sheet and the typed message`() = runTest(dispatcher) {
+        val vm = typed()
+        vm.picker()
         vm.consumePicker()
-        vm.pickerSent(ChangeKind.Time, "20:00")
         assertTrue(vm.ui.value.open)
-        assertEquals(SentRequest(ChangeKind.Time, "20:00"), vm.ui.value.sent)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
-        vm.keep()
-        assertEquals(true, analytics.of("cancel_abandoned_at_guard").single().properties["change_requested"])
+        assertEquals(note, vm.ui.value.note)
+        assertTrue(analytics.of("cancel_abandoned_at_guard").isEmpty())
     }
 
     @Test
-    fun `a new open starts clean - no sent value, no change_requested`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.pickerSent(ChangeKind.Place, "Bar Lenz")
-        vm.dismiss()
-        vm.open()
-        assertNull(vm.ui.value.sent)
-        vm.keep()
-        assertEquals(false, analytics.of("cancel_abandoned_at_guard").last().properties["change_requested"])
+    fun `the tile asks for nothing once a time change is no longer possible`() = runTest(dispatcher) {
+        val vm = typed(now = cutoff)
+        vm.picker()
+        assertFalse(vm.ui.value.openPicker)
     }
 
-    // ── Cancel anyway ─────────────────────────────────────────────────────────────────────
+    @Test
+    fun `a time sent from the picker closes the sheet, discards the message and fires change_sent`() = runTest(dispatcher) {
+        val vm = typed()
+        vm.picker()
+        vm.consumePicker()
+        vm.pickerSent()
+        assertFalse(vm.ui.value.open)
+        assertEquals("", vm.ui.value.note)
+        assertTrue(store.calls.isEmpty())
+        assertEquals("change_sent", analytics.of("cancel_abandoned_at_guard").single().properties["exit"])
+    }
 
     @Test
-    fun `success lands the canceller, closes the sheet and fires no abandoned and no date_cancelled`() = runTest(dispatcher) {
+    fun `a time sent from the picker fires change_sent once, the picker's request carries cancel_sheet, and the client fires no change_suggested`() = runTest(dispatcher) {
+        val slot = meet.plusSeconds(900)
+        val changeStore = com.showup.change.FakeChangeStore()
+        val picker = com.showup.change.ChangePickerViewModel(
+            kind = com.showup.change.ChangeKind.Time, entry = com.showup.change.ChangeEntry.CancelSheet, store = changeStore,
+            analytics = analytics, clock = { early }, newId = { "id-1" }, zone = { java.time.ZoneId.of("Europe/Berlin") },
+            saved = SavedStateHandle(),
+        )
+        val cancel = typed()
+        cancel.picker()
+        cancel.consumePicker()
+        picker.open(date())
+        picker.selectSlot(slot)
+        picker.suggest()
+        runCurrent()
+        advanceTimeBy(1000)
+        runCurrent()
+        assertTrue(picker.ui.value.done)
+        // What the host does on `done` for entry `cancel_sheet`:
+        cancel.pickerSent()
+        assertEquals("cancel_sheet", changeStore.suggests.single().entry.wire)
+        // `change_suggested` is the server's (it fires on its own side of the same call); the client fires exactly one exit.
+        assertTrue(analytics.of("change_suggested").isEmpty())
+        assertEquals(1, analytics.of("cancel_abandoned_at_guard").size)
+        assertEquals("change_sent", analytics.of("cancel_abandoned_at_guard").single().properties["exit"])
+        assertEquals(1, analytics.of("change_picker_opened").size)
+    }
+
+    @Test
+    fun `the tile goes in place when meet minus 0 45 passes while the sheet is open`() = runTest(dispatcher) {
+        val vm = typed(now = cutoff.minusSeconds(1))
+        assertTrue(vm.ui.value.changeTile)
+        vm.bind(date(), cutoff)
+        assertFalse(vm.ui.value.changeTile)
+        assertTrue(vm.ui.value.open)
+        assertEquals(note, vm.ui.value.note)
+    }
+
+    @Test
+    fun `the tile is gone when either person has an I'm here, or no later slot is left`() = runTest(dispatcher) {
+        assertFalse(typed(date(change = change(allowed = false))).ui.value.changeTile)
+        assertFalse(typed(date(change = change(slots = emptyList()))).ui.value.changeTile)
+    }
+
+    // ── the message ─────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `the field stops at 300 and a paste is cut there`() = runTest(dispatcher) {
         val vm = vm()
         vm.open()
+        vm.setNote("a".repeat(450))
+        assertEquals(300, vm.ui.value.note.length)
+    }
+
+    @Test
+    fun `a pasted emoji at the cut is not split`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.open()
+        vm.setNote("a".repeat(299) + "\uD83D\uDE00")
+        assertEquals(299, vm.ui.value.note.length)
+    }
+
+    @Test
+    fun `Cancel my date is enabled from 20 trimmed characters`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.open()
+        vm.setNote("a".repeat(19) + "     ")
+        assertFalse(vm.ui.value.canCancel)
+        vm.setNote("a".repeat(20))
+        assertTrue(vm.ui.value.canCancel)
+    }
+
+    @Test
+    fun `a typed message is ignored while no sheet is open`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.setNote(note)
+        assertEquals("", vm.ui.value.note)
+    }
+
+    // ── Cancel my date ──────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `it sends nothing below 20 trimmed characters`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.open()
+        vm.setNote("a".repeat(19) + "   ")
         vm.cancel()
         runCurrent()
-        assertEquals(listOf("d1"), store.calls)
-        assertFalse(vm.ui.value.open)
+        assertTrue(store.calls.isEmpty())
         assertFalse(vm.ui.value.cancelling)
+    }
+
+    @Test
+    fun `it sends the raw message and lands the canceller only after the server confirms`() = runTest(dispatcher) {
+        store.holdMs = 500
+        val raw = "  $note  "
+        val vm = vm()
+        vm.open()
+        vm.setNote(raw)
+        vm.cancel()
+        runCurrent()
+        // In flight: the date is not cancelled yet.
+        assertTrue(vm.ui.value.cancelling)
+        assertNull(vm.ui.value.landed)
+        assertTrue(vm.ui.value.open)
+        advanceTimeBy(600)
+        runCurrent()
+        assertEquals(listOf("d1" to raw), store.calls)
+        assertFalse(vm.ui.value.open)
         assertEquals(FakeCancelStore.outcome(), vm.ui.value.landed)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
-        assertFalse(analytics.names().contains("date_cancelled"))
+        // The success fires nothing from the phone: `date_cancelled` is the server's, and the sheet did not "abandon".
+        assertTrue(analytics.of("cancel_abandoned_at_guard").isEmpty())
+        assertTrue(analytics.of("date_cancelled").isEmpty())
         vm.consumeLanded()
         assertNull(vm.ui.value.landed)
     }
 
     @Test
-    fun `a cancel after a change request is still a cancel`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.pickerSent(ChangeKind.Time, "20:00")
+    fun `both buttons, the tile, Message and the field are inert while it runs`() = runTest(dispatcher) {
+        store.holdMs = 500
+        val vm = typed(date(chatOpen = true))
         vm.cancel()
         runCurrent()
-        assertEquals(listOf("d1"), store.calls)
-        assertEquals(FakeCancelStore.outcome(), vm.ui.value.landed)
-    }
-
-    @Test
-    fun `both buttons are inert while the cancel is in flight and a second tap sends nothing`() = runTest(dispatcher) {
-        store.holdMs = 1_000
-        val vm = vm()
-        vm.open()
-        vm.cancel()
-        runCurrent()
-        assertTrue(vm.ui.value.cancelling)
         vm.cancel()
         vm.keep()
         vm.dismiss()
+        vm.message()
+        vm.picker()
+        vm.setNote("changed while sending, still long enough")
         runCurrent()
-        assertTrue(vm.ui.value.open)
         assertEquals(1, store.calls.size)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
-        advanceTimeBy(1_100)
-        runCurrent()
-        assertFalse(vm.ui.value.open)
+        assertTrue(vm.ui.value.open)
+        assertFalse(vm.ui.value.openChat)
+        assertFalse(vm.ui.value.openPicker)
+        assertEquals(note, vm.ui.value.note)
+        assertTrue(analytics.of("cancel_abandoned_at_guard").isEmpty())
     }
 
+    // ── E ───────────────────────────────────────────────────────────────────────────────────
+
     @Test
-    fun `a failure shows E on the same sheet, nothing is cancelled and nothing new fires`() = runTest(dispatcher) {
+    fun `no network keeps the sheet, shows E and keeps the message`() = runTest(dispatcher) {
         store.answers += CancelResult.Failed(CallFailure.Network)
-        val vm = vm()
-        vm.open()
+        val vm = typed()
         vm.cancel()
         runCurrent()
         assertTrue(vm.ui.value.open)
         assertTrue(vm.ui.value.failed)
         assertFalse(vm.ui.value.cancelling)
+        assertEquals(note, vm.ui.value.note)
         assertNull(vm.ui.value.landed)
-        assertEquals(listOf("cancel_guard_shown"), analytics.names())
+        assertEquals(0, rereads)
     }
 
     @Test
-    fun `the retry sends again and a success clears E`() = runTest(dispatcher) {
+    fun `a server error, a 400 and a timeout are E as well`() = runTest(dispatcher) {
         store.answers += CancelResult.Failed(CallFailure.Server)
-        val vm = vm()
-        vm.open()
-        vm.cancel()
-        runCurrent()
-        vm.cancel()
-        runCurrent()
-        assertEquals(2, store.calls.size)
-        assertFalse(vm.ui.value.failed)
-        assertFalse(vm.ui.value.open)
-        assertEquals(FakeCancelStore.outcome(), vm.ui.value.landed)
-    }
-
-    @Test
-    fun `E stays up while the retry is in flight, and Don't cancel still works after it`() = runTest(dispatcher) {
-        store.answers += CancelResult.Failed(CallFailure.Network)
-        val vm = vm()
-        vm.open()
-        vm.cancel()
-        runCurrent()
-        store.holdMs = 1_000
-        store.answers += CancelResult.Failed(CallFailure.Network)
+        val vm = typed()
         vm.cancel()
         runCurrent()
         assertTrue(vm.ui.value.failed)
-        assertTrue(vm.ui.value.cancelling)
-        advanceTimeBy(1_100)
+        assertEquals(note, vm.ui.value.note)
+    }
+
+    @Test
+    fun `the retry clears the box when it starts and lands on success`() = runTest(dispatcher) {
+        store.holdMs = 300
+        store.answers += CancelResult.Failed(CallFailure.Network)
+        val vm = typed()
+        vm.cancel()
+        advanceTimeBy(400)
         runCurrent()
+        assertTrue(vm.ui.value.failed)
+        vm.cancel()
+        runCurrent()
+        assertFalse("the box leaves when a retry starts", vm.ui.value.failed)
+        assertTrue(vm.ui.value.cancelling)
+        advanceTimeBy(400)
+        runCurrent()
+        assertEquals(2, store.calls.size)
+        assertEquals(FakeCancelStore.outcome(), vm.ui.value.landed)
+        assertFalse(vm.ui.value.open)
+    }
+
+    @Test
+    fun `a second failure shows the box again`() = runTest(dispatcher) {
+        store.answers += CancelResult.Failed(CallFailure.Network)
+        store.answers += CancelResult.Failed(CallFailure.Network)
+        val vm = typed()
+        vm.cancel()
+        runCurrent()
+        vm.cancel()
+        runCurrent()
+        assertTrue(vm.ui.value.failed)
+        assertEquals(note, vm.ui.value.note)
+    }
+
+    @Test
+    fun `Keep my date still works after a failure and fires nothing for the failure`() = runTest(dispatcher) {
+        store.answers += CancelResult.Failed(CallFailure.Network)
+        val vm = typed()
+        vm.cancel()
+        runCurrent()
+        assertTrue(analytics.of("cancel_abandoned_at_guard").isEmpty())
         vm.keep()
         assertFalse(vm.ui.value.open)
         assertEquals("keep", analytics.of("cancel_abandoned_at_guard").single().properties["exit"])
     }
 
+    // ── a 409 is not E ──────────────────────────────────────────────────────────────────────
+
     @Test
-    fun `409 checked_in closes the sheet and reads the date again, so the link goes`() = runTest(dispatcher) {
-        store.answers += CancelResult.Refused("checked_in")
-        val vm = vm()
-        vm.open()
-        vm.cancel()
-        runCurrent()
-        assertFalse(vm.ui.value.open)
-        assertFalse(vm.ui.value.cancelling)
-        assertFalse(vm.ui.value.failed)
-        assertNull(vm.ui.value.landed)
-        assertEquals(1, rereads)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
+    fun `every 409 closes the sheet, reads the date again and fires nothing`() = runTest(dispatcher) {
+        for ((i, code) in listOf("date_not_active", "checked_in", "cancel_link_gone", "unknown_code").withIndex()) {
+            store.answers += CancelResult.Refused(code)
+            val vm = typed()
+            analytics.clear()
+            vm.cancel()
+            runCurrent()
+            assertFalse(code, vm.ui.value.open)
+            assertFalse(code, vm.ui.value.failed)
+            assertNull(code, vm.ui.value.landed)
+            assertEquals(code, i + 1, rereads)
+            assertEquals(code, emptyList<String>(), analytics.names())
+        }
     }
 
     @Test
-    fun `409 date_not_active reads the date again, which lands on H as the cancelled-on person`() = runTest(dispatcher) {
-        store.answers += CancelResult.Refused("date_not_active")
-        val vm = vm()
-        vm.open()
-        vm.cancel()
-        runCurrent()
-        assertFalse(vm.ui.value.open)
-        assertNull(vm.ui.value.landed)
-        assertEquals(1, rereads)
-    }
-
-    @Test
-    fun `a 404 closes and reads again, an unknown refusal is E`() = runTest(dispatcher) {
+    fun `a 404 (the switch is off) closes it too`() = runTest(dispatcher) {
         store.answers += CancelResult.Refused("not_found")
-        val vm = vm()
-        vm.open()
+        val vm = typed()
         vm.cancel()
         runCurrent()
         assertFalse(vm.ui.value.open)
         assertEquals(1, rereads)
-
-        store.answers += CancelResult.Refused("unknown")
-        vm.open()
-        vm.cancel()
-        runCurrent()
-        assertTrue(vm.ui.value.open)
-        assertTrue(vm.ui.value.failed)
     }
 
-    // ── a date that changes under the sheet ──────────────────────────────────────────────────
+    // ── the date moves under the sheet ──────────────────────────────────────────────────────
 
     @Test
-    fun `a check-in read while the sheet is open closes it without an exit event`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.bind(date(checkedIn = true), early)
-        assertFalse(vm.ui.value.open)
-        assertEquals(emptyList<String>(), analytics.of("cancel_abandoned_at_guard"))
-    }
-
-    @Test
-    fun `the ends switched off closes it`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.bind(date(endsEnabled = false), early)
-        assertFalse(vm.ui.value.open)
+    fun `an I'm here on another device, the link gone, or the route off close the sheet silently`() = runTest(dispatcher) {
+        for (changed in listOf(date(checkedIn = true), date(gone = CancelLinkGone.SuggestedTime), date(endsEnabled = false))) {
+            val vm = typed()
+            analytics.clear()
+            vm.bind(changed, early)
+            assertFalse(vm.ui.value.open)
+            assertEquals("", vm.ui.value.note)
+            assertEquals(emptyList<String>(), analytics.names())
+        }
     }
 
     @Test
     fun `another date resets the sheet`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.open()
-        vm.pickerSent(ChangeKind.Time, "20:00")
+        val vm = typed()
         vm.bind(date(id = "d2"), early)
         assertFalse(vm.ui.value.open)
-        assertNull(vm.ui.value.sent)
+        assertEquals("", vm.ui.value.note)
     }
 
-    // ── process death ──────────────────────────────────────────────────────────────────────
+    @Test
+    fun `the other person ending the date discards the sheet without an exit event`() = runTest(dispatcher) {
+        val vm = typed()
+        analytics.clear()
+        vm.discardForPartnerEnd()
+        assertFalse(vm.ui.value.open)
+        assertEquals(emptyList<String>(), analytics.names())
+    }
+
+    // ── process death ───────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `the open sheet and the sent value survive process death, with no second guard_shown`() = runTest(dispatcher) {
+    fun `the open sheet and the message survive process death, with no second guard_shown`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val first = vm(saved = saved)
         first.open()
-        first.pickerSent(ChangeKind.Place, "Bar Lenz")
+        first.setNote(note)
         analytics.clear()
 
         val restored = fresh(saved.copy())
         assertTrue(restored.ui.value.open)
-        assertEquals(SentRequest(ChangeKind.Place, "Bar Lenz"), restored.ui.value.sent)
+        assertEquals(note, restored.ui.value.note)
         restored.bind(date(), early)
         runCurrent()
         assertTrue(restored.ui.value.open)
-        assertEquals(SentRequest(ChangeKind.Place, "Bar Lenz"), restored.ui.value.sent)
+        assertEquals(note, restored.ui.value.note)
         assertEquals(emptyList<String>(), analytics.names())
-        // The request was sent before: the abandon still reports it.
-        restored.keep()
-        assertEquals(true, analytics.of("cancel_abandoned_at_guard").single().properties["change_requested"])
     }
 
     @Test
-    fun `a restored sheet for a date that is now checked in, or another date, closes`() = runTest(dispatcher) {
+    fun `a restored sheet for a date that is now checked in, gone or another date closes`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
-        vm(saved = saved).open()
-        val restoredChecked = fresh(saved.copy())
-        restoredChecked.bind(date(checkedIn = true), early)
-        assertFalse(restoredChecked.ui.value.open)
-
-        val restoredOther = fresh(saved.copy())
-        restoredOther.bind(date(id = "d9"), early)
-        assertFalse(restoredOther.ui.value.open)
+        val first = vm(saved = saved)
+        first.open()
+        first.setNote(note)
+        for (changed in listOf(date(checkedIn = true), date(id = "d9"), date(gone = CancelLinkGone.CantMakeIt))) {
+            val restored = fresh(saved.copy())
+            restored.bind(changed, early)
+            assertFalse(restored.ui.value.open)
+        }
     }
 
     @Test
-    fun `a closed sheet leaves nothing to restore`() = runTest(dispatcher) {
+    fun `a closed sheet leaves nothing to restore, message included`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
         val vm = vm(saved = saved)
         vm.open()
+        vm.setNote(note)
         vm.keep()
-        assertFalse(fresh(saved.copy()).ui.value.open)
+        val restored = fresh(saved.copy())
+        assertFalse(restored.ui.value.open)
+        assertEquals("", restored.ui.value.note)
     }
 
     // ── what is never sent ──────────────────────────────────────────────────────────────────
 
     @Test
-    fun `no retired event and no server event is ever fired from here`() = runTest(dispatcher) {
+    fun `no retired event, no server event and never the message or the other person's id`() = runTest(dispatcher) {
         store.answers += CancelResult.Failed(CallFailure.Network)
-        val vm = vm()
-        vm.open()
+        val vm = typed(date(chatOpen = true))
+        vm.picker()
+        vm.consumePicker()
         vm.cancel()
         runCurrent()
         vm.cancel()
         runCurrent()
-        val banned = setOf("date_cancelled", "cancel_link_tapped", "partner_cancellation_received", "rematch_started", "date_ended", "date_ended_in_chat")
-        assertTrue(analytics.names().none { it in banned })
+        val banned = setOf("date_cancelled", "cancel_link_tapped", "partner_cancellation_received", "rematch_started", "date_ended", "date_ended_in_chat", "change_suggested")
+        assertTrue(analytics.names().none { it in banned || it.startsWith("calloff_") })
         analytics.all().forEach { e ->
-            assertFalse(e.properties.keys.any { it in setOf("initiator", "reason", "match_id", "user_id") })
+            assertFalse(e.properties.keys.any { it in setOf("initiator", "reason", "match_id", "user_id", "message", "note", "penalty_points", "change_requested", "reached_out") })
+            assertFalse(e.properties.values.any { it.toString().contains("so sorry") })
+            assertFalse(e.properties.values.any { it == "u2" })
         }
     }
 }

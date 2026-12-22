@@ -10,6 +10,8 @@
 // NO BACKDROP BLUR. `rgba(255,251,247,.96)` + `blur(20px)` is composited: the tint at 96 % over the cream, opaque, so
 // what scrolls behind never shows through (the 193 rule for glass bars, as `EndDateBar` had it).
 //
+// END DATE IS LOCKED BEFORE THE MEET TIME (SHOWUP-213 A, R11): `endFrom` draws it disabled as `From {meet}`, in M and K alike.
+//
 // END DATE WAITS FOR THE SWITCH. Date 06's end routes are behind the server's `DATE_ENDS_ENABLED`; with them off
 // `onEnd` is nil and no End date is drawn. K keeps `{name} is here` (this ticket's), full width; M, whose one line and
 // one button are both about End date, is the host's to leave out.
@@ -20,6 +22,9 @@ import UIKit
 /// `{name} is here`'s side padding (`0 14px`, no border) and End date's (`0 16px` inside the 1.5 border).
 let statusPartnerPad: CGFloat = 14
 let statusEndPad: CGFloat = 17.5
+
+/// The locked End date's side padding: `0 16px` inside a 1 pt border, not the 1.5 one.
+let statusLockedPad: CGFloat = 17
 
 /// K's two buttons as CSS lays out two `flex: 1` siblings (`flex-basis: 0%`, border-box): each starts from its own
 /// padding and border -- `firstBase` for `{name} is here`, `secondBase` for End date -- and they share the rest of the
@@ -44,6 +49,10 @@ struct DateStatusBar: View {
     let onEnd: (() -> Void)?
     /// K: `{name} is here`, which opens L. Nil is M.
     var onPartnerHere: (() -> Void)? = nil
+    /// Date 06 (SHOWUP-213, R11): the agreed meet time, formatted, while the screen's clock is before it. End date is then
+    /// locked -- disabled, `From {meet}` with a clock icon, in both bar states -- and `onEnd` is not called. Nil: from the
+    /// meet time on. The host re-evaluates it on every clock tick, so the button enables at the meet time to the second.
+    var endFrom: String? = nil
 
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
@@ -78,7 +87,7 @@ struct DateStatusBar: View {
             VStack(alignment: .leading, spacing: 10) {
                 info
                 if let onEnd {
-                    StatusFlexPair(gap: 8, firstBase: statusPartnerPad * 2, secondBase: statusEndPad * 2) {
+                    StatusFlexPair(gap: 8, firstBase: statusPartnerPad * 2, secondBase: (endFrom != nil ? statusLockedPad : statusEndPad) * 2) {
                         partnerButton(onPartnerHere)
                         endButton(onEnd)
                     }
@@ -119,8 +128,34 @@ struct DateStatusBar: View {
     }
 
     /// `End date`: white, the 1.5 violet border, violet 14 / 700. It fills the width its parent gives it: K's `flex: 1`
-    /// share, M's own width (its ideal), or the full row once M stacks.
-    private func endButton(_ onEnd: @escaping () -> Void) -> some View {
+    /// share, M's own width (its ideal), or the full row once M stacks. `endFrom` set is the locked state (SHOWUP-213 A):
+    /// the raised fill, the subtle ink, a 1 pt soft border, `clock` 15 / 2.2 and `From {meet}`, gap 7. It is not a
+    /// `Button` at all: nothing to tap, no press scale, no event, and a disabled button role for VoiceOver.
+    @ViewBuilder private func endButton(_ onEnd: @escaping () -> Void) -> some View {
+        if let endFrom {
+            HStack(spacing: 7) {
+                BrandIconView(icon: .clock, size: 15, stroke: 2.2, tint: .liqSubtle)
+                    .accessibilityHidden(true)
+                Text(DateEndCopy.endFrom(endFrom))
+                    .font(F.manrope(14, .bold)).foregroundColor(.liqSubtle)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            // Pad 0 16 plus the 1 pt border CSS counts in the width.
+            .padding(.horizontal, statusLockedPad)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(Capsule().fill(Color.liqRaised))
+            .overlay(Capsule().strokeBorder(Color.liqBorderSoft, lineWidth: 1))
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .disabled(true)
+            .fitAnchor(FitAnchorID.endBarButton)
+        } else {
+            liveEndButton(onEnd)
+        }
+    }
+
+    private func liveEndButton(_ onEnd: @escaping () -> Void) -> some View {
         Button(action: onEnd) {
             Text(ImHereCopy.endDate)
                 .font(F.manrope(14, .bold)).foregroundColor(.liqPurple)

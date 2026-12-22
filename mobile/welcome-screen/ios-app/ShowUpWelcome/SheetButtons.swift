@@ -19,6 +19,10 @@ struct SheetPrimaryButton: View {
     var anchor: String? = nil
     /// A mark before the label, 9 from it (Date 06's `Message {name}`: `message-circle` 20 / 2.2, white).
     var leadingIcon: BrandIcon? = nil
+    /// 56 by `PROOF_BTN.primary`; Date 07's `Keep my date` overrides it to 54 (`minHeight: 54`).
+    var minHeight: CGFloat = 56
+    /// The glow under it while enabled: `--liq-shadow-cta` by default; Date 07's `Keep my date` is `--liq-shadow-violet`.
+    var glow: [ShadowLayer] = shadowCta
     let action: () -> Void
 
     var body: some View {
@@ -30,9 +34,9 @@ struct SheetPrimaryButton: View {
                 Text(label).font(F.manrope(16.5, .bold)).foregroundColor(.white)
                     .multilineTextAlignment(.center)
             }
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: minHeight)
                 // The glow behind, then the reference's 135deg sunset clipped to the radius-18 shape.
-                .background(SunsetFill(shape: RoundedRectangle(cornerRadius: 18), shadows: enabled ? shadowCta : []))
+                .background(SunsetFill(shape: RoundedRectangle(cornerRadius: 18), shadows: enabled ? glow : []))
                 .opacity(enabled ? (waiting ? 0.6 : 1) : 0.45)
         }
         .buttonStyle(PressScale())

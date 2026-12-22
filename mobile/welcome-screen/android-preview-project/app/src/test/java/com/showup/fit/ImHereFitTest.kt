@@ -29,6 +29,15 @@ import org.robolectric.annotation.GraphicsMode
 class ImHereFitTest {
 
     @Test
+    fun `the sweep includes both precision sheets and the closed card exactly once`() {
+        val labels = ImHereFit.ALL.map { it().label }
+        org.junit.Assert.assertEquals(36, labels.size)
+        org.junit.Assert.assertEquals(labels.size, labels.distinct().size)
+        assertTrue(labels.containsAll(listOf("approx", "approx-partner", "N-closed")))
+        labels.forEach { assertTrue("missing actions for $it", ImHereFit.primary(it).isNotEmpty()) }
+    }
+
+    @Test
     fun `A B C, K M and N, the Date screen with its footer, are clean on every phone at every type size`() {
         ImHereFit.report(ImHereFit.sweep(ImHereFit.SCREENS, ImHereFit.SCALES), "imhere-fit-screens.txt")
     }

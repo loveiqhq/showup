@@ -210,7 +210,7 @@ fun devJump(
  */
 data class DevState(val id: String, val ticket: String, val label: String)
 
-/** Every frame of SHOWUP-178 to 184's, 193's to 201's and 211's evidence (198 has no G: it is flow 10's), in ticket order -- plus the states between them. */
+/** Every frame of SHOWUP-178 to 184's, 193's to 201's and 211's evidence , in ticket order -- plus the states between them. */
 val DEV_STATES: List<DevState> = listOf(
     DevState("178A", "SHOWUP-178 Intro + gate", "A · Intro"),
     DevState("178B", "SHOWUP-178 Intro + gate", "B · Date search not available"),
@@ -276,24 +276,26 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("196L", "SHOWUP-196 Change time and place", "L · I agree failed"),
     DevState("196M", "SHOWUP-196 Change time and place", "M · Places couldn't load"),
     DevState("196N", "SHOWUP-196 Change time and place", "N · No place found"),
-    DevState("197A", "SHOWUP-197 End date and report", "A · End date bar"),
-    DevState("197B", "SHOWUP-197 End date and report", "B · How did it go?"),
-    DevState("197C", "SHOWUP-197 End date and report", "C · We met"),
-    DevState("197D", "SHOWUP-197 End date and report", "D · Before your I'm here (Report starts Date 03's)"),
-    DevState("197E", "SHOWUP-197 End date and report", "E · Not here yet? — before meet time"),
-    DevState("197F", "SHOWUP-197 End date and report", "F · Not here yet? — after meet time"),
-    DevState("197G", "SHOWUP-197 End date and report", "G · Thanks for waiting"),
-    DevState("197H", "SHOWUP-197 End date and report", "H · Report a problem"),
-    DevState("197I", "SHOWUP-197 End date and report", "I · I don't feel comfortable"),
-    DevState("197J", "SHOWUP-197 End date and report", "J · End didn't go through"),
-    DevState("198A", "SHOWUP-198 Cancel this date", "A · The red link"),
-    DevState("198B", "SHOWUP-198 Cancel this date", "B · Guard sheet — chat locked"),
-    DevState("198C", "SHOWUP-198 Cancel this date", "C · Guard sheet — chat open"),
-    DevState("198D", "SHOWUP-198 Cancel this date", "D · After a change request"),
-    DevState("198E", "SHOWUP-198 Cancel this date", "E · Cancel didn't go through"),
-    DevState("198F", "SHOWUP-198 Cancel this date", "F · After your I'm here — no link"),
-    DevState("198H", "SHOWUP-198 Cancel this date", "H · What the match sees"),
-    DevState("198I", "SHOWUP-198 Cancel this date", "I · Guard sheet — from meet − 0:30"),
+    DevState("213A", "SHOWUP-213 End date and report", "A · End date, locked until the meet time"),
+    DevState("213B", "SHOWUP-213 End date and report", "B · Did you meet?"),
+    DevState("213C", "SHOWUP-213 End date and report", "C · Thanks for showing up"),
+    DevState("213D", "SHOWUP-213 End date and report", "D · Met for a fact — straight to Thanks"),
+    DevState("213E", "SHOWUP-213 End date and report", "E · Not here yet? — before meet + 10"),
+    DevState("213F", "SHOWUP-213 End date and report", "F · Not here yet? — from meet + 10"),
+    DevState("213G", "SHOWUP-213 End date and report", "G · Thanks for waiting"),
+    DevState("213H", "SHOWUP-213 End date and report", "H · End didn't go through"),
+    DevState("213I", "SHOWUP-213 End date and report", "I · Report a problem"),
+    DevState("213J", "SHOWUP-213 End date and report", "J · Report — met for a fact"),
+    DevState("213K", "SHOWUP-213 End date and report", "K · Tap I'm here first"),
+    DevState("213L", "SHOWUP-213 End date and report", "L · I don't feel comfortable"),
+    DevState("214A", "SHOWUP-214 Cancel my date", "A · Sheet — chat not open yet"),
+    DevState("214B", "SHOWUP-214 Cancel my date", "B · Message written"),
+    DevState("214C", "SHOWUP-214 Cancel my date", "C · Sheet — chat open"),
+    DevState("214D", "SHOWUP-214 Cancel my date", "D · From meet − 0:45"),
+    DevState("214E", "SHOWUP-214 Cancel my date", "E · Cancel didn't go through"),
+    DevState("214F", "SHOWUP-214 Cancel my date", "F · You cancelled"),
+    DevState("214G", "SHOWUP-214 Cancel my date", "G · What the other person sees"),
+    DevState("214H", "SHOWUP-214 Cancel my date", "H · …when they had tapped I'm here"),
     DevState("199A", "SHOWUP-199 What the other side sees", "A · You didn't show up"),
     DevState("199B", "SHOWUP-199 What the other side sees", "B · Uncomfortable"),
     DevState("199C", "SHOWUP-199 What the other side sees", "C · We met"),
@@ -334,6 +336,12 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("212H", "SHOWUP-212 Date screen update", "H · You suggested another time"),
     DevState("212I", "SHOWUP-212 Date screen update", "I · You can't make it today"),
     DevState("212D-end", "SHOWUP-212 Date screen update", "D · Scrolled to the end"),
+    // Date 03 addendum 1 (SHOWUP-216): A to B live on the demo date (A with the approx sheet already up, because the OS's
+    // Precise switch is the one thing never faked), C the real location step, still (it is sign-up's and Search's).
+    DevState("216A", "SHOWUP-216 I'm here addendum", "A · Precise location is off"),
+    DevState("216A-partner", "SHOWUP-216 I'm here addendum", "A · Precise location is off, {name} already here"),
+    DevState("216B", "SHOWUP-216 I'm here addendum", "B · After meet + 30, {name} is here"),
+    DevState("216C", "SHOWUP-216 I'm here addendum", "C · The location step, fourth row"),
     // Not this ticket's (Search 04 / Profile 12): what location off shows instead of every frame above.
     DevState("211-gate", "SHOWUP-211 I'm here", "Location off · the date location gate"),
 )
@@ -367,7 +375,7 @@ sealed interface DevDateAction {
     /** Every open suggestion is past its deadline and expires now (SHOWUP-196 H). */
     data object ExpireSuggestions : DevDateAction
 
-    /** Leonie cancels this date from the red link (SHOWUP-198 H): this phone lands on the cancelled outcome. */
+    /** Leonie cancels this date from the red link, with a message (SHOWUP-214 G, or H once this phone tapped I'm here): this phone lands on the cancelled outcome. */
     data object PartnerCancels : DevDateAction
 
     /** Leonie ends the date with [reason] (SHOWUP-197, whose match sees Date 08, SHOWUP-199): the date is over for this phone. */
@@ -389,10 +397,10 @@ const val DEV_GALLERY_ACTIVITY = "com.showup.dev.CheckInGalleryActivity"
  * ([DevDateDemo]) with every tap working. The other tickets' frames stay pictures in the gallery.
  */
 fun devLiveFrame(state: DevState): String? = when {
-    // 196's frames are named by their letter alone; 197's and 198's keep the ticket number, which says which is which.
+    // 196's frames are named by their letter alone; 213's and 214's keep the ticket number, which says which is which.
     state.id.startsWith("196") -> state.id.removePrefix("196").takeIf { it in ChangeSamples.LETTERS }
-    state.id.startsWith("197") -> state.id.takeIf { it.removePrefix("197") in DateEndSamples.LETTERS }
-    state.id.startsWith("198") -> state.id.takeIf { it.removePrefix("198") in CancelSamples.LETTERS }
+    state.id.startsWith("213") -> state.id.takeIf { it.removePrefix("213") in DateEndSamples.LETTERS }
+    state.id.startsWith("214") -> state.id.takeIf { it.removePrefix("214") in CancelSamples.LETTERS }
     // 199's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the screen.
     state.id.startsWith("199") || state.id.startsWith("200") -> state.id.takeIf { it in PARTNER_END_FRAMES }
     // 201's frames are live too: the card's Next card works on the demo date.
@@ -401,5 +409,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("211") -> state.id.takeIf { it in IM_HERE_FRAMES }
     // 212's frames are live too: the pill, the call-off buttons and the link's quiet lines all answer on the demo date.
     state.id.startsWith("212") -> state.id.takeIf { it in DATE_UPDATE_FRAMES }
+    // 216's frames are live too, but C: it is the location step, a screen of sign-up and Search, drawn still.
+    state.id.startsWith("216") -> state.id.takeIf { it in ADDENDUM_FRAMES }
     else -> null
 }

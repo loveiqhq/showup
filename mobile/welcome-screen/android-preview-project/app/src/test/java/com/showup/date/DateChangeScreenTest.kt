@@ -103,9 +103,9 @@ class DateChangeScreenTest {
         onAllNodesWithText("Waiting for Leonie to agree").assertCountEquals(2)
         onNodeWithText("You suggested 19:30").assertExists()
         onNodeWithText("You suggested Bar Lenz").assertExists()
-        // The note is one, with the CURRENT binding values and the binding deadline (19:00 - 0:30).
+        // The note is one, with the CURRENT binding values and the binding deadline (19:00 - 0:45).
         onAllNodesWithTag(DATE_BINDING_NOTE_TAG).assertCountEquals(1)
-        onNodeWithText("19:00 at Cafe Krone stays binding unless Leonie agrees by 18:30.", substring = true).assertExists()
+        onNodeWithText("19:00 at Cafe Krone stays binding unless Leonie agrees by 18:15.", substring = true).assertExists()
         // Big values are the BINDING ones: the suggested values appear only inside the tags.
         onNodeWithText("19:00").assertExists()
         onNodeWithText("Cafe Krone").assertExists()

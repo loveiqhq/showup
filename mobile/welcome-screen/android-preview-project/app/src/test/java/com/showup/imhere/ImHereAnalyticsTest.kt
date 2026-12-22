@@ -1,6 +1,6 @@
 /*
  * ImHereAnalyticsTest.kt
- * ShowUp · the four client events against events.json 1.4.39 (SHOWUP-211)
+ * ShowUp · the four client events against events.json 1.4.42 (SHOWUP-211)
  *
  * The payload keys are read from `design_handoff_showup/tracking/events.json`, so a property the taxonomy adds or
  * drops fails here. The two retired events and `wrapup` are checked absent; the forbidden fields are checked absent
@@ -45,7 +45,7 @@ class ImHereAnalyticsTest {
 
     @Test
     fun `the taxonomy is 1_4_38 and each event is the client's`() {
-        assertEquals("1.4.39", taxonomy["taxonomy_version"]!!.jsonPrimitive.content)
+        assertEquals("1.4.42", taxonomy["taxonomy_version"]!!.jsonPrimitive.content)
         for (name in ImHereAnalytics.EVENTS) {
             assertEquals(name, "client", event(name)!!["source"]!!.jsonPrimitive.content)
         }

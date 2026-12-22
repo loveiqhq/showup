@@ -105,7 +105,7 @@ export class DateChangeSuggestion {
   })
   status: ChangeStatus;
 
-  /** Meet - 0:30 when the suggestion was made. */
+  /** Meet - 0:45 when the suggestion was made. */
   @Column({ type: 'timestamptz' })
   deadline: Date;
 

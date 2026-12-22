@@ -17,7 +17,7 @@ import java.time.ZoneId
 
 class ChangeRulesTest {
     private val meet = Instant.parse("2026-11-17T18:00:00Z")
-    private val cutoff = meet.minusSeconds(30 * 60)
+    private val cutoff = meet.minusSeconds(45 * 60)
     private val slot = Instant.parse("2026-11-17T18:30:00Z")
 
     private fun change(allowed: Boolean = true, slots: List<Instant> = listOf(slot), cutoffAt: Instant = cutoff) =
@@ -50,10 +50,10 @@ class ChangeRulesTest {
     }
 
     @Test
-    fun `the deadline is the binding time less half an hour, from the binding time`() {
+    fun `the deadline is the binding time less 45 minutes, from the binding time`() {
         assertEquals(cutoff, changeDeadline(meet))
-        // 18:00Z is 19:00 in Berlin: the answer is due 17:30Z (18:30 there), counted from the binding time.
-        assertEquals(Instant.parse("2026-11-17T17:30:00Z"), changeDeadline(Instant.parse("2026-11-17T18:00:00Z")))
+        // 18:00Z is 19:00 in Berlin: the answer is due 17:15Z (18:15 there), counted from the binding time.
+        assertEquals(Instant.parse("2026-11-17T17:15:00Z"), changeDeadline(Instant.parse("2026-11-17T18:00:00Z")))
     }
 
     @Test
@@ -130,7 +130,7 @@ class ChangeRulesTest {
     fun `the sub box and note times are local clock times`() {
         val berlin = ZoneId.of("Europe/Berlin")
         assertEquals("19:00", changeClock(meet, berlin))
-        assertEquals("18:30", changeClock(cutoff, berlin))
+        assertEquals("18:15", changeClock(cutoff, berlin))
     }
 
     @Test

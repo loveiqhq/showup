@@ -42,27 +42,31 @@ describe('date analytics events', () => {
     });
   });
 
-  it('date_cancelled carries exactly date_id, hours_notice, penalty_points, change_requested (Date 07)', () => {
+  it('date_cancelled carries exactly date_id, hours_notice, entry, note_chars, partner_checked_in (Date 07, 214)', () => {
     const spec = dateCancelledEvent({
       dateId: 'd4',
       hoursNotice: 71.5,
-      penaltyPoints: 10,
-      changeRequested: true,
+      entry: 'cancel_link',
+      noteChars: 42,
+      partnerCheckedIn: true,
     });
     expect(spec).toEqual({
       eventName: DATE_CANCELLED,
       properties: {
         date_id: 'd4',
         hours_notice: 71.5,
-        penalty_points: 10,
-        change_requested: true,
+        entry: 'cancel_link',
+        note_chars: 42,
+        partner_checked_in: true,
       },
     });
+    // The retired fields and the message text are never in the payload.
     expect(Object.keys(spec.properties).sort()).toEqual([
-      'change_requested',
       'date_id',
+      'entry',
       'hours_notice',
-      'penalty_points',
+      'note_chars',
+      'partner_checked_in',
     ]);
   });
 
@@ -252,6 +256,10 @@ describe('date analytics events', () => {
         minutes_vs_start: -5,
       },
     });
+    expect(
+      dateEndedEvent({ ...base, checkedInCount: 2, metConfirmed: true })
+        .properties.met_confirmed,
+    ).toBe(true);
     expect(props(false, false, 0).properties.checked_in_count).toBe(0);
     expect(props(true, true, 2).properties.checked_in_count).toBe(2);
   });

@@ -1,38 +1,38 @@
 // CancelPreviews.swift
-// ShowUp · every frame of Date 07 (SHOWUP-198), A to F, H and I (G is flow 10's), at the narrowest phone (320 x 686)
-// and the widest (430 x 932), from `CancelSamples`. Android's `CancelPreviews.kt`.
+// ShowUp · every frame of Date 07 (SHOWUP-214), A to H, at the narrowest phone (320 x 686) and the widest (430 x 932),
+// from `CancelSamples`. Android's `CancelPreviews.kt`.
 
 import SwiftUI
 
-#Preview("Date 07 · A · The red link · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 07 · A · Sheet, chat not open · 320", traits: .fixedLayout(width: 320, height: 686)) {
     CancelSamples.frame("A")
 }
 
-#Preview("Date 07 · A · The red link · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 07 · A · Sheet, chat not open · 430", traits: .fixedLayout(width: 430, height: 932)) {
     CancelSamples.frame("A")
 }
 
-#Preview("Date 07 · B · Guard sheet, chat locked · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 07 · B · Message written · 320", traits: .fixedLayout(width: 320, height: 686)) {
     CancelSamples.frame("B")
 }
 
-#Preview("Date 07 · B · Guard sheet, chat locked · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 07 · B · Message written · 430", traits: .fixedLayout(width: 430, height: 932)) {
     CancelSamples.frame("B")
 }
 
-#Preview("Date 07 · C · Guard sheet, chat open · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 07 · C · Sheet, chat open · 320", traits: .fixedLayout(width: 320, height: 686)) {
     CancelSamples.frame("C")
 }
 
-#Preview("Date 07 · C · Guard sheet, chat open · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 07 · C · Sheet, chat open · 430", traits: .fixedLayout(width: 430, height: 932)) {
     CancelSamples.frame("C")
 }
 
-#Preview("Date 07 · D · After a change request · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 07 · D · From meet minus 0:45 · 320", traits: .fixedLayout(width: 320, height: 686)) {
     CancelSamples.frame("D")
 }
 
-#Preview("Date 07 · D · After a change request · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 07 · D · From meet minus 0:45 · 430", traits: .fixedLayout(width: 430, height: 932)) {
     CancelSamples.frame("D")
 }
 
@@ -44,26 +44,26 @@ import SwiftUI
     CancelSamples.frame("E")
 }
 
-#Preview("Date 07 · F · After check-in, no link · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 07 · F · You cancelled · 320", traits: .fixedLayout(width: 320, height: 686)) {
     CancelSamples.frame("F")
 }
 
-#Preview("Date 07 · F · After check-in, no link · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 07 · F · You cancelled · 430", traits: .fixedLayout(width: 430, height: 932)) {
     CancelSamples.frame("F")
 }
 
-#Preview("Date 07 · H · What the match sees · 320", traits: .fixedLayout(width: 320, height: 686)) {
+#Preview("Date 07 · G · What the other person sees · 320", traits: .fixedLayout(width: 320, height: 686)) {
+    CancelSamples.frame("G")
+}
+
+#Preview("Date 07 · G · What the other person sees · 430", traits: .fixedLayout(width: 430, height: 932)) {
+    CancelSamples.frame("G")
+}
+
+#Preview("Date 07 · H · Other person had tapped I'm here · 320", traits: .fixedLayout(width: 320, height: 686)) {
     CancelSamples.frame("H")
 }
 
-#Preview("Date 07 · H · What the match sees · 430", traits: .fixedLayout(width: 430, height: 932)) {
+#Preview("Date 07 · H · Other person had tapped I'm here · 430", traits: .fixedLayout(width: 430, height: 932)) {
     CancelSamples.frame("H")
-}
-
-#Preview("Date 07 · I · Guard sheet, from meet minus 0:30 · 320", traits: .fixedLayout(width: 320, height: 686)) {
-    CancelSamples.frame("I")
-}
-
-#Preview("Date 07 · I · Guard sheet, from meet minus 0:30 · 430", traits: .fixedLayout(width: 430, height: 932)) {
-    CancelSamples.frame("I")
 }

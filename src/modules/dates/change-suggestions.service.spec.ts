@@ -21,7 +21,7 @@ const stored = (over: Record<string, unknown> = {}) => ({
   wasTime: new Date('2026-11-17T19:00:00Z'),
   wasPlaceName: 'Cafe',
   status: ChangeStatus.Pending,
-  deadline: new Date('2026-11-17T18:30:00Z'),
+  deadline: new Date('2026-11-17T18:15:00Z'),
   createdAt: new Date('2026-11-17T17:00:00Z'),
   answeredAt: null,
   expiredAt: null,

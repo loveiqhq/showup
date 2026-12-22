@@ -27,6 +27,7 @@ describe('cancelRefusal', () => {
       cancelRefusal({
         status: DateStatus.Confirmed,
         cancellerCheckedIn: false,
+        linkGone: false,
       }),
     ).toBeNull();
   });
@@ -36,19 +37,41 @@ describe('cancelRefusal', () => {
       DateStatus.Ended,
       DateStatus.EndedInChat,
     ]) {
-      expect(cancelRefusal({ status, cancellerCheckedIn: false })).toBe(
-        'date_not_active',
-      );
+      expect(
+        cancelRefusal({ status, cancellerCheckedIn: false, linkGone: false }),
+      ).toBe('date_not_active');
     }
   });
   it('refuses a checked-in canceller', () => {
     expect(
-      cancelRefusal({ status: DateStatus.Confirmed, cancellerCheckedIn: true }),
+      cancelRefusal({
+        status: DateStatus.Confirmed,
+        cancellerCheckedIn: true,
+        linkGone: false,
+      }),
     ).toBe('checked_in');
   });
   it('not-active wins over checked_in', () => {
     expect(
-      cancelRefusal({ status: DateStatus.Cancelled, cancellerCheckedIn: true }),
+      cancelRefusal({
+        status: DateStatus.Cancelled,
+        cancellerCheckedIn: true,
+        linkGone: true,
+      }),
     ).toBe('date_not_active');
+  });
+});
+
+describe('cancelRefusal, the link gone for good (SHOWUP-214)', () => {
+  const confirmed = { status: DateStatus.Confirmed, cancellerCheckedIn: false };
+  it('refuses a person who suggested a time or sent I can’t make it today', () => {
+    expect(cancelRefusal({ ...confirmed, linkGone: true })).toBe(
+      'cancel_link_gone',
+    );
+  });
+  it('checked_in comes before cancel_link_gone', () => {
+    expect(
+      cancelRefusal({ ...confirmed, cancellerCheckedIn: true, linkGone: true }),
+    ).toBe('checked_in');
   });
 });

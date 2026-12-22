@@ -130,7 +130,7 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
     // `checked_in_count` reads the confirmed people: a stored I'm here of either (Date 03).
     expect(t.em.find).toHaveBeenCalledWith(DateImHere, {
       where: { dateId: 'd1' },
-      select: { userId: true },
+      select: { userId: true, met: true },
     });
   });
 
@@ -146,6 +146,7 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
       end_reason: 'timed_out',
       entry: 'auto_switch',
       checked_in_count: 2,
+      met_confirmed: false,
       minutes_vs_start: 120,
     });
   });

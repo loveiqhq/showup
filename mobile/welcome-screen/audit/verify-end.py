@@ -1,5 +1,5 @@
 """
-verify-end.py -- Date 06, end the date and report a problem (SHOWUP-197) against its ticket, on both apps.
+verify-end.py -- Date 06, end the date and report a problem (SHOWUP-213, the 9 Dec 2026 rebuild) against its ticket, on both apps.
 
 Reads the ticket's `## Copy -- final strings` section AT RUN TIME (design_handoff_showup/date/tickets/06-end-report.md)
 and checks every backticked string of it, exactly (no apostrophe, dash or quote is normalised: the ticket spells some
@@ -9,7 +9,8 @@ iOS); the bold / italic marks (`**...**`, `*...*`) are stripped, and a marked st
 apps draw each run in its own style. Nothing is exempt silently: EXEMPT lists every string left out, with its reason.
 
 Then the rules the ticket names that a reading can check:
-  - one copy each of NoShowGuide, NoShowConfirm, UncomfortableStep and EndErrorBox, per platform
+  - one copy each of NoShowGuide, NoShowConfirm, UncomfortableStep, EndErrorBox and WrapConfirm, per platform
+  - the flow-10 switch exists and is off (R1), and the retired entry `checkin_bar_link` is in no app code
   - none of the five retired events is emitted anywhere in either app
   - date_ended and problem_stay_flagged (the server's) are never fired by either app
 
@@ -31,7 +32,7 @@ SW = os.path.join(MOBILE, "ios-app", "ShowUpWelcome")
 RETIRED = ("wrapup_prompted", "wrapup_confirmed", "grace_period_started", "grace_period_expired",
            "no_penalty_exit_granted")
 SERVER_ONLY = ("date_ended", "problem_stay_flagged")
-SHARED = ("NoShowGuide", "NoShowConfirm", "UncomfortableStep", "EndErrorBox")
+SHARED = ("NoShowGuide", "NoShowConfirm", "UncomfortableStep", "EndErrorBox", "WrapConfirm")
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -133,8 +134,8 @@ check("the iOS sources were found (%d)" % len(sw_all_files), len(sw_all_files) >
 kt_all = "\n".join(read(p) for p in kt_all_files)
 sw_all = "\n".join(read(p) for p in sw_all_files)
 
-# A (the End Date bar) is I'm here's M since SHOWUP-211: `DateStatusBar` draws it from `ImHereCopy`, so that file is
-# where the ticket's A strings live. (Until then the second file was the arrival check-in's copy, retired with it.)
+# A's `End date` button and the bar's two lines are I'm here's since SHOWUP-211: `DateStatusBar` draws them from
+# `ImHereCopy`, so that file is where those ticket strings live. `From {meet}` is Date 06's (`DateEndCopy`).
 COPY_KT = [os.path.join(KT_ROOT, "date", "end", "DateEndCopy.kt"), os.path.join(KT_ROOT, "imhere", "ImHereCopy.kt")]
 COPY_SW = [os.path.join(SW, "DateEndCopy.swift"), os.path.join(SW, "ImHereCopy.swift")]
 kt_copy = literal_stream("\n".join(read(p) for p in COPY_KT))
@@ -148,21 +149,24 @@ quoted = re.findall(r"`([^`]+)`", section)
 strings = [q for q in dict.fromkeys(quoted) if not HOLE.fullmatch(q)]
 
 # Nothing is exempt silently: a string the ticket backticks that is not a string of the app, with why.
-EXEMPT = {}
+EXEMPT = {
+    # K is Date 03's `ImHereFirstSheet`: its strings live in `ImHereCopy` (typographic apostrophes, as Date 03's own ticket
+    # spells them) and `verify-im-here.py` checks them against that ticket. This ticket quotes them with straight ones.
+    "Tap I'm here first.": "K is Date 03's sheet; copy in ImHereCopy, checked by verify-im-here.py",
+    "So we know you made it to the meeting point.": "K is Date 03's sheet; copy in ImHereCopy, checked by verify-im-here.py",
+    "I'm here opens at {meet \u2212 10}.": "K is Date 03's sheet; copy in ImHereCopy, checked by verify-im-here.py",
+    "I'm here": "K's button; ImHereCopy.IM_HERE, checked by verify-im-here.py",
+    "Not now": "K's button; ImHereCopy.NOT_NOW, checked by verify-im-here.py",
+    # The ticket's "Until flow 10 ships" paragraph abbreviates this string with an ellipsis; the full string is the one in L's
+    # own section, which is checked above it.
+    "Review your date next \u2026": "an abbreviation of L's full line, which is checked in full",
+}
+EXEMPT_REASONS = set(EXEMPT.values())
 strings = [s for s in strings if s not in EXEMPT]
 
-# Decided after the ticket, so the apps say something else on purpose: ticket string -> (what the apps say, a run of
-# the old wording that must be gone, who decided). Checked both ways, so neither a revert nor a half-edit passes.
-# Philipp's handoff ticket carries the sentence-case copy since 29 Nov 2026 (decided 17 Nov 2026 -- `End date`, `Tap
-# End date when your date is finished.`, `End date and review` on C, C's note pointing to Cancel this date at the
-# bottom of the Date screen), and Esma chose his version, so the apps quote the ticket directly; the old spellings are
-# pinned gone below. D is the one string decided since: Date 03's reissue (I'm here, SHOWUP-211, 8 Dec 2026) retired
-# check-in and its gate, and Report's "you first" step is now Date 03's `ImHereFirstSheet`, whose copy
-# `verify-im-here.py` checks against its own ticket. This ticket keeps D until Date 06's update story reissues it.
-DECIDED = {
-    "Check in first, so we can confirm you were there.": (
-        "Tap I’m here first.", "Check in first", "Date 03 I'm here retired check-in, SHOWUP-211, 8 Dec 2026"),
-}
+# Strings decided after the ticket would go here (ticket string -> what the apps say, the old wording that must be gone, who
+# decided). None since the 19 Dec 2026 rebuild: the retired check-in sentence left the ticket with the rest of the old copy.
+DECIDED = {}
 for old, (new, gone, why) in DECIDED.items():
     check("the ticket still spells %r (else drop the decision)" % old, old in strings)
     check("both apps say %r (%s)" % (new, why),
@@ -172,8 +176,16 @@ strings = [s for s in strings if s not in DECIDED]
 for gone in ("Tap End Date", "Tap End date - when", "End Date →", "End date →", "in the chat menu"):
     check("neither app still says %r (sentence case, Philipp 17 Nov / Esma 29 Nov 2026)" % gone,
           gone not in kt_copy and gone not in sw_copy)
-check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 40)
-for want in ("Couldn't end the date. Check your connection and try again.", "Head out now", "Stay for now"):
+# The 9 Dec 2026 rebuild retired this copy (ticket "Retire"): none of it may survive in either app's copy files.
+for gone in ("How did it go with", "We met — date is finished", "Only once you’ve actually met in person.",
+             "They're not here yet", "Please check you are at the right location.", "Please give it at least ",
+             "lowers your Show-up Rate", "won’t lower your Show-up Rate", "stays where it is", "Searching for a new date will resume.",
+             "No penalty to you", "This is only for dates that happened", "Check in first"):
+    check("neither app still says %r (retired by the 9 Dec 2026 rebuild)" % gone,
+          gone not in kt_copy and gone not in sw_copy)
+check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 35)
+for want in ("Couldn't end the date. Check your connection and try again.", "Head out now", "Stay for now", "From {meet}",
+             "Did you meet {name}?", "Thanks for waiting", "End date"):
     check("the ticket spells %r" % want, want in strings)
 
 kt_missing = missing_from(strings, kt_copy, "Android")
@@ -195,20 +207,32 @@ check("iOS: no retired event is emitted (%s)" % ", ".join(RETIRED), not emitted(
 check("Android: date_ended and problem_stay_flagged are never fired", not fired(kt_all, SERVER_ONLY))
 check("iOS: date_ended and problem_stay_flagged are never fired", not fired(sw_all, SERVER_ONLY))
 
+# ── R1 (the flow-10 switch) and R9 (checkin_bar_link) ───────────────────────────────────────────
+check("Android: REVIEWS_SHIPPED exists and is false",
+      re.search(r"const val REVIEWS_SHIPPED = false", strip_comments(kt_all)) is not None)
+check("iOS: reviewsShipped exists and is false",
+      re.search(r"static let reviewsShipped\s*(?::\s*Bool\s*)?=\s*false", strip_comments(sw_all)) is not None)
+check("Android: checkin_bar_link and CheckinBarLink are in no code", not re.search(r"checkin_bar_link|CheckinBarLink", strip_comments(kt_all)))
+check("iOS: checkin_bar_link and checkinBarLink are in no code", not re.search(r"checkin_bar_link|checkinBarLink|CheckinBarLink", strip_comments(sw_all)))
+
 # ── it can fail: one negative self-test per group ───────────────────────────────────────────────
-victim = "Please check you are at the right location."
+victim = "Search is open again — no review needed."
 check("the mutation check has a string to remove", victim in kt_copy and victim in sw_copy)
 check("the copy check reports a string removed from the Android copy (mutation)",
-      any("right location" in m for m in missing_from(strings, kt_copy.replace(victim, ""), "Android")))
+      any("no review needed" in m for m in missing_from(strings, kt_copy.replace(victim, ""), "Android")))
 check("the copy check reports a string removed from the iOS copy (mutation)",
-      any("right location" in m for m in missing_from(strings, sw_copy.replace(victim, ""), "iOS")))
+      any("no review needed" in m for m in missing_from(strings, sw_copy.replace(victim, ""), "iOS")))
 check("the copy check reports an apostrophe changed from typographic to straight (mutation)",
-      any("actually met" in m for m in missing_from(strings, kt_copy.replace("you’ve actually met", "you've actually met"), "Android")))
+      any("I’m here stays" in m for m in missing_from(strings, kt_copy.replace("Your I’m here stays", "Your I'm here stays"), "Android")))
 check("the copy check reports a placeholder that is missing (mutation)",
       any("Message" in m for m in missing_from(strings, kt_copy.replace("Message %s", "Message"), "Android")))
 check("the single-copy check reports a second EndErrorBox (mutation)",
       count_decls(kt_all + "\nfun EndErrorBox(x: Int) {}\n", "kt")["EndErrorBox"] == 2
       and count_decls(sw_all + "\nstruct EndErrorBox: View {}\n", "sw")["EndErrorBox"] == 2)
+check("the single-copy check reports a second WrapConfirm (mutation)",
+      count_decls(kt_all + "\nfun WrapConfirm(x: Int) {}\n", "kt")["WrapConfirm"] == 2
+      and count_decls(sw_all + "\nstruct WrapConfirm: View {}\n", "sw")["WrapConfirm"] == 2)
+check("the exemption list names a reason for every string it leaves out", all(EXEMPT_REASONS) and len(EXEMPT_REASONS) >= 2)
 check("the retired-event check reports a wrapup_prompted in code (mutation)",
       emitted(kt_all + '\nval e = "wrapup_prompted"\n', RETIRED) == ["wrapup_prompted"]
       and emitted(sw_all + "\nlet e = WrapupPrompted()\n", RETIRED) == ["wrapup_prompted"])
@@ -217,6 +241,17 @@ check("the server-event check reports a date_ended fired (mutation)",
       and fired(sw_all + "\nfunc problemStayFlagged(id: String) {}\n", SERVER_ONLY) == ["problem_stay_flagged"])
 check("the server-event check ignores a comment naming the event (mutation)",
       not fired('// `date_ended` is the server\'s\n', SERVER_ONLY))
+
+# ── Report a problem hides `My date isn't showing up` after meet + 30 (Philipp, 21 Dec 2026) ─────────────────────────
+# The rule: no I'm here of your own AND the I'm here window closed -> only `I don't feel comfortable`, on both apps.
+KT_REPORT_RULE = "(!checkedIn && window == ImHereWindow.Closed)"
+SW_REPORT_RULE = "(!checkedIn && window == .closed)"
+kt_rules = strip_comments(read(os.path.join(KT_ROOT, "date", "end", "DateEndRules.kt")))
+sw_rules = strip_comments(read(os.path.join(SW, "DateEndRules.swift")))
+check("Android: Report hides the no-show row once the window is closed with no I'm here of yours", KT_REPORT_RULE in kt_rules)
+check("iOS: Report hides the no-show row once the window is closed with no I'm here of yours", SW_REPORT_RULE in sw_rules)
+check("the report-rule check fails when the gate is removed (mutation)",
+      KT_REPORT_RULE not in kt_rules.replace(KT_REPORT_RULE, "false") and SW_REPORT_RULE not in sw_rules.replace(SW_REPORT_RULE, "false"))
 
 print("end conformance: %d checks" % count)
 if failures:

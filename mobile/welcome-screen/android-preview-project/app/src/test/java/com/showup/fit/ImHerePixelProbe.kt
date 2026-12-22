@@ -104,8 +104,8 @@ class ImHerePixelProbe {
         "sheet-L" to sheet(ImHerePopup.QrArrived, ImHereState.You),
         "sheet-J" to sheet(ImHerePopup.PartnerGuard, ImHereState.You),
         "sheet-Q" to sheet(ImHerePopup.BothHere, ImHereState.Both, partnerHere = true),
-        "sheet-first" to Case(375, 812, null, foot = false) { ImHereFirstSheet(canTap = true, opens = "18:50", onImHere = {}, onNotNow = {}) },
-        "sheet-first-closed" to Case(375, 812, null, foot = false) { ImHereFirstSheet(canTap = false, opens = "18:50", onImHere = {}, onNotNow = {}) },
+        "sheet-first" to Case(375, 812, null, foot = false) { ImHereFirstSheet(window = ImHereWindow.Open, opens = "18:50", onImHere = {}, onNotNow = {}) },
+        "sheet-first-closed" to Case(375, 812, null, foot = false) { ImHereFirstSheet(window = ImHereWindow.Before, opens = "18:50", onImHere = {}, onNotNow = {}) },
         "scanner-O" to Case(375, 758, IM_HERE_SCANNER_TAG, foot = false) { ImHereScanner(name, error = false, onCancel = {}, onRetry = {}) },
         "scanner-P" to Case(375, 758, IM_HERE_SCANNER_TAG, foot = false) { ImHereScanner(name, error = true, onCancel = {}, onRetry = {}) },
         // N's card alone in the Date screen's 343 column, as the reference draws `CoordinateModule`: no wash over it.

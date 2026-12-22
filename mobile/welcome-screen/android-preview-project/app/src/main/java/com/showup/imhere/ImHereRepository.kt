@@ -40,6 +40,9 @@ enum class ImHereRefusal(val wire: String) {
     /** More than 50 m from the meeting point. The answer never says how far. */
     TooFar("too_far"),
 
+    /** The fix's reported accuracy is worse than 100 m: nothing is stored (Date 03 addendum 1, A3). The app shows E. */
+    Inaccurate("inaccurate"),
+
     /** The date is over, cancelled, or not the viewer's. */
     NotActive("not_active"),
 

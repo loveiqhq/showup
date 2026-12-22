@@ -263,7 +263,7 @@ describe('Date 05 change time and place (e2e)', () => {
         time: slot,
         wasTime: bindingAt.toISOString(),
         wasPlace: { name: VENUE_NAME },
-        deadline: new Date(bindingAt.getTime() - 30 * MINUTE).toISOString(),
+        deadline: new Date(bindingAt.getTime() - 45 * MINUTE).toISOString(),
       });
       const date = await dateRow();
       expect(date.scheduledAt.getTime()).toBe(bindingAt.getTime());
@@ -377,7 +377,7 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(count).toHaveLength(1);
     });
 
-    it('answers 409 past meet - 0:30', async () => {
+    it('answers 409 past meet - 0:45', async () => {
       await dates.update(
         { id: dateId },
         { scheduledAt: new Date(Date.now() + 20 * MINUTE) },
@@ -459,9 +459,9 @@ describe('Date 05 change time and place (e2e)', () => {
       const date = await dateRow();
       expect(date.scheduledAt.toISOString()).toBe(slot);
       expect(date.venueId).toBe(venueId);
-      // The open place suggestion now answers to the NEW meet time - 0:30.
+      // The open place suggestion now answers to the NEW meet time - 0:45.
       expect((await rowOf(place.id)).deadline.toISOString()).toBe(
-        new Date(new Date(slot).getTime() - 30 * MINUTE).toISOString(),
+        new Date(new Date(slot).getTime() - 45 * MINUTE).toISOString(),
       );
       // The chat was open by the old time (an hour away) and is stamped now, so the later time
       // cannot shut it.
@@ -690,7 +690,7 @@ describe('Date 05 change time and place (e2e)', () => {
       const theirs = await screen('leonie');
 
       expect(mine.change).toMatchObject({
-        cutoffAt: new Date(bindingAt.getTime() - 30 * MINUTE).toISOString(),
+        cutoffAt: new Date(bindingAt.getTime() - 45 * MINUTE).toISOString(),
         allowed: true,
       });
       expect(mine.change.timeWas).toBeUndefined();
@@ -714,7 +714,7 @@ describe('Date 05 change time and place (e2e)', () => {
       const [a] = await slotsFor('you');
       const time = (await suggestTime('you', a).expect(201)).body;
       const place = (await suggestPlace('you').expect(201)).body;
-      // Same deadline (both meet - 0:30): time first.
+      // Same deadline (both meet - 0:45): time first.
       expect((await screen('leonie')).changeRequest.id).toBe(time.id);
       // Make the place due sooner.
       await db.query(

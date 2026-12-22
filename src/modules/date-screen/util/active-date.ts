@@ -1,6 +1,7 @@
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { cancelLinkGoneCause } from '../../dates/util/cancel-link';
 import { changeAllowedOf } from '../../dates/util/change-rules';
+import { CancelEntry } from '../../dates/util/date-cancel';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
 import type { ImHereBlock } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
@@ -46,8 +47,6 @@ export interface ActiveDateSource {
   meetDay: 'today' | 'tomorrow';
   /** Date 06 / 07: the end and cancel routes are on (`DATE_ENDS_ENABLED`). */
   endsEnabled: boolean;
-  /** Date 07: the points a cancel costs, from the rate config. */
-  cancelPenaltyPoints: number;
   /** Date 05: the change state and the hoisted request, built by `ChangeSuggestionsService`. */
   change?: ChangeStateDto;
   changeRequest?: ChangePendingDto | null;
@@ -71,9 +70,14 @@ export interface EndedRow {
   scheduledAt: Date;
   /** Date 06: set when `status` is `ended`. */
   endReason?: EndReason | null;
-  /** Date 07: who cancelled, and the points it cost (null on a cancel from before Date 07). */
+  /**
+   * Date 07: who cancelled, where from (null on a quiet dev end and on a cancel from before Date 07,
+   * which are never reported), the canceller's message and whether the other person had an I'm here.
+   */
   cancelledById?: string | null;
-  penaltyPoints?: number | null;
+  cancelEntry?: CancelEntry | null;
+  cancelMessage?: string | null;
+  partnerCheckedIn?: boolean | null;
   aEndSeenAt: Date | null;
   bEndSeenAt: Date | null;
 }
@@ -91,18 +95,27 @@ export function endedOutcomeOf(
   partnerName: string,
 ): EndedOutcomeDto | null {
   if (row.status === DateStatus.Cancelled) {
-    // Only a Date 07 cancel (it stores its penalty) is reported; older cancels were never shown.
-    if (row.penaltyPoints == null || !row.cancelledById) return null;
+    // Only a Date 07 cancel (it stores its entry) is reported; older cancels were never shown.
+    if (row.cancelEntry == null || !row.cancelledById) return null;
     const cancelSeen =
       row.userAId === viewerId ? row.aEndSeenAt : row.bEndSeenAt;
     if (cancelSeen) return null;
-    return {
+    const endedByYou = row.cancelledById === viewerId;
+    const out: EndedOutcomeDto = {
       dateId: row.id,
       name: partnerName,
-      endedByYou: row.cancelledById === viewerId,
+      endedByYou,
       reason: 'cancelled',
       meetAt: row.scheduledAt.toISOString(),
     };
+    // The message is the canceller's, for the person cancelled on only: the canceller never gets it
+    // back. `partnerCheckedIn` is the other person's I'm here from the canceller's side, so for the
+    // person cancelled on it is their own: it picks H over G.
+    if (!endedByYou) {
+      if (row.cancelMessage) out.cancelMessage = row.cancelMessage;
+      out.youWereHere = row.partnerCheckedIn === true;
+    }
+    return out;
   }
   if (
     row.status !== DateStatus.EndedInChat &&
@@ -223,7 +236,6 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
       iceBreakerId: src.imHere.iceBreakerId,
     },
     endsEnabled: src.endsEnabled,
-    cancelPenaltyPoints: src.cancelPenaltyPoints,
     changeAllowed: changeAllowedOf(
       src.change,
       anyHere,

@@ -5,8 +5,18 @@
  * ONE FIX, FRESH OR NOTHING. The server measures the fix against the meeting point at 50 m, so there is no
  * last-known fallback here (unlike Find my date's): an old position would say the person was somewhere they were
  * not, and a fix older than [MAX_FIX_AGE_MS] is refused. The 10 s bound ([LOCATION_FIX_TIMEOUT_MS]) is the view
- * model's `withTimeoutOrNull`, not this class's. Permission is a precondition (the location gate blocks the Date
- * screen); a denied or unavailable fix at tap time is null, which is frame E.
+ * model's `withTimeoutOrNull`, not this class's: it covers every provider asked below, and cancelling it cancels the
+ * read in flight. Permission is a precondition (the location gate blocks the Date screen); a denied or unavailable
+ * fix at tap time is null, which is frame E.
+ *
+ * HIGH ACCURACY, AS iOS ASKS FOR `kCLLocationAccuracyBest`. Addendum 1 refuses a fix worse than
+ * [ACCURACY_LIMIT_METRES] (A3), and a bare `getCurrentLocation` on API 31+ is `QUALITY_BALANCED_POWER_ACCURACY`
+ * (about 100 m, often without GPS), so a person who is really at the meeting point would see E. Every ask on API 31+
+ * is `QUALITY_HIGH_ACCURACY`. Where the phone has the fused provider it is asked once. Without it (API 30, which has
+ * no quality to ask for, or a rare 31+ build) the network is asked first (fast, and Wi-Fi places a cafe well indoors,
+ * where GPS alone may not answer inside the 10 s bound), then GPS when that fix is missing, stale, reports no accuracy
+ * or is worse than 100 m. GPS's fresh fix stands; without one the network fix does, and the rules turn it into E
+ * ([providerOrder], [pickFix]).
  *
  * Nothing here logs a coordinate, and [LocationFix.toString] must never reach a log.
  */
@@ -17,6 +27,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.CancellationSignal
 import android.os.SystemClock
@@ -33,6 +44,36 @@ fun interface LocationFixReader {
     suspend fun fix(): LocationFix?
 }
 
+/**
+ * The providers to ask, in order (see the header). Fused alone where it exists (API 31+). Otherwise network then GPS,
+ * each only while switched on. Empty when nothing can answer, which is E.
+ */
+internal fun providerOrder(sdk: Int, hasFused: Boolean, gpsOn: Boolean, networkOn: Boolean): List<String> =
+    if (sdk >= Build.VERSION_CODES.S && hasFused) {
+        listOf(LocationManager.FUSED_PROVIDER)
+    } else {
+        // No fused (API 30, or a 31+ build without it): GPS alone indoors may not answer inside the 10 s bound.
+        listOfNotNull(LocationManager.NETWORK_PROVIDER.takeIf { networkOn }, LocationManager.GPS_PROVIDER.takeIf { gpsOn })
+    }
+
+/** A fix worth stopping at before the last provider: it reports an accuracy, and that accuracy passes the 100 m rule. */
+internal fun accurateEnough(fix: LocationFix): Boolean = fix.accuracyM != null && !tooInaccurate(fix.accuracyM)
+
+/**
+ * Asks [order] one provider at a time, [read] giving a FRESH fix or null. An earlier provider's fix ends the search
+ * only when [accurateEnough]; the last provider's fresh fix stands as it is; with none, the earlier fresh fix that was
+ * not good enough is the answer, so the rules show E for it rather than nothing.
+ */
+internal suspend fun pickFix(order: List<String>, read: suspend (String) -> LocationFix?): LocationFix? {
+    var fallback: LocationFix? = null
+    for ((i, provider) in order.withIndex()) {
+        val fix = read(provider) ?: continue
+        if (i == order.lastIndex || accurateEnough(fix)) return fix
+        fallback = fix
+    }
+    return fallback
+}
+
 class AndroidLocationFixReader(context: Context) : LocationFixReader {
 
     private val app = context.applicationContext
@@ -43,29 +84,36 @@ class AndroidLocationFixReader(context: Context) : LocationFixReader {
         if (!allowed) return null
         val manager = app.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
         if (!LocationManagerCompat.isLocationEnabled(manager)) return null
-        val provider = provider(manager) ?: return null
-        val location = current(manager, provider) ?: return null
-        // A cached answer is not where the person is now: null, which is frame E.
-        if (!isFresh(location.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos())) return null
-        return LocationFix(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy.toDouble() else null)
+        val order = providerOrder(
+            sdk = Build.VERSION.SDK_INT,
+            hasFused = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.hasProvider(LocationManager.FUSED_PROVIDER),
+            gpsOn = manager.isProviderEnabled(LocationManager.GPS_PROVIDER),
+            networkOn = manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER),
+        )
+        return pickFix(order) { provider -> fresh(current(manager, provider)) }
     }
 
-    /** The provider to ask, as Find my date chooses it: fused where it exists, else network, else GPS. */
-    private fun provider(manager: LocationManager): String? = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && manager.hasProvider(LocationManager.FUSED_PROVIDER) ->
-            LocationManager.FUSED_PROVIDER
-        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-        else -> null
+    /** A cached answer is not where the person is now: null, which is frame E (or the next provider on API 30). */
+    private fun fresh(location: Location?): LocationFix? {
+        if (location == null || !isFresh(location.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos())) return null
+        return LocationFix(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy.toDouble() else null)
     }
 
     private suspend fun current(manager: LocationManager, provider: String): Location? =
         suspendCancellableCoroutine { cont ->
             val signal = CancellationSignal()
             cont.invokeOnCancellation { signal.cancel() }
+            val executor = ContextCompat.getMainExecutor(app)
             try {
-                LocationManagerCompat.getCurrentLocation(manager, provider, signal, ContextCompat.getMainExecutor(app)) { location ->
-                    if (cont.isActive) cont.resume(location)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    // The API 31 overload is the only one that takes a quality: GPS-grade wherever the phone can give it.
+                    // Inside this try, so access withdrawn mid-ask is caught here like the compat call's.
+                    val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+                    manager.getCurrentLocation(provider, request, signal, executor) { if (cont.isActive) cont.resume(it) }
+                } else {
+                    LocationManagerCompat.getCurrentLocation(manager, provider, signal, executor) { location ->
+                        if (cont.isActive) cont.resume(location)
+                    }
                 }
             } catch (_: SecurityException) {
                 // Access withdrawn between the check and the ask.

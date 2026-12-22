@@ -98,6 +98,7 @@ import com.showup.designsystem.Muted
 import com.showup.designsystem.OverflowTapTarget
 import com.showup.designsystem.ShadowViolet
 import com.showup.designsystem.blurBehindModalShell
+import com.showup.designsystem.modalShellBlur
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.pillShadows
 import com.showup.designsystem.prettyWrap
@@ -133,13 +134,8 @@ fun ChatScreen(
     onCounter: (ChangeKind) -> Unit = {},
 ) {
     val date = ui.date
-    val motion = rememberMotion()
     // `ModalShell`'s backdrop blur, arriving with the sheet.
-    val blur by animateFloatAsState(
-        targetValue = if (ui.endSheet) 1f else 0f,
-        animationSpec = tween(if (motion.enabled) Motion.SHEET else 0),
-        label = "chat-sheet-blur",
-    )
+    val blur = modalShellBlur(ui.endSheet)
     Box(Modifier.fillMaxSize().background(Cream)) {
         if (date == null) return@Box
         Column(

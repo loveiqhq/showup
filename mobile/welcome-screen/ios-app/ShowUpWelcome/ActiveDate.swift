@@ -84,8 +84,6 @@ struct ActiveDate: Equatable, Sendable {
     var changeRequest: ChangeSuggestion? = nil
     /// Date 06 / 07: the end and cancel routes are on (the server's `DATE_ENDS_ENABLED`). False renders no entry for either.
     var endsEnabled: Bool = false
-    /// Date 07: the Show-up Rate points a cancel costs, as the server's rate config says; never a number written in the app.
-    var cancelPenaltyPoints: Int = 0
     /// The payload's Date 03 `imHere` block as read (SHOWUP-211); nil for a date built without one (samples, previews,
     /// tests). Read it through `imHere`.
     var imHereBlock: ImHere? = nil
@@ -124,6 +122,11 @@ struct EndedOutcome: Hashable, Sendable {
     var partnerScreen: PartnerScreen? = nil
     /// The latest agreed meet time, for Date 09's `{time}`; nil from a server that does not send it.
     var meetAt: Date? = nil
+    /// Date 07 G / H: the other person's message, as the server stored it (trimmed). Set only for the person cancelled
+    /// on; nil for the canceller, for a legacy cancel with no message and after the canceller's account was deleted.
+    var cancelMessage: String? = nil
+    /// Date 07: the viewer had their own I'm here when the date was cancelled on them, which picks H over G.
+    var youWereHere: Bool = false
 }
 
 /// How an ended date ended, the server's `reason`. The raw value is the wire value.

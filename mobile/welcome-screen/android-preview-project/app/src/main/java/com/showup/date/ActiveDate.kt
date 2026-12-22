@@ -82,8 +82,6 @@ data class ActiveDate(
     val changeRequest: ChangeSuggestion? = null,
     /** Date 06 / 07: the end and cancel routes are on (the server's `DATE_ENDS_ENABLED`). False renders no entry for either. */
     val endsEnabled: Boolean = false,
-    /** Date 07: the Show-up Rate points a cancel costs, as the server's rate config says; never a number written in the app. */
-    val cancelPenaltyPoints: Int = 0,
     /**
      * Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here --
      * the one source for everything that used to read the arrival check-in (the footer, cancel, End date, the other
@@ -117,6 +115,13 @@ data class EndedOutcome(
     val partnerScreen: PartnerScreen? = null,
     /** The latest agreed meet time, for Date 09's `{time}`; null from a server that does not send it. */
     val meetAt: Instant? = null,
+    /**
+     * Date 07 G / H: what the canceller wrote, for the person cancelled on only. Null for the canceller, for a legacy
+     * cancel, and when the canceller's account is gone: the quote card is then not drawn.
+     */
+    val cancelMessage: String? = null,
+    /** Date 07: the person cancelled on had their own I'm here at the moment of the cancel, which picks H over G. */
+    val youWereHere: Boolean = false,
 )
 
 /** How an ended date ended, the server's `reason`. */

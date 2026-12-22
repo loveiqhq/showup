@@ -1,35 +1,36 @@
 // CancelAnalytics.swift
-// ShowUp · Date 07's client events (SHOWUP-198; family K, registry 1.4.37). Android's `CancelAnalytics.kt`.
+// ShowUp · Date 07's client events (SHOWUP-214; family K, registry 1.4.50). Android's `CancelAnalytics.kt`.
 //
 // NOT FROM HERE: `date_cancelled` (the server's, on success only), the retired cancel_link_tapped /
-// partner_cancellation_received / rematch_started, `date_ended`, `date_ended_in_chat`, and anything carrying the
-// match's id, a place, a coordinate, free text -- or the removed `initiator` and `reason`.
+// partner_cancellation_received / rematch_started, `date_ended`, `date_ended_in_chat`, any `calloff_*` and any flow 10
+// event -- and nothing carrying the message, a place, a coordinate, free text or the match's id. The removed
+// `penalty_points` and `change_requested` are gone from both payloads.
 
 import Foundation
 
-/// Registry section 46 `exit`: how the guard sheet closed without a cancel. The raw value is the wire value.
-enum CancelExit: String, CaseIterable, Sendable { case keep, dismissed, message }
+/// Registry section 46 `exit`: how the sheet closed without a cancel. The raw value is the wire value. `change_sent` is
+/// a time sent from the sheet: the send closes it, so it is an exit.
+enum CancelExit: String, CaseIterable, Sendable { case keep, dismissed, message, changeSent = "change_sent" }
 
 enum CancelAnalytics {
     static let guardShownName = "cancel_guard_shown"
     static let abandonedName = "cancel_abandoned_at_guard"
 
-    /// The sheet opens, every time. There is no separate link-tap event.
-    static func guardShown(dateId: String, chatOpen: Bool, penaltyPoints: Int, minutesBeforeStart: Int) -> ChatAnalytics.Event {
+    /// The sheet opens, every time. There is no separate link-tap event. `changeAllowed`: the time tile is on the sheet.
+    static func guardShown(dateId: String, chatOpen: Bool, changeAllowed: Bool, minutesBeforeStart: Int) -> ChatAnalytics.Event {
         (guardShownName, [
             "date_id": dateId,
             "chat_open": chatOpen,
-            "penalty_points": penaltyPoints,
+            "change_allowed": changeAllowed,
             "minutes_before_start": minutesBeforeStart,
         ].merging(Stamp.of(0)) { a, _ in a })
     }
 
-    /// The sheet closes without a cancel. `changeRequested`: a picker sent a request from this sheet this session.
-    static func abandoned(dateId: String, exit: CancelExit, changeRequested: Bool) -> ChatAnalytics.Event {
+    /// The sheet closes without a cancel, once.
+    static func abandoned(dateId: String, exit: CancelExit) -> ChatAnalytics.Event {
         (abandonedName, [
             "date_id": dateId,
             "exit": exit.rawValue,
-            "change_requested": changeRequested,
         ].merging(Stamp.of(0)) { a, _ in a })
     }
 }

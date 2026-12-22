@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
+import type { Server } from 'node:http';
 import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 
@@ -10,6 +11,7 @@ import { AppModule } from './../src/app.module';
 import { AnalyticsService } from './../src/modules/analytics/analytics.service';
 import { DEV_PARTNER_PHONE } from './../src/modules/date-screen/date-dev.service';
 import { DateTimeoutService } from './../src/modules/dates/date-timeout.service';
+import type { ChangeSuggestionDto } from './../src/modules/dates/dto/change.dto';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
@@ -21,9 +23,8 @@ import { pauseImHereReminders } from './pause-im-here-reminders';
  * Date 09 (SHOWUP-200): the +2 h switch, through the real app and database. The pure rules are
  * `date-timeout.spec.ts`, the service's mocked paths `date-timeout.service.spec.ts`.
  *
- * The clock is the real one for the dates (the meet time is an hour AHEAD, so the app's own worker
- * never sees one as due) and a made-up `now` for the sweep: `closeDue(meet + 2 h)`. The switch is on
- * only while a sweep runs, so a worker running beside the test cannot close a date early.
+ * The sweep uses a made-up `now` with a future meeting. The foreground tests backdate only
+ * this pair's date and enable the switch for the duration of the HTTP reads.
  */
 const PHONES = { you: '+491701990101', leonie: '+491701990102' };
 const hourNow = new Date().getUTCHours();
@@ -35,7 +36,8 @@ const TZ =
       ? `Etc/GMT-${shift}`
       : `Etc/GMT+${-shift}`;
 const VENUE_NAME = 'E2E Timeout Cafe';
-const BINDING_PLACE_ID = 'fixture:cafe-fraeulein';
+const BINDING_PLACE_ID = 'e2e:date-timeout';
+const OTHER_PLACE_ID = 'fixture:bar-lenz';
 const KRONE = { lat: 52.5028, lng: 13.4223 };
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -48,7 +50,7 @@ interface SentEvent {
 
 describe('Date 09 the +2 h switch (e2e)', () => {
   let app: INestApplication;
-  let server: ReturnType<INestApplication['getHttpServer']>;
+  let server: Server;
   let db: DataSource;
   let dates: Repository<DateEntity>;
   let config: ConfigService;
@@ -76,10 +78,10 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     id[who] = verify.body.user.id;
   };
 
-  /** Run one sweep at `now` with the switch `flag` ('true' when omitted; undefined = unset). */
-  const sweep = async (now: Date, ...flagArg: [flag?: string]) => {
-    // No argument = on; an explicit undefined = unset (a default parameter would turn it on).
-    const flag = flagArg.length === 0 ? 'true' : flagArg[0];
+  const withTimeoutSwitch = async <T>(
+    flag: string | undefined,
+    run: () => Promise<T>,
+  ) => {
     const real = config.get.bind(config);
     const spy = jest
       .spyOn(config, 'get')
@@ -89,11 +91,16 @@ describe('Date 09 the +2 h switch (e2e)', () => {
           : (real as (k: string, ...r: unknown[]) => unknown)(key, ...rest),
       );
     try {
-      return await timeouts.closeDue(now);
+      return await run();
     } finally {
       spy.mockRestore();
     }
   };
+  /** No flag = on; explicit undefined = unset. */
+  const sweep = (now: Date, ...flagArg: [flag?: string]) =>
+    withTimeoutSwitch(flagArg.length === 0 ? 'true' : flagArg[0], () =>
+      timeouts.closeDue(now),
+    );
   const due = () => new Date(meetAt.getTime() + 2 * HOUR);
 
   const me = (who: string) =>
@@ -137,7 +144,8 @@ describe('Date 09 the +2 h switch (e2e)', () => {
   const cancel = (who: string) =>
     request(server)
       .post(`/dates/${dateId}/cancel`)
-      .set('Authorization', as(who));
+      .set('Authorization', as(who))
+      .send({ message: 'Something came up and I am so sorry.' });
   const discomfort = (who: string) =>
     request(server)
       .post(`/dates/${dateId}/discomfort`)
@@ -234,10 +242,10 @@ describe('Date 09 the +2 h switch (e2e)', () => {
         new Date(Date.now() + 10 * HOUR),
       );
     }
-    await db.query(
-      `DELETE FROM venues WHERE name = $1 OR place_id LIKE 'fixture:%'`,
-      [VENUE_NAME],
-    );
+    await db.query(`DELETE FROM venues WHERE place_id IN ($1, $2)`, [
+      BINDING_PLACE_ID,
+      OTHER_PLACE_ID,
+    ]);
     const [venue] = await db.query<Array<{ id: string }>>(
       `INSERT INTO venues (name, address, location, place_id, place_type)
        VALUES ($1, 'Manteuffelstr. 30, Kreuzberg',
@@ -288,14 +296,72 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     await app
       .get<Repository<User>>(getRepositoryToken(User), { strict: false })
       .delete({ phone: In([...Object.values(PHONES), DEV_PARTNER_PHONE]) });
-    await db.query(
-      `DELETE FROM venues WHERE name = $1 OR place_id LIKE 'fixture:%'`,
-      [VENUE_NAME],
-    );
+    await db.query(`DELETE FROM venues WHERE place_id IN ($1, $2)`, [
+      BINDING_PLACE_ID,
+      OTHER_PLACE_ID,
+    ]);
     await app.close();
   });
 
   describe('closing a date at +2 h', () => {
+    it('replaces the closed arrival card on the first read, even before the sweep', async () => {
+      await imHere('leonie');
+      await dates.update(dateId, {
+        scheduledAt: new Date(Date.now() - 2 * HOUR),
+      });
+      await withTimeoutSwitch('true', async () => {
+        const replies = await Promise.all([me('you'), me('leonie')]);
+        for (const { body } of replies) {
+          expect(body.date).toBeNull();
+          expect(body.ended).toMatchObject({
+            dateId,
+            reason: 'timed_out',
+            partnerScreen: 'date_timed_out',
+          });
+        }
+      });
+      expect((await dateRow()).status).toBe(DateStatus.TimedOut);
+      expect(named('date_ended')).toHaveLength(1);
+      expect(named('date_ended')[0].properties?.checked_in_count).toBe(1);
+    });
+
+    it('keeps the date active before +2 h or while Date 09 is disabled', async () => {
+      await dates.update(dateId, {
+        scheduledAt: new Date(Date.now() - 2 * HOUR + MINUTE),
+      });
+      await withTimeoutSwitch('true', async () => {
+        expect((await me('you')).body.date.id).toBe(dateId);
+      });
+      await dates.update(dateId, {
+        scheduledAt: new Date(Date.now() - 2 * HOUR),
+      });
+      await withTimeoutSwitch(undefined, async () => {
+        expect((await me('you')).body.date.id).toBe(dateId);
+      });
+      expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+      expect(named('date_ended')).toHaveLength(0);
+    });
+
+    it('still answers the read when the close on read fails, and leaves the date to the sweep', async () => {
+      await dates.update(dateId, {
+        scheduledAt: new Date(Date.now() - 2 * HOUR),
+      });
+      // A lock timeout inside the close's transaction, once.
+      const close = jest
+        .spyOn(timeouts, 'closeOne')
+        .mockRejectedValueOnce(new Error('lock timeout'));
+      try {
+        await withTimeoutSwitch('true', async () => {
+          expect((await me('you')).body.date.id).toBe(dateId);
+        });
+        expect(close).toHaveBeenCalledTimes(1);
+      } finally {
+        close.mockRestore();
+      }
+      expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+      expect(named('date_ended')).toHaveLength(0);
+    });
+
     it.each([0, 1, 2])(
       'closes it with %i stored I’m here(s), for both people, and fires date_ended once',
       async (count) => {
@@ -377,7 +443,7 @@ describe('Date 09 the +2 h switch (e2e)', () => {
   describe('the due time follows the latest agreed meet time', () => {
     it('after an agreed later time the old due time closes nothing and the new one does', async () => {
       const [, slot] = await slotsFor('you');
-      const time = (
+      const time: ChangeSuggestionDto = (
         await suggest('you', { kind: 'time', time: slot }).expect(201)
       ).body;
       await agree('leonie', time.id).expect(200);
@@ -398,10 +464,10 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     it('a pending time suggestion and an agreed place change leave the due time alone', async () => {
       const [, slot] = await slotsFor('you');
       await suggest('you', { kind: 'time', time: slot }).expect(201);
-      const place = (
+      const place: ChangeSuggestionDto = (
         await suggest('you', {
           kind: 'place',
-          placeId: 'fixture:bar-lenz',
+          placeId: OTHER_PLACE_ID,
           fromSearch: false,
         }).expect(201)
       ).body;

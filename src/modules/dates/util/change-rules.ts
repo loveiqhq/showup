@@ -4,15 +4,19 @@ import type { ChangeStateDto } from '../dto/change.dto';
 
 const MINUTE_MS = 60_000;
 
-/** A change can be suggested, and agreed, until this long before the meet time (R7). */
-export const CHANGE_CUTOFF_MINUTES = 30;
+/**
+ * A change can be suggested, and agreed, until this long before the meet time (R7). One cutoff for
+ * every change rule: the proof rules (3) close changes at meet - 45 min, and the Date screen's pill
+ * used to close earlier than the server did.
+ */
+export const CHANGE_CUTOFF_MINUTES = 45;
 
 /** The meet time (or place) in force when the suggestion is made: the last agreed one, else the date's own. */
 export function changeDeadline(bindingAt: Date): Date {
   return new Date(bindingAt.getTime() - CHANGE_CUTOFF_MINUTES * MINUTE_MS);
 }
 
-/** True from the deadline on: `meet - 0:30` itself is already too late. */
+/** True from the deadline on: `meet - 0:45` itself is already too late. */
 export function cutoffPassed(bindingAt: Date, now: Date): boolean {
   return now.getTime() >= changeDeadline(bindingAt).getTime();
 }
@@ -53,11 +57,10 @@ export function mapPlaceType(
 }
 
 /**
- * The Date screen's `Change meet time` pill closes at meet − 0:45 (Date 01 update, R3). Not the
- * suggestion cutoff (meet − 0:30): the pill goes first so a request is never started that the other
- * person has no time to answer.
+ * The Date screen's `Change meet time` pill closes at the same cutoff as a suggestion (Date 01 update,
+ * R3; meet - 0:45), so a request is never started that the other person has no time to answer.
  */
-export const CHANGE_CLOSES_BEFORE_MEET_MS = 45 * 60_000;
+export const CHANGE_CLOSES_BEFORE_MEET_MS = CHANGE_CUTOFF_MINUTES * MINUTE_MS;
 
 /**
  * Whether the Date screen offers `Change meet time` (R3, R11): a change block with a later slot,

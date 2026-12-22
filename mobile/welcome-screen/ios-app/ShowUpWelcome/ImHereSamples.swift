@@ -45,6 +45,11 @@ enum ImHereSamples {
     /// When Leonie's I'm here was stored: 18:52 (N's `is here · 18:52`).
     static let partnerAt = DateSamples.meet.addingTimeInterval(-8 * 60)
 
+    /// Addendum 1 frame B (216B): 19:34, Leonie here at 18:58. Its own pair, so the other variants keep 19:31 and 18:52;
+    /// `DevDateDemo`'s live 216B uses the same two offsets.
+    static let addendumClosedNow = DateSamples.meet.addingTimeInterval(34 * 60)
+    static let addendumPartnerAt = DateSamples.meet.addingTimeInterval(-2 * 60)
+
     /// `18:50`, the window's opening as the bar prints it.
     static let opens = imHereClock(opensAt(DateSamples.meet), zone: DateSamples.zone)
 
@@ -103,7 +108,8 @@ enum ImHereSamples {
     /// States the app draws between the table's frames, for the fit sweep (no States row: they are not the ticket's): G
     /// once Leonie is here, H while the code loads, J while Yes is on its way, K with the end routes off, N once this
     /// person is here too, Q with no list.
-    static let variants = ["G-partner", "H-loading", "J-busy", "K-no-end", "N-you-here", "Q-no-list"]
+    static let variants = ["G-partner", "H-loading", "J-busy", "K-no-end", "N-you-here", "Q-no-list", "approx",
+                           "approx-partner", "N-closed"]
 
     /// The date every frame draws: the kit's `coordOpen` (the chat open, its tutorial seen), the end routes on, at the
     /// viewer's `state`; `partnerAt` Leonie's I'm here.
@@ -137,10 +143,10 @@ enum ImHereSamples {
     }
 
     /// `Tap I’m here first` over the Date screen, blurred as a `ModalShell` blurs what is under it.
-    private static func first(canTap: Bool, now: Date, leave: @escaping () -> Void) -> some View {
+    private static func first(window: ImHereWindow, now: Date, leave: @escaping () -> Void) -> some View {
         ZStack {
             screen(frameDate(), now: now).blur(radius: modalShellBlur)
-            ImHereFirstSheet(canTap: canTap, opens: opens, onImHere: {}, onNotNow: leave)
+            ImHereFirstSheet(window: window, opens: opens, onImHere: {}, onNotNow: leave)
         }
     }
 
@@ -149,6 +155,12 @@ enum ImHereSamples {
         ProfileLocationView(state: .denied, context: .date(LocationDateContext(
             name: name, meetDay: DateSamples.date.meetDay, meetAt: DateSamples.date.meetAt, place: place, photoUrl: nil,
             now: openNow, zone: zone, onTab: { _ in })))
+    }
+
+    /// Addendum 1 frame C: the real location step asking, with its four rows (the fourth keeps Precise on). Every tap
+    /// leaves the frame; the screen is the shipped `ProfileLocationView`, not a copy.
+    static func locationStep(leave: @escaping () -> Void = {}) -> some View {
+        ProfileLocationView(state: .ask, onAllow: leave, onOpenSettings: leave, onNotNow: leave)
     }
 
     /// Frame `id` -- a letter of `letters`, an `extras` or a `variants` name -- drawn as the ticket's kit props draw it
@@ -174,6 +186,9 @@ enum ImHereSamples {
         case "G": over(ui(.tooFar), actions: acts) { screen(none, now: openNow) }
         case "G-partner": over(ui(.tooFar, partnerHere: true), actions: acts) { screen(partner, now: openNow) }
         case "I": over(ui(.qrFallback), actions: acts) { screen(none, now: openNow) }
+        // Addendum 1: frame A (Precise location is off) over the bar, and with Leonie here (Scan replaces Show your code).
+        case "approx": over(ui(.approx), actions: acts) { screen(none, now: openNow) }
+        case "approx-partner": over(ui(.approx, partnerHere: true), actions: acts) { screen(partner, now: openNow) }
         // H, J, L over K: your own I'm here stored, Leonie not confirmed.
         case "H": over(ui(.qrFirst, state: .you), actions: acts) { screen(you, now: openNow) }
         case "H-loading": over(ui(.qrFirst, state: .you, code: .loading), actions: acts) { screen(you, now: openNow) }
@@ -187,6 +202,8 @@ enum ImHereSamples {
         // N: Leonie's I'm here, hoisted under the hero, while this person is not here yet -- and once they are.
         case "N": screen(partner, now: openNow)
         case "N-you-here": screen(frameDate(.both, partnerAt: partnerAt), now: openNow)
+        // Addendum 1 frame B: the same card after meet + 30, no I'm here.
+        case "N-closed": screen(frameDate(partnerAt: addendumPartnerAt), now: addendumClosedNow)
         // O and P, the scanner, full screen.
         case "O": over(ui(.scanner, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
         case "P": over(ui(.scanFailed, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
@@ -197,8 +214,8 @@ enum ImHereSamples {
                 screen(both, now: openNow, cleared: true)
             }
         // The dev frames' extras.
-        case "first": first(canTap: true, now: openNow, leave: leave)
-        case "first-closed": first(canTap: false, now: DateSamples.bNow, leave: leave)
+        case "first": first(window: .open, now: openNow, leave: leave)
+        case "first-closed": first(window: .before, now: DateSamples.bNow, leave: leave)
         case "gate": gate()
         // Loud, never a quiet fallback: a row with no frame must be seen.
         default:
@@ -264,7 +281,41 @@ enum ImHereSamples {
 #Preview("I'm here · Tap I'm here first · 430") {
     ZStack {
         Color.liqCream
-        ImHereFirstSheet(canTap: true, opens: "18:50", onImHere: {}, onNotNow: {})
+        ImHereFirstSheet(window: .open, opens: "18:50", onImHere: {}, onNotNow: {})
     }
     .frame(width: 430, height: 932)
+}
+
+// SHOWUP-216: the approximate-location sheet with each second button, the closed card, and the four-row step, at the
+// smallest and the largest phone.
+#Preview("I'm here · approx, Show your code · 320") {
+    ImHereSamples.frame("approx").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · approx, Show your code · 430") {
+    ImHereSamples.frame("approx").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · approx, Scan · 320") {
+    ImHereSamples.frame("approx-partner").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · approx, Scan · 430") {
+    ImHereSamples.frame("approx-partner").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · closed card · 320") {
+    ImHereSamples.frame("N-closed").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · closed card · 430") {
+    ImHereSamples.frame("N-closed").frame(width: 430, height: 932)
+}
+
+#Preview("Location step · four rows · 320") {
+    ImHereSamples.locationStep().frame(width: 320, height: 568)
+}
+
+#Preview("Location step · four rows · 430") {
+    ImHereSamples.locationStep().frame(width: 430, height: 932)
 }

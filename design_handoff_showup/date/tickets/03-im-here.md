@@ -200,3 +200,12 @@ End date, Report a problem and their outcomes (Date 06) · what the other side s
 - **Push copy** for − 10 / + 5 — temporary copy until the notifications pass.
 - **QR library** — pick one that reads from the camera on iOS and Android; the code format is ours.
 - **Legal page** — item 8 to be reworded from "check-in" to "I'm here".
+
+
+## Addendum 1 — 13 Dec 2026 (answers to the developer's questions)
+
+Full text: `03-addendum-1-comment.md` · sheet: `03-addendum-1-spec-sheet.png`. In short:
+- **Precise location off** → new sheet `Precise location is off` (`ImHereErrorSheet kind="approx"`: Open settings · Show your code instead · Not now), checked before the distance. Accuracy worse than 100 m with Precise on → "We couldn't find your location". §53 gains `approximate`.
+- **Permission texts:** camera `Show Up uses the camera for your profile photos and video, and to scan your date's code at the meeting point.` · location `Show Up uses your location to suggest a meeting point and to confirm you're there when you tap I'm here.`
+- **{name}-is-here card from meet + 30:** no I'm here; line `The I'm here window has closed. If {name} is with you, scan {name}'s code.` + `Scan {name}'s code` (filled) + `Open chat`. At meet + 2 h Date 09 replaces the screen — no card state.
+- **Location step (Profile 12 / Search 04):** fourth row `Tap I'm here at the meeting point` / `Keep Precise on — you'll need it to tap I'm here at your date.`

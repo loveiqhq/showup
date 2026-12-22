@@ -161,7 +161,7 @@ struct SheetScaffold<Content: View>: View {
                     if reduceMotion {
                         shown = true
                     } else {
-                        withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: Motion.sheet)) {
+                        withAnimation(Motion.brand(Motion.sheet)) {
                             shown = true
                         }
                     }

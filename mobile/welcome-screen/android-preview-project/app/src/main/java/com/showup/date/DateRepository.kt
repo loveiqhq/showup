@@ -193,7 +193,6 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         change = change?.toChange(),
         changeRequest = changeRequest?.toSuggestion(),
         endsEnabled = endsEnabled,
-        cancelPenaltyPoints = cancelPenaltyPoints,
         imHere = here,
         changeAllowed = changeAllowed,
         cancelLinkGone = linkGone(cancelLinkGone, cancelLinkGoneCause?.value),

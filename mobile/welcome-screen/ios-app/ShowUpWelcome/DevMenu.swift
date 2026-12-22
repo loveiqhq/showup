@@ -459,7 +459,7 @@ enum DevDateAction: CaseIterable, Hashable, Sendable {
         case .matchSuggestsPlace: return "Leonie suggests another place (SHOWUP-196 E / J)"
         case .matchAgrees: return "Leonie agrees to my suggestion (SHOWUP-196 G)"
         case .expireSuggestions: return "Expire suggestions now (SHOWUP-196 H)"
-        case .partnerCancels: return "Leonie cancels this date (SHOWUP-198 H)"
+        case .partnerCancels: return "Leonie cancels this date (SHOWUP-214 G)"
         case .partnerEndsMet: return "Leonie ends the date: We met (SHOWUP-199)"
         case .partnerEndsNoShow: return "Leonie ends the date: didn't show (SHOWUP-199)"
         case .partnerEndsUncomfortable: return "Leonie ends the date: uncomfortable (SHOWUP-199)"

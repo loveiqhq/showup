@@ -70,7 +70,7 @@ object MatchMateSamples {
     val SHORT: IceBreaker = ALL.minBy { it.text.length }
 
     /**
-     * The Date screen with the card in its slot, scrolled to the end so the card and Cancel this date are both in
+     * The Date screen with the card in its slot, scrolled to the end so the card and Cancel my date are both in
      * view: the picture a States row and the evidence show. [scroll] is the harness's, or this frame's own.
      */
     @Composable
