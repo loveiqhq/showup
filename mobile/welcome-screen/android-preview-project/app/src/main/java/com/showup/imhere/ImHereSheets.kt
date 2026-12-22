@@ -23,10 +23,8 @@ package com.showup.imhere
 import androidx.compose.animation.core.InfiniteRepeatableSpec
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.showup.date.pressable
 import com.showup.designsystem.BorderSoft
+import com.showup.designsystem.ComponentSizes
 import com.showup.designsystem.Danger
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
@@ -95,10 +94,12 @@ import com.showup.designsystem.ShadowSm
 import com.showup.designsystem.SheetPrimaryButton
 import com.showup.designsystem.SheetSecondaryButton
 import com.showup.designsystem.ShowUpEasing
+import com.showup.designsystem.Spacing
 import com.showup.designsystem.Success
 import com.showup.designsystem.SuccessFg
 import com.showup.designsystem.blinkLineBox
 import com.showup.designsystem.blurBehindModalShell
+import com.showup.designsystem.modalShellBlur
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.rememberMotion
 import com.showup.designsystem.roundedShadows
@@ -140,21 +141,25 @@ data class ImHereActions(
     val onNotYet: () -> Unit = {},
     /** J's `Yes, {name} is here`. */
     val onConfirmPartner: () -> Unit = {},
+    /** The approximate-location sheet's primary, `Open settings`: closes the sheet and opens the app's settings page. */
+    val onOpenSettings: () -> Unit = {},
 )
 
 /** The host's wiring: every sheet button to its verb on [vm]. */
-fun ImHereViewModel.actions(): ImHereActions = ImHereActions(
+fun ImHereViewModel.actions(openSettings: () -> Unit = {}): ImHereActions = ImHereActions(
     onClose = ::close,
     onRetry = ::retry,
     onAlternative = ::alternative,
     onPartnerGuard = { openPartnerGuard() },
     onNotYet = ::notYet,
     onConfirmPartner = { confirmPartner() },
+    // The sheet closes and the person goes to Settings; back in the app they tap I'm here again (no auto-retry).
+    onOpenSettings = { close(); openSettings() },
 )
 
 /** The popups drawn as a sheet; the other two are the full-screen scanner. */
 val IM_HERE_SHEETS: Set<ImHerePopup> = setOf(
-    ImHerePopup.Locating, ImHerePopup.NoFix, ImHerePopup.NotSaved, ImHerePopup.TooFar,
+    ImHerePopup.Locating, ImHerePopup.NoFix, ImHerePopup.Approx, ImHerePopup.NotSaved, ImHerePopup.TooFar,
     ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrArrived, ImHerePopup.PartnerGuard, ImHerePopup.BothHere,
 )
 
@@ -195,12 +200,7 @@ fun ImHereOver(
     },
     screen: @Composable () -> Unit,
 ) {
-    val motion = rememberMotion()
-    val blur by animateFloatAsState(
-        targetValue = if (ui.popup in IM_HERE_SHEETS) 1f else 0f,
-        animationSpec = tween(if (motion.enabled) Motion.SHEET else 0),
-        label = "imhere-sheet-blur",
-    )
+    val blur = modalShellBlur(ui.popup in IM_HERE_SHEETS)
     Box(Modifier.fillMaxSize()) {
         val covered = ui.popup in IM_HERE_SCANNER
         // Under the full-screen scanner nothing is read out either: TalkBack meets the scanner alone.
@@ -224,6 +224,7 @@ fun ImHereSheetHost(ui: ImHereUi, name: String, place: String, question: String?
             when (popup) {
                 ImHerePopup.Locating -> ImHereLocatingSheet(place, actions.onClose)
                 ImHerePopup.NoFix -> ImHereErrorSheet(ErrorKind.NoFix, name, place, ui.partnerHere, actions)
+                ImHerePopup.Approx -> ImHereErrorSheet(ErrorKind.Approx, name, place, ui.partnerHere, actions)
                 ImHerePopup.NotSaved -> ImHereErrorSheet(ErrorKind.Save, name, place, ui.partnerHere, actions)
                 ImHerePopup.TooFar -> ImHereErrorSheet(ErrorKind.Far, name, place, ui.partnerHere, actions)
                 ImHerePopup.QrFirst -> ImHereQrSheet(QrKind.Confirmed, name, ui.code, actions)
@@ -242,6 +243,7 @@ fun sheetLabel(popup: ImHerePopup, name: String): String = ImHereCopy.named(
     when (popup) {
         ImHerePopup.Locating -> ImHereCopy.LOCATING_TITLE
         ImHerePopup.NoFix -> ImHereCopy.NO_FIX_TITLE
+        ImHerePopup.Approx -> ImHereCopy.APPROX_TITLE
         ImHerePopup.NotSaved -> ImHereCopy.NOT_SAVED_TITLE
         ImHerePopup.TooFar -> ImHereCopy.TOO_FAR_TITLE
         ImHerePopup.QrFirst -> ImHereCopy.QR_FIRST_TITLE
@@ -375,9 +377,9 @@ private fun Quiet(label: String, onClick: () -> Unit, modifier: Modifier = Modif
     Box(
         modifier
             .testTag(IM_HERE_QUIET_TAG)
-            .heightIn(min = 44.dp)
+            .heightIn(min = ComponentSizes.minTapTarget)
             .pressable(Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Spacing.xxl),
         contentAlignment = Alignment.Center,
     ) {
         Text(label, Modifier.blinkLineBox(QuietLabel), style = QuietLabel)
@@ -409,10 +411,10 @@ fun ImHereLocatingSheet(place: String, onCancel: () -> Unit) = SheetBody(bottom 
 
 // ── E · F · G · nothing is stored ───────────────────────────────────────────────────────────────
 
-enum class ErrorKind { NoFix, Far, Save }
+enum class ErrorKind { NoFix, Far, Save, Approx }
 
 /**
- * E, G and F: the danger hero (`rgba(251,50,59,.10)`, the icon in `--liq-danger`), then a
+ * E, G, F and the approximate-location sheet (`Approx`, addendum 1): the danger hero (`rgba(251,50,59,.10)`, the icon in `--liq-danger`), then a
  * column, gap 10: `Try again`; on E and G the secondary -- `Show your code instead` with `users`, or `Scan {name}'s
  * code` with `camera` once {name} is here ([partnerHere]); and `Not now`, centred. No distance anywhere.
  */
@@ -422,10 +424,12 @@ fun ImHereErrorSheet(kind: ErrorKind, name: String, place: String, partnerHere: 
         ErrorKind.NoFix -> Triple(BrandIcon.MapPin, ImHereCopy.NO_FIX_TITLE, ImHereCopy.NO_FIX_BODY)
         ErrorKind.Far -> Triple(BrandIcon.Navigation, ImHereCopy.TOO_FAR_TITLE, ImHereCopy.placed(ImHereCopy.TOO_FAR_BODY, place))
         ErrorKind.Save -> Triple(BrandIcon.AlertCircle, ImHereCopy.NOT_SAVED_TITLE, ImHereCopy.NOT_SAVED_BODY)
+        ErrorKind.Approx -> Triple(BrandIcon.MapPin, ImHereCopy.APPROX_TITLE, ImHereCopy.placed(ImHereCopy.APPROX_BODY, place))
     }
     ProofSheetHero(icon, AnnotatedString(title), body, tint = Danger.copy(alpha = 0.10f), color = Danger)
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Primary(ImHereCopy.TRY_AGAIN, actions.onRetry)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+        // Precise off: Open settings takes Try again's place (the same primary pill); retrying would only fail again.
+        if (kind == ErrorKind.Approx) Primary(ImHereCopy.OPEN_SETTINGS, actions.onOpenSettings) else Primary(ImHereCopy.TRY_AGAIN, actions.onRetry)
         if (kind != ErrorKind.Save) {
             if (partnerHere) {
                 Secondary(ImHereCopy.named(ImHereCopy.SCAN_CODE, name), actions.onAlternative, leading = BrandIcon.Camera)
@@ -607,33 +611,44 @@ fun BothHereSheet(name: String, question: String?, onClose: () -> Unit) = SheetB
     Primary(ImHereCopy.LETS_GO, onClose)
 }
 
-// ── the Report entry (built here; Date 06 wires it) ─────────────────────────────────────────────
+// ── the Report entry (Date 03's sheet; Date 06 wires it, SHOWUP-213 R4) ─────────────────────────
 
 /**
  * `ImHereFirstSheet`, Report a problem before your own I'm here: the pin hero, `Tap I’m here first.`, then `So we know
  * you made it to the meeting point.` with `I’m here` and `Not now` (muted secondary), gap 10 -- or, outside the window
- * ([canTap] false), `I’m here opens at {meet − 10}.` with `Not now` alone. Its own shell, as the reference draws it.
+ * ([window] Before), `I’m here opens at {meet − 10}.` with `Not now` alone; after meet + 30 ([window] Closed) neither the
+ * line nor the button, only the title and `Not now`. Its own shell, as the reference draws it.
  *
- * SHOWN ONLY IN THE DEV FRAMES (R15): Date 06 wires it to Report. [onImHere] is the host's `tap(entry = report)`.
+ * [onImHere] is the host's `tap(entry = report)`. Date 06 draws the same body inside its one sheet ([ImHereFirstContent])
+ * so the step replaces the menu with no second sheet dropping; this wrapper is what Date 03's own frames and previews show.
  */
 @Composable
-fun ImHereFirstSheet(canTap: Boolean, opens: String, onImHere: () -> Unit, onNotNow: () -> Unit) {
+fun ImHereFirstSheet(window: ImHereWindow, opens: String, onImHere: () -> Unit, onNotNow: () -> Unit) {
     ModalShell(
         label = ImHereCopy.FIRST_TITLE,
         onDismiss = { onNotNow() },
         contentPadding = PaddingValues(0.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().testTag(IM_HERE_SHEET_TAG)) {
-            SheetBody {
-                ProofSheetHero(
-                    BrandIcon.MapPin,
-                    AnnotatedString(ImHereCopy.FIRST_TITLE),
-                    if (canTap) ImHereCopy.FIRST_BODY else ImHereCopy.firstBodyClosed(opens),
-                )
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (canTap) Primary(ImHereCopy.IM_HERE, onImHere)
-                    Secondary(ImHereCopy.NOT_NOW, onNotNow, ink = Muted)
-                }
+    ) { ImHereFirstContent(window, opens, onImHere, onNotNow) }
+}
+
+/** The sheet's body without its shell: one copy, drawn by [ImHereFirstSheet] and by Date 06's Report sheet. */
+@Composable
+fun ImHereFirstContent(window: ImHereWindow, opens: String, onImHere: () -> Unit, onNotNow: () -> Unit) {
+    Column(Modifier.fillMaxWidth().testTag(IM_HERE_SHEET_TAG)) {
+        SheetBody {
+            ProofSheetHero(
+                BrandIcon.MapPin,
+                AnnotatedString(ImHereCopy.FIRST_TITLE),
+                // After meet + 30 the window never opens again, so "opens at" would be false: title and Not now only.
+                when (window) {
+                    ImHereWindow.Open -> ImHereCopy.FIRST_BODY
+                    ImHereWindow.Before -> ImHereCopy.firstBodyClosed(opens)
+                    ImHereWindow.Closed -> null
+                },
+            )
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (window == ImHereWindow.Open) Primary(ImHereCopy.IM_HERE, onImHere)
+                Secondary(ImHereCopy.NOT_NOW, onNotNow, ink = Muted)
             }
         }
     }

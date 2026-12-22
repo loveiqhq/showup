@@ -4,15 +4,15 @@
 // debug States page, the fit sweep and the evidence. Android's `ChangeSamples.kt`.
 //
 // The values are the kit's: Leonie, 19:00 at Cafe Krone, Oranienstrasse 42, Kreuzberg; the slots 19:15 to 21:30; the
-// five fixture places. Times are the Date screen's sample day (3 Nov 2026, 19:00 Berlin), the answer-by is 18:30
-// (binding time - 0:30) and the clock is the sheet's 17:42 (chat open) or 15:55 (chat locked).
+// five fixture places. Times are the Date screen's sample day (3 Nov 2026, 19:00 Berlin), the answer-by is 18:15
+// (binding time - 0:45) and the clock is the sheet's 17:42 (chat open) or 15:55 (chat locked).
 
 import SwiftUI
 
 enum ChangeSamples {
     static let zone = DateSamples.zone
     private static let meet = DateSamples.meet
-    private static let deadline = meet.addingTimeInterval(-30 * 60)
+    private static let deadline = meet.addingTimeInterval(-45 * 60)
 
     /// A Berlin wall-clock time of the sample day as a Date: the sample's 19:00 is `meet`.
     private static func berlin(_ hour: Int, _ minute: Int) -> Date {
@@ -53,7 +53,7 @@ enum ChangeSamples {
         return s
     }()
 
-    /// H: mine, not agreed by 18:30 -- the server's snapshot of the binding values then.
+    /// H: mine, not agreed by 18:15 -- the server's snapshot of the binding values then.
     static let expiredTime: ChangeSuggestion = {
         var s = mineTime
         s.id = "s-expired"

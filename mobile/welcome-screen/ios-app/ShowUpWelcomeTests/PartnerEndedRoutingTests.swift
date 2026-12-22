@@ -48,7 +48,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     func testCancelOnYouIsPartnerCancelledYourOwnCancelLands() {
         XCTAssertEqual(endedRoute(ended(.cancelled, byYou: false)), .partnerCancelled)
-        XCTAssertEqual(endedRoute(ended(.cancelled, byYou: true)), .land)
+        XCTAssertEqual(endedRoute(ended(.cancelled, byYou: true)), .cancelledByYou)
     }
 
     // MARK: ids and the route
@@ -233,8 +233,8 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let draft = Draft()
         let m = DateEndModel(store: FakeEndStore(), analytics: analytics)
         m.attach(stored: draft.value) { draft.value = $0 }
-        m.bind(date(checkedIn: true), now: meet.addingTimeInterval(-300))
-        m.openWrap(.endDateBar)
+        m.bind(date(checkedIn: true), now: meet.addingTimeInterval(300))
+        m.openWrap()
         XCTAssertEqual(m.ui.route, .wrap)
         XCTAssertFalse(draft.value.isEmpty)
         let reported = analytics.names()
@@ -246,7 +246,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         // After a process death the model is rebuilt from what was saved: nothing comes back.
         let rebuilt = DateEndModel(store: FakeEndStore())
         rebuilt.attach(stored: draft.value) { _ in }
-        rebuilt.bind(date(checkedIn: true), now: meet.addingTimeInterval(-300))
+        rebuilt.bind(date(checkedIn: true), now: meet.addingTimeInterval(300))
         XCTAssertNil(rebuilt.ui.route)
     }
 
@@ -287,7 +287,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
         // Date 06: I, as the process left it.
         let endDraft = Draft()
-        endDraft.value = DateEndDraft(route: .report, step: .uncomfortable, entry: .endDateBar, gated: nil, dateId: "d1").encoded
+        endDraft.value = DateEndDraft(route: .report, step: .uncomfortable, dateId: "d1").encoded
         let end = DateEndModel(store: FakeEndStore(), analytics: analytics)
         end.attach(stored: endDraft.value) { endDraft.value = $0 }
         XCTAssertEqual(end.ui.route, .report, "the draft restored")
@@ -295,9 +295,9 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertNil(end.ui.route)
         XCTAssertEqual(endDraft.value, "")
 
-        // Date 07: D, with the request it sent.
+        // Date 07: the sheet with a message typed.
         let cancelDraft = Draft()
-        cancelDraft.value = CancelDraft(sentKind: "time", sentLabel: "20:00", changeRequested: true, dateId: "d1").encoded
+        cancelDraft.value = CancelDraft(note: String(repeating: "a", count: 25), dateId: "d1").encoded
         let cancel = CancelModel(store: FakeCancelStore(), analytics: analytics)
         cancel.attach(stored: cancelDraft.value) { cancelDraft.value = $0 }
         XCTAssertTrue(cancel.ui.open, "the draft restored")
@@ -349,7 +349,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         // Left: ended by the other person; right: ended by you. Date 06's reasons need a partnerScreen to reach Date 08.
         let table: [(OutcomeReason, EndedRoute, EndedRoute)] = [
             (.chat, .dateEnded, .dateEnded),
-            (.cancelled, .partnerCancelled, .land),
+            (.cancelled, .partnerCancelled, .cancelledByYou),
             (.met, .land, .land),
             (.partnerNoShow, .land, .land),
             (.uncomfortable, .land, .land),
@@ -426,7 +426,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         await store.queue(.refused(code: "date_not_active"))
         let end = DateEndModel(store: store, analytics: RecordingAnalytics(), reread: { routed.append(endedRoute(timedOut)) })
         end.bind(date(checkedIn: true), now: meet.addingTimeInterval(60))
-        end.openWrap(.endDateBar)
+        end.openWrap()
         end.pick(.met)
         end.end()
         await eventually("the refusal re-read the date") { !routed.isEmpty }
@@ -443,6 +443,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let cancel = CancelModel(store: store, analytics: RecordingAnalytics(), reread: { routed.append(endedRoute(timedOut)) })
         cancel.bind(date(checkedIn: false), now: meet.addingTimeInterval(-3 * 3600))
         cancel.open()
+        cancel.setNote("I'm so sorry, something came up tonight.") // SHOWUP-214: the message is required (20+)
         cancel.cancel()
         await eventually("the refusal re-read the date") { !routed.isEmpty }
         XCTAssertFalse(cancel.ui.failed, "no error box")

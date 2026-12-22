@@ -162,24 +162,26 @@ let devStates: [DevState] = [
     DevState(id: "196L", ticket: "SHOWUP-196 Change time and place", label: "L · I agree failed"),
     DevState(id: "196M", ticket: "SHOWUP-196 Change time and place", label: "M · Places couldn't load"),
     DevState(id: "196N", ticket: "SHOWUP-196 Change time and place", label: "N · No place found"),
-    DevState(id: "197A", ticket: "SHOWUP-197 End date and report", label: "A · End date bar"),
-    DevState(id: "197B", ticket: "SHOWUP-197 End date and report", label: "B · How did it go?"),
-    DevState(id: "197C", ticket: "SHOWUP-197 End date and report", label: "C · We met"),
-    DevState(id: "197D", ticket: "SHOWUP-197 End date and report", label: "D · Before your I'm here (Report starts Date 03's)"),
-    DevState(id: "197E", ticket: "SHOWUP-197 End date and report", label: "E · Not here yet? — before meet time"),
-    DevState(id: "197F", ticket: "SHOWUP-197 End date and report", label: "F · Not here yet? — after meet time"),
-    DevState(id: "197G", ticket: "SHOWUP-197 End date and report", label: "G · Thanks for waiting"),
-    DevState(id: "197H", ticket: "SHOWUP-197 End date and report", label: "H · Report a problem"),
-    DevState(id: "197I", ticket: "SHOWUP-197 End date and report", label: "I · I don't feel comfortable"),
-    DevState(id: "197J", ticket: "SHOWUP-197 End date and report", label: "J · End didn't go through"),
-    DevState(id: "198A", ticket: "SHOWUP-198 Cancel this date", label: "A · The red link"),
-    DevState(id: "198B", ticket: "SHOWUP-198 Cancel this date", label: "B · Guard sheet — chat locked"),
-    DevState(id: "198C", ticket: "SHOWUP-198 Cancel this date", label: "C · Guard sheet — chat open"),
-    DevState(id: "198D", ticket: "SHOWUP-198 Cancel this date", label: "D · After a change request"),
-    DevState(id: "198E", ticket: "SHOWUP-198 Cancel this date", label: "E · Cancel didn't go through"),
-    DevState(id: "198F", ticket: "SHOWUP-198 Cancel this date", label: "F · After your I'm here — no link"),
-    DevState(id: "198H", ticket: "SHOWUP-198 Cancel this date", label: "H · What the match sees"),
-    DevState(id: "198I", ticket: "SHOWUP-198 Cancel this date", label: "I · Guard sheet — from meet − 0:30"),
+    DevState(id: "213A", ticket: "SHOWUP-213 End date and report", label: "A · End date, locked until the meet time"),
+    DevState(id: "213B", ticket: "SHOWUP-213 End date and report", label: "B · Did you meet?"),
+    DevState(id: "213C", ticket: "SHOWUP-213 End date and report", label: "C · Thanks for showing up"),
+    DevState(id: "213D", ticket: "SHOWUP-213 End date and report", label: "D · Met for a fact — straight to Thanks"),
+    DevState(id: "213E", ticket: "SHOWUP-213 End date and report", label: "E · Not here yet? — before meet + 10"),
+    DevState(id: "213F", ticket: "SHOWUP-213 End date and report", label: "F · Not here yet? — from meet + 10"),
+    DevState(id: "213G", ticket: "SHOWUP-213 End date and report", label: "G · Thanks for waiting"),
+    DevState(id: "213H", ticket: "SHOWUP-213 End date and report", label: "H · End didn't go through"),
+    DevState(id: "213I", ticket: "SHOWUP-213 End date and report", label: "I · Report a problem"),
+    DevState(id: "213J", ticket: "SHOWUP-213 End date and report", label: "J · Report — met for a fact"),
+    DevState(id: "213K", ticket: "SHOWUP-213 End date and report", label: "K · Tap I'm here first"),
+    DevState(id: "213L", ticket: "SHOWUP-213 End date and report", label: "L · I don't feel comfortable"),
+    DevState(id: "214A", ticket: "SHOWUP-214 Cancel my date", label: "A · Sheet — chat not open yet"),
+    DevState(id: "214B", ticket: "SHOWUP-214 Cancel my date", label: "B · Message written"),
+    DevState(id: "214C", ticket: "SHOWUP-214 Cancel my date", label: "C · Sheet — chat open"),
+    DevState(id: "214D", ticket: "SHOWUP-214 Cancel my date", label: "D · From meet − 0:45"),
+    DevState(id: "214E", ticket: "SHOWUP-214 Cancel my date", label: "E · Cancel didn't go through"),
+    DevState(id: "214F", ticket: "SHOWUP-214 Cancel my date", label: "F · You cancelled"),
+    DevState(id: "214G", ticket: "SHOWUP-214 Cancel my date", label: "G · What the other person sees"),
+    DevState(id: "214H", ticket: "SHOWUP-214 Cancel my date", label: "H · …if the other person had tapped I'm here"),
     DevState(id: "199A", ticket: "SHOWUP-199 What the other side sees", label: "A · You didn't show up"),
     DevState(id: "199B", ticket: "SHOWUP-199 What the other side sees", label: "B · Uncomfortable"),
     DevState(id: "199C", ticket: "SHOWUP-199 What the other side sees", label: "C · We met"),
@@ -221,6 +223,12 @@ let devStates: [DevState] = [
     DevState(id: "212I", ticket: "SHOWUP-212 Date screen update", label: "I · You can't make it today"),
     DevState(id: "212D-end", ticket: "SHOWUP-212 Date screen update", label: "D · Scrolled to the end"),
     DevState(id: "211-gate", ticket: "SHOWUP-211 I'm here", label: "Location off · the date location gate"),
+    // Date 03 addendum 1 (SHOWUP-216). A and B open live on the demo date (A with the sheet seeded, the precise reader being
+    // the phone's own); C is the real location step, asking. Android's rows under the same ticket.
+    DevState(id: "216A", ticket: "SHOWUP-216 I'm here addendum", label: "A · Precise location is off"),
+    DevState(id: "216A-partner", ticket: "SHOWUP-216 I'm here addendum", label: "A · Precise location is off, {name} is here"),
+    DevState(id: "216B", ticket: "SHOWUP-216 I'm here addendum", label: "B · {name} is here, after meet + 30"),
+    DevState(id: "216C", ticket: "SHOWUP-216 I'm here addendum", label: "C · The location step, four rows"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -242,14 +250,15 @@ enum DevFrame: Equatable, CaseIterable {
     case chatTutorial, chatStart, chatThread, chatGuide, chatEndCard, chatEndSheet, chatYouEnded, chatMatchEnded
     case chatLoadFailed, chatSendFailed, chatEndFailed
     case changeA, changeB, changeC, changeD, changeE, changeF, changeG, changeH, changeI, changeJ, changeK, changeL, changeM, changeN
-    case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ
-    case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelH, cancelI
+    case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ, endK, endL
+    case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelG, cancelH
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
     case timedOut, timedOutChat
     case matchMate, matchMateLong, matchMateThree, matchMateNone
     case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
     case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
     case dateUpdateA, dateUpdateB, dateUpdateG, dateUpdateJ, dateUpdateH, dateUpdateI, dateUpdateEnd
+    case addendumA, addendumAPartner, addendumB, addendumC
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -311,24 +320,26 @@ enum DevFrame: Equatable, CaseIterable {
         case "196L": return .changeL
         case "196M": return .changeM
         case "196N": return .changeN
-        case "197A": return .endA
-        case "197B": return .endB
-        case "197C": return .endC
-        case "197D": return .endD
-        case "197E": return .endE
-        case "197F": return .endF
-        case "197G": return .endG
-        case "197H": return .endH
-        case "197I": return .endI
-        case "197J": return .endJ
-        case "198A": return .cancelA
-        case "198B": return .cancelB
-        case "198C": return .cancelC
-        case "198D": return .cancelD
-        case "198E": return .cancelE
-        case "198F": return .cancelF
-        case "198H": return .cancelH
-        case "198I": return .cancelI
+        case "213A": return .endA
+        case "213B": return .endB
+        case "213C": return .endC
+        case "213D": return .endD
+        case "213E": return .endE
+        case "213F": return .endF
+        case "213G": return .endG
+        case "213H": return .endH
+        case "213I": return .endI
+        case "213J": return .endJ
+        case "213K": return .endK
+        case "213L": return .endL
+        case "214A": return .cancelA
+        case "214B": return .cancelB
+        case "214C": return .cancelC
+        case "214D": return .cancelD
+        case "214E": return .cancelE
+        case "214F": return .cancelF
+        case "214G": return .cancelG
+        case "214H": return .cancelH
         case "199A": return .partnerEndedA
         case "199B": return .partnerEndedB
         case "199C": return .partnerEndedC
@@ -366,6 +377,10 @@ enum DevFrame: Equatable, CaseIterable {
         case "212H": return .dateUpdateH
         case "212I": return .dateUpdateI
         case "212D-end": return .dateUpdateEnd
+        case "216A": return .addendumA
+        case "216A-partner": return .addendumAPartner
+        case "216B": return .addendumB
+        case "216C": return .addendumC
         default: return nil
         }
     }
@@ -460,9 +475,9 @@ struct CheckInGalleryFrame: View {
         case .chatEndFailed?: ChatScreen(ui: ChatSamples.k, zone: DateSamples.zone, onBack: leave)
         case .changeA?, .changeB?, .changeC?, .changeD?, .changeE?, .changeF?, .changeG?, .changeH?, .changeI?, .changeJ?, .changeK?, .changeL?, .changeM?, .changeN?:
             ChangeSamples.frame(String(state.dropFirst(3)))
-        case .endA?, .endB?, .endC?, .endD?, .endE?, .endF?, .endG?, .endH?, .endI?, .endJ?:
+        case .endA?, .endB?, .endC?, .endD?, .endE?, .endF?, .endG?, .endH?, .endI?, .endJ?, .endK?, .endL?:
             DateEndSamples.frame(String(state.dropFirst(3)))
-        case .cancelA?, .cancelB?, .cancelC?, .cancelD?, .cancelE?, .cancelF?, .cancelH?, .cancelI?:
+        case .cancelA?, .cancelB?, .cancelC?, .cancelD?, .cancelE?, .cancelF?, .cancelG?, .cancelH?:
             CancelSamples.frame(String(state.dropFirst(3)))
         // 199's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
         case .partnerEndedA?, .partnerEndedAChat?: PartnerEndedSamples.frame(.youNoShowed)
@@ -486,6 +501,11 @@ struct CheckInGalleryFrame: View {
         case .dateUpdateH?: DateUpdateSamples.frame("H")
         case .dateUpdateI?: DateUpdateSamples.frame("I")
         case .dateUpdateEnd?: DateUpdateSamples.frame("D-end").environment(\.dateScrollsToEnd, true)
+        // 216's A and B rows open live on the demo date; the pictures are the gallery's fallback. C is the real step.
+        case .addendumA?: ImHereSamples.frame("approx", leave: leave)
+        case .addendumAPartner?: ImHereSamples.frame("approx-partner", leave: leave)
+        case .addendumB?: ImHereSamples.frame("N-closed", leave: leave)
+        case .addendumC?: ImHereSamples.locationStep(leave: leave)
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

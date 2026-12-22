@@ -51,16 +51,19 @@ fun SheetPrimaryButton(
     waiting: Boolean = false,
     /** A mark before the label, 9 from it (Date 06's `Message {name}`: `message-circle` 20 / 2.2). */
     leading: (@Composable () -> Unit)? = null,
+    /** Date 07's Keep my date draws `PROOF_BTN.primary` at h 54 under the violet glow (the reference's override). */
+    minHeight: Dp = 56.dp,
+    glow: List<CssShadow> = ShadowCta,
 ) {
     val live = enabled && !waiting
     Box(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = minHeight)
             .alpha(if (!enabled) 0.45f else if (waiting) 0.6f else 1f)
             .then(if (live) Modifier.pressable(Role.Button, onClick = onClick) else Modifier.semantics { role = Role.Button; disabled() })
             // The glow behind, then the reference's 135deg sunset clipped to the radius-18 shape.
-            .then(if (enabled) Modifier.roundedShadows(Brush.linearGradient(colorStops = SunsetStops.toTypedArray()), 18.dp, ShadowCta) else Modifier)
+            .then(if (enabled) Modifier.roundedShadows(Brush.linearGradient(colorStops = SunsetStops.toTypedArray()), 18.dp, glow) else Modifier)
             .clip(RoundedCornerShape(18.dp))
             .cssLinearGradient(135f, SunsetStops.map { it.second }, SunsetStops.map { it.first }),
         contentAlignment = Alignment.Center,

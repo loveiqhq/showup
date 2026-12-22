@@ -33,7 +33,7 @@ final class ChangeSheetsTests: XCTestCase {
         XCTAssertGreaterThan(fitted.height, 0, file: file, line: line)
     }
 
-    private let note = "19:00 at Cafe Krone stays binding unless Leonie agrees by 18:30. Not showing up there counts as a no-show."
+    private let note = "19:00 at Cafe Krone stays binding unless Leonie agrees by 18:15. Not showing up there counts as a no-show."
 
     func testAReadsTheTicketsCopyTheSlotsAsLocalTimesAndAPickATimeThatIsDisabled() {
         XCTAssertEqual(ChangeCopy.timeTitle, "Suggest a new time")
@@ -41,7 +41,7 @@ final class ChangeSheetsTests: XCTestCase {
         XCTAssertEqual(ChangeCopy.timeChoose(name: "Leonie", latest: changeClock(latestSlot(slots)!, zone: berlin)),
                        "Choose a time within Leonie's availability. Latest possible meet time: 22:00.")
         XCTAssertEqual(ChangeCopy.agreeBy(name: "Leonie", deadline: ctx.deadline, binding: ctx.time),
-                       "Leonie has to agree by 18:30, so you both still arrive on time. If not, 19:00 stays binding.")
+                       "Leonie has to agree by 18:15, so you both still arrive on time. If not, 19:00 stays binding.")
         XCTAssertEqual(slots.map { changeClock($0, zone: berlin) }, ["19:15", "19:30", "19:45", "20:00", "22:00"])
         XCTAssertEqual(ChangeCopy.pickTime, "Pick a time")
         XCTAssertEqual(ChangeCopy.cancel, "Cancel")
@@ -58,7 +58,7 @@ final class ChangeSheetsTests: XCTestCase {
 
     func testTheBindingNoteReadsTheTicketsSentenceBoldThenTheRest() {
         XCTAssertEqual(
-            ChangeCopy.bindingBold(time: "19:00", place: "Cafe Krone", name: "Leonie", deadline: "18:30") + ChangeCopy.bindingRest,
+            ChangeCopy.bindingBold(time: "19:00", place: "Cafe Krone", name: "Leonie", deadline: "18:15") + ChangeCopy.bindingRest,
             note)
         XCTAssertEqual(ChangeCopy.bindingBoldYou(time: "19:00", place: "Cafe Krone", deadline: "18:30"),
                        "19:00 at Cafe Krone stays binding unless you agree by 18:30.")

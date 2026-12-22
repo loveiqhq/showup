@@ -1,10 +1,11 @@
 /*
  * CancelDateConfirmSheet.kt
- * ShowUp · B to E and I, the penalty guard (SHOWUP-198), from `CancelDateConfirmSheet` in `screen-cancel-reference.jsx`
+ * ShowUp · A to E, the Cancel my date sheet (SHOWUP-214), from `CancelDateConfirmSheet` in `screen-cancel-my-date-reference.jsx`
  *
- * ONE MODAL SHELL. Chat locked (B), chat open (C), a request sent (D), a failed cancel (E) and Date 05's cutoff (I)
- * are one sheet whose parts are replaced in place -- never a second sheet. The shell scrolls inside, so the choices
- * are reached by scrolling on every phone.
+ * ONE MODAL SHELL. Chat not open (A), message written (B), chat open (C), from meet - 0:45 (D) and a failed cancel (E) are
+ * one sheet whose parts are replaced in place -- never a second sheet. The shell scrolls inside, so the buttons are
+ * reached by scrolling on every phone, and it is the app's own [ModalShell]: the same rise, the same scrim, the same
+ * blur behind it as every other sheet.
  *
  * The screen takes values and lambdas ([CancelUi], [CancelActions]); it never receives a navigator, so every frame
  * renders in every state at every size with no device.
@@ -15,16 +16,16 @@
  */
 package com.showup.date.cancel
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,8 +34,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -42,50 +46,66 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.showup.change.ChangeKind
 import com.showup.date.DrawnSmall
 import com.showup.date.end.EndErrorBox
 import com.showup.date.pressable
+import com.showup.designsystem.AmberBorder
+import com.showup.designsystem.AmberFill
+import com.showup.designsystem.AmberIcon
+import com.showup.designsystem.AmberInk
 import com.showup.designsystem.BlushWash
+import com.showup.designsystem.Border
 import com.showup.designsystem.BorderSoft
+import com.showup.designsystem.ComponentSizes
+import com.showup.designsystem.DangerFg
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
+import com.showup.designsystem.FgSubtle
 import com.showup.designsystem.LilacWash
 import com.showup.designsystem.Lora
 import com.showup.designsystem.Manrope
 import com.showup.designsystem.ModalShell
+import com.showup.designsystem.Motion
 import com.showup.designsystem.Muted
 import com.showup.designsystem.Orange
 import com.showup.designsystem.Purple
+import com.showup.designsystem.SheetPrimaryButton
 import com.showup.designsystem.ShadowViolet
-import com.showup.designsystem.SunsetStops
-import com.showup.designsystem.SuccessFg
+import com.showup.designsystem.ShowUpEasing
 import com.showup.designsystem.cssLineBox
-import com.showup.designsystem.fitWordsOf
 import com.showup.designsystem.prettyWrap
-import com.showup.designsystem.roundedShadows
+import com.showup.designsystem.rememberMotion
 import com.showup.search.PhotoBackdrop
-import com.showup.search.cssLinearGradient
 import com.showup.welcome.BrandIcon
 import com.showup.welcome.Icon
+import com.showup.welcome.WashHeadline
 import java.time.ZoneId
 
 const val CANCEL_SHEET_TAG = "cancel:sheet"
@@ -95,18 +115,20 @@ const val CANCEL_HEADLINE_TAG = "cancel:headline"
 const val CANCEL_REASON_TAG = "cancel:reason"
 const val CANCEL_SOLUTION_TAG = "cancel:solution"
 const val CANCEL_SOLUTION_BODY_TAG = "cancel:solution-body"
-const val CANCEL_TILE_TIME_TAG = "cancel:tile-time"
-const val CANCEL_TILE_PLACE_TAG = "cancel:tile-place"
-const val CANCEL_SENT_TAG = "cancel:sent"
+const val CANCEL_TILE_TAG = "cancel:tile"
+const val CANCEL_TALK_TAG = "cancel:talk"
 const val CANCEL_MESSAGE_TAG = "cancel:message"
-const val CANCEL_COST_TAG = "cancel:cost"
+const val CANCEL_COUNT_TAG = "cancel:count"
+const val CANCEL_NOTE_TAG = "cancel:note"
+const val CANCEL_NOTE_FIELD_TAG = "cancel:note-field"
+const val CANCEL_COUNTER_TAG = "cancel:counter"
 const val CANCEL_KEEP_TAG = "cancel:keep"
 const val CANCEL_CONFIRM_TAG = "cancel:confirm"
 const val CANCEL_WARNING_TAG = "cancel:warning"
 
 /**
- * The reference's own red (`#dc2626`) for the cost box, the link and the warning line. It is not `--liq-danger`
- * (`#FB323B`): the sheet draws a deeper one on purpose, and no token holds it.
+ * The reference's own red (`#dc2626`) for the link and the warning line. It is not `--liq-danger` (`#FB323B`): the sheet
+ * draws a deeper one on purpose, and no token holds it. 4.7:1 on the canvas, so it keeps the reference's value (R12).
  */
 private val CancelRed = Color(0xFFDC2626)
 
@@ -115,35 +137,34 @@ data class CancelActions(
     val onKeep: () -> Unit = {},
     val onDismiss: () -> Unit = {},
     val onMessage: () -> Unit = {},
-    val onTile: (ChangeKind) -> Unit = {},
+    val onTile: () -> Unit = {},
+    val onNote: (String) -> Unit = {},
     val onCancel: () -> Unit = {},
 )
 
-private val GutPunch = TextStyle(
+private val TitleStyle = TextStyle(
     fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = (27 * 1.14).sp,
     letterSpacing = (-0.01).em, color = Fg, textAlign = TextAlign.Center,
 )
-private val GutBody = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = (15 * 1.55).sp, color = Muted, textAlign = TextAlign.Center)
+private val BodyStyle = TextStyle(fontFamily = Manrope, fontSize = 15.sp, lineHeight = (15 * 1.55).sp, color = Muted, textAlign = TextAlign.Center)
 private val ReasonStyle = TextStyle(fontFamily = Manrope, fontSize = 13.5.sp, lineHeight = (13.5 * 1.5).sp, color = Muted)
-private val SolutionTitle = TextStyle(
-    fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, letterSpacing = (-0.01).em, color = Fg,
-)
+private val SolutionTitle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp, color = Fg)
 private val SolutionBody = TextStyle(fontFamily = Manrope, fontSize = 13.sp, lineHeight = (13 * 1.5).sp, color = Muted)
-private val SentStyle = TextStyle(fontFamily = Manrope, fontSize = 13.sp, lineHeight = (13 * 1.45).sp, color = Fg)
-private val CostStyle = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.5).sp, color = Fg)
+private val CountStyle = TextStyle(
+    fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = (13 * 1.5).sp, color = AmberInk,
+)
 private val WarningStyle = TextStyle(
     fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = (12 * 1.4).sp,
-    letterSpacing = (-0.01).em, color = CancelRed, textAlign = TextAlign.Center,
+    color = CancelRed, textAlign = TextAlign.Center,
 )
+private val NoteTextStyle = TextStyle(fontFamily = Manrope, fontSize = 14.5.sp, lineHeight = (14.5 * 1.45).sp, color = Fg)
 
-/** The runs as the reference draws them: `<strong>` is 700 in the ink, `<em>` italic, `no-show` 800 in the red. */
+/** The runs as the reference draws them: `<strong>` is 700 in the ink. Its `<em>` is drawn plain (no Manrope italics). */
 internal fun runsToText(runs: List<Run>): AnnotatedString = buildAnnotatedString {
     for (r in runs) {
         when (r.style) {
             RunStyle.Plain -> append(r.text)
             RunStyle.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = Fg)) { append(r.text) }
-            RunStyle.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(r.text) }
-            RunStyle.Danger -> withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold, color = CancelRed)) { append(r.text) }
         }
     }
 }
@@ -160,16 +181,18 @@ private fun CancelText(text: AnnotatedString, style: TextStyle, modifier: Modifi
 // ── the shell ───────────────────────────────────────────────────────────────────────────────────
 
 /**
- * B to E and I while the model's sheet is open, nothing otherwise. The scrim, back and swipe all close it (the
- * model's `dismiss`); nothing is stored.
+ * A to E while the model's sheet is open, nothing otherwise. The scrim, back and swipe all close it (the model's
+ * `dismiss`); nothing is stored. [ModalShell] holds the sheet at the end of its scroll while the keyboard is up, so the
+ * field, its counter and both buttons show together on a short phone.
  */
 @Composable
 fun CancelDateSheetHost(ui: CancelUi, zone: ZoneId, actions: CancelActions) {
     val date = ui.date
     if (!ui.open || date == null) return
     ModalShell(
-        label = CancelCopy.LINK,
+        label = CancelCopy.SHEET_LABEL,
         onDismiss = { actions.onDismiss() },
+        endOnKeyboard = true,
         contentPadding = PaddingValues(0.dp),
     ) {
         CancelDateConfirmSheet(ui, date.match.name, guardPill(date, zone), date.match.photoUrl, actions)
@@ -177,24 +200,25 @@ fun CancelDateSheetHost(ui: CancelUi, zone: ZoneId, actions: CancelActions) {
 }
 
 /**
- * The sheet's content, padding `10 0 26`, in the reference's order: the portrait, the gut-punch, the three reasons,
- * the solution box, the cost box and the choices.
+ * The sheet's content, padding `10 0 26`, in the reference's order: the portrait, the title and body, the three reasons,
+ * the solution box, the amber count, the message and the choices.
  */
 @Composable
 fun CancelDateConfirmSheet(ui: CancelUi, name: String, pill: String, photoUrl: String?, actions: CancelActions) {
     Column(Modifier.fillMaxWidth().testTag(CANCEL_SHEET_TAG).padding(top = 10.dp, bottom = 26.dp)) {
         Portrait(name, pill, photoUrl)
-        GutPunch()
-        Reasons()
-        Solution(ui, name, actions)
-        CostBox(ui.drop)
+        TitleAndBody(name)
+        Reasons(name)
+        if (ui.solutionBox) Solution(ui, name, actions)
+        CountBox()
+        NoteBlock(ui, name, actions)
         Choices(ui, name, actions)
     }
 }
 
 // ── the portrait ────────────────────────────────────────────────────────────────────────────────
 
-/** Her, made real: the match's photo 244 tall, radius 24, `center 22%`, the ink gradient, the pill and the line. */
+/** The match, made real: the photo 244 tall, radius 24, `center 22%`, the ink gradient, the pill and the line. */
 @Composable
 private fun Portrait(name: String, pill: String, photoUrl: String?) {
     val shape = RoundedCornerShape(24.dp)
@@ -223,14 +247,11 @@ private fun Portrait(name: String, pill: String, photoUrl: String?) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(BrandIcon.Calendar, 13.dp, tint = Color.White, strokeWidth = 2.4f)
-                Text(
-                    pill, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp,
-                    letterSpacing = (-0.01).em,
-                )
+                Text(pill, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
             }
             Spacer(Modifier.height(8.dp))
             val counting = TextStyle(
-                fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 24.sp,
+                fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = (24 * 1.1).sp,
                 letterSpacing = (-0.01).em, color = Color.White,
             )
             Text(CancelCopy.COUNTING.format(name), Modifier.cssLineBox(counting.lineHeight), style = counting)
@@ -238,28 +259,32 @@ private fun Portrait(name: String, pill: String, photoUrl: String?) {
     }
 }
 
-// ── the gut-punch ───────────────────────────────────────────────────────────────────────────────
+// ── the title and the body ──────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun GutPunch() {
+private fun TitleAndBody(name: String) {
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 20.dp, end = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val headline = buildAnnotatedString {
-            append(CancelCopy.HEADLINE_LEAD)
-            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(CancelCopy.HEADLINE_ITALIC) }
-        }
-        CancelText(headline, GutPunch, Modifier.fillMaxWidth().testTag(CANCEL_HEADLINE_TAG).semantics { heading() })
+        WashHeadline(
+            parts = listOf(CancelCopy.TITLE_LEAD to false, CancelCopy.TITLE_ITALIC to true),
+            fontSize = 27.sp,
+            lineHeight = TitleStyle.lineHeight,
+            letterSpacing = TitleStyle.letterSpacing,
+            textAlign = TextAlign.Center,
+            cssLineBox = true,
+            modifier = Modifier.fillMaxWidth().testTag(CANCEL_HEADLINE_TAG).semantics { heading() },
+        )
         Spacer(Modifier.height(10.dp))
-        CancelText(runsToText(CancelCopy.BODY), GutBody, Modifier.widthIn(max = 330.dp))
+        CancelText(runsToText(CancelCopy.body(name)), BodyStyle, Modifier.widthIn(max = 330.dp))
     }
 }
 
 // ── the reasons ─────────────────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Reasons() {
+private fun Reasons(name: String) {
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 20.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val icons = listOf(BrandIcon.Smile, BrandIcon.Heart, BrandIcon.Star)
-        CancelCopy.REASONS.forEachIndexed { index, runs ->
+        CancelCopy.reasons(name).forEachIndexed { index, runs ->
             val shape = RoundedCornerShape(16.dp)
             Row(
                 Modifier
@@ -285,13 +310,12 @@ private fun Reasons() {
 // ── the solution box ────────────────────────────────────────────────────────────────────────────
 
 /**
- * `Sometimes life happens`, with what is left of Date 05's offer: the body line and the two tiles while a new time
- * or place can still be agreed, or D in their place once one was sent, and `Message {name} instead` whenever the
- * chat is open. From the cutoff (I) only the title and the message button remain.
+ * `Sometimes life happens`, with what is left of the ways out: `Change meet time` while a new time can still be agreed,
+ * `Message {name}` while the chat is open. Drawn only when at least one of them is, so the heading never stands over
+ * nothing. One column, gap 10.
  */
 @Composable
 private fun Solution(ui: CancelUi, name: String, actions: CancelActions) {
-    val closed = ui.changeClosed
     val shape = RoundedCornerShape(18.dp)
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 18.dp, end = 24.dp)) {
         Column(
@@ -302,86 +326,51 @@ private fun Solution(ui: CancelUi, name: String, actions: CancelActions) {
                 .border(1.dp, Orange.copy(alpha = 0.18f), shape)
                 // Pad 16 16 15, plus the 1 px border, which CSS counts in the box.
                 .padding(start = 17.dp, top = 17.dp, end = 17.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(BrandIcon.MessageCircle, 17.dp, tint = Orange, strokeWidth = 2.3f)
-                CancelText(AnnotatedString(CancelCopy.SOLUTION_TITLE.format(name)), SolutionTitle.copy(lineHeight = (13.5 * 1.366).sp), Modifier.weight(1f), pretty = false)
+                CancelText(AnnotatedString(CancelCopy.SOLUTION_TITLE.format(name)), SolutionTitle.copy(lineHeight = (13.5 * 1.366).sp), Modifier.weight(1f), pretty = true)
             }
-            val sent = ui.sent
-            val bodyShown = solutionBodyShown(cancelTiles(ui.date?.change, ui.now), sent != null, closed)
-            if (bodyShown) {
-                Spacer(Modifier.height(6.dp))
+            if (ui.changeTile) {
                 CancelText(AnnotatedString(CancelCopy.SOLUTION_BODY.format(name)), SolutionBody, Modifier.testTag(CANCEL_SOLUTION_BODY_TAG))
-                Spacer(Modifier.height(13.dp))
-                if (sent != null) SentLine(sent, name) else Tiles(ui, actions)
+                Tile(inert = ui.cancelling, onClick = actions.onTile)
             }
-            if (ui.showMessage) {
-                // Straight under the title (frame I, or no change block): the title's 6 + Message's 4. Under the tiles or D:
-                // Message's 8 (the reference's `marginTop: changeClosed ? 4 : 8`). iOS draws the same.
-                Spacer(Modifier.height(if (closed || !bodyShown) 10.dp else 8.dp))
+            if (ui.messageShown) {
+                CancelText(AnnotatedString(CancelCopy.TALK_FIRST.format(name)), SolutionBody, Modifier.testTag(CANCEL_TALK_TAG))
                 MessageButton(name, actions.onMessage, inert = ui.cancelling)
             }
         }
     }
 }
 
+/** `Change meet time`: white, radius 16, the soft border, pad 14 8, the clock 18 / 2 in violet over 13 / 600. */
 @Composable
-private fun SentLine(sent: SentRequest, name: String) {
-    val shape = RoundedCornerShape(14.dp)
-    Row(
+private fun Tile(inert: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
         Modifier
             .fillMaxWidth()
-            .testTag(CANCEL_SENT_TAG)
+            .testTag(CANCEL_TILE_TAG)
+            .alpha(if (inert) 0.6f else 1f)
+            .then(if (inert) Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() } else Modifier.pressable(Role.Button, onClick = onClick))
             .background(Elevated, shape)
             .border(1.dp, BorderSoft, shape)
-            // Pad 12 13, plus the 1 px border, which CSS counts in the box.
-            .padding(horizontal = 14.dp, vertical = 13.dp),
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
-        verticalAlignment = Alignment.Top,
+            // Pad 14 8, plus the 1 px border, which CSS counts in the box.
+            .padding(vertical = 15.dp, horizontal = 9.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.Check, 16.dp, tint = SuccessFg, strokeWidth = 2.6f) }
-        val text = buildAnnotatedString {
-            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(sent.label) }
-            append(CancelCopy.SENT_TAIL.format(name))
-        }
-        CancelText(text, SentStyle, Modifier.weight(1f))
+        Icon(BrandIcon.Clock, 18.dp, tint = Purple, strokeWidth = 2f)
+        Text(CancelCopy.CHANGE_TIME, color = Fg, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 
-/** The two tiles in two columns, gap 8: the same tile Date 05's locked card draws, each following its own gate. */
-@Composable
-private fun Tiles(ui: CancelUi, actions: CancelActions) {
-    val kinds = cancelTiles(ui.date?.change, ui.now)
-    if (kinds.isEmpty()) return
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (kind in kinds) {
-            val shape = RoundedCornerShape(16.dp)
-            val label = if (kind == ChangeKind.Time) CancelCopy.CHANGE_TIME else CancelCopy.CHANGE_PLACE
-            val tag = if (kind == ChangeKind.Time) CANCEL_TILE_TIME_TAG else CANCEL_TILE_PLACE_TAG
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .testTag(tag)
-                    .then(if (ui.cancelling) Modifier.semantics { role = Role.Button; disabled() } else Modifier.pressable(Role.Button) { actions.onTile(kind) })
-                    .background(Elevated, shape)
-                    .border(1.dp, BorderSoft, shape)
-                    // Pad 14 8, plus the 1 px border, which CSS counts in the box.
-                    .padding(vertical = 15.dp, horizontal = 9.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-            ) {
-                Icon(if (kind == ChangeKind.Time) BrandIcon.Clock else BrandIcon.MapPin, 18.dp, tint = Purple, strokeWidth = 2f)
-                val style = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Fg, textAlign = TextAlign.Center)
-                Text(label, Modifier.fitWordsOf(label, style), style = style)
-            }
-        }
-        // A lone tile keeps its column, as the grid's `1fr 1fr` does.
-        if (kinds.size == 1) Spacer(Modifier.weight(1f))
-    }
-}
-
-/** `Message {name} instead`: white, h 48, radius 14, the orange hairline, `message-circle` 17 / 2.4, 15 / 700. */
+/**
+ * `Message {name}`: white, h 48, radius 14, the orange hairline, `message-circle` 17 / 2.4 over 15 / 700, all in
+ * `--liq-orange-500` as the reference draws it. The text is 2.9:1 on white; the swap to [com.showup.designsystem.OrangeFg]
+ * is held back by design (listed in files-214.md, "Contrast (not applied)").
+ */
 @Composable
 private fun MessageButton(name: String, onClick: () -> Unit, inert: Boolean) {
     val shape = RoundedCornerShape(14.dp)
@@ -391,7 +380,7 @@ private fun MessageButton(name: String, onClick: () -> Unit, inert: Boolean) {
             .heightIn(min = 48.dp)
             .testTag(CANCEL_MESSAGE_TAG)
             .alpha(if (inert) 0.6f else 1f)
-            .then(if (inert) Modifier.semantics { role = Role.Button; disabled() } else Modifier.pressable(Role.Button, onClick = onClick))
+            .then(if (inert) Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() } else Modifier.pressable(Role.Button, onClick = onClick))
             .background(Elevated, shape)
             .border(1.dp, Orange.copy(alpha = 0.35f), shape)
             .padding(horizontal = 12.dp),
@@ -407,84 +396,142 @@ private fun MessageButton(name: String, onClick: () -> Unit, inert: Boolean) {
     }
 }
 
-// ── the cost, kept honest but quiet ─────────────────────────────────────────────────────────────
+// ── what it counts ──────────────────────────────────────────────────────────────────────────────
 
+/** The amber box: the calendar 17 / 2.3 in the amber ink, then `Counts as one of your last 5 dates, not confirmed.` */
 @Composable
-private fun CostBox(drop: Int) {
+private fun CountBox() {
     val shape = RoundedCornerShape(14.dp)
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 16.dp, end = 24.dp)) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .testTag(CANCEL_COST_TAG)
-                .background(CancelRed.copy(alpha = 0.10f), shape)
-                .border(1.dp, CancelRed.copy(alpha = 0.32f), shape)
+                .testTag(CANCEL_COUNT_TAG)
+                .background(AmberFill, shape)
+                .border(1.dp, AmberBorder.copy(alpha = 0.28f), shape)
                 // Pad 14 16, plus the 1 px border, which CSS counts in the box.
                 .padding(horizontal = 17.dp, vertical = 15.dp),
             horizontalArrangement = Arrangement.spacedBy(11.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.ShieldAlert, 17.dp, tint = CancelRed, strokeWidth = 2.3f) }
-            CancelText(runsToText(CancelCopy.cost(drop)), CostStyle, Modifier.weight(1f))
+            Box(Modifier.padding(top = 1.dp).clearAndSetSemantics {}) { Icon(BrandIcon.Calendar, 17.dp, tint = AmberIcon, strokeWidth = 2.3f) }
+            CancelText(AnnotatedString(CancelCopy.COUNTS), CountStyle, Modifier.weight(1f))
         }
+    }
+}
+
+// ── the message ─────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * `Tell {name} why`, its helper, the three-row field and the counter. The counter is the RAW length over 300 and goes
+ * to the danger ink from 280 (arriving over [Motion.FAST], as every state change does). The field says its counter
+ * state to a screen reader, and the counter itself is not read a second time.
+ */
+@Composable
+private fun NoteBlock(ui: CancelUi, name: String, actions: CancelActions) {
+    val motion = rememberMotion()
+    Column(Modifier.fillMaxWidth().testTag(CANCEL_NOTE_TAG).padding(start = 24.dp, top = 18.dp, end = 24.dp)) {
+        Text(
+            CancelCopy.NOTE_LABEL.format(name), color = Fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+            modifier = Modifier.semantics { heading() },
+        )
+        Spacer(Modifier.height(4.dp))
+        val helper = AnnotatedString(CancelCopy.NOTE_HELPER.format(name))
+        val helperStyle = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.45).sp, color = Muted)
+        Text(helper, Modifier.cssLineBox(helperStyle.lineHeight), style = helperStyle)
+        Spacer(Modifier.height(8.dp))
+        val shape = RoundedCornerShape(16.dp)
+        val counter = CancelCopy.counter(ui.note.length)
+        val focus = remember { FocusRequester() }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .background(Elevated, shape)
+                .border(1.5.dp, Border, shape)
+                // A tap anywhere in the box focuses the field, not only on the text line inside it. `pointerInput`, not
+                // `clickable`: a clickable merges its children into one node, which would swallow the field's own semantics.
+                .pointerInput(Unit) { detectTapGestures { focus.requestFocus() } }
+                // Pad 12 14 inside the 1.5 border, which CSS counts in the box.
+                .padding(horizontal = 15.5.dp, vertical = 13.5.dp),
+        ) {
+            if (ui.note.isEmpty()) {
+                Text(
+                    CancelCopy.NOTE_PLACEHOLDER.format(name), style = NoteTextStyle.copy(color = Muted),
+                    modifier = Modifier.clearAndSetSemantics {},
+                )
+            }
+            BasicTextField(
+                value = ui.note,
+                onValueChange = actions.onNote,
+                readOnly = ui.cancelling,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .testTag(CANCEL_NOTE_FIELD_TAG)
+                    // `stateDescription`, not `contentDescription`: a content description replaces the typed text for TalkBack.
+                    .semantics { stateDescription = "${ui.note.length} of ${CancelCopy.NOTE_MAX} characters" },
+                textStyle = NoteTextStyle,
+                cursorBrush = SolidColor(Purple),
+                minLines = 3,
+                maxLines = 3,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        val ink by animateColorAsState(
+            // `--liq-fg-subtle` as the reference draws it (3.0:1; the swap to Muted is held back, see files-214.md).
+            targetValue = if (counterWarns(ui.note)) DangerFg else FgSubtle,
+            animationSpec = tween(if (motion.enabled) Motion.FAST else 0, easing = ShowUpEasing),
+            label = "cancel-counter",
+        )
+        Text(
+            counter,
+            style = TextStyle(
+                color = ink, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
+                fontFeatureSettings = "tnum", textAlign = TextAlign.End,
+            ),
+            modifier = Modifier.fillMaxWidth().testTag(CANCEL_COUNTER_TAG).clearAndSetSemantics {},
+        )
     }
 }
 
 // ── the choices ─────────────────────────────────────────────────────────────────────────────────
 
 /**
- * Padding `20 24 0`, gap 10: E's box (when the cancel failed) between the cost box and the choices, then
- * `Don't cancel my date` (sunset, h 54, radius 16) and the quiet red link with its warning (gap 14).
+ * Padding `20 24 0`, gap 10: E's box (when the cancel failed) above the buttons, then `Keep my date` (sunset, h 54, the
+ * violet glow), the red link and its warning. The buttons keep their order, size and label whatever the state.
  */
 @Composable
 private fun Choices(ui: CancelUi, name: String, actions: CancelActions) {
     Column(Modifier.fillMaxWidth().padding(start = 24.dp, top = 20.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The box carries its own 14 below (`margin 0 0 14`) beside the column's 10, as the reference does.
         if (ui.failed) EndErrorBox(text = CancelCopy.CANCEL_FAILED)
-        KeepButton(actions.onKeep, inert = ui.cancelling)
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ConfirmLink(actions.onCancel, inert = ui.cancelling)
-            Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
-                val warning = AnnotatedString(CancelCopy.WARNING.format(name))
-                CancelText(warning, WarningStyle, Modifier.testTag(CANCEL_WARNING_TAG))
-            }
+        SheetPrimaryButton(
+            CancelCopy.KEEP, actions.onKeep, Modifier.testTag(CANCEL_KEEP_TAG),
+            waiting = ui.cancelling, minHeight = 54.dp, glow = ShadowViolet,
+        )
+        ConfirmLink(enabled = ui.canCancel && !ui.cancelling, dim = if (ui.cancelling) 0.6f else if (ui.canCancel) 1f else 0.45f, onClick = actions.onCancel)
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            CancelText(AnnotatedString(CancelCopy.WARNING.format(name)), WarningStyle, Modifier.testTag(CANCEL_WARNING_TAG))
         }
     }
 }
 
-/** `Don't cancel my date`: the sunset button, h 54 (a minimum, so the largest type grows it), radius 16, the violet glow. */
+/**
+ * `Cancel my date`: the red text link, 14.5 / 600, underlined, 44 tall. Disabled below 20 trimmed characters (opacity
+ * .45, no tap) and while a cancel runs; the node then says it is disabled, which a screen reader announces.
+ */
 @Composable
-private fun KeepButton(onClick: () -> Unit, inert: Boolean) {
-    val brush = Brush.linearGradient(colorStops = SunsetStops.toTypedArray())
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 54.dp)
-            .testTag(CANCEL_KEEP_TAG)
-            .alpha(if (inert) 0.6f else 1f)
-            .then(if (inert) Modifier.semantics { role = Role.Button; disabled() } else Modifier.pressable(Role.Button, onClick = onClick))
-            .roundedShadows(brush, 16.dp, ShadowViolet)
-            .clip(RoundedCornerShape(16.dp))
-            .cssLinearGradient(135f, SunsetStops.map { it.second }, SunsetStops.map { it.first })
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(CancelCopy.KEEP, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.Center)
-    }
-}
-
-/** `Cancel anyway and let her down`: drawn 30 tall, 14 / 600 in the red, underlined 3 below; it answers at 44. */
-@Composable
-private fun ConfirmLink(onClick: () -> Unit, inert: Boolean) {
+private fun ConfirmLink(enabled: Boolean, dim: Float, onClick: () -> Unit) {
     DrawnSmall(
         label = CancelCopy.CONFIRM,
-        onClick = { if (!inert) onClick() },
-        modifier = Modifier.fillMaxWidth().alpha(if (inert) 0.6f else 1f),
-        touch = Modifier.testTag(CANCEL_CONFIRM_TAG).semantics { if (inert) disabled() },
+        onClick = if (enabled) onClick else null,
+        modifier = Modifier.fillMaxWidth().alpha(dim),
+        touch = Modifier.testTag(CANCEL_CONFIRM_TAG),
     ) { press ->
-        Box(press.fillMaxWidth().heightIn(min = 30.dp), contentAlignment = Alignment.Center) {
+        Box(press.fillMaxWidth().heightIn(min = ComponentSizes.minTapTarget), contentAlignment = Alignment.Center) {
             Text(
-                CancelCopy.CONFIRM, color = CancelRed, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
+                CancelCopy.CONFIRM, color = CancelRed, fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp,
                 textDecoration = TextDecoration.Underline, textAlign = TextAlign.Center,
             )
         }

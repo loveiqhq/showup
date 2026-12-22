@@ -146,7 +146,7 @@ export class ChangePendingDto {
 
   @ApiProperty({
     format: 'date-time',
-    description: 'Meet time - 0:30; unanswered by then, it expires',
+    description: 'Meet time - 0:45; unanswered by then, it expires',
   })
   deadline: string;
 
@@ -194,7 +194,7 @@ export class ChangePlaceWasDto {
 export class ChangeStateDto {
   @ApiProperty({
     format: 'date-time',
-    description: 'Meet time - 0:30: from here nobody can suggest or agree',
+    description: 'Meet time - 0:45: from here nobody can suggest or agree',
   })
   cutoffAt: string;
 

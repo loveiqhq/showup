@@ -1,13 +1,14 @@
 /*
  * DateEndSheets.kt
- * ShowUp · B to J, the end-date and report sheets (SHOWUP-197), from `screen-wrap-report-reference.jsx`
+ * ShowUp · B to L, the end-date and report sheets (SHOWUP-213), from `screen-end-report-reference.jsx`
  *
  * ONE MODAL SHELL. [DateEndSheetHost] keeps a single `ModalShell` up while the model's sheet is visible and swaps
  * the step inside it (the content crossfades and the height animates, as the arrival gate's does): the
  * reference draws one shell per step, which here would be a sheet dropping while another rises.
  *
- * SHARED STEPS, ONE COPY EACH. [NoShowGuide], [NoShowConfirm], [UncomfortableStep] and [EndErrorBox] are rendered
- * by BOTH [DateWrapSheet] and [ReportProblemSheet] (through one private dispatcher). A second copy is a bug.
+ * SHARED STEPS, ONE COPY EACH. [WrapConfirm], [NoShowGuide], [NoShowConfirm], [UncomfortableStep] and [EndErrorBox] are
+ * rendered by BOTH [DateWrapSheet] and [ReportProblemSheet] (through one private dispatcher). A second copy is a bug.
+ * K (`Tap I'm here first`) is Date 03's [ImHereFirstContent] inside the same shell.
  *
  * The screens take values and lambdas ([DateEndUi], [EndActions]); they never receive a navigator, so every
  * frame renders in every state at every size with no device.
@@ -23,7 +24,6 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -90,8 +90,12 @@ import com.showup.designsystem.SheetPrimaryButton
 import com.showup.designsystem.SheetSecondaryButton
 import com.showup.designsystem.ShowUpEasing
 import com.showup.designsystem.Success
+import com.showup.imhere.ImHereCopy
+import com.showup.imhere.ImHereFirstContent
+import com.showup.imhere.imHereClock
 import com.showup.designsystem.SuccessFg
 import com.showup.designsystem.blurBehindModalShell
+import com.showup.designsystem.modalShellBlur
 import com.showup.designsystem.cssLineBox
 import com.showup.designsystem.prettyWrap
 import com.showup.designsystem.rememberMotion
@@ -112,7 +116,7 @@ const val END_MESSAGE_TAG = "end:message"
 const val END_GUIDE_END_TAG = "end:guide-end"
 const val END_ERROR_TAG = "end:error"
 const val END_STAY_TAG = "end:stay"
-const val END_NOTE_TAG = "end:note"
+const val END_GUIDE_CARD_TAG = "end:guide-card"
 
 /** Every tap the sheets can send. The host binds them to the model; a test records them. */
 data class EndActions(
@@ -123,6 +127,8 @@ data class EndActions(
     val onMessage: () -> Unit = {},
     val onEnd: () -> Unit = {},
     val onStay: () -> Unit = {},
+    /** K's `I'm here` (inside the window). */
+    val onImHere: () -> Unit = {},
 )
 
 private val SheetTitle = TextStyle(
@@ -132,7 +138,6 @@ private val SheetTitle = TextStyle(
 private val BodyStyle = TextStyle(fontFamily = Manrope, fontSize = 14.sp, lineHeight = (14 * 1.5).sp, color = Muted)
 private val StepStyle = TextStyle(fontFamily = Manrope, fontSize = 13.5.sp, lineHeight = (13.5 * 1.4).sp, color = Fg)
 private val GuideStyle = TextStyle(fontFamily = Manrope, fontSize = 13.5.sp, lineHeight = (13.5 * 1.45).sp, color = Fg)
-private val NoteStyle = TextStyle(fontFamily = Manrope, fontSize = 12.sp, lineHeight = (12 * 1.45).sp, color = Muted)
 private val RowTitle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.5.sp, lineHeight = (15.5 * 1.25).sp, color = Fg)
 private val RowSub = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHeight = (12.5 * 1.4).sp, color = Muted)
 private val Label = TextStyle(
@@ -191,22 +196,18 @@ fun DateEndSheetHost(ui: DateEndUi, name: String, zone: ZoneId, actions: EndActi
 }
 
 private fun sheetLabel(route: EndRoute, step: EndStep, name: String): String = when (step) {
-    EndStep.Menu -> if (route == EndRoute.Wrap) DateEndCopy.WRAP_TITLE.format(name) else DateEndCopy.H_TITLE
+    EndStep.Menu -> if (route == EndRoute.Wrap) DateEndCopy.B_TITLE.format(name) else DateEndCopy.H_TITLE
     EndStep.Met -> DateEndCopy.C_TITLE
     EndStep.Guide -> DateEndCopy.GUIDE_TITLE
     EndStep.NoShow -> DateEndCopy.G_TITLE
-    EndStep.Uncomfortable -> DateEndCopy.I_TITLE
+    EndStep.Uncomfortable -> DateEndCopy.L_TITLE
+    EndStep.First -> ImHereCopy.FIRST_TITLE
 }
 
 /** The screen behind the sheets, blurred as `ModalShell`'s backdrop does, arriving with the sheet. */
 @Composable
 fun DateEndOver(visible: Boolean, sheets: @Composable () -> Unit, content: @Composable () -> Unit) {
-    val motion = rememberMotion()
-    val blur by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = tween(if (motion.enabled) Motion.SHEET else 0),
-        label = "end-sheet-blur",
-    )
+    val blur = modalShellBlur(visible)
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().blurBehindModalShell(blur)) { content() }
         sheets()
@@ -215,7 +216,7 @@ fun DateEndOver(visible: Boolean, sheets: @Composable () -> Unit, content: @Comp
 
 // ── the two sheets ──────────────────────────────────────────────────────────────────────────────
 
-/** B, C and the steps they share with H. */
+/** B, C / D and the steps they share with Report. */
 @Composable
 fun DateWrapSheet(ui: DateEndUi, step: EndStep, name: String, zone: ZoneId, actions: EndActions) {
     when (step) {
@@ -224,26 +225,25 @@ fun DateWrapSheet(ui: DateEndUi, step: EndStep, name: String, zone: ZoneId, acti
             icon = BrandIcon.Sparkles, iconTint = Success.copy(alpha = 0.14f), iconColor = SuccessFg,
             title = DateEndCopy.C_TITLE,
             body = AnnotatedString(DateEndCopy.C_BODY_1.format(name) + "\n" + DateEndCopy.C_BODY_2),
-            steps = listOf(BrandIcon.Star to DateEndCopy.C_STEP_1, BrandIcon.Search to DateEndCopy.C_STEP_2),
-            note = buildAnnotatedString {
-                append(DateEndCopy.C_NOTE_1)
-                withStyle(bold(Fg)) { append(DateEndCopy.C_NOTE_BOLD_1) }
-                append(DateEndCopy.C_NOTE_2)
-                withStyle(bold(Fg)) { append(DateEndCopy.C_NOTE_BOLD_2) }
-                append(DateEndCopy.C_NOTE_3)
-            },
-            cta = DateEndCopy.C_CTA, secondary = DateEndCopy.CANCEL,
+            steps = metSteps().map { (if (it == DateEndCopy.C_STEP_1) BrandIcon.Star else BrandIcon.Search) to it },
+            cta = metCta(), secondary = DateEndCopy.CANCEL,
             ui = ui, onCta = actions.onEnd, onBack = actions.onBack,
         )
         else -> SharedStep(ui, step, name, zone, actions)
     }
 }
 
-/** H, and the steps it shares with B. Two options: *I'm in danger* and *Something else* are parked. */
+/** I, J and the steps they share with B. Two options, one once met: *I'm in danger* and *Something else* are parked. */
 @Composable
 fun ReportProblemSheet(ui: DateEndUi, step: EndStep, name: String, zone: ZoneId, actions: EndActions) {
     when (step) {
-        EndStep.Menu -> ReportMenu(actions)
+        EndStep.Menu -> ReportMenu(name, reportOptions(ui.met, ui.checkedIn, ui.firstWindow), actions)
+        EndStep.First -> ImHereFirstContent(
+            window = ui.firstWindow,
+            opens = ui.date?.let { imHereClock(it.imHere.opensAt, zone) }.orEmpty(),
+            onImHere = actions.onImHere,
+            onNotNow = actions.onBack,
+        )
         else -> SharedStep(ui, step, name, zone, actions)
     }
 }
@@ -253,12 +253,12 @@ fun ReportProblemSheet(ui: DateEndUi, step: EndStep, name: String, zone: ZoneId,
 private fun SharedStep(ui: DateEndUi, step: EndStep, name: String, zone: ZoneId, actions: EndActions) {
     when (step) {
         EndStep.Guide -> NoShowGuide(
-            name = name, pastMeet = ui.pastMeet, meetTime = ui.date?.let { changeClock(it.meetAt, zone) }.orEmpty(),
+            name = name, open = ui.noShowOpen, endFrom = ui.date?.let { changeClock(noShowAt(it.meetAt), zone) }.orEmpty(),
             chatOpen = ui.chatOpen, onBack = actions.onBack, onMessage = actions.onMessage, onEnd = actions.onConfirmWait,
         )
         EndStep.NoShow -> NoShowConfirm(name, ui, actions.onEnd, actions.onBack)
         EndStep.Uncomfortable -> UncomfortableStep(ui, actions.onBack, actions.onEnd, actions.onStay)
-        EndStep.Menu, EndStep.Met -> Unit
+        EndStep.Menu, EndStep.Met, EndStep.First -> Unit
     }
 }
 
@@ -269,19 +269,19 @@ private fun SharedStep(ui: DateEndUi, step: EndStep, name: String, zone: ZoneId,
 private fun WrapMenu(name: String, actions: EndActions) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 22.dp)) {
         Spacer(Modifier.height(4.dp))
-        SheetHeading(DateEndCopy.WRAP_TITLE.format(name))
+        SheetHeading(DateEndCopy.B_TITLE.format(name))
         Spacer(Modifier.height(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             MenuRow(
                 tag = END_PICK_MET_TAG, icon = BrandIcon.Sparkles, iconSize = 22.dp, stroke = 2.4f,
                 tile = Success.copy(alpha = 0.12f), tint = SuccessFg,
-                title = DateEndCopy.MET_TITLE, sub = DateEndCopy.MET_SUB,
+                title = DateEndCopy.B_YES, sub = DateEndCopy.B_YES_SUB,
                 borderColor = Purple, borderWidth = 1.5.dp, onClick = { actions.onPick(EndOption.Met) },
             )
             MenuRow(
                 tag = END_PICK_NO_SHOW_TAG, icon = BrandIcon.Hourglass, iconSize = 22.dp, stroke = 2.1f,
                 tile = Orange.copy(alpha = 0.12f), tint = Orange,
-                title = DateEndCopy.NO_SHOW_TITLE, sub = DateEndCopy.NO_SHOW_SUB,
+                title = DateEndCopy.B_NO, sub = DateEndCopy.B_NO_SUB.format(name),
                 onClick = { actions.onPick(EndOption.NoShow) },
             )
         }
@@ -292,9 +292,9 @@ private fun WrapMenu(name: String, actions: EndActions) {
     }
 }
 
-/** H: the title (4 above, 4 below), the line (18 below), two rows gap 10, `Cancel` 14 under them. */
+/** I / J: the title (4 above, 4 below), the line (18 below), the rows gap 10 ([reportOptions]: one once met or once meet + 30 has passed with no I'm here of yours), `Cancel` 14 under them, in the ink. */
 @Composable
-private fun ReportMenu(actions: EndActions) {
+private fun ReportMenu(name: String, options: List<EndOption>, actions: EndActions) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 22.dp)) {
         Spacer(Modifier.height(4.dp))
         SheetHeading(DateEndCopy.H_TITLE)
@@ -302,19 +302,23 @@ private fun ReportMenu(actions: EndActions) {
         EndText(AnnotatedString(DateEndCopy.H_LINE), BodyStyle.copy(lineHeight = (14 * 1.45).sp))
         Spacer(Modifier.height(18.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            MenuRow(
-                tag = END_PICK_NO_SHOW_TAG, icon = BrandIcon.Hourglass, iconSize = 22.dp, stroke = 2.1f,
-                tile = Raised, tint = Purple,
-                title = DateEndCopy.NO_SHOW_TITLE, sub = DateEndCopy.NO_SHOW_SUB,
-                onClick = { actions.onPick(EndOption.NoShow) },
-            )
-            MenuRow(
-                tag = END_PICK_UNCOMFORTABLE_TAG, icon = BrandIcon.Hand, iconSize = 22.dp, stroke = 2.1f,
-                tile = AmberBase.copy(alpha = 0.16f), tint = AmberIcon, titleColor = AmberBody,
-                fill = AmberBase.copy(alpha = 0.07f), borderColor = AmberBorder.copy(alpha = 0.32f),
-                title = DateEndCopy.UNCOMFORTABLE_TITLE, sub = DateEndCopy.UNCOMFORTABLE_SUB,
-                onClick = { actions.onPick(EndOption.Uncomfortable) },
-            )
+            options.forEach { option ->
+                when (option) {
+                    EndOption.Uncomfortable -> MenuRow(
+                        tag = END_PICK_UNCOMFORTABLE_TAG, icon = BrandIcon.Hand, iconSize = 22.dp, stroke = 2.1f,
+                        tile = AmberBase.copy(alpha = 0.16f), tint = AmberIcon, titleColor = AmberBody,
+                        fill = AmberBase.copy(alpha = 0.07f), borderColor = AmberBorder.copy(alpha = 0.32f),
+                        title = DateEndCopy.UNCOMFORTABLE_TITLE, sub = DateEndCopy.UNCOMFORTABLE_SUB,
+                        onClick = { actions.onPick(EndOption.Uncomfortable) },
+                    )
+                    else -> MenuRow(
+                        tag = END_PICK_NO_SHOW_TAG, icon = BrandIcon.Hourglass, iconSize = 22.dp, stroke = 2.1f,
+                        tile = Raised, tint = Purple,
+                        title = DateEndCopy.NO_SHOW_TITLE, sub = DateEndCopy.NO_SHOW_SUB.format(name),
+                        onClick = { actions.onPick(EndOption.NoShow) },
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         SheetSecondaryButton(
@@ -459,8 +463,8 @@ private fun NextCard(steps: List<Pair<BrandIcon, String>>) {
 }
 
 /**
- * The shared confirmation beat: hero icon, title, body, "What happens next", an optional note, the error box
- * above the CTA, one sunset CTA (h 56) and the secondary under it (10 below). Both buttons are inert while the
+ * The shared confirmation beat: hero icon, title, body, "What happens next" (hidden when [steps] is empty: a heading with
+ * no lines is not drawn), the error box above the CTA, one sunset CTA (h 56) and the secondary under it (10 below). Both buttons are inert while the
  * end is in flight; the CTA then sits at alpha .6.
  */
 @Composable
@@ -476,7 +480,6 @@ fun WrapConfirm(
     ui: DateEndUi,
     onCta: () -> Unit,
     onBack: () -> Unit,
-    note: AnnotatedString? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 24.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -484,24 +487,7 @@ fun WrapConfirm(
             CenteredTitle(title)
             CenteredBody(body)
         }
-        NextCard(steps)
-        if (note != null) {
-            val shape = RoundedCornerShape(16.dp)
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .testTag(END_NOTE_TAG)
-                    .background(Orange.copy(alpha = 0.07f), shape)
-                    .border(1.dp, Orange.copy(alpha = 0.28f), shape)
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Box(Modifier.padding(top = 1.dp)) { Icon(BrandIcon.ShieldAlert, 15.dp, tint = Orange, strokeWidth = 2.2f) }
-                EndText(note, NoteStyle, Modifier.weight(1f))
-            }
-            Spacer(Modifier.height(14.dp))
-        }
+        if (steps.isNotEmpty()) NextCard(steps)
         if (ui.failed) EndErrorBox()
         SheetPrimaryButton(cta, onCta, Modifier.testTag(END_CTA_TAG), waiting = ui.ending)
         Spacer(Modifier.height(10.dp))
@@ -510,65 +496,53 @@ fun WrapConfirm(
 }
 
 /**
- * E and F, "Not here yet?": the back link, the orange hourglass circle, the title, four numbered cards (gap 10,
- * 18 below) and the buttons. `Message {name}` is hidden while the chat is locked and the end button moves up.
- * The end button is disabled before the BINDING meet time and says when; from it, it opens G.
+ * E and F, "Not here yet?": the back link, the orange hourglass circle, the title, ONE guide card (the 30 disc `1` and the
+ * line, gap 12, 18 below) and the buttons. `Message {name}` is hidden while the chat is locked and the end button moves up.
+ * The end button is disabled before meet + 10 ([open] false; [endFrom] is `{meet + 10}`) and says when; from it, it opens G.
  */
 @Composable
 fun NoShowGuide(
     name: String,
-    pastMeet: Boolean,
-    meetTime: String,
+    open: Boolean,
+    endFrom: String,
     chatOpen: Boolean,
     onBack: () -> Unit,
     onMessage: () -> Unit,
     onEnd: () -> Unit,
 ) {
-    val guide = listOf(
-        buildAnnotatedString {
-            withStyle(bold()) { append(DateEndCopy.GUIDE_1_BOLD.format(name)) }
-            append(DateEndCopy.GUIDE_1)
-        },
-        buildAnnotatedString {
-            append(DateEndCopy.GUIDE_2_A)
-            withStyle(bold(Fg)) { append(DateEndCopy.GUIDE_2_BOLD) }
-            append(DateEndCopy.GUIDE_2_B)
-        },
-        AnnotatedString(DateEndCopy.GUIDE_3),
-        buildAnnotatedString {
-            append(DateEndCopy.GUIDE_4_A)
-            withStyle(bold(Fg)) { append(DateEndCopy.GUIDE_4_BOLD) }
-            append(DateEndCopy.GUIDE_4_B)
-        },
-    )
+    val guide = buildAnnotatedString {
+        append(DateEndCopy.GUIDE_A)
+        withStyle(bold(Fg)) { append(DateEndCopy.GUIDE_BOLD_1) }
+        append(DateEndCopy.GUIDE_B)
+        withStyle(bold()) { append(DateEndCopy.GUIDE_BOLD_2.format(name)) }
+        append(DateEndCopy.GUIDE_C)
+    }
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 24.dp)) {
         WrapBack(onBack)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             HeroCircle(BrandIcon.Hourglass, Orange.copy(alpha = 0.12f), Orange, 30.dp, 2.2f)
             CenteredTitle(DateEndCopy.GUIDE_TITLE)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            guide.forEachIndexed { i, text ->
-                val shape = RoundedCornerShape(14.dp)
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(Raised, shape)
-                        .border(1.dp, BorderSoft, shape)
-                        .padding(horizontal = 15.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        Modifier.size(30.dp).background(Elevated, CircleShape).border(1.dp, BorderSoft, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        // A numeral in a fixed 30 dp badge keeps its size at every font scale (the fit sweep clipped it at 1.8x).
-                        Text("${i + 1}", color = Orange, fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { 15.dp.toSp() })
-                    }
-                    EndText(text, GuideStyle, Modifier.weight(1f))
-                }
+        val shape = RoundedCornerShape(14.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .testTag(END_GUIDE_CARD_TAG)
+                .background(Raised, shape)
+                .border(1.dp, BorderSoft, shape)
+                // 13 14, plus the 1 px border CSS counts in the box.
+                .padding(horizontal = 15.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(30.dp).background(Elevated, CircleShape).border(1.dp, BorderSoft, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                // A numeral in a fixed 30 dp badge keeps its size at every font scale (the fit sweep clipped it at 1.8x).
+                Text("1", color = Orange, fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = with(LocalDensity.current) { 15.dp.toSp() })
             }
+            EndText(guide, GuideStyle, Modifier.weight(1f))
         }
         Spacer(Modifier.height(18.dp))
         if (messageShown(chatOpen)) {
@@ -578,7 +552,7 @@ fun NoShowGuide(
             )
             Spacer(Modifier.height(10.dp))
         }
-        val end = guideEnd(pastMeet, meetTime)
+        val end = guideEnd(open, endFrom)
         SheetSecondaryButton(
             end.label, onEnd, Modifier.testTag(END_GUIDE_END_TAG), locked = !end.enabled,
             leading = if (end.clock) ({ Icon(BrandIcon.Clock, 16.dp, tint = FgSubtle, strokeWidth = 2.2f) }) else null,
@@ -586,7 +560,7 @@ fun NoShowGuide(
     }
 }
 
-/** G, "Thanks for waiting": no verdict on the match, only the ender's own rate is promised. `Back` returns to the guide. */
+/** G, "Thanks for waiting": no review, no verdict on the match. `Back` returns to the guide. */
 @Composable
 fun NoShowConfirm(name: String, ui: DateEndUi, onCta: () -> Unit, onBack: () -> Unit) {
     WrapConfirm(
@@ -597,39 +571,30 @@ fun NoShowConfirm(name: String, ui: DateEndUi, onCta: () -> Unit, onBack: () -> 
             withStyle(bold(Fg)) { append(DateEndCopy.G_BODY_BOLD) }
         },
         steps = listOf(
-            BrandIcon.Star to DateEndCopy.G_STEP_1,
-            BrandIcon.ShieldCheck to DateEndCopy.G_STEP_2,
-            BrandIcon.Search to DateEndCopy.G_STEP_3,
+            BrandIcon.ShieldCheck to DateEndCopy.G_STEP_1,
+            BrandIcon.Search to DateEndCopy.G_STEP_2,
         ),
         cta = DateEndCopy.G_CTA, secondary = DateEndCopy.BACK,
         ui = ui, onCta = onCta, onBack = onBack,
     )
 }
 
-/** I, "I don't feel comfortable": `Head out now` ends the date, `Stay for now` stores a flag and closes. */
+/** L, "I don't feel comfortable": `Head out now` ends the date, `Stay for now` stores a flag and closes. */
 @Composable
 fun UncomfortableStep(ui: DateEndUi, onBack: () -> Unit, onHeadOut: () -> Unit, onStay: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 24.dp)) {
         WrapBack(onBack)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             HeroCircle(BrandIcon.Heart, Purple.copy(alpha = 0.10f), Purple, 32.dp, 2.1f)
-            CenteredTitle(DateEndCopy.I_TITLE)
+            CenteredTitle(DateEndCopy.L_TITLE)
             CenteredBody(
                 buildAnnotatedString {
-                    append(DateEndCopy.I_BODY_A)
-                    withStyle(bold()) { append(DateEndCopy.I_BODY_BOLD_1) }
-                    append(DateEndCopy.I_BODY_B)
-                    withStyle(bold(Fg)) { append(DateEndCopy.I_BODY_BOLD_2) }
+                    append(DateEndCopy.L_BODY_A)
+                    withStyle(bold()) { append(DateEndCopy.L_BODY_BOLD) }
                 },
             )
         }
-        NextCard(
-            listOf(
-                BrandIcon.ShieldCheck to DateEndCopy.I_STEP_1,
-                BrandIcon.Home to DateEndCopy.I_STEP_2,
-                BrandIcon.Star to DateEndCopy.I_STEP_3,
-            ),
-        )
+        NextCard(headOutSteps().map { (if (it == DateEndCopy.L_STEP_1) BrandIcon.Home else BrandIcon.Star) to it })
         if (ui.failed) EndErrorBox()
         SheetPrimaryButton(DateEndCopy.HEAD_OUT, onHeadOut, Modifier.testTag(END_CTA_TAG), waiting = ui.ending)
         Spacer(Modifier.height(10.dp))

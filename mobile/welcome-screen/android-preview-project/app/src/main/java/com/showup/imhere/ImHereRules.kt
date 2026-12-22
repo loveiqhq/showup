@@ -9,6 +9,7 @@
  */
 package com.showup.imhere
 
+import com.showup.date.ActiveDate
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -31,6 +32,17 @@ fun dateOver(meetAt: Instant, now: Instant): Boolean = !now.isBefore(meetAt.plus
 
 /** ... and closes this many minutes after it. Scan and "{name} is here" stay possible after it, until the date ends. */
 const val CLOSES_MINUTES_AFTER = 30L
+
+/**
+ * The worst reported accuracy an I'm here fix may have, in metres (Date 03 addendum 1, A3). A fix worse than this is
+ * "We couldn't find your location" (E), never "too far": it cannot say where the person is. Exactly 100 is allowed, and
+ * a fix that reports no accuracy is allowed. The server applies the same rule (409 `inaccurate`).
+ */
+const val ACCURACY_LIMIT_METRES = 100
+
+/** [accuracyM] is worse than [ACCURACY_LIMIT_METRES]: strictly more, null never. */
+fun tooInaccurate(accuracyM: Double?): Boolean =
+    accuracyM != null && (!accuracyM.isFinite() || accuracyM < 0 || accuracyM > ACCURACY_LIMIT_METRES)
 
 /** How far from the meeting point an I'm here may be. Measured on the server only; the app never shows a distance. */
 const val REACH_METRES = 50
@@ -85,6 +97,8 @@ enum class ImHereFailReason(val wire: String) {
     TooFar("too_far"),
     NotSaved("not_saved"),
     ScanFailed("scan_failed"),
+    /** Precise location is off (Date 03 addendum 1, registry 1.4.49); sent by the approximate-location sheet. */
+    Approximate("approximate"),
 }
 
 /** §54 `arrival_code_reason`: why the viewer's code is shown. */
@@ -157,6 +171,15 @@ data class ImHere(
         )
     }
 }
+
+/**
+ * The I'm here window has closed for the viewer's card (A4): after meet + 30 the "{name} is here" card drops its I'm
+ * here button, because the server refuses a tap and a button that does nothing is not offered. The scan stays.
+ * Derived from [windowAt], so the card and the bar never disagree: both edges are open, meet + 30 itself included,
+ * and the card flips one second later. Evaluated on the screen's clock so it flips in place.
+ */
+fun hereClosed(date: ActiveDate, now: Instant): Boolean =
+    windowAt(date.imHere.opensAt, date.imHere.closesAt, now) == ImHereWindow.Closed
 
 /** meet − 10. */
 fun opensAt(meetAt: Instant): Instant = meetAt.minusSeconds(OPENS_MINUTES_BEFORE * 60)

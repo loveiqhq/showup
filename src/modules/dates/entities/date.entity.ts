@@ -7,6 +7,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+import { CancelEntry } from '../util/date-cancel';
 import { EndEntry, EndReason } from '../util/date-end';
 import { DateStatus } from '../util/date-lifecycle';
 
@@ -121,11 +122,35 @@ export class DateEntity {
   @Column({ name: 'partner_checked_in', type: 'boolean', nullable: true })
   partnerCheckedIn: boolean | null;
 
-  /** Date 07: the canceller had a suggestion from the cancel sheet on this date. */
-  @Column({ name: 'cancel_change_requested', type: 'boolean', nullable: true })
-  cancelChangeRequested: boolean | null;
+  /** Date 06 (SHOWUP-213): the two met for a fact (a scan or "{name} is here") when the date ended. */
+  @Column({ name: 'end_met_confirmed', type: 'boolean', nullable: true })
+  endMetConfirmed: boolean | null;
 
-  /** Date 07: hours from the cancel to the agreed time (negative after it), and the points it cost. */
+  /**
+   * Date 06: this end inserted the other person's I'm here (Yes, we met / Head out now confirm them).
+   * `ender_checked_in` / `partner_checked_in` stay as they were before that insert.
+   */
+  @Column({ name: 'end_confirmed_partner', type: 'boolean', nullable: true })
+  endConfirmedPartner: boolean | null;
+
+  /**
+   * Date 07 (SHOWUP-214): where the cancel started (registry §55), and the canceller's message the
+   * other person reads. A set `cancel_entry` marks a cancel that is reported on the outcome screens.
+   * The message is free text: null after the canceller's account is scrubbed, never sent to analytics.
+   */
+  @Column({
+    name: 'cancel_entry',
+    type: 'enum',
+    enum: CancelEntry,
+    enumName: 'cancel_entry_enum',
+    nullable: true,
+  })
+  cancelEntry: CancelEntry | null;
+
+  @Column({ name: 'cancel_message', type: 'text', nullable: true })
+  cancelMessage: string | null;
+
+  /** Date 07: hours from the cancel to the agreed time (negative after it). */
   @Column({
     name: 'hours_notice',
     type: 'numeric',
@@ -138,9 +163,6 @@ export class DateEntity {
     },
   })
   hoursNotice: number | null;
-
-  @Column({ name: 'penalty_points', type: 'int', nullable: true })
-  penaltyPoints: number | null;
 
   /** When each person tapped "Open the chat" on this date's tutorial (Date 02). */
   @Column({ name: 'a_chat_tutorial_at', type: 'timestamptz', nullable: true })

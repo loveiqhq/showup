@@ -46,65 +46,96 @@ describe('Date 09 (timed out)', () => {
     expect(EndReason.TimedOut).toBe('timed_out');
     expect(EndEntry.AutoSwitch).toBe('auto_switch');
   });
-  it('keeps the system values out of what a client may post', () => {
+  it('keeps the system values and the retired checkin_bar_link out of what a client may post', () => {
     expect([...CLIENT_END_REASONS]).toEqual([
       'met',
       'partner_no_show',
       'uncomfortable',
     ]);
-    expect([...CLIENT_END_ENTRIES]).toEqual([
-      'end_date_bar',
-      'checkin_bar_link',
-      'report',
-    ]);
+    expect([...CLIENT_END_ENTRIES]).toEqual(['end_date_bar', 'report']);
   });
 });
 
-describe('endRefusal (R7)', () => {
+describe('endRefusal (SHOWUP-213, R5)', () => {
   const meetAt = new Date('2026-11-21T19:00:00Z');
-  const before = new Date('2026-11-21T18:59:00Z');
-  const at = new Date('2026-11-21T19:00:00Z');
+  const at = (hhmmss: string) => new Date(`2026-11-21T${hhmmss}Z`);
   const base = {
     status: DateStatus.Confirmed,
-    now: at,
+    now: at('19:00:00'),
     meetAt,
     reason: EndReason.Met,
-    enderCheckedIn: false,
+    enderCheckedIn: true,
+    met: false,
   };
 
-  it('refuses a date that is not confirmed', () => {
+  it('refuses a date that is not confirmed, before anything else', () => {
     for (const status of [
       DateStatus.Cancelled,
       DateStatus.Ended,
       DateStatus.EndedInChat,
       DateStatus.Completed,
+      DateStatus.TimedOut,
     ]) {
-      expect(endRefusal({ ...base, status })).toBe('date_not_active');
+      expect(
+        endRefusal({
+          ...base,
+          status,
+          enderCheckedIn: false,
+          now: at('18:00:00'),
+        }),
+      ).toBe('date_not_active');
     }
   });
-  it('refuses We met without your own I’m here, before or after the time', () => {
-    expect(endRefusal(base)).toBe('not_checked_in');
-    expect(endRefusal({ ...base, now: before })).toBe('not_checked_in');
+  it('refuses every reason without your own I’m here, before the reason’s own rule', () => {
+    for (const reason of [
+      EndReason.Met,
+      EndReason.PartnerNoShow,
+      EndReason.Uncomfortable,
+    ]) {
+      expect(
+        endRefusal({
+          ...base,
+          reason,
+          enderCheckedIn: false,
+          now: at('18:00:00'),
+        }),
+      ).toBe('not_checked_in');
+    }
   });
-  it('lets We met end once you are here, before or after the time', () => {
-    expect(endRefusal({ ...base, enderCheckedIn: true })).toBeNull();
-    expect(
-      endRefusal({ ...base, now: before, enderCheckedIn: true }),
-    ).toBeNull();
+  it('holds met back to the meet time, to the second', () => {
+    expect(endRefusal({ ...base, now: at('18:59:59') })).toBe('before_meet');
+    expect(endRefusal(base)).toBeNull();
+    expect(endRefusal({ ...base, now: at('19:30:00') })).toBeNull();
   });
-  it('refuses a no-show end before the agreed time, then needs a check-in', () => {
-    const noShow = { ...base, reason: EndReason.PartnerNoShow };
-    expect(endRefusal({ ...noShow, now: before, enderCheckedIn: true })).toBe(
+  it('lets met through when the two met for a fact, from the meet time', () => {
+    expect(endRefusal({ ...base, met: true })).toBeNull();
+    expect(endRefusal({ ...base, met: true, now: at('18:59:59') })).toBe(
       'before_meet',
     );
-    expect(endRefusal({ ...noShow, now: before })).toBe('before_meet');
-    expect(endRefusal(noShow)).toBe('not_checked_in');
-    expect(endRefusal({ ...noShow, enderCheckedIn: true })).toBeNull();
   });
-  it('needs a check-in for an uncomfortable end, at any time', () => {
-    const u = { ...base, reason: EndReason.Uncomfortable, now: before };
-    expect(endRefusal(u)).toBe('not_checked_in');
-    expect(endRefusal({ ...u, enderCheckedIn: true })).toBeNull();
+  it('holds a no-show back to meet + 10, to the second', () => {
+    const noShow = { ...base, reason: EndReason.PartnerNoShow };
+    expect(endRefusal({ ...noShow, now: at('18:00:00') })).toBe(
+      'before_no_show_time',
+    );
+    expect(endRefusal({ ...noShow, now: at('19:09:59') })).toBe(
+      'before_no_show_time',
+    );
+    expect(endRefusal({ ...noShow, now: at('19:10:00') })).toBeNull();
+  });
+  it('never allows a no-show once met for a fact, even long after meet + 10', () => {
+    const noShow = { ...base, reason: EndReason.PartnerNoShow, met: true };
+    expect(endRefusal({ ...noShow, now: at('19:10:00') })).toBe(
+      'met_for_a_fact',
+    );
+    expect(endRefusal({ ...noShow, now: at('19:00:00') })).toBe(
+      'met_for_a_fact',
+    );
+  });
+  it('does not hold an uncomfortable end to the clock', () => {
+    const u = { ...base, reason: EndReason.Uncomfortable };
+    expect(endRefusal({ ...u, now: at('17:00:00') })).toBeNull();
+    expect(endRefusal({ ...u, met: true, now: at('17:00:00') })).toBeNull();
   });
 });
 

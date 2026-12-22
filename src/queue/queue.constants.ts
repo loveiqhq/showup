@@ -18,7 +18,7 @@ export const QUEUE_LIKE_EXPIRY = 'like-expiry';
 /** Coordinate unlock (Date 01): sends `coordinate_unlocked` at meet − 1:30, once per date. */
 export const QUEUE_COORDINATE_UNLOCK = 'coordinate-unlock';
 
-/** Change expiry (Date 05): expires change suggestions nobody answered by meet - 0:30, every minute. */
+/** Change expiry (Date 05): expires change suggestions nobody answered by meet - 0:45, every minute. */
 export const QUEUE_CHANGE_EXPIRY = 'change-expiry';
 /** Date timeout (Date 09): closes a confirmed date nobody ended 2 h after its meet time, every minute. */
 export const QUEUE_DATE_TIMEOUT = 'date-timeout';

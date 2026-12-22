@@ -10,14 +10,17 @@ import { AppModule } from './../src/app.module';
 import { AnalyticsService } from './../src/modules/analytics/analytics.service';
 import { DEV_PARTNER_PHONE } from './../src/modules/date-screen/date-dev.service';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
+import { CancelEntry } from './../src/modules/dates/util/date-cancel';
 import { EndReason } from './../src/modules/dates/util/date-end';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
 import { NotificationDispatchService } from './../src/modules/notifications/services/notification-dispatch.service';
+import { DateTimeoutService } from './../src/modules/dates/date-timeout.service';
+import { ShowUpRecordService } from './../src/modules/dates/show-up-record.service';
 import { SafetyService } from './../src/modules/safety/safety.service';
 import { User } from './../src/modules/users/entities/user.entity';
 
 /**
- * Date 07 (SHOWUP-198): cancel this date, through the real app and database. Pure rules are
+ * Date 07 (SHOWUP-198, rebuilt by SHOWUP-214 as Cancel my date): through the real app and database. Pure rules are
  * `date-cancel.spec.ts`. Max is the canceller, Leonie the match; Anna is a control who is still found.
  */
 const PHONES = {
@@ -26,6 +29,8 @@ const PHONES = {
   anna: '+491701980103',
 };
 const MINUTE = 60_000;
+const MESSAGE = '  Something came up and I am so sorry.  ';
+const TRIMMED = 'Something came up and I am so sorry.';
 const BERLIN = { lat: 52.4862, lng: 13.4247 };
 const TZ = 'Europe/Berlin';
 
@@ -66,7 +71,7 @@ describe('Date 07 cancel (e2e)', () => {
     token[who] = verify.body.accessToken;
     id[who] = verify.body.user.id;
   };
-  const cancel = (who: string, body: object = {}) =>
+  const cancel = (who: string, body: object = { message: MESSAGE }) =>
     request(server)
       .post(`/dates/${dateId}/cancel`)
       .set('Authorization', as(who))
@@ -302,8 +307,10 @@ describe('Date 07 cancel (e2e)', () => {
   it('stores everything, blocks the pair, closes the match, pushes the match and fires date_cancelled once', async () => {
     const before = Date.now();
     const res = await cancel('max', {
-      reason: 'an old client still sends this',
+      message: MESSAGE,
+      entry: 'cancel_link',
     }).expect(200);
+    // The canceller never gets the message back.
     expect(res.body).toEqual({
       dateId,
       name: 'Leonie',
@@ -314,10 +321,10 @@ describe('Date 07 cancel (e2e)', () => {
     expect(row).toMatchObject({
       status: DateStatus.Cancelled,
       cancelledById: id.max,
-      penaltyPoints: 10,
+      cancelEntry: 'cancel_link',
+      cancelMessage: TRIMMED,
       enderCheckedIn: false,
       partnerCheckedIn: false,
-      cancelChangeRequested: false,
       cancelReason: null,
     });
     expect(row.cancelledAt!.getTime()).toBeGreaterThanOrEqual(before - 1000);
@@ -330,7 +337,7 @@ describe('Date 07 cancel (e2e)', () => {
     expect(pair).toMatchObject({
       user_low: low,
       user_high: high,
-      reason: 'red_link_cancel',
+      reason: 'cancel_my_date',
     });
     expect(await matchStatus()).toBe('cancelled');
     const history = await db.query<Array<{ to_status: string }>>(
@@ -345,12 +352,139 @@ describe('Date 07 cancel (e2e)', () => {
     expect(sent[0].properties).toEqual({
       date_id: dateId,
       hours_notice: row.hoursNotice,
-      penalty_points: 10,
-      change_requested: false,
+      entry: 'cancel_link',
+      note_chars: TRIMMED.length,
+      partner_checked_in: false,
     });
+    // The message text is in no event.
+    expect(JSON.stringify(events)).not.toContain('so sorry');
     expect(pushes).toEqual([
       { userId: id.leonie, type: 'date_cancelled', params: { name: 'Max' } },
     ]);
+  });
+
+  it('defaults the entry to cancel_link and accepts exactly 20 and exactly 300 trimmed characters', async () => {
+    await cancel('max', { message: ` ${'a'.repeat(20)} ` }).expect(200);
+    expect((await dateRow()).cancelEntry).toBe('cancel_link');
+    await newDate(180);
+    await cancel('max', { message: 'b'.repeat(300) }).expect(200);
+    expect((await dateRow()).cancelMessage).toHaveLength(300);
+  });
+
+  it('answers 400 for a message under 20 or over 300 trimmed characters, a missing one and a call-off entry, and stores nothing', async () => {
+    for (const body of [
+      { message: 'a'.repeat(19) },
+      { message: `${'a'.repeat(19)}${' '.repeat(40)}` },
+      { message: `${' '.repeat(40)}${'a'.repeat(19)}` },
+      { message: 'a'.repeat(301) },
+      { message: ' '.repeat(50) },
+      {},
+      { reason: 'an old client still sends only this' },
+      { message: MESSAGE, entry: 'calloff_card' },
+      { message: MESSAGE, entry: 'calloff_expired' },
+      { message: 42 },
+    ]) {
+      await cancel('max', body).expect(400);
+    }
+    expect(await dateRow()).toMatchObject({
+      status: DateStatus.Confirmed,
+      cancelMessage: null,
+    });
+    expect(await pairBlocks()).toHaveLength(0);
+    expect(named('date_cancelled')).toHaveLength(0);
+    expect(pushes).toHaveLength(0);
+  });
+
+  it('serves the message and youWereHere to the person cancelled on only, G without an I’m here and H with one', async () => {
+    await cancel('max').expect(200);
+    const g = (await me('leonie')).body.ended;
+    expect(g).toMatchObject({
+      endedByYou: false,
+      reason: 'cancelled',
+      cancelMessage: TRIMMED,
+      youWereHere: false,
+    });
+    const own = (await me('max')).body.ended;
+    expect(own).not.toHaveProperty('cancelMessage');
+    expect(own).not.toHaveProperty('youWereHere');
+
+    await newDate(180);
+    await imHere('leonie');
+    await cancel('max').expect(200);
+    expect((await me('leonie')).body.ended).toMatchObject({
+      cancelMessage: TRIMMED,
+      youWereHere: true,
+    });
+  });
+
+  it('omits cancelMessage when none is stored (a 198 cancel, or the canceller deleted the account)', async () => {
+    await cancel('max').expect(200);
+    await db.query(`UPDATE dates SET cancel_message = NULL WHERE id = $1`, [
+      dateId,
+    ]);
+    const ended = (await me('leonie')).body.ended;
+    expect(ended).not.toHaveProperty('cancelMessage');
+    expect(ended.youWereHere).toBe(false);
+  });
+
+  it('closes the other person’s pending suggestion with the date and leaves agreed ones alone', async () => {
+    const suggest = (sender: string, status: string) =>
+      db.query(
+        `INSERT INTO date_change_suggestions
+           (date_id, sender_id, kind, value_time, was_time, entry, status, deadline, client_id)
+         VALUES ($1, $2, 'time', now() + interval '4 hours', now() + interval '3 hours',
+                 'chat_chip', $3::change_status, now() + interval '1 hour', $4)`,
+        [dateId, id[sender], status, randomUUID()],
+      );
+    await suggest('leonie', 'pending');
+    await suggest('leonie', 'agreed');
+    await cancel('max').expect(200);
+    const rows = await db.query<Array<{ status: string }>>(
+      `SELECT status FROM date_change_suggestions WHERE date_id = $1 ORDER BY status`,
+      [dateId],
+    );
+    expect(rows.map((r) => r.status)).toEqual(['agreed', 'expired']);
+  });
+
+  it('closes the chat and is skipped by the +2 h switch after a cancel', async () => {
+    await newDate(60);
+    await cancel('max').expect(200);
+    const chat = await request(server)
+      .post(`/dates/${dateId}/chat`)
+      .set('Authorization', as('leonie'))
+      .send({ body: 'Hello there' });
+    expect(chat.status).toBe(409);
+    const timeouts = app.get(DateTimeoutService);
+    expect(
+      await timeouts.closeOne(dateId, new Date(Date.now() + 5 * 3_600_000)),
+    ).toBe(false);
+    expect((await dateRow()).status).toBe(DateStatus.Cancelled);
+    expect(named('date_ended')).toHaveLength(0);
+  });
+
+  it('counts one date not confirmed for the canceller and nothing for the other person, or confirmed when they were here', async () => {
+    const record = app.get(ShowUpRecordService);
+    await cancel('max').expect(200);
+    expect(await record.recordFor(id.max)).toEqual({
+      confirmed: 0,
+      counted: 1,
+    });
+    expect(await record.recordFor(id.leonie)).toEqual({
+      confirmed: 0,
+      counted: 0,
+    });
+
+    await newDate(180);
+    await imHere('leonie');
+    await cancel('max').expect(200);
+    expect(await record.recordFor(id.max)).toEqual({
+      confirmed: 0,
+      counted: 1,
+    });
+    expect(await record.recordFor(id.leonie)).toEqual({
+      confirmed: 1,
+      counted: 1,
+    });
   });
 
   it('stores both I’m here states: the match was here, the canceller was not', async () => {
@@ -360,6 +494,9 @@ describe('Date 07 cancel (e2e)', () => {
       enderCheckedIn: false,
       partnerCheckedIn: true,
     });
+    expect(named('date_cancelled')[0].properties).toMatchObject({
+      partner_checked_in: true,
+    });
   });
 
   it('refuses a canceller with a stored I’m here with 409 checked_in, and stores and fires nothing', async () => {
@@ -368,11 +505,99 @@ describe('Date 07 cancel (e2e)', () => {
     expect(res.body.code).toBe('checked_in');
     expect(await dateRow()).toMatchObject({
       status: DateStatus.Confirmed,
-      penaltyPoints: null,
+      cancelEntry: null,
+      cancelMessage: null,
     });
     expect(await pairBlocks()).toHaveLength(0);
     expect(named('date_cancelled')).toHaveLength(0);
     expect(pushes).toHaveLength(0);
+  });
+
+  it('refuses a canceller whom the other person confirmed ("{name} is here") with 409 checked_in', async () => {
+    await db.query(
+      `INSERT INTO date_im_here (date_id, user_id, method, confirmed_by_id)
+       VALUES ($1, $2, 'partner', $3)`,
+      [dateId, id.max, id.leonie],
+    );
+    const res = await cancel('max').expect(409);
+    expect(res.body.code).toBe('checked_in');
+  });
+
+  describe('cancel_link_gone', () => {
+    const suggestion = (status: string, entry: string) =>
+      db.query(
+        `INSERT INTO date_change_suggestions
+           (date_id, sender_id, kind, value_time, was_time, entry, status, deadline, client_id)
+         VALUES ($1, $2, 'time', now() + interval '4 hours', now() + interval '3 hours',
+                 $4::change_entry, $3::change_status, now() + interval '1 hour', $5)`,
+        [dateId, id.max, status, entry, randomUUID()],
+      );
+    const refused = async () => {
+      const res = await cancel('max').expect(409);
+      expect(res.body.code).toBe('cancel_link_gone');
+      expect(res.body.message).toBe(
+        'Cancel my date is no longer available for this date',
+      );
+      expect(await dateRow()).toMatchObject({
+        status: DateStatus.Confirmed,
+        cancelMessage: null,
+      });
+      expect(await pairBlocks()).toHaveLength(0);
+      expect(named('date_cancelled')).toHaveLength(0);
+      expect(pushes).toHaveLength(0);
+    };
+
+    it('after the canceller suggested a time, whatever its entry or status', async () => {
+      for (const [status, entry] of [
+        ['pending', 'chat_chip'],
+        ['replaced', 'coordinate_tile'],
+        ['expired', 'cancel_sheet'],
+        ['agreed', 'counter_card'],
+      ]) {
+        await newDate(180);
+        await suggestion(status, entry);
+        await refused();
+      }
+    });
+
+    it('after the canceller sent I can’t make it today', async () => {
+      await db.query(
+        `INSERT INTO date_chat_messages (date_id, sender_id, reason, body)
+         VALUES ($1, $2, 'cant_make_it', NULL)`,
+        [dateId, id.max],
+      );
+      await refused();
+    });
+
+    it('agrees with the Date screen’s cancelLinkGone, and the other person’s suggestion or message does not count', async () => {
+      await db.query(
+        `INSERT INTO date_change_suggestions
+           (date_id, sender_id, kind, value_time, was_time, entry, deadline, client_id)
+         VALUES ($1, $2, 'time', now() + interval '4 hours', now() + interval '3 hours',
+                 'chat_chip', now() + interval '1 hour', $3)`,
+        [dateId, id.leonie, randomUUID()],
+      );
+      expect((await me('max')).body.date.cancelLinkGone).toBe(false);
+      await cancel('max').expect(200);
+      await newDate(180);
+      events = [];
+      pushes = [];
+      await suggestion('pending', 'cancel_sheet');
+      expect((await me('max')).body.date.cancelLinkGone).toBe(true);
+      await refused();
+    });
+
+    it('checks not-active, then checked_in, then link gone', async () => {
+      await suggestion('pending', 'chat_chip');
+      await imHere('max');
+      expect((await cancel('max').expect(409)).body.code).toBe('checked_in');
+      await db.query(`UPDATE dates SET status = 'ended' WHERE id = $1`, [
+        dateId,
+      ]);
+      expect((await cancel('max').expect(409)).body.code).toBe(
+        'date_not_active',
+      );
+    });
   });
 
   it('a second cancel is 409 date_not_active with no second event, push or change', async () => {
@@ -391,6 +616,11 @@ describe('Date 07 cancel (e2e)', () => {
     expect([a.status, b.status].sort()).toEqual([200, 409]);
     expect(named('date_cancelled')).toHaveLength(1);
     expect(await pairBlocks()).toHaveLength(1);
+    expect(pushes).toHaveLength(1);
+    // The loser of the race stored and fired nothing: one canceller, one message.
+    const row = await dateRow();
+    expect(row.cancelledById).toBeTruthy();
+    expect(row.cancelMessage).toBe(TRIMMED);
   });
 
   it('reports the cancel to the match as H and to the canceller as endedByYou, until each has seen it', async () => {
@@ -418,37 +648,6 @@ describe('Date 07 cancel (e2e)', () => {
     expect((await me('max')).body.ended).not.toBeNull();
   });
 
-  it('stores change_requested = true after a cancel_sheet suggestion, and false after another entry', async () => {
-    await db.query(
-      `INSERT INTO date_change_suggestions
-         (date_id, sender_id, kind, value_time, was_time, entry, deadline, client_id)
-       VALUES ($1, $2, 'time', now() + interval '4 hours', now() + interval '3 hours',
-               'chat_chip', now() + interval '1 hour', $3)`,
-      [dateId, id.max, randomUUID()],
-    );
-    await cancel('max').expect(200);
-    expect((await dateRow()).cancelChangeRequested).toBe(false);
-
-    await newDate(180);
-    events = [];
-    await db.query(
-      `INSERT INTO date_change_suggestions
-         (date_id, sender_id, kind, value_time, was_time, entry, deadline, client_id)
-       VALUES ($1, $2, 'time', now() + interval '4 hours', now() + interval '3 hours',
-               'cancel_sheet', now() + interval '1 hour', $3)`,
-      [dateId, id.max, randomUUID()],
-    );
-    await cancel('max').expect(200);
-    expect(await dateRow()).toMatchObject({
-      cancelChangeRequested: true,
-      penaltyPoints: 10,
-    });
-    expect(named('date_cancelled')[0].properties).toMatchObject({
-      change_requested: true,
-      penalty_points: 10,
-    });
-  });
-
   it('hours_notice is negative after the agreed time', async () => {
     await newDate(-90);
     await cancel('max').expect(200);
@@ -462,7 +661,7 @@ describe('Date 07 cancel (e2e)', () => {
     await request(server)
       .post(`/dates/${randomUUID()}/cancel`)
       .set('Authorization', as('max'))
-      .send({})
+      .send({ message: MESSAGE })
       .expect(404);
   });
 
@@ -501,7 +700,7 @@ describe('Date 07 cancel (e2e)', () => {
       expect(rows[0]).toMatchObject({
         status: DateStatus.Cancelled,
         cancelledById: id.anna,
-        penaltyPoints: null,
+        cancelEntry: null,
         hoursNotice: null,
       });
       expect(await pairBlocksOf('anna')).toHaveLength(0);
@@ -547,7 +746,7 @@ describe('Date 07 cancel (e2e)', () => {
         status: DateStatus.Cancelled,
         cancelledById: id.leonie,
         cancelledAt: new Date(Date.now() - 10 * MINUTE),
-        penaltyPoints: 10,
+        cancelEntry: CancelEntry.CancelLink,
       }),
     );
     const body = (await me('max')).body;
@@ -581,7 +780,7 @@ describe('Date 07 cancel (e2e)', () => {
         status: DateStatus.Cancelled,
         cancelledById: id.leonie,
         cancelledAt: new Date(Date.now() - 50 * MINUTE),
-        penaltyPoints: 10,
+        cancelEntry: CancelEntry.CancelLink,
       }),
     );
     const body = (await me('max')).body;
@@ -625,6 +824,101 @@ describe('Date 07 cancel (e2e)', () => {
       expect(await queueNames('leonie')).toContain('Max');
       expect(await gridNames('leonie')).toContain('Max');
     });
+
+    const setTier = (who: string, planTier: 'freemium' | 'premium') =>
+      request(server)
+        .put('/dev/plan-tier')
+        .set('Authorization', as(who))
+        .send({ planTier })
+        .expect(204);
+    const openCount = async (who: string) =>
+      (
+        await request(server)
+          .get('/me/likes/open-count')
+          .set('Authorization', as(who))
+          .expect(200)
+      ).body.count as number;
+    const discoveryIds = async (who: string) =>
+      (
+        (
+          await request(server)
+            .get('/discovery')
+            .set('Authorization', as(who))
+            .expect(200)
+        ).body as Array<{ userId: string }>
+      ).map((p) => p.userId);
+
+    for (const tier of ['freemium', 'premium'] as const) {
+      it(`hides the pair from Search, the Likes count, Instant's feed and a new like, both ways, on ${tier}`, async () => {
+        await setTier('max', tier);
+        await setTier('leonie', tier);
+        // Instant's proximity feed reads availability that is open right now, which the seeded
+        // windows (3-6 hours ahead) are not: open them for this test and put them back after.
+        const startsAt = { max: 3, leonie: 4, anna: 3 } as const;
+        const nowOpen = (who: keyof typeof startsAt, from: Date) =>
+          db.query(
+            `UPDATE check_ins SET availability_start = $2 WHERE user_id = $1`,
+            [id[who], from],
+          );
+        try {
+          for (const who of Object.keys(startsAt) as Array<
+            keyof typeof startsAt
+          >) {
+            await nowOpen(who, new Date(Date.now() - 60 * MINUTE));
+          }
+          await db.query(
+            `DELETE FROM likes WHERE sender_id = ANY($1::uuid[])`,
+            [[id.max, id.leonie, id.anna]],
+          );
+          await likeRow(id.leonie, id.max);
+          await likeRow(id.anna, id.max);
+          await cancel('max').expect(200);
+
+          // Likes: Leonie's open like no longer counts for Max; Anna's does (the control).
+          expect(await openCount('max')).toBe(1);
+          for (const who of ['max', 'leonie'] as const) {
+            const them = who === 'max' ? 'Leonie' : 'Max';
+            const themId = who === 'max' ? id.leonie : id.max;
+            expect(await queueNames(who)).not.toContain(them);
+            // Instant reads the same queue and the proximity feed.
+            expect(await discoveryIds(who)).not.toContain(themId);
+            // A like to them, sent from the Likes list or Instant, is refused in both directions.
+            const res = await request(server)
+              .post('/likes')
+              .set('Authorization', as(who))
+              .send({ targetUserId: themId, position: 1 });
+            expect(res.status).toBe(400);
+          }
+          expect(await discoveryIds('max')).toContain(id.anna);
+          if (tier === 'premium') {
+            for (const who of ['max', 'leonie'] as const) {
+              const them = who === 'max' ? 'Leonie' : 'Max';
+              expect(await gridNames(who)).not.toContain(them);
+              expect(await likeNames(who)).not.toContain(them);
+              const statuses = (
+                await request(server)
+                  .post('/search/availability')
+                  .set('Authorization', as(who))
+                  .send({
+                    userIds: [who === 'max' ? id.leonie : id.max],
+                  })
+                  .query({ tz: TZ })
+                  .expect(200)
+              ).body.statuses as Array<{ status: string }>;
+              expect(statuses.map((x) => x.status)).not.toContain('available');
+            }
+          }
+        } finally {
+          for (const who of Object.keys(startsAt) as Array<
+            keyof typeof startsAt
+          >) {
+            await nowOpen(who, hour(startsAt[who]));
+          }
+          await setTier('max', 'premium');
+          await setTier('leonie', 'premium');
+        }
+      });
+    }
 
     it('matching reads the same union, in both directions, and a like between them is refused', async () => {
       await cancel('max').expect(200);

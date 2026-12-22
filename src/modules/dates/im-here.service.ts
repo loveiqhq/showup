@@ -21,6 +21,7 @@ import { DateEntity } from './entities/date.entity';
 import { ImHereAnnouncer } from './im-here-announcer';
 import {
   dateEndsAt,
+  gpsRefusal,
   imHereActive,
   type ImHereEntry,
   ImHereMethod,
@@ -29,7 +30,6 @@ import {
   scanOpen,
   tapInWindow,
   toImHere,
-  withinReach,
 } from './util/im-here';
 import {
   imHereCodeSecret,
@@ -45,6 +45,7 @@ export const IM_HERE_REFUSAL_TEXT: Record<ImHereRefusal, string> = {
   not_active: 'This date is no longer active',
   bad_code: 'That code is not valid for this date',
   not_yet_here: "Tap I'm here first",
+  inaccurate: 'The location fix is not accurate enough',
 };
 
 /** A 409 with the refusal `code` in its body, in `refusalException`'s shape. */
@@ -115,7 +116,7 @@ export class ImHereService {
 
   /**
    * The I'm here tap (`POST /dates/:id/im-here`). Stored → the caller's block. Already stored → the
-   * same, nothing written (idempotent). 409 `not_active`, `outside_window` or `too_far` otherwise.
+   * same, nothing written (idempotent). 409 `not_active`, `outside_window`, `too_far` or `inaccurate` (accuracy worse than 100 m) otherwise.
    */
   async tap(
     dateId: string,
@@ -133,7 +134,8 @@ export class ImHereService {
         throw imHereRefusal('outside_window');
       }
       const metres = await this.metresToMeetingPoint(em, date.venueId, dto);
-      if (!withinReach(metres)) throw imHereRefusal('too_far');
+      const refused = gpsRefusal(dto.accuracyM, metres);
+      if (refused) throw imHereRefusal(refused);
 
       const inserted = await em.query<unknown>(
         `INSERT INTO "date_im_here"
@@ -324,7 +326,7 @@ export class ImHereService {
    * PostGIS `ST_Distance` (WGS84 spheroid, as `LocationService.distanceToVenueMeters`) from the
    * reported point to the meeting point, the date's venue row. Read in the locked transaction, so
    * the meeting point measured is the one the date holds. Null with no venue to measure from.
-   * The number goes to `withinReach` and nowhere else.
+   * The number goes to `gpsRefusal` and nowhere else.
    */
   private async metresToMeetingPoint(
     em: EntityManager,

@@ -38,7 +38,15 @@ final class DateLocationGateTests: XCTestCase {
         XCTAssertEqual(
             LocationCopy.Date.bBody("Leonie"),
             "Location is off for Show Up, so your date screen is locked. Turn it on to see your date, get directions "
-                + "and check in when you arrive, so Leonie knows you\u{2019}re there.")
+                + "and tap I\u{2019}m here when you arrive, so Leonie knows you\u{2019}re there.")
+        XCTAssertEqual(
+            LocationCopy.Date.aBody("Leonie"),
+            "Your date screen needs your location. It gets you to the meeting place and lets you tap I\u{2019}m here when you "
+                + "arrive, so Leonie knows you\u{2019}re there.")
+        XCTAssertEqual(
+            LocationCopy.Date.cBody("Leonie"),
+            "Location is off for every app on this phone, so your date screen is locked. Turn it on to see your date, get "
+                + "directions and tap I\u{2019}m here when you arrive, so Leonie knows you\u{2019}re there.")
         XCTAssertTrue(LocationCopy.Date.aBody("Leonie").hasSuffix("so Leonie knows you\u{2019}re there."))
         XCTAssertTrue(LocationCopy.Date.cBody("Leonie").hasPrefix("Location is off for every app on this phone"))
     }

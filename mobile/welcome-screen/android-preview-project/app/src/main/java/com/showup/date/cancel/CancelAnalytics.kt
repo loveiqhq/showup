@@ -1,38 +1,37 @@
 /*
  * CancelAnalytics.kt
- * ShowUp · Date 07's client events (SHOWUP-198; family K, registry 1.4.37)
+ * ShowUp · Date 07's client events (SHOWUP-214; family K, registry 1.4.50)
  *
- * NOT FROM HERE: `date_cancelled` (the server's, on success only), the retired cancel_link_tapped /
- * partner_cancellation_received / rematch_started, `date_ended`, `date_ended_in_chat`, and anything carrying the
- * match's id, a place, a coordinate, free text -- or the removed `initiator` and `reason`.
+ * NOT FROM HERE: `date_cancelled` (the server's, on success only), `date_ended`, any `calloff_*` or flow 10 event, the
+ * retired cancel_link_tapped / partner_cancellation_received / rematch_started -- and never a payload carrying the
+ * message, a place, a coordinate, free text or the match's user id. `penalty_points` and `change_requested` are gone.
  */
 package com.showup.date.cancel
 
 import com.showup.profile.Stamp
 
-/** Registry section 46 `exit`: how the guard sheet closed without a cancel. */
-enum class CancelExit(val wire: String) { Keep("keep"), Dismissed("dismissed"), Message("message") }
+/** Registry section 46 `exit`: how the sheet closed without a cancel. `change_sent`: a time sent from it closed it. */
+enum class CancelExit(val wire: String) { Keep("keep"), Dismissed("dismissed"), Message("message"), ChangeSent("change_sent") }
 
 object CancelAnalytics {
     const val CANCEL_GUARD_SHOWN = "cancel_guard_shown"
     const val CANCEL_ABANDONED_AT_GUARD = "cancel_abandoned_at_guard"
 
-    /** The sheet opens, every time. There is no separate link-tap event. */
-    fun guardShown(dateId: String, chatOpen: Boolean, penaltyPoints: Int, minutesBeforeStart: Int) =
+    /** The sheet opens, every time. There is no separate link-tap event. [changeAllowed]: the tile was offered. */
+    fun guardShown(dateId: String, chatOpen: Boolean, changeAllowed: Boolean, minutesBeforeStart: Int) =
         CANCEL_GUARD_SHOWN to buildMap<String, Any> {
             put("date_id", dateId)
             put("chat_open", chatOpen)
-            put("penalty_points", penaltyPoints)
+            put("change_allowed", changeAllowed)
             put("minutes_before_start", minutesBeforeStart)
             putAll(Stamp.of(0))
         }
 
-    /** The sheet closes without a cancel. [changeRequested]: a picker sent a request from this sheet this session. */
-    fun abandoned(dateId: String, exit: CancelExit, changeRequested: Boolean) =
+    /** The sheet closes without a cancel. */
+    fun abandoned(dateId: String, exit: CancelExit) =
         CANCEL_ABANDONED_AT_GUARD to buildMap<String, Any> {
             put("date_id", dateId)
             put("exit", exit.wire)
-            put("change_requested", changeRequested)
             putAll(Stamp.of(0))
         }
 }

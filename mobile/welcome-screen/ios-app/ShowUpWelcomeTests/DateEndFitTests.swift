@@ -1,15 +1,15 @@
 // DateEndFitTests.swift
-// ShowUp · Date 06, end the date and report a problem, on every phone at every Dynamic Type size (SHOWUP-197).
+// ShowUp · Date 06, end the date and report a problem, on every phone at every Dynamic Type size (SHOWUP-213).
 // Android's `DateEndFitTest.kt`, frame for frame.
 //
-// The ticket's frames A to C and E to J (D is Date 03's) on every phone of `fitDevices` and `edgeFitDevices` at all
+// The ticket's frames A to L on every phone of `fitDevices` and `edgeFitDevices` at all
 // twelve Dynamic Type sizes, xSmall to AX5, under the shared checks (every touch area 44 both ways and none partly on
 // another) and this ticket's own:
 //
 //  - the sheet's CTA (or, on the guide, its end button) is drawn on every frame -- the sheet scrolls inside the shell
 //    where it is taller than the phone, and the buttons stay reachable by that scroll;
 //  - every control lies inside the screen's width;
-//  - J draws its box above the CTA on every phone;
+//  - H draws its box above the CTA on every phone;
 //  - the End Date bar lies wholly inside the screen width.
 //
 // THE RUNNER CUTS A TEST OFF AT TEN MINUTES (the 8 Nov 2026 CI runs), so the sweep is 18 tests: three groups of frames
@@ -92,49 +92,59 @@ final class DateEndFitTests: XCTestCase {
         let view: AnyView
     }
 
-    private func date(chatOpen: Bool = true) -> ActiveDate {
+    private func date(chatOpen: Bool = true, met: Bool = false, checkedIn: Bool = true) -> ActiveDate {
         var d = DateSamples.date
         d.coordinateOpen = chatOpen
-        d = ImHereSamples.here(d, .you)
+        let state: ImHereState = !checkedIn ? ImHereState.none : (met ? .both : .you)
+        d = ImHereSamples.here(d, state, met: met)
         d.endsEnabled = true
         return d
     }
 
-    private func sheet(_ label: String, anchor: String, route: EndRoute = .wrap, step: EndStep = .menu, past: Bool = true,
-                       chatOpen: Bool = true, failed: Bool = false) -> Frame {
-        let ui = DateEndUi(route: route, step: step, failed: failed, date: date(chatOpen: chatOpen),
-                           now: past ? meet.addingTimeInterval(11 * 60) : meet.addingTimeInterval(-5 * 60), checkedIn: true)
-        let behind = DateScreen(ui: DateUi(date: date(chatOpen: chatOpen), now: DateSamples.bNow, loading: false), zone: zone)
+    /// `offset` is minutes from the meet time: 4 is past it and before meet + 10, 14 is past meet + 10, -4 is I'm here's
+    /// window before the meet time (the kit's clocks).
+    private func sheet(_ label: String, anchor: String, route: EndRoute = .wrap, step: EndStep = .menu, offset: Double = 4,
+                       chatOpen: Bool = true, failed: Bool = false, met: Bool = false, checkedIn: Bool = true) -> Frame {
+        let read = date(chatOpen: chatOpen, met: met, checkedIn: checkedIn)
+        let ui = DateEndUi(route: route, step: step, failed: failed, date: read,
+                           now: meet.addingTimeInterval(offset * 60), checkedIn: checkedIn)
+        let behind = DateScreen(ui: DateUi(date: read, now: DateSamples.bNow, loading: false), zone: zone)
         return Frame(label: label, anchor: anchor, view: AnyView(
             DateEndOver(visible: true, name: "Leonie", zone: zone, ui: ui, actions: EndActions()) { behind }))
     }
 
-    /// A inside the Date screen's footer slot, above the TabBar, as the app draws it.
-    private var barFrame: Frame {
-        Frame(label: "A bar", anchor: FitAnchorID.endBar, view: AnyView(
+    /// A inside the Date screen's footer slot, above the TabBar, as the app draws it: locked before the meet time, End
+    /// date from it.
+    private func barFrame(_ label: String, locked: Bool) -> Frame {
+        Frame(label: label, anchor: locked ? FitAnchorID.endBarButton : FitAnchorID.endBar, view: AnyView(
             DateScreen(ui: DateUi(date: date(), now: DateSamples.bNow, loading: false), zone: zone,
-                       statusBar: { AnyView(EndDateBar(name: "Leonie", onEnd: {})) })))
+                       statusBar: { AnyView(EndDateBar(name: "Leonie", onEnd: {}, endFrom: locked ? "19:00" : nil)) })))
     }
 
     private var menuFrames: [Frame] {
-        [barFrame,
-         sheet("B how did it go", anchor: FitAnchorID.endPickNoShow),
-         sheet("C we met", anchor: FitAnchorID.endCta, step: .met),
-         sheet("H report a problem", anchor: FitAnchorID.endPickNoShow, route: .report)]
+        [barFrame("A bar", locked: false),
+         barFrame("A bar locked", locked: true),
+         sheet("B did you meet", anchor: FitAnchorID.endPickNoShow),
+         sheet("C thanks for showing up", anchor: FitAnchorID.endCta, step: .met),
+         sheet("D met for a fact", anchor: FitAnchorID.endCta, step: .met, met: true),
+         sheet("I report a problem", anchor: FitAnchorID.endPickNoShow, route: .report),
+         sheet("J report, met for a fact", anchor: FitAnchorID.endPickUncomfortable, route: .report, met: true)]
     }
 
     private var stepFrames: [Frame] {
-        [sheet("E not here yet, before", anchor: FitAnchorID.endGuideEnd, step: .guide, past: false),
-         sheet("F not here yet, after", anchor: FitAnchorID.endGuideEnd, step: .guide),
-         sheet("E chat locked", anchor: FitAnchorID.endGuideEnd, step: .guide, past: false, chatOpen: false),
-         sheet("G thanks for waiting", anchor: FitAnchorID.endCta, step: .noShow),
-         sheet("I uncomfortable", anchor: FitAnchorID.endCta, route: .report, step: .uncomfortable)]
+        [sheet("E not here yet, before", anchor: FitAnchorID.endGuideEnd, step: .guide),
+         sheet("F not here yet, after", anchor: FitAnchorID.endGuideEnd, step: .guide, offset: 14),
+         sheet("E chat locked", anchor: FitAnchorID.endGuideEnd, step: .guide, chatOpen: false),
+         sheet("G thanks for waiting", anchor: FitAnchorID.endCta, step: .noShow, offset: 14),
+         sheet("K tap I'm here first", anchor: FitAnchorID.imHereSheet, route: .report, step: .first, offset: -4, checkedIn: false),
+         sheet("L uncomfortable", anchor: FitAnchorID.endCta, route: .report, step: .uncomfortable)]
     }
 
     private var failedFrames: [Frame] {
-        [sheet("J on G", anchor: FitAnchorID.endCta, step: .noShow, failed: true),
-         sheet("J on C", anchor: FitAnchorID.endCta, step: .met, failed: true),
-         sheet("J on I", anchor: FitAnchorID.endCta, route: .report, step: .uncomfortable, failed: true)]
+        [sheet("H on G", anchor: FitAnchorID.endCta, step: .noShow, offset: 14, failed: true),
+         sheet("H on C", anchor: FitAnchorID.endCta, step: .met, failed: true),
+         sheet("H on D", anchor: FitAnchorID.endCta, step: .met, failed: true, met: true),
+         sheet("H on L", anchor: FitAnchorID.endCta, route: .report, step: .uncomfortable, failed: true)]
     }
 
     // MARK: the rules
@@ -171,7 +181,7 @@ final class DateEndFitTests: XCTestCase {
         if anchor.minX < -0.5 || anchor.maxX > device.width + 0.5 {
             found.append("\(tag): \(frame.anchor) is off the side (\(anchor.minX)...\(anchor.maxX))")
         }
-        if frame.label.hasPrefix("J") {
+        if frame.label.hasPrefix("H") {
             guard let box = f[FitAnchorID.endError] else { return found + ["\(tag): the error box is NOT DRAWN"] }
             if box.maxY > anchor.minY + 0.75 { found.append("\(tag): the error box is NOT ABOVE THE CTA (box ends \(box.maxY), CTA starts \(anchor.minY))") }
         }

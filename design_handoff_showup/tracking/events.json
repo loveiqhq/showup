@@ -1,8 +1,32 @@
 {
-  "taxonomy_version": "1.4.39",
+  "taxonomy_version": "1.4.42",
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
-  "event_count": 305,
+  "event_count": 310,
+  "changed_in_1_4_42": [
+    "Date 11 — Call it off together (new), 10 Dec 2026.",
+    "NEW: calloff_requested · calloff_answered (§56, §57) · date_called_off · calloff_cancel_confirm_shown · match_again_answered — family K.",
+    "date_cancelled (Date 07) carries entry calloff_card / calloff_expired for the call-off paths.",
+    "screen_viewed — §11 date_called_off and date_calloff_expired NEW (registry 1.4.48).",
+    "event_count 305 → 310."
+  ],
+  "changed_in_1_4_41": [
+    "Date 07 — Cancel my date (rebuild), 10 Dec 2026.",
+    "cancel_guard_shown — RESPECIFIED: penalty_points REMOVED; change_allowed NEW.",
+    "cancel_abandoned_at_guard — RESPECIFIED: exit gains change_sent (§46); change_requested REMOVED.",
+    "date_cancelled — RESPECIFIED: penalty_points, reached_out, change_requested REMOVED; entry (§55 NEW), note_chars, partner_checked_in NEW. ⚠ An emitter written for 16 / 25 Nov still compiles — remove the penalty fields.",
+    "screen_viewed — §11 date_partner_cancelled respecified; date_cancelled_by_you NEW (see registry 1.4.47).",
+    "event_count unchanged (305)."
+  ],
+  "changed_in_1_4_40": [
+    "Date 06 — End date and report a problem (rebuild), 9 Dec 2026.",
+    "wrapup_opened — RESPECIFIED: entry is end_date_bar only (checkin_bar_link RETIRED — do not send it); met_confirmed NEW; checked_in now the own I'm here.",
+    "wrapup_outcome_selected — RESPECIFIED: fires on Yes, we met / No, we didn't meet; never when met for a fact.",
+    "problem_report_opened — met_confirmed NEW; checked_in now the own I'm here. problem_category_selected — fires before 'Tap I'm here first'.",
+    "date_ended — met_confirmed NEW (every end); ender_checked_in / partner_checked_in / checked_in_count now read I'm here. ⚠ A 17 Nov emitter compiles but reads the old check-in.",
+    "problem_stay_flagged — unchanged.",
+    "event_count unchanged (305)."
+  ],
   "changed_in_1_4_39": [
     "Date 01 — Date screen update (proof rework), 8 Dec 2026.",
     "coordinate_unlocked — RESPECIFIED: cause value arrival_check_in RETIRED (the chat now opens only on time). ⚠ An emitter written for 16 Nov still compiles — remove the arrival_check_in branch.",
@@ -4308,11 +4332,11 @@
             },
             {
               "name": "chat_open",
-              "type": "bool — Message {name} instead shown (from meet − 1:30)"
+              "type": "bool — Message {name} shown (the chat is open, from meet − 1:30)"
             },
             {
-              "name": "penalty_points",
-              "type": "int — the drop shown in the cost box, from the shared rate config (10 in MVP). 0 when the cost box is hidden: the canceller already reached out (Review 04, 1.4.37)"
+              "name": "change_allowed",
+              "type": "bool — NEW (1.4.41, Date 07 rebuild, 10 Dec 2026). Change meet time shown on the sheet (before meet − 0:45, no I'm here by either person, a later slot exists)."
             },
             {
               "name": "minutes_before_start",
@@ -4320,9 +4344,9 @@
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "The Cancel this date guard sheet is shown (red link tapped). Fires each time it opens. RESPECIFIED 1.4.30, Date 07, 16 Nov 2026. 1.4.37 (Review 04): penalty_points is 0 when the canceller has already sent {name} a Chat message or a change request.",
-          "implemented": false
+          "backend_status": "Built (SHOWUP-214)",
+          "trigger": "RESPECIFIED (1.4.41, Date 07 rebuild, 10 Dec 2026). The Cancel my date sheet is shown (the red link on the Date screen tapped). Fires each time it opens. penalty_points REMOVED — there are no penalty points. Was: the Cancel this date guard sheet (1.4.30, 1.4.37).",
+          "implemented": true
         },
         {
           "name": "cancel_abandoned_at_guard",
@@ -4336,17 +4360,13 @@
             },
             {
               "name": "exit",
-              "type": "str — enums.json §46 cancel_guard_exit"
-            },
-            {
-              "name": "change_requested",
-              "type": "bool — a time or place was requested from this sheet before it closed"
+              "type": "str — enums.json §46 cancel_guard_exit: keep · dismissed · message · change_sent (NEW, 1.4.41, Date 07 rebuild, 10 Dec 2026)"
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "trigger": "The guard sheet closed without a cancel: Don't cancel my date, scrim / swipe, or Message {name} instead. Opening a picker is not an exit. RESPECIFIED 1.4.30, Date 07.",
-          "implemented": false
+          "backend_status": "Built (SHOWUP-214)",
+          "trigger": "RESPECIFIED (1.4.41, Date 07 rebuild, 10 Dec 2026). The Cancel my date sheet closed without a cancel: Keep my date, scrim / swipe, Message {name} (opens the chat), or a time sent from Change meet time (the sheet closes and the Date screen shows the suggestion; the link is gone for good). Opening the picker is not an exit; closing it without sending is not an exit either. change_requested REMOVED — a sent time now closes the sheet (exit change_sent).",
+          "implemented": true
         },
         {
           "name": "date_cancelled",
@@ -4363,23 +4383,138 @@
               "type": "float — hours from the cancel to the latest AGREED meet time; negative after it. Stored for analysis; no rule reads it"
             },
             {
-              "name": "penalty_points",
-              "type": "int — from the rate config (10 in MVP); 0 when reached_out"
+              "name": "entry",
+              "type": "str — enums.json §55 cancel_entry (NEW, 1.4.41, Date 07 rebuild, 10 Dec 2026): cancel_link = Cancel my date on the sheet (Date 07) · calloff_card = Cancel my date on the Call it off card after Keep the date (Date 11) · calloff_expired = the call-off request got no answer by the meet time (Date 11, server)"
             },
             {
-              "name": "change_requested",
-              "type": "bool — a change was requested from the guard sheet before the cancel"
+              "name": "note_chars",
+              "type": "int — NEW (1.4.41, Date 07 rebuild, 10 Dec 2026). Length of the canceller's message to {name} (20–300 for cancel_link and calloff_card; the 'I can't make it today' message for calloff_expired). Never the text."
             },
             {
-              "name": "reached_out",
-              "type": "bool — NEW 1.4.37 (Review 04). The canceller had sent {name} at least one Chat message or one time/place change request for this date before the cancel. true → no penalty, review variant you_cancelled_reached_out"
+              "name": "partner_checked_in",
+              "type": "bool — NEW (1.4.41, Date 07 rebuild, 10 Dec 2026). The other person had their own I'm here at the moment of the cancel → their date counts as confirmed (A fact stands)."
             }
           ],
           "sensitivity_class": 0,
-          "backend_status": "Partial",
-          "trigger": "The server cancelled the date from the red link (Date 07). Fires once, on success only; a failed or losing (simultaneous) attempt fires nothing. NOT fired for an end in the chat (date_ended_in_chat) or a Date 06 end (date_ended). RESPECIFIED 1.4.30.",
-          "implemented": true,
-          "code_delta": "Replace had_reason with the four spec properties. Show-up Rate cannot be computed without hours_notice and penalty_points — this is a requirement, not a preference."
+          "backend_status": "Built (SHOWUP-214)",
+          "trigger": "RESPECIFIED (1.4.41, Date 07 rebuild, 10 Dec 2026). The server cancelled the date: Cancel my date (Date 07) or a call-off that turned into a cancel (Date 11). Fires once, on success only; a failed or losing (simultaneous) attempt fires nothing. For the canceller the date counts as 1 of the last 5, not confirmed; for the other it doesn't count unless partner_checked_in. penalty_points, reached_out and change_requested REMOVED — no points, no reach-out rule, and no cancel after a sent change. NOT fired for Call it off together agreed (Date 11) or a Date 06 end (date_ended).",
+          "implemented": true
+        },
+        {
+          "name": "calloff_requested",
+          "code_anchor": null,
+          "source": "server",
+          "tier": "T2",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "minutes_before_start",
+              "type": "int — from the latest agreed meet time; negative after it"
+            }
+          ],
+          "sensitivity_class": 0,
+          "backend_status": "Not built",
+          "trigger": "NEW 1.4.42, Date 11, 10 Dec 2026. The person who sent \"I can't make it today\" tapped Call it off together and the request was stored. Only that person can request it, once per date, until the meet time (rules §7). Fires once per date.",
+          "implemented": false
+        },
+        {
+          "name": "calloff_answered",
+          "code_anchor": null,
+          "source": "server",
+          "tier": "T2",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "answer",
+              "type": "str — enums.json §56 calloff_answer: agree · keep"
+            },
+            {
+              "name": "entry",
+              "type": "str — enums.json §57 calloff_answer_entry: chat · date_screen"
+            },
+            {
+              "name": "minutes_to_deadline",
+              "type": "int — until the meet time (the request's deadline)"
+            }
+          ],
+          "sensitivity_class": 0,
+          "backend_status": "Not built",
+          "trigger": "NEW 1.4.42, Date 11, 10 Dec 2026. The other person answered the call-off request — Agree or Keep the date — in the chat or on the Date screen's hoisted card. Server, on the stored answer. Fires once per request. No answer by the meet time fires nothing here: the server's date_cancelled (entry calloff_expired) follows.",
+          "implemented": false
+        },
+        {
+          "name": "date_called_off",
+          "code_anchor": null,
+          "source": "server",
+          "tier": "T2",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "requester_checked_in",
+              "type": "bool — the requester had their own I'm here at that moment (their ✓ stands)"
+            },
+            {
+              "name": "partner_checked_in",
+              "type": "bool — the other person had their own I'm here (their ✓ stands)"
+            },
+            {
+              "name": "minutes_before_start",
+              "type": "int — from the latest agreed meet time; negative after it"
+            }
+          ],
+          "sensitivity_class": 0,
+          "backend_status": "Not built",
+          "trigger": "NEW 1.4.42, Date 11, 10 Dec 2026. Both agreed: the date is called off together. Counts for neither (a ✓ already earned stands), the chat closes, both see the outcome screen with the Match again question. Fires once per date, on success only. NOT date_cancelled, NOT date_ended.",
+          "implemented": false
+        },
+        {
+          "name": "calloff_cancel_confirm_shown",
+          "code_anchor": null,
+          "source": "client",
+          "tier": "T1",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "minutes_before_start",
+              "type": "int — from the latest agreed meet time; negative after it"
+            }
+          ],
+          "sensitivity_class": 0,
+          "backend_status": "Not built",
+          "trigger": "NEW 1.4.42, Date 11, 10 Dec 2026. The requester tapped Cancel my date on the declined call-off card and the short confirm sheet opened. Keep my date / scrim fire nothing; Cancel my date → the server's date_cancelled with entry calloff_card.",
+          "implemented": false
+        },
+        {
+          "name": "match_again_answered",
+          "code_anchor": null,
+          "source": "server",
+          "tier": "T2",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "answer",
+              "type": "\"yes\"|\"no\""
+            }
+          ],
+          "sensitivity_class": 0,
+          "backend_status": "Not built",
+          "trigger": "NEW 1.4.42, Date 11, 10 Dec 2026. On the Called off together screen a person answered \"Are you open to matching with {name} again in the future?\". Private — never shown to the other. Only a mutual yes lets the two see each other in Search again (rules §7, matching-plan.md rule 6: counts as would_meet_again). No answer = no; fires nothing. Fires once per person per date; the answer can't be changed.",
+          "implemented": false
         },
         {
           "name": "date_quick_action_tapped",
@@ -5226,18 +5361,22 @@
             },
             {
               "name": "entry",
-              "type": "str — enums.json §45 end_entry, end_date_bar | checkin_bar_link only"
+              "type": "str — enums.json §45 end_entry, end_date_bar only. checkin_bar_link RETIRED (1.4.40, Date 06 rebuild, 9 Dec 2026): the End date link under the old Check-in bar no longer exists."
             },
             {
               "name": "checked_in",
-              "type": "bool"
+              "type": "bool — RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026): the user's own I'm here. Always true now — End date only exists after your own I'm here. Kept for continuity."
+            },
+            {
+              "name": "met_confirmed",
+              "type": "bool — NEW (1.4.40, Date 06 rebuild, 9 Dec 2026). Met for a fact (code scan or '{name} is here') when the sheet opens. True → the sheet opens straight on 'Thanks for showing up' and wrapup_outcome_selected does not fire."
             },
             {
               "name": "minutes_vs_start",
               "type": "int — from the latest AGREED meet time; negative = before"
             }
           ],
-          "trigger": "NEW 1.4.29 (Date 06). 'How did it go with {name}?' opens — from End Date on the End Date bar (after check-in) or the End date link under the Check-in bar (before). Cancel / scrim fires nothing."
+          "trigger": "RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026). The End date sheet opens from End date on the date status bar (after your own I'm here, from the meet time). A tap on the disabled 'From {meet}' button fires nothing. Cancel / scrim fires nothing. Was NEW 1.4.29 with the Check-in bar link."
         },
         {
           "name": "wrapup_outcome_selected",
@@ -5251,16 +5390,16 @@
             },
             {
               "name": "outcome",
-              "type": "str — enums.json §43 date_end_reason, met | partner_no_show only. NEW 1.4.29"
+              "type": "str — enums.json §43 date_end_reason, met | partner_no_show only. met = Yes, we met · partner_no_show = No, we didn't meet (1.4.40, Date 06 rebuild, 9 Dec 2026)."
             },
             {
               "name": "checked_in",
-              "type": "bool — NEW 1.4.29. This user has a stored arrival check-in"
+              "type": "bool — RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026): the user's own I'm here (always true here)."
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "RESPECIFIED 1.4.29 (Date 06). User taps an option on 'How did it go with {name}?' (DateWrapSheet). Fires on the tap, before the check-in gate or the confirm step. Was: 'User selects initial 30-min outcome pill' with met / left_early / partner_no_show bools — those three REMOVED.",
+          "trigger": "RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026). User taps Yes, we met or No, we didn't meet on 'Did you meet {name}?' (DateWrapSheet). Fires on the tap, before the confirm step. Never fires when met for a fact — the question isn't asked.",
           "implemented": false
         },
         {
@@ -5269,8 +5408,8 @@
           "code_anchor": null,
           "tier": "T2",
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "implemented": false,
+          "backend_status": "Built (SHOWUP-213)",
+          "implemented": true,
           "payload": [
             {
               "name": "date_id",
@@ -5286,22 +5425,26 @@
             },
             {
               "name": "ender_checked_in",
-              "type": "bool — absent for timed_out (no ender)"
+              "type": "bool — the ender's own I'm here (RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026); always true for a Date 06 end). Absent for timed_out."
             },
             {
               "name": "partner_checked_in",
-              "type": "bool — absent for timed_out (no ender)"
+              "type": "bool — the other person's I'm here at the moment of the end (RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026)). Absent for timed_out."
             },
             {
               "name": "checked_in_count",
-              "type": "int — 0 | 1 | 2, committed arrival check-ins at the moment of the end. NEW 1.4.32 (Date 09), every end"
+              "type": "int — 0 | 1 | 2, stored I'm here at the moment of the end (RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026), was arrival check-ins). Every end."
+            },
+            {
+              "name": "met_confirmed",
+              "type": "bool — NEW (1.4.40, Date 06 rebuild, 9 Dec 2026). Met for a fact (code scan or '{name} is here') at the moment of the end. Every end."
             },
             {
               "name": "minutes_vs_start",
               "type": "int — from the latest AGREED meet time; negative = before"
             }
           ],
-          "trigger": "NEW 1.4.29 (Date 06), RESPECIFIED 1.4.32 (Date 09). The server ended the date — from a Date 06 path: End Date → Review (met), End date and review (partner_no_show), Head out now (uncomfortable); or by the +2 h switch (timed_out, entry auto_switch). Fires once per date, on success only — a failed end fires nothing; the first end to reach the server wins. Both users move on: after a Date 06 end the ender to flow 10, the match to a Date 08 screen; after timed_out both to date_timed_out. NOT fired for an end in the chat (date_ended_in_chat) or a cancel (date_cancelled)."
+          "trigger": "NEW 1.4.29 (Date 06), RESPECIFIED 1.4.32 (Date 09) and 1.4.40 (Date 06 rebuild, 9 Dec 2026). The server ended the date — from a Date 06 path: End date and review (met: Yes, we met, or met for a fact), End date after Thanks for waiting (partner_no_show: No, we didn't meet or My date isn't showing up, from meet + 10), Head out now (uncomfortable); or by the +2 h switch (timed_out, entry auto_switch). Fires once per date, on success only — a failed end fires nothing; the first end to reach the server wins. What each person sees next follows showup-proof-rules.md §6 and the 07a epic's Every ending table (Date 08 draws the other side). NOT fired for Cancel my date (Date 07) or Call it off together (Date 11)."
         },
         {
           "name": "problem_report_opened",
@@ -5315,7 +5458,11 @@
             },
             {
               "name": "checked_in",
-              "type": "bool — NEW 1.4.29"
+              "type": "bool — RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026): the user's own I'm here (was the arrival check-in)."
+            },
+            {
+              "name": "met_confirmed",
+              "type": "bool — NEW (1.4.40, Date 06 rebuild, 9 Dec 2026). True → the menu shows only I don't feel comfortable."
             },
             {
               "name": "minutes_vs_start",
@@ -5324,7 +5471,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "RESPECIFIED 1.4.29 (Date 06). The Report a problem sheet opens from the entry card on the Date screen. Was: 'Report Problem modal opened'.",
+          "trigger": "RESPECIFIED 1.4.29 (Date 06). The Report a problem sheet opens from the entry card on the Date screen. Was: 'Report Problem modal opened'. Respecified (1.4.40, Date 06 rebuild, 9 Dec 2026): checked_in reads I'm here; met_confirmed added.",
           "implemented": false
         },
         {
@@ -5343,12 +5490,12 @@
             },
             {
               "name": "checked_in",
-              "type": "bool — NEW 1.4.29"
+              "type": "bool — RESPECIFIED (1.4.40, Date 06 rebuild, 9 Dec 2026): the user's own I'm here."
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "RESPECIFIED 1.4.29 (Date 06). User taps an option on the Report a problem menu. Fires on the tap, before the check-in gate. Values unsafe and something_else are RESERVED (parked, not in the MVP menu).",
+          "trigger": "RESPECIFIED 1.4.29 (Date 06), 1.4.40 (Date 06 rebuild, 9 Dec 2026). User taps an option on the Report a problem menu. Fires on the tap — before 'Tap I'm here first' when the user has no I'm here yet. partner_no_show is never offered once met for a fact. Values unsafe and something_else are RESERVED (parked, not in the MVP menu).",
           "implemented": false
         },
         {
@@ -5357,8 +5504,8 @@
           "code_anchor": null,
           "tier": "T2",
           "sensitivity_class": 0,
-          "backend_status": "Not built",
-          "implemented": false,
+          "backend_status": "Built (SHOWUP-213)",
+          "implemented": true,
           "payload": [
             {
               "name": "date_id",

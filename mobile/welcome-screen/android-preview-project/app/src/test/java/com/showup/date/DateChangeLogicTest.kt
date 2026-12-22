@@ -106,7 +106,7 @@ class DateChangeLogicTest {
     @Test
     fun `one binding note for any own pending, with the current binding values and deadline`() {
         assertNull(bindingNoteFor(date(pending = listOf(time(false))), berlin))
-        assertEquals(BindingNoteValues("19:00", "Cafe Krone", "18:30"), bindingNoteFor(date(pending = listOf(time(true), place(true))), berlin))
+        assertEquals(BindingNoteValues("19:00", "Cafe Krone", "18:15"), bindingNoteFor(date(pending = listOf(time(true), place(true))), berlin))
     }
 
     @Test

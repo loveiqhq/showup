@@ -152,10 +152,10 @@ object ImHereSamples {
 
     /** `Tap I’m here first` over the Date screen, blurred as a `ModalShell` blurs what is under it. */
     @Composable
-    private fun first(canTap: Boolean, now: Instant, leave: () -> Unit) =
+    private fun first(window: ImHereWindow, now: Instant, leave: () -> Unit) =
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().blurBehindModalShell(1f)) { screen(frameDate(), now, null) }
-            ImHereFirstSheet(canTap = canTap, opens = OPENS, onImHere = {}, onNotNow = leave)
+            ImHereFirstSheet(window = window, opens = OPENS, onImHere = {}, onNotNow = leave)
         }
 
     /** The date location gate over the Date screen, denied, on the sheet's clock: what location off shows instead. */
@@ -167,6 +167,39 @@ object ImHereSamples {
             now = OPEN_NOW, zone = DateSamples.ZONE, onTab = {},
         ),
     )
+
+    // ── the Date 03 addendum's frames (SHOWUP-216): the sheet's A, A with Leonie here, B and C ──────────
+
+    /** The addendum's frame ids: A (Precise location is off), its partner variant, B (after meet + 30) and C (the location step). */
+    val ADDENDUM: List<String> = listOf("A", "A-partner", "B", "C")
+
+    /** 19:34, four minutes past the window: frame B's clock. */
+    val AFTER_CLOSE_NOW: Instant = closesAt(DATE.meetAt).plusSeconds(4 * 60)
+
+    /** 18:58, when Leonie's I'm here was stored in frame B. */
+    val PARTNER_AT_B: Instant = DATE.meetAt.minusSeconds(2 * 60)
+
+    /**
+     * Addendum frame [id], drawn as the sheet draws it: A the sheet over the Date screen in state B of the bar (window
+     * open, 18:56) with `Show your code instead`; A-partner the same with Leonie already here (`Scan {name}'s code`); B
+     * the {name}-is-here card at 19:34 (closed line, Scan, Open chat; the viewer not here); C the location step with its
+     * fourth row (the REAL screen, whose buttons do nothing here but Not now, which is [leave]). [scroll] drives B's end.
+     */
+    @Composable
+    fun addendum(id: String, scroll: ScrollState? = null, sheetScroll: ScrollState? = null, leave: () -> Unit = {}) {
+        val acts = ImHereActions(onClose = leave, onNotYet = leave)
+        CompositionLocalProvider(LocalSheetScroll provides sheetScroll) {
+            when (id) {
+                "A" -> over(ui(ImHerePopup.Approx), actions = acts) { screen(frameDate(), OPEN_NOW, scroll) }
+                "A-partner" -> over(ui(ImHerePopup.Approx, partnerHere = true), actions = acts) {
+                    screen(frameDate(partnerAt = PARTNER_AT), OPEN_NOW, scroll)
+                }
+                "B" -> screen(frameDate(partnerAt = PARTNER_AT_B), AFTER_CLOSE_NOW, scroll)
+                "C" -> ProfileLocationScreen(state = LocationState.Ask, onNotNow = leave)
+                else -> Text("Unknown state $id (I'm here addendum)")
+            }
+        }
+    }
 
     /**
      * Frame [id] -- a letter of [LETTERS], an [EXTRAS] or a [VARIANTS] name -- drawn as the ticket's kit props draw it
@@ -218,8 +251,8 @@ object ImHereSamples {
                     screen(both, OPEN_NOW, scroll, cleared = true)
                 }
                 // The dev frames' extras.
-                "first" -> first(canTap = true, now = OPEN_NOW, leave = leave)
-                "first-closed" -> first(canTap = false, now = DateSamples.B_NOW, leave = leave)
+                "first" -> first(window = ImHereWindow.Open, now = OPEN_NOW, leave = leave)
+                "first-closed" -> first(window = ImHereWindow.Before, now = DateSamples.B_NOW, leave = leave)
                 "gate" -> gate()
                 // Loud, never a quiet fallback: a row with no frame must be seen (and DevStatesTest reads these words).
                 else -> Text("Unknown state $id (I'm here)")

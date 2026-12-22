@@ -8,8 +8,8 @@ date/
   screen-chat-reference.jsx   ← Date 02: tutorial, chat, cancel guide, End the date, outcome screens
   screen-checkin-reference.jsx ← Date 03: Check-in bar, guard, done + Undo, gate, arrival card
   screen-change-reference.jsx ← Date 05: time + place pickers, suggestion card, request card, expiry
-  screen-wrap-report-reference.jsx ← Date 06: End Date bar, How did it go?, Report a problem, shared no-show + uncomfortable steps
-  screen-cancel-reference.jsx ← Date 07: the red link, the penalty guard sheet, what the match sees
+  screen-end-report-reference.jsx ← Date 06 (rebuild, 9 Dec 2026): End date on the status bar, Did you meet {name}?, Report a problem, shared no-show + uncomfortable steps
+  screen-cancel-my-date-reference.jsx ← Date 07 (rebuild, 10 Dec 2026): Cancel my date sheet, the required message, ProofOutcome (F · G · H)
   screen-partner-end-reference.jsx ← Date 08: the three screens B gets when A ends the date
   screen-match-mate-reference.jsx ← Date 10: MatchMateCard + the per-person deck
   screen-timed-out-reference.jsx ← Date 09: Your date has ended (4th payload of Date 08's screen)
@@ -19,7 +19,7 @@ date/
   tickets/03-arrival-checkin.md
   tickets/05-change-time-place.md
   tickets/06-end-report.md
-  tickets/07-cancel.md
+  tickets/07-cancel-my-date.md
   tickets/08-partner-end.md
   tickets/09-timed-out.md
   tickets/10-match-mate.md
@@ -28,7 +28,7 @@ date/
   spec-sheets/03-arrival-checkin.png
   spec-sheets/05-change-time-place.png
   spec-sheets/06-end-report.png
-  spec-sheets/07-cancel.png
+  spec-sheets/07-cancel-my-date.png
   spec-sheets/08-partner-end.png
   spec-sheets/09-timed-out.png
   spec-sheets/10-match-mate.png

@@ -238,6 +238,34 @@ describe('Date 06 end and report (e2e)', () => {
       await imHere('you');
     });
 
+    it('is 409 before_meet before the agreed time', async () => {
+      await newDate(5);
+      await imHere('you');
+      const res = await end('you', 'met').expect(409);
+      expect(res.body).toMatchObject({ code: 'before_meet' });
+      expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+    });
+
+    it('confirms the match when she never tapped, and her record shows it', async () => {
+      await end('you', 'met').expect(200);
+      const [row] = await db.query<
+        Array<{ method: string; met: boolean; confirmed_by_id: string }>
+      >(
+        `SELECT method, met, confirmed_by_id FROM date_im_here WHERE date_id = $1 AND user_id = $2`,
+        [dateId, id.leonie],
+      );
+      expect(row).toEqual({
+        method: 'partner',
+        met: false,
+        confirmed_by_id: id.you,
+      });
+      expect(await dateRow()).toMatchObject({
+        partnerCheckedIn: false,
+        endMetConfirmed: false,
+        endConfirmedPartner: true,
+      });
+    });
+
     it('ends once you are here, stores the evidence, closes the match and fires date_ended once', async () => {
       const res = await end('you', 'met', 'end_date_bar').expect(200);
       expect(res.body).toEqual({
@@ -267,6 +295,7 @@ describe('Date 06 end and report (e2e)', () => {
           checked_in_count: 1,
           ender_checked_in: true,
           partner_checked_in: false,
+          met_confirmed: false,
           minutes_vs_start: 30,
         },
       });
@@ -293,11 +322,28 @@ describe('Date 06 end and report (e2e)', () => {
   });
 
   describe('My date is not showing up', () => {
-    it('is 409 before_meet before the agreed time, even when checked in', async () => {
-      await newDate(30);
+    it.each([30, -9])(
+      'is 409 before_no_show_time %i minutes from the agreed time, even when checked in',
+      async (minutes) => {
+        await newDate(minutes);
+        await imHere('you');
+        const res = await end('you', 'partner_no_show', 'report').expect(409);
+        expect(res.body).toMatchObject({
+          statusCode: 409,
+          code: 'before_no_show_time',
+        });
+        expect((await dateRow()).status).toBe(DateStatus.Confirmed);
+        expect(named('date_ended')).toHaveLength(0);
+      },
+    );
+
+    it('is 409 met_for_a_fact once the two met, however late', async () => {
       await imHere('you');
-      const res = await end('you', 'partner_no_show', 'report').expect(409);
-      expect(res.body).toMatchObject({ statusCode: 409, code: 'before_meet' });
+      await db.query(`UPDATE date_im_here SET met = true WHERE date_id = $1`, [
+        dateId,
+      ]);
+      const res = await end('you', 'partner_no_show').expect(409);
+      expect(res.body).toMatchObject({ code: 'met_for_a_fact' });
       expect((await dateRow()).status).toBe(DateStatus.Confirmed);
       expect(named('date_ended')).toHaveLength(0);
     });
@@ -355,6 +401,23 @@ describe('Date 06 end and report (e2e)', () => {
         reason: 'uncomfortable',
         partnerScreen: 'date_ended_discomfort',
       });
+    });
+
+    it('Head out now confirms the match and blocks the pair for good', async () => {
+      await imHere('you');
+      await end('you', 'uncomfortable', 'report').expect(200);
+      const [{ n }] = await db.query<Array<{ n: number }>>(
+        `SELECT count(*)::int AS n FROM date_im_here WHERE date_id = $1 AND user_id = $2 AND method = 'partner'`,
+        [dateId, id.leonie],
+      );
+      expect(n).toBe(1);
+      const [low, high] = [id.you, id.leonie].sort();
+      const blocks = await db.query<Array<{ reason: string; date_id: string }>>(
+        `SELECT reason, date_id FROM date_pair_blocks WHERE user_low = $1 AND user_high = $2`,
+        [low, high],
+      );
+      expect(blocks).toEqual([{ reason: 'uncomfortable', date_id: dateId }]);
+      expect((await dateRow()).endConfirmedPartner).toBe(true);
     });
 
     it('Stay for now stores one flag per tap, fires each time and leaves the date on', async () => {
@@ -419,10 +482,10 @@ describe('Date 06 end and report (e2e)', () => {
       expect(body.ended.partnerScreen).toBeUndefined();
     });
 
-    it('carries endsEnabled and cancelPenaltyPoints on the active date', async () => {
+    it('carries endsEnabled, and no cancel penalty (retired by SHOWUP-214), on the active date', async () => {
       const body = (await me('you')).body;
       expect(body.date.endsEnabled).toBe(true);
-      expect(body.date.cancelPenaltyPoints).toBe(10);
+      expect(body.date).not.toHaveProperty('cancelPenaltyPoints');
     });
 
     it('frees both people: an ended date is not an active one', async () => {
@@ -479,6 +542,8 @@ describe('Date 06 end and report (e2e)', () => {
     // The system values are never a client's to post (SHOWUP-200).
     await end('you', 'timed_out').expect(400);
     await end('you', 'met', 'auto_switch').expect(400);
+    // checkin_bar_link is retired (SHOWUP-213): old rows hold it, no client may send it.
+    await end('you', 'met', 'checkin_bar_link').expect(400);
     await request(server)
       .post(`/dates/${dateId}/end`)
       .set('Authorization', as('you'))

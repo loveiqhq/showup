@@ -9,7 +9,7 @@ import { Match } from '../matching/entities/match.entity';
 import { MatchStatus, orderedUserPair } from '../matching/util/match';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
-import { confirmedUserIds } from './im-here-confirmed';
+import { DateImHere } from './entities/date-im-here.entity';
 import { EndEntry, EndReason, minutesVsStart } from './util/date-end';
 import { DateStatus } from './util/date-lifecycle';
 import {
@@ -91,8 +91,12 @@ export class DateTimeoutService {
       ) {
         return null;
       }
-      // How many of the two are confirmed (a stored I'm here, Date 03): `checked_in_count`.
-      const confirmed = await confirmedUserIds(em, dateId);
+      // How many of the two are confirmed (a stored I'm here, Date 03): `checked_in_count`; and whether
+      // they met for a fact: `met_confirmed` is on every `date_ended` (Date 06 rebuild, SHOWUP-213).
+      const here = await em.find(DateImHere, {
+        where: { dateId },
+        select: { userId: true, met: true },
+      });
       const ended = await em.update(
         DateEntity,
         { id: dateId, status: DateStatus.Confirmed },
@@ -122,7 +126,11 @@ export class DateTimeoutService {
           changedByUserId: null,
         }),
       );
-      return { locked, checkedInCount: confirmed.size };
+      return {
+        locked,
+        checkedInCount: new Set(here.map((r) => r.userId)).size,
+        met: here.some((r) => r.met),
+      };
     });
     if (!done) return false;
 
@@ -133,6 +141,7 @@ export class DateTimeoutService {
         endReason: EndReason.TimedOut,
         entry: EndEntry.AutoSwitch,
         checkedInCount: done.checkedInCount,
+        metConfirmed: done.met,
         minutesVsStart: minutesVsStart(done.locked.scheduledAt, now),
       }),
     });

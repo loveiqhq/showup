@@ -1,7 +1,7 @@
 /*
  * DateEndViewModelTest.kt
- * ShowUp · Date 06's model: every frame from its entry, the gate continuation, the end and its failures, the
- * events and their order, and process death (SHOWUP-197, R9, R11, R14)
+ * ShowUp · Date 06's model: every frame from its entry, met for a fact, K, the end and its failures, every server
+ * refusal, the events and their order, R3's re-validation and process death (SHOWUP-213, R1-R5, R11, R12)
  */
 package com.showup.date.end
 
@@ -21,6 +21,7 @@ import com.showup.date.EndEntry
 import com.showup.date.EndReason
 import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
+import com.showup.date.REFUSED_NOT_FOUND
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -76,17 +77,26 @@ class DateEndViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val meet = Instant.parse("2026-11-21T18:00:00Z")
     private val before = meet.minusSeconds(5 * 60)
-    private val after = meet.plusSeconds(11 * 60)
+    private val after = meet.plusSeconds(4 * 60)
+    private val late = meet.plusSeconds(11 * 60)
     private val analytics = RecordingAnalytics()
     private val store = FakeEndStore()
     private var rereads = 0
 
-    private fun date(checkedIn: Boolean = true, endsEnabled: Boolean = true, id: String = "d1", chatOpen: Boolean = true) = ActiveDate(
-        id = id, meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
+    private fun date(
+        checkedIn: Boolean = true,
+        endsEnabled: Boolean = true,
+        id: String = "d1",
+        chatOpen: Boolean = true,
+        met: Boolean = false,
+        meetAt: Instant = meet,
+    ) = ActiveDate(
+        id = id, meetAt = meetAt, meetDay = "today", unlockAt = meetAt.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = DatePlace("Cafe Krone", null),
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
-        unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
+        unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled,
+        imHere = hereAt(meetAt, you = checkedIn, partnerAt = if (met) meetAt else null, met = met),
     )
 
     /** What survives the process: the saved keys, handed to a model that has never seen them. */
@@ -97,14 +107,27 @@ class DateEndViewModelTest {
 
     private fun TestScope.vm(
         checkedIn: Boolean = true,
-        now: Instant = before,
+        now: Instant = after,
         saved: SavedStateHandle = SavedStateHandle(),
         endsEnabled: Boolean = true,
+        met: Boolean = false,
     ): DateEndViewModel {
         val vm = fresh(saved)
-        vm.bind(date(checkedIn, endsEnabled), now)
+        vm.bind(date(checkedIn, endsEnabled, met = met), now)
         runCurrent()
         return vm
+    }
+
+    private fun DateEndViewModel.openFor(route: EndRoute) = if (route == EndRoute.Wrap) openWrap() else openReport()
+
+    private fun DateEndViewModel.toGuide(route: EndRoute = EndRoute.Wrap) {
+        openFor(route)
+        pick(EndOption.NoShow)
+    }
+
+    private fun DateEndViewModel.toNoShowConfirm(route: EndRoute = EndRoute.Wrap) {
+        toGuide(route)
+        confirmWait()
     }
 
     @Before
@@ -116,31 +139,89 @@ class DateEndViewModelTest {
     // ── every frame from its entry ──────────────────────────────────────────────────────────
 
     @Test
-    fun `the bar opens B and fires wrapup_opened with the entry, check-in state and minutes`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
+    fun `End date from the meet time opens B and fires wrapup_opened with end_date_bar, check-in, met_confirmed and minutes`() = runTest(dispatcher) {
+        val vm = vm(now = after)
+        vm.openWrap()
         val ui = vm.ui.value
         assertEquals(EndRoute.Wrap, ui.route)
         assertEquals(EndStep.Menu, ui.step)
-        assertTrue(ui.visible)
         val e = analytics.of("wrapup_opened").single().properties
         assertEquals("d1", e["date_id"])
         assertEquals("end_date_bar", e["entry"])
         assertEquals(true, e["checked_in"])
-        assertEquals(-5, e["minutes_vs_start"])
+        assertEquals(false, e["met_confirmed"])
+        assertEquals(4, e["minutes_vs_start"])
     }
 
     @Test
-    fun `the Check-in bar's link opens B with entry checkin_bar_link`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false)
-        vm.openWrap(EndEntry.CheckinBarLink)
-        val e = analytics.of("wrapup_opened").single().properties
-        assertEquals("checkin_bar_link", e["entry"])
-        assertEquals(false, e["checked_in"])
+    fun `End date opens only from the meet time, to the second, and a tap before it fires and opens nothing`() = runTest(dispatcher) {
+        val vm = vm(now = meet.minusSeconds(1))
+        vm.openWrap()
+        assertNull(vm.ui.value.route)
+        assertEquals(emptyList<String>(), analytics.names())
+        vm.bind(date(), meet)
+        vm.openWrap()
+        assertEquals(EndRoute.Wrap, vm.ui.value.route)
     }
 
     @Test
-    fun `the Report card opens H and fires problem_report_opened`() = runTest(dispatcher) {
+    fun `End date needs your own I'm here, and the ends switch`() = runTest(dispatcher) {
+        val noHere = vm(checkedIn = false)
+        noHere.openWrap()
+        val off = vm(endsEnabled = false)
+        off.openWrap()
+        off.openReport()
+        val unbound = fresh()
+        unbound.openWrap()
+        assertNull(noHere.ui.value.route)
+        assertNull(off.ui.value.route)
+        assertNull(unbound.ui.value.route)
+        assertEquals(emptyList<String>(), analytics.names())
+    }
+
+    @Test
+    fun `met for a fact opens End date straight on C in its D form, with no B and no outcome event`() = runTest(dispatcher) {
+        val vm = vm(met = true)
+        vm.openWrap()
+        assertEquals(EndStep.Met, vm.ui.value.step)
+        assertTrue(vm.ui.value.met)
+        assertEquals(true, analytics.of("wrapup_opened").single().properties["met_confirmed"])
+        vm.pick(EndOption.Met)
+        vm.pick(EndOption.NoShow)
+        assertEquals(EndStep.Met, vm.ui.value.step)
+        assertEquals(listOf("wrapup_opened"), analytics.names())
+        // Cancel on D closes the sheet: there is no B behind it.
+        vm.back()
+        assertNull(vm.ui.value.route)
+    }
+
+    @Test
+    fun `not met, Yes goes to C and Cancel on C goes back to B, firing nothing`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.openWrap()
+        vm.pick(EndOption.Met)
+        assertEquals(EndStep.Met, vm.ui.value.step)
+        assertEquals("met", analytics.of("wrapup_outcome_selected").single().properties["outcome"])
+        analytics.clear()
+        vm.back()
+        assertEquals(EndStep.Menu, vm.ui.value.step)
+        assertEquals(emptyList<String>(), analytics.names())
+    }
+
+    @Test
+    fun `No goes from B to the guide with the outcome fired on the tap`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.openWrap()
+        vm.pick(EndOption.NoShow)
+        assertEquals(EndStep.Guide, vm.ui.value.step)
+        val e = analytics.of("wrapup_outcome_selected").single().properties
+        assertEquals("partner_no_show", e["outcome"])
+        assertEquals("d1", e["date_id"])
+        assertEquals(true, e["checked_in"])
+    }
+
+    @Test
+    fun `the Report card opens I and fires problem_report_opened with met_confirmed`() = runTest(dispatcher) {
         val vm = vm()
         vm.openReport()
         assertEquals(EndRoute.Report, vm.ui.value.route)
@@ -148,57 +229,34 @@ class DateEndViewModelTest {
         val e = analytics.of("problem_report_opened").single().properties
         assertEquals("d1", e["date_id"])
         assertEquals(true, e["checked_in"])
-        assertEquals(-5, e["minutes_vs_start"])
+        assertEquals(false, e["met_confirmed"])
+        assertEquals(4, e["minutes_vs_start"])
         assertEquals(listOf("problem_report_opened"), analytics.names())
+    }
+
+    @Test
+    fun `Report is available the whole time the date is active, before the meet time too, and J reports met_confirmed`() = runTest(dispatcher) {
+        val early = vm(now = meet.minusSeconds(3600))
+        early.openReport()
+        assertEquals(EndRoute.Report, early.ui.value.route)
+        analytics.clear()
+        val met = vm(met = true)
+        met.openReport()
+        assertEquals(true, analytics.of("problem_report_opened").single().properties["met_confirmed"])
     }
 
     @Test
     fun `a second open while a sheet is up does nothing`() = runTest(dispatcher) {
         val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
+        vm.openWrap()
         vm.openReport()
-        vm.openWrap(EndEntry.CheckinBarLink)
+        vm.openWrap()
         assertEquals(EndRoute.Wrap, vm.ui.value.route)
         assertEquals(listOf("wrapup_opened"), analytics.names())
     }
 
     @Test
-    fun `nothing opens when the date has the ends switched off, or none is bound`() = runTest(dispatcher) {
-        val off = vm(endsEnabled = false)
-        off.openWrap(EndEntry.EndDateBar)
-        off.openReport()
-        assertNull(off.ui.value.route)
-        val unbound = fresh()
-        unbound.openWrap(EndEntry.EndDateBar)
-        assertNull(unbound.ui.value.route)
-        assertEquals(emptyList<String>(), analytics.names())
-    }
-
-    @Test
-    fun `We met goes to C with no gate, even when not checked in, and fires the outcome on the tap`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false)
-        vm.openWrap(EndEntry.CheckinBarLink)
-        vm.pick(EndOption.Met)
-        assertEquals(EndStep.Met, vm.ui.value.step)
-        assertNull(vm.ui.value.openGate)
-        val e = analytics.of("wrapup_outcome_selected").single().properties
-        assertEquals("d1", e["date_id"])
-        assertEquals("met", e["outcome"])
-        assertEquals(false, e["checked_in"])
-    }
-
-    @Test
-    fun `checked in, My date isn't showing up goes from B to the guide`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.NoShow)
-        assertEquals(EndStep.Guide, vm.ui.value.step)
-        assertNull(vm.ui.value.openGate)
-        assertEquals("partner_no_show", analytics.of("wrapup_outcome_selected").single().properties["outcome"])
-    }
-
-    @Test
-    fun `checked in, H reaches the guide and I with the category fired on the tap`() = runTest(dispatcher) {
+    fun `Report's two rows reach the guide and L with the category fired on the tap`() = runTest(dispatcher) {
         val vm = vm()
         vm.openReport()
         vm.pick(EndOption.NoShow)
@@ -212,49 +270,167 @@ class DateEndViewModelTest {
     }
 
     @Test
+    fun `after meet plus 30 with no I'm here, Report has one option and a no-show pick is ignored, then Uncomfortable leads to K`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = false, now = meet.plusSeconds(31 * 60))
+        vm.openReport()
+        assertEquals(listOf(EndOption.Uncomfortable), reportOptions(vm.ui.value.met, vm.ui.value.checkedIn, vm.ui.value.firstWindow))
+        vm.pick(EndOption.NoShow)
+        assertEquals(EndStep.Menu, vm.ui.value.step)
+        assertTrue(analytics.of("problem_category_selected").isEmpty())
+        vm.pick(EndOption.Uncomfortable)
+        assertEquals(EndStep.First, vm.ui.value.step)
+    }
+
+    @Test
+    fun `the row goes when the clock passes meet plus 30 while the menu is open`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = false, now = meet.plusSeconds(29 * 60))
+        vm.openReport()
+        assertEquals(2, reportOptions(vm.ui.value.met, vm.ui.value.checkedIn, vm.ui.value.firstWindow).size)
+        vm.bind(date(checkedIn = false), meet.plusSeconds(31 * 60))
+        assertEquals(1, reportOptions(vm.ui.value.met, vm.ui.value.checkedIn, vm.ui.value.firstWindow).size)
+        vm.pick(EndOption.NoShow)
+        assertEquals(EndStep.Menu, vm.ui.value.step)
+    }
+
+    @Test
+    fun `with your own I'm here after meet plus 30 both rows stay`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = true, now = meet.plusSeconds(31 * 60))
+        vm.openReport()
+        assertEquals(2, reportOptions(vm.ui.value.met, vm.ui.value.checkedIn, vm.ui.value.firstWindow).size)
+        vm.pick(EndOption.NoShow)
+        assertEquals(EndStep.Guide, vm.ui.value.step)
+    }
+
+    @Test
+    fun `J has one option - once met, My date isn't showing up is ignored and only uncomfortable goes on`() = runTest(dispatcher) {
+        val vm = vm(met = true)
+        vm.openReport()
+        assertEquals(listOf(EndOption.Uncomfortable), reportOptions(vm.ui.value.met))
+        vm.pick(EndOption.NoShow)
+        assertEquals(EndStep.Menu, vm.ui.value.step)
+        vm.pick(EndOption.Uncomfortable)
+        assertEquals(EndStep.Uncomfortable, vm.ui.value.step)
+        assertEquals(1, analytics.of("problem_category_selected").size)
+    }
+
+    @Test
     fun `the option that does not belong to a sheet is ignored`() = runTest(dispatcher) {
         val wrap = vm()
-        wrap.openWrap(EndEntry.EndDateBar)
+        wrap.openWrap()
         wrap.pick(EndOption.Uncomfortable)
         assertEquals(EndStep.Menu, wrap.ui.value.step)
         val report = fresh()
-        report.bind(date(), before)
+        report.bind(date(), after)
         report.openReport()
         report.pick(EndOption.Met)
         assertEquals(EndStep.Menu, report.ui.value.step)
         assertEquals(listOf("wrapup_opened", "problem_report_opened"), analytics.names())
     }
 
+    // ── K: Tap I'm here first (R4) ───────────────────────────────────────────────────────────
+
     @Test
-    fun `the guide's end button opens G only from the meet time, and a tap before it fires nothing`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
+    fun `either Report option without your own I'm here shows K, and the category fires BEFORE it`() = runTest(dispatcher) {
+        for (option in listOf(EndOption.NoShow, EndOption.Uncomfortable)) {
+            analytics.clear()
+            val vm = vm(checkedIn = false, now = before)
+            vm.openReport()
+            vm.pick(option)
+            assertEquals(EndStep.First, vm.ui.value.step)
+            assertEquals(EndRoute.Report, vm.ui.value.route)
+            val e = analytics.of("problem_category_selected").single().properties
+            assertEquals(false, e["checked_in"])
+            assertEquals(listOf("problem_report_opened", "problem_category_selected"), analytics.names())
+        }
+    }
+
+    @Test
+    fun `K's I'm here closes the whole sheet and asks the host for I'm here with entry report, resuming nothing`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = false, now = before)
+        vm.openReport()
+        vm.pick(EndOption.Uncomfortable)
+        analytics.clear()
+        vm.imHereFirst()
+        assertNull(vm.ui.value.route)
+        assertEquals(ImHereEntry.Report, vm.ui.value.openImHere)
+        assertEquals("report", vm.ui.value.openImHere?.wire)
+        vm.consumeImHere()
+        assertNull(vm.ui.value.openImHere)
+        // Your I'm here landing afterwards reopens nothing.
+        vm.bind(date(checkedIn = true), before)
+        assertNull(vm.ui.value.route)
+        assertEquals(emptyList<String>(), analytics.names())
+    }
+
+    @Test
+    fun `K's I'm here does nothing outside I'm here's window, where K has no button`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = false, now = meet.minusSeconds(11 * 60))
+        vm.openReport()
         vm.pick(EndOption.NoShow)
+        assertFalse(vm.ui.value.firstCanTap)
+        vm.imHereFirst()
+        assertEquals(EndRoute.Report, vm.ui.value.route)
+        assertNull(vm.ui.value.openImHere)
+    }
+
+    @Test
+    fun `K's window reads Before ahead of meet minus 10 and Closed after meet plus 30`() = runTest(dispatcher) {
+        val early = vm(checkedIn = false, now = meet.minusSeconds(11 * 60))
+        assertEquals(com.showup.imhere.ImHereWindow.Before, early.ui.value.firstWindow)
+        val late = vm(checkedIn = false, now = meet.plusSeconds(31 * 60))
+        assertEquals(com.showup.imhere.ImHereWindow.Closed, late.ui.value.firstWindow)
+        assertFalse(late.ui.value.firstCanTap)
+    }
+
+    @Test
+    fun `Not now on K is the menu and fires nothing`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = false, now = before)
+        vm.openReport()
+        vm.pick(EndOption.NoShow)
+        analytics.clear()
+        vm.back()
+        assertEquals(EndStep.Menu, vm.ui.value.step)
+        assertEquals(EndRoute.Report, vm.ui.value.route)
+        assertEquals(emptyList<String>(), analytics.names())
+    }
+
+    @Test
+    fun `your I'm here landing while K is up sends it back to the menu`() = runTest(dispatcher) {
+        val vm = vm(checkedIn = false, now = before)
+        vm.openReport()
+        vm.pick(EndOption.NoShow)
+        vm.bind(date(checkedIn = true), before)
+        assertEquals(EndStep.Menu, vm.ui.value.step)
+    }
+
+    // ── the guide: unlocked at meet + 10 (R12) ───────────────────────────────────────────────
+
+    @Test
+    fun `the guide's end button opens G from meet + 10 to the second, and a tap before it fires nothing`() = runTest(dispatcher) {
+        val vm = vm(now = after)
+        vm.toGuide()
         analytics.clear()
         vm.confirmWait()
         assertEquals(EndStep.Guide, vm.ui.value.step)
-        assertEquals(emptyList<String>(), analytics.names())
-        vm.bind(date(), meet) // the clock passes the meet time while the sheet is open
-        assertTrue(vm.ui.value.pastMeet)
+        vm.bind(date(), meet.plusSeconds(10 * 60 - 1))
+        assertFalse(vm.ui.value.noShowOpen)
+        vm.confirmWait()
+        assertEquals(EndStep.Guide, vm.ui.value.step)
+        vm.bind(date(), meet.plusSeconds(10 * 60))
+        assertTrue(vm.ui.value.noShowOpen)
         vm.confirmWait()
         assertEquals(EndStep.NoShow, vm.ui.value.step)
         assertEquals(emptyList<String>(), analytics.names())
     }
 
     @Test
-    fun `Back walks one step up and Cancel on B, C or H closes, none of them firing anything`() = runTest(dispatcher) {
-        val vm = vm(now = after)
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.NoShow)
-        vm.confirmWait()
+    fun `Back walks one step up and Cancel on B closes, none of them firing anything`() = runTest(dispatcher) {
+        val vm = vm(now = late)
+        vm.toNoShowConfirm()
         analytics.clear()
         vm.back()
         assertEquals(EndStep.Guide, vm.ui.value.step)
         vm.back()
-        assertEquals(EndStep.Menu, vm.ui.value.step)
-        vm.pick(EndOption.Met)
-        analytics.clear()
-        vm.back() // Cancel on C returns to B
         assertEquals(EndStep.Menu, vm.ui.value.step)
         vm.close()
         assertNull(vm.ui.value.route)
@@ -265,8 +441,7 @@ class DateEndViewModelTest {
     @Test
     fun `Message closes the sheet and asks the host for the chat, only while the chat is open`() = runTest(dispatcher) {
         val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.NoShow)
+        vm.toGuide()
         analytics.clear()
         vm.message()
         assertNull(vm.ui.value.route)
@@ -276,112 +451,95 @@ class DateEndViewModelTest {
         assertFalse(vm.ui.value.openChat)
 
         val locked = fresh()
-        locked.bind(date(chatOpen = false), before)
-        locked.openWrap(EndEntry.EndDateBar)
-        locked.pick(EndOption.NoShow)
+        locked.bind(date(chatOpen = false), after)
+        locked.toGuide()
         locked.message()
         assertEquals(EndStep.Guide, locked.ui.value.step)
-        assertFalse(locked.ui.value.chatOpen)
     }
 
-    // ── the gate (R9) ────────────────────────────────────────────────────────────────────────
+    // ── R3: re-validation on every bind ──────────────────────────────────────────────────────
 
     @Test
-    fun `before your own I'm here, B's no-show stays on the menu - wrapup is retired, nothing is asked`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false)
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.NoShow)
-        val ui = vm.ui.value
-        assertNull(ui.openGate)
-        assertNull(ui.gated)
-        assertEquals(EndStep.Menu, ui.step)
-        assertTrue(ui.visible)
-        val e = analytics.of("wrapup_outcome_selected").single().properties
-        assertEquals("partner_no_show", e["outcome"])
-        assertEquals(false, e["checked_in"])
-    }
-
-    @Test
-    fun `before your own I'm here, H's two problem routes ask for I'm here with entry report`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false)
-        vm.openReport()
-        vm.pick(EndOption.Uncomfortable)
-        assertEquals(ImHereEntry.Report, vm.ui.value.openGate)
-        assertEquals(EndStep.Uncomfortable, vm.ui.value.gated)
-        vm.consumeGate()
-        assertNull(vm.ui.value.openGate)
-        vm.gateNotYet()
-        vm.pick(EndOption.NoShow)
-        assertEquals(ImHereEntry.Report, vm.ui.value.openGate)
-        assertEquals(EndStep.Guide, vm.ui.value.gated)
+    fun `met turning true on B, the guide or G moves the Wrap sheet to D, whose Cancel closes`() = runTest(dispatcher) {
+        for (stop in listOf(EndStep.Menu, EndStep.Guide, EndStep.NoShow)) {
+            val vm = vm(now = late)
+            vm.openWrap()
+            if (stop != EndStep.Menu) vm.pick(EndOption.NoShow)
+            if (stop == EndStep.NoShow) vm.confirmWait()
+            assertEquals(stop, vm.ui.value.step)
+            vm.bind(date(met = true), late)
+            assertEquals("from $stop", EndStep.Met, vm.ui.value.step)
+            vm.back()
+            assertNull(vm.ui.value.route)
+        }
     }
 
     @Test
-    fun `your I'm here stored reopens the sheet at the picked step`() = runTest(dispatcher) {
-        val a = vm(checkedIn = false)
-        a.openReport()
-        a.pick(EndOption.NoShow)
-        a.consumeGate()
-        a.gateCommitted()
-        assertEquals(EndStep.Guide, a.ui.value.step)
-        assertNull(a.ui.value.gated)
-        assertTrue(a.ui.value.visible)
-        a.bind(date(checkedIn = true), before)
-        assertEquals(EndStep.Guide, a.ui.value.step)
-
-        val b = fresh()
-        b.bind(date(checkedIn = false), before)
-        b.openReport()
-        b.pick(EndOption.Uncomfortable)
-        b.gateCommitted()
-        assertEquals(EndStep.Uncomfortable, b.ui.value.step)
-        assertTrue(b.ui.value.visible)
+    fun `met turning true on Report's guide or G moves it to the menu, and L is not held back`() = runTest(dispatcher) {
+        for (stop in listOf(EndStep.Guide, EndStep.NoShow)) {
+            val vm = vm(now = late)
+            vm.toGuide(EndRoute.Report)
+            if (stop == EndStep.NoShow) vm.confirmWait()
+            vm.bind(date(met = true), late)
+            assertEquals(EndStep.Menu, vm.ui.value.step)
+            assertEquals(EndRoute.Report, vm.ui.value.route)
+        }
+        val l = vm(now = late)
+        l.openReport()
+        l.pick(EndOption.Uncomfortable)
+        l.bind(date(met = true), late)
+        assertEquals(EndStep.Uncomfortable, l.ui.value.step)
     }
 
     @Test
-    fun `a stored I'm here counts even before the date read says so`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false)
-        vm.openReport()
-        vm.pick(EndOption.NoShow)
-        vm.gateCommitted()
-        vm.bind(date(checkedIn = false), before) // a stale read
+    fun `a step that needs your own I'm here goes back to the menu without one, and the Wrap sheet closes`() = runTest(dispatcher) {
+        val report = vm(now = late)
+        report.toGuide(EndRoute.Report)
+        report.bind(date(checkedIn = false), late)
+        assertEquals(EndStep.Menu, report.ui.value.step)
+        val l = vm(now = late)
+        l.openReport()
+        l.pick(EndOption.Uncomfortable)
+        l.bind(date(checkedIn = false), late)
+        assertEquals(EndStep.Menu, l.ui.value.step)
+        val wrap = vm(now = late)
+        wrap.openWrap()
+        wrap.bind(date(checkedIn = false), late)
+        assertNull(wrap.ui.value.route)
+    }
+
+    @Test
+    fun `G before meet + 10 goes back to the guide, and the meet time moved later closes End date`() = runTest(dispatcher) {
+        val vm = vm(now = late)
+        vm.toNoShowConfirm()
+        vm.bind(date(meetAt = late), late) // the meet time is now "now": not yet meet + 10
         assertEquals(EndStep.Guide, vm.ui.value.step)
-        assertTrue(vm.ui.value.checkedIn)
+        vm.bind(date(meetAt = late.plusSeconds(60)), late) // and later than the clock
+        assertNull(vm.ui.value.route)
     }
 
     @Test
-    fun `I'm here closed with nothing stored reopens H's menu`() = runTest(dispatcher) {
-        val b = fresh()
-        b.bind(date(checkedIn = false), before)
-        b.openReport()
-        b.pick(EndOption.Uncomfortable)
-        b.gateNotYet()
-        assertEquals(EndRoute.Report, b.ui.value.route)
-        assertEquals(EndStep.Menu, b.ui.value.step)
-    }
-
-    @Test
-    fun `the gate signals do nothing when no gated route is waiting`() = runTest(dispatcher) {
+    fun `the ends switch going off closes whatever is open`() = runTest(dispatcher) {
         val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.gateCommitted()
-        vm.gateNotYet()
-        assertEquals(EndStep.Menu, vm.ui.value.step)
-        assertEquals(EndRoute.Wrap, vm.ui.value.route)
+        vm.openReport()
+        vm.bind(date(endsEnabled = false), after)
+        assertNull(vm.ui.value.route)
+    }
+
+    @Test
+    fun `another date resets the sheet`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.openWrap()
+        vm.bind(date(id = "d2"), after)
+        assertNull(vm.ui.value.route)
     }
 
     // ── ending ───────────────────────────────────────────────────────────────────────────────
 
-    private fun DateEndViewModel.toNoShowConfirm(route: EndRoute = EndRoute.Wrap) {
-        if (route == EndRoute.Wrap) openWrap(EndEntry.EndDateBar) else openReport()
-        pick(EndOption.NoShow)
-        confirmWait()
-    }
-
     @Test
-    fun `End Date to Review ends with reason met and the bar's entry, then lands`() = runTest(dispatcher) {
+    fun `End date from C ends with reason met and the bar's entry, then lands`() = runTest(dispatcher) {
         val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
+        vm.openWrap()
         vm.pick(EndOption.Met)
         vm.end()
         assertTrue(vm.ui.value.ending)
@@ -392,42 +550,57 @@ class DateEndViewModelTest {
         assertFalse(vm.ui.value.ending)
         vm.consumeLanded()
         assertNull(vm.ui.value.landed)
+        // No date_ended from the app, ever.
+        assertEquals(listOf("wrapup_opened", "wrapup_outcome_selected"), analytics.names())
     }
 
     @Test
-    fun `the link's entry and the report's entry go on the wire`() = runTest(dispatcher) {
-        val a = vm(now = after)
-        a.openWrap(EndEntry.CheckinBarLink)
-        a.pick(EndOption.Met)
+    fun `met for a fact, D's CTA ends with met and fires no outcome event`() = runTest(dispatcher) {
+        val vm = vm(met = true)
+        vm.openWrap()
+        vm.end()
+        runCurrent()
+        assertEquals(EndReason.Met, store.calls.single().reason)
+        assertEquals(listOf("wrapup_opened"), analytics.names())
+    }
+
+    @Test
+    fun `the no-show end carries the bar's entry from B, the report's entry from Report, and the reasons`() = runTest(dispatcher) {
+        val a = vm(now = late)
+        a.toNoShowConfirm()
         a.end()
         runCurrent()
         val b = fresh()
-        b.bind(date(), after)
+        b.bind(date(), late)
         b.toNoShowConfirm(EndRoute.Report)
         b.end()
         runCurrent()
-        assertEquals(listOf(EndEntry.CheckinBarLink, EndEntry.Report), store.calls.map { it.entry })
-        assertEquals(listOf(EndReason.Met, EndReason.PartnerNoShow), store.calls.map { it.reason })
+        assertEquals(listOf(EndEntry.EndDateBar, EndEntry.Report), store.calls.map { it.entry })
+        assertEquals(listOf(EndReason.PartnerNoShow, EndReason.PartnerNoShow), store.calls.map { it.reason })
     }
 
     @Test
-    fun `Head out now ends with uncomfortable`() = runTest(dispatcher) {
-        val vm = vm()
+    fun `Head out now ends with uncomfortable and the report entry, before the meet time too`() = runTest(dispatcher) {
+        val vm = vm(now = before)
         vm.openReport()
         vm.pick(EndOption.Uncomfortable)
         vm.end()
         runCurrent()
-        assertEquals(EndReason.Uncomfortable, store.calls.single().reason)
+        assertEquals(FakeEndStore.Call("d1", EndReason.Uncomfortable, EndEntry.Report), store.calls.single())
         assertEquals(OutcomeReason.Uncomfortable, vm.ui.value.landed?.reason)
     }
 
     @Test
-    fun `the end from the menu or the guide sends nothing`() = runTest(dispatcher) {
-        val vm = vm(now = after)
-        vm.openWrap(EndEntry.EndDateBar)
+    fun `the end from a menu, the guide or K sends nothing`() = runTest(dispatcher) {
+        val vm = vm(now = late)
+        vm.openWrap()
         vm.end()
         vm.pick(EndOption.NoShow)
         vm.end()
+        val k = vm(checkedIn = false, now = before)
+        k.openReport()
+        k.pick(EndOption.NoShow)
+        k.end()
         runCurrent()
         assertEquals(0, store.calls.size)
     }
@@ -435,7 +608,7 @@ class DateEndViewModelTest {
     @Test
     fun `an end in flight disables both buttons, a second tap sends nothing, and Back and Cancel are inert`() = runTest(dispatcher) {
         store.holdMs = 1_000
-        val vm = vm(now = after)
+        val vm = vm(now = late)
         vm.toNoShowConfirm()
         vm.end()
         runCurrent()
@@ -454,7 +627,7 @@ class DateEndViewModelTest {
     @Test
     fun `a failure keeps the step with the error, Back still works, and a retry succeeds once`() = runTest(dispatcher) {
         store.answers += EndDateResult.Failed(CallFailure.Network)
-        val vm = vm(now = after)
+        val vm = vm(now = late)
         vm.toNoShowConfirm()
         vm.end()
         runCurrent()
@@ -471,7 +644,7 @@ class DateEndViewModelTest {
 
         store.answers += EndDateResult.Failed(CallFailure.Server)
         val other = fresh()
-        other.bind(date(), after)
+        other.bind(date(), late)
         other.toNoShowConfirm()
         other.end()
         runCurrent()
@@ -484,7 +657,7 @@ class DateEndViewModelTest {
     @Test
     fun `a retry keeps the error box up until the result, and a second failure keeps it`() = runTest(dispatcher) {
         store.answers += EndDateResult.Failed(CallFailure.Network)
-        val vm = vm(now = after)
+        val vm = vm(now = late)
         vm.toNoShowConfirm()
         vm.end()
         runCurrent()
@@ -506,201 +679,180 @@ class DateEndViewModelTest {
         assertEquals(OutcomeReason.PartnerNoShow, vm.ui.value.landed?.reason)
     }
 
-    @Test
-    fun `409 date_not_active closes the sheet and reads the date again`() = runTest(dispatcher) {
-        store.answers += EndDateResult.Refused("date_not_active")
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.Met)
+    // ── every server refusal (R5) ────────────────────────────────────────────────────────────
+
+    private fun TestScope.refuse(code: String, route: EndRoute = EndRoute.Wrap, toStep: DateEndViewModel.() -> Unit): DateEndViewModel {
+        store.answers += EndDateResult.Refused(code)
+        val vm = vm(now = late)
+        vm.openFor(route)
+        vm.toStep()
         vm.end()
         runCurrent()
+        return vm
+    }
+
+    @Test
+    fun `409 date_not_active closes the sheet and reads the date again`() = runTest(dispatcher) {
+        val vm = refuse("date_not_active") { pick(EndOption.Met) }
         assertNull(vm.ui.value.route)
         assertNull(vm.ui.value.landed)
+        assertFalse(vm.ui.value.failed)
         assertEquals(1, rereads)
     }
 
     @Test
-    fun `409 before_meet returns to the guide and 409 not_checked_in to the menu, each reading again`() = runTest(dispatcher) {
-        store.answers += EndDateResult.Refused("before_meet")
-        val vm = vm(now = after)
-        vm.toNoShowConfirm()
-        vm.end()
-        runCurrent()
-        assertEquals(EndStep.Guide, vm.ui.value.step)
+    fun `409 before_meet closes the sheet and reads the date again`() = runTest(dispatcher) {
+        val vm = refuse("before_meet") { pick(EndOption.Met) }
+        assertNull(vm.ui.value.route)
         assertFalse(vm.ui.value.failed)
         assertEquals(1, rereads)
+    }
 
-        store.answers += EndDateResult.Refused("not_checked_in")
-        val other = fresh()
-        other.bind(date(), after)
-        other.toNoShowConfirm()
-        other.end()
-        runCurrent()
-        assertEquals(EndStep.Menu, other.ui.value.step)
+    @Test
+    fun `409 met_for_a_fact closes the sheet and reads the date again`() = runTest(dispatcher) {
+        val vm = refuse("met_for_a_fact") { pick(EndOption.NoShow); confirmWait() }
+        assertNull(vm.ui.value.route)
+        assertFalse(vm.ui.value.failed)
+        assertEquals(1, rereads)
+    }
+
+    @Test
+    fun `409 before_no_show_time returns to the guide and reads the date again`() = runTest(dispatcher) {
+        val vm = refuse("before_no_show_time") { pick(EndOption.NoShow); confirmWait() }
+        assertEquals(EndStep.Guide, vm.ui.value.step)
+        assertEquals(EndRoute.Wrap, vm.ui.value.route)
+        assertFalse(vm.ui.value.failed)
+        assertFalse(vm.ui.value.ending)
+        assertEquals(1, rereads)
+    }
+
+    @Test
+    fun `409 not_checked_in is Report's menu and closes the Wrap sheet, each with a re-read`() = runTest(dispatcher) {
+        val report = refuse("not_checked_in", EndRoute.Report) { pick(EndOption.Uncomfortable) }
+        assertEquals(EndStep.Menu, report.ui.value.step)
+        assertEquals(EndRoute.Report, report.ui.value.route)
+        assertFalse(report.ui.value.failed)
+        val wrap = refuse("not_checked_in") { pick(EndOption.Met) }
+        assertNull(wrap.ui.value.route)
         assertEquals(2, rereads)
     }
 
     @Test
-    fun `a switched-off route closes the sheet, an unknown refusal is a failure`() = runTest(dispatcher) {
-        store.answers += EndDateResult.Refused("not_found")
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.Met)
-        vm.end()
-        runCurrent()
+    fun `a switch-off 404 closes the sheet and reads the date again`() = runTest(dispatcher) {
+        val vm = refuse(REFUSED_NOT_FOUND) { pick(EndOption.Met) }
         assertNull(vm.ui.value.route)
-
-        store.answers += EndDateResult.Refused("unknown")
-        val other = fresh()
-        other.bind(date(), before)
-        other.openWrap(EndEntry.EndDateBar)
-        other.pick(EndOption.Met)
-        other.end()
-        runCurrent()
-        assertTrue(other.ui.value.failed)
-        assertEquals(EndStep.Met, other.ui.value.step)
+        assertEquals(1, rereads)
     }
 
     @Test
-    fun `Stay for now flags the discomfort, closes the sheet, and each tap flags again`() = runTest(dispatcher) {
-        val vm = vm()
+    fun `an unknown code is the error box, and the CTA retries`() = runTest(dispatcher) {
+        val vm = refuse("something_new") { pick(EndOption.Met) }
+        assertTrue(vm.ui.value.failed)
+        assertEquals(EndStep.Met, vm.ui.value.step)
+        assertEquals(0, rereads)
+        vm.end()
+        runCurrent()
+        assertEquals(2, store.calls.size)
+        assertEquals(OutcomeReason.Met, vm.ui.value.landed?.reason)
+    }
+
+    // ── Stay for now ─────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `Stay for now stores one flag per tap, closes the sheet and fires nothing`() = runTest(dispatcher) {
+        val scope = TestScope(dispatcher)
+        val vm = DateEndViewModel(store, analytics, SavedStateHandle(), reread = {}, work = scope)
+        vm.bind(date(), after)
         vm.openReport()
         vm.pick(EndOption.Uncomfortable)
         analytics.clear()
         vm.stay()
-        runCurrent()
-        assertEquals(1, store.flags)
+        scope.runCurrent()
         assertNull(vm.ui.value.route)
-        assertEquals(emptyList<String>(), analytics.names()) // problem_stay_flagged is the server's
+        assertEquals(1, store.flags)
+        assertEquals(emptyList<String>(), analytics.names())
         vm.openReport()
         vm.pick(EndOption.Uncomfortable)
         vm.stay()
-        runCurrent()
+        scope.runCurrent()
         assertEquals(2, store.flags)
+        assertEquals(0, store.calls.size)
     }
 
     @Test
-    fun `Stay for now outside the uncomfortable step does nothing`() = runTest(dispatcher) {
+    fun `Stay for now does nothing off L`() = runTest(dispatcher) {
         val vm = vm()
         vm.openReport()
         vm.stay()
-        runCurrent()
+        assertEquals(EndRoute.Report, vm.ui.value.route)
         assertEquals(0, store.flags)
     }
 
-    // ── events: the whole list, in order ─────────────────────────────────────────────────────
+    // ── nothing else fires ───────────────────────────────────────────────────────────────────
 
     @Test
-    fun `a full no-show walk fires the client events in tap order and never date_ended`() = runTest(dispatcher) {
-        val vm = vm(checkedIn = false, now = before)
+    fun `Cancel, the scrim and Back fire nothing but the opens`() = runTest(dispatcher) {
+        val vm = vm(now = late)
+        vm.openWrap()
+        vm.close()
         vm.openReport()
-        vm.pick(EndOption.NoShow) // the gate
-        vm.gateCommitted()
-        vm.bind(date(), after)
-        vm.confirmWait()
-        vm.end()
-        runCurrent()
-        assertEquals(listOf("problem_report_opened", "problem_category_selected"), analytics.names())
-        assertFalse(analytics.names().any { it == "date_ended" || it == "problem_stay_flagged" })
+        vm.back()
+        assertEquals(listOf("wrapup_opened", "problem_report_opened"), analytics.names())
     }
 
-    @Test
-    fun `no payload carries a coordinate, a place or free text`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.pick(EndOption.NoShow)
-        val keys = analytics.all().flatMap { it.properties.keys }
-        assertTrue(keys.none { it.contains("lat") || it.contains("lon") || it.contains("place") || it.contains("text") })
-    }
-
-    // ── R14: process death ──────────────────────────────────────────────────────────────────
+    // ── process death ────────────────────────────────────────────────────────────────────────
 
     @Test
-    fun `a restored no-show confirm is kept after the meet time and returns to the guide before it`() = runTest(dispatcher) {
+    fun `the sheet and its step survive process death and are re-validated by the first read`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
-        val first = vm(saved = saved, now = after)
-        first.toNoShowConfirm()
-        assertEquals(EndStep.NoShow, first.ui.value.step)
-
-        val second = fresh(saved.copy())
-        second.bind(date(), after)
-        assertEquals(EndRoute.Wrap, second.ui.value.route)
-        assertEquals(EndStep.NoShow, second.ui.value.step)
-
-        val third = fresh(saved.copy())
-        third.bind(date(), before)
-        assertEquals(EndStep.Guide, third.ui.value.step)
+        val a = vm(saved = saved, now = late)
+        a.toNoShowConfirm()
+        val b = fresh(saved.copy())
+        assertEquals(EndRoute.Wrap, b.ui.value.route)
+        assertEquals(EndStep.NoShow, b.ui.value.step)
+        // The read arrives before meet + 10 (the meet time moved): G goes back to the guide.
+        b.bind(date(meetAt = late), late)
+        assertEquals(EndStep.Guide, b.ui.value.step)
     }
 
     @Test
-    fun `a restored gated step without a check-in goes back to the menu`() = runTest(dispatcher) {
+    fun `a restored K whose I'm here landed meanwhile is the menu, and a restored step outside its route is the menu`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
-        val first = vm(checkedIn = false, saved = saved)
-        first.openReport()
-        first.pick(EndOption.Uncomfortable)
-        assertEquals(EndStep.Uncomfortable, first.ui.value.gated)
+        val a = vm(checkedIn = false, now = before, saved = saved)
+        a.openReport()
+        a.pick(EndOption.NoShow)
+        val b = fresh(saved.copy())
+        assertEquals(EndStep.First, b.ui.value.step)
+        b.bind(date(checkedIn = true), before)
+        assertEquals(EndStep.Menu, b.ui.value.step)
 
-        val restored = fresh(saved.copy())
-        restored.bind(date(checkedIn = false), before)
-        assertEquals(EndRoute.Report, restored.ui.value.route)
-        assertEquals(EndStep.Menu, restored.ui.value.step)
-        assertNull(restored.ui.value.gated)
-        assertTrue(restored.ui.value.visible)
-
-        val checked = fresh(saved.copy())
-        checked.bind(date(checkedIn = true), before)
-        assertEquals(EndStep.Uncomfortable, checked.ui.value.step)
+        val odd = SavedStateHandle(mapOf("route" to "Wrap", "step" to "Uncomfortable", "date_id" to "d1"))
+        val c = fresh(odd)
+        c.bind(date(), after)
+        assertEquals(EndStep.Menu, c.ui.value.step)
     }
 
     @Test
-    fun `a restored step that needs a check-in goes to the menu when there is none`() = runTest(dispatcher) {
+    fun `a sheet restored for another date is dropped, and a closed sheet saves nothing`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
-        val first = vm(saved = saved)
-        first.openReport()
-        first.pick(EndOption.Uncomfortable)
-        val restored = fresh(saved.copy())
-        restored.bind(date(checkedIn = false), before)
-        assertEquals(EndStep.Menu, restored.ui.value.step)
+        val a = vm(saved = saved)
+        a.openWrap()
+        val b = fresh(saved.copy())
+        b.bind(date(id = "other"), after)
+        assertNull(b.ui.value.route)
+        a.close()
+        assertNull(saved.get<String>("route"))
     }
 
     @Test
-    fun `a restored sheet is closed when the ends are switched off or it is another date`() = runTest(dispatcher) {
+    fun `the partner ending the date closes the sheet and its saved state, nothing reported`() = runTest(dispatcher) {
         val saved = SavedStateHandle()
-        vm(saved = saved).openWrap(EndEntry.EndDateBar)
-        val off = fresh(saved.copy())
-        off.bind(date(endsEnabled = false), before)
-        assertNull(off.ui.value.route)
-        val other = fresh(saved.copy())
-        other.bind(date(id = "d2"), before)
-        assertNull(other.ui.value.route)
-    }
-
-    @Test
-    fun `a restore fires no event`() = runTest(dispatcher) {
-        val saved = SavedStateHandle()
-        vm(saved = saved).openWrap(EndEntry.EndDateBar)
+        val vm = vm(saved = saved)
+        vm.openWrap()
         analytics.clear()
-        val restored = fresh(saved.copy())
-        restored.bind(date(), before)
-        assertEquals(emptyList<String>(), analytics.names())
-    }
-
-    @Test
-    fun `a closed sheet leaves nothing to restore`() = runTest(dispatcher) {
-        val saved = SavedStateHandle()
-        val first = vm(saved = saved)
-        first.openWrap(EndEntry.EndDateBar)
-        first.close()
-        val restored = fresh(saved.copy())
-        restored.bind(date(), before)
-        assertNull(restored.ui.value.route)
-    }
-
-    @Test
-    fun `another date resets the model`() = runTest(dispatcher) {
-        val vm = vm()
-        vm.openWrap(EndEntry.EndDateBar)
-        vm.bind(date(id = "d2"), before)
+        vm.discardForPartnerEnd()
         assertNull(vm.ui.value.route)
+        assertNull(fresh(saved.copy()).ui.value.route)
+        assertEquals(emptyList<String>(), analytics.names())
     }
 }

@@ -1,13 +1,14 @@
 // DateEndSheets.swift
-// ShowUp · B to J, the end-date and report sheets (SHOWUP-197), from `screen-wrap-report-reference.jsx`. Android's
+// ShowUp · B to L, the end-date and report sheets (SHOWUP-213), from `screen-end-report-reference.jsx`. Android's
 // `DateEndSheets.kt`.
 //
 // ONE MODAL SHELL. `DateEndSheetHost` keeps a single `ModalShell` up while the model's sheet is visible and swaps the
 // step inside it (the content crossfades and the height animates, as the arrival gate's does): the reference draws
 // one shell per step, which here would be a sheet dropping while another rises.
 //
-// SHARED STEPS, ONE COPY EACH. `NoShowGuide`, `NoShowConfirm`, `UncomfortableStep` and `EndErrorBox` are rendered by
-// BOTH `DateWrapSheet` and `ReportProblemSheet` (through one private dispatcher). A second copy is a bug.
+// SHARED STEPS, ONE COPY EACH. `WrapConfirm`, `NoShowGuide`, `NoShowConfirm`, `UncomfortableStep` and `EndErrorBox` are
+// rendered by BOTH `DateWrapSheet` and `ReportProblemSheet`. A second copy is a bug. K (`Tap I'm here first`) is Date
+// 03's `ImHereFirstContent` inside the same shell.
 //
 // The screens take values and closures (`DateEndUi`, `EndActions`); they never receive a navigator, so every frame
 // renders in every state at every size with no device.
@@ -34,7 +35,7 @@ extension FitAnchorID {
     static let endGuideEnd = "end-guide-end"
     static let endError = "end-error"
     static let endStay = "end-stay"
-    static let endNote = "end-note"
+    static let endGuideCard = "end-guide-card"
     static let endCircle = "end-circle"
 }
 
@@ -47,6 +48,8 @@ struct EndActions {
     var onMessage: () -> Void = {}
     var onEnd: () -> Void = {}
     var onStay: () -> Void = {}
+    /// K's `I'm here` (inside the window).
+    var onImHere: () -> Void = {}
 }
 
 // The kit's amber for the caution row, as the change sheets and the Date screen's change card draw it.
@@ -117,11 +120,12 @@ struct DateEndSheetHost: View {
 
     private func sheetLabel(_ route: EndRoute, _ step: EndStep, _ name: String) -> String {
         switch step {
-        case .menu: return route == .wrap ? DateEndCopy.wrapTitle(name) : DateEndCopy.hTitle
+        case .menu: return route == .wrap ? DateEndCopy.bTitle(name) : DateEndCopy.hTitle
         case .met: return DateEndCopy.cTitle
         case .guide: return DateEndCopy.guideTitle
         case .noShow: return DateEndCopy.gTitle
-        case .uncomfortable: return DateEndCopy.iTitle
+        case .uncomfortable: return DateEndCopy.lTitle
+        case .first: return ImHereCopy.firstTitle
         }
     }
 }
@@ -138,13 +142,10 @@ struct DateEndOver<Content: View>: View {
     var cancelActions = CancelActions()
     @ViewBuilder let content: () -> Content
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         ZStack {
             content()
-                .blur(radius: visible ? modalShellBlur : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: Motion.sheet), value: visible)
+                .modalShellBackdrop(visible)
             DateEndSheetHost(ui: ui, name: name, zone: zone, actions: actions)
             CancelDateSheetHost(ui: cancelUi, zone: zone, actions: cancelActions)
         }
@@ -153,7 +154,7 @@ struct DateEndOver<Content: View>: View {
 
 // MARK: the two sheets
 
-/// B, C and the steps they share with H.
+/// B, C / D and the steps they share with Report.
 struct DateWrapSheet: View {
     let ui: DateEndUi
     let step: EndStep
@@ -170,18 +171,17 @@ struct DateWrapSheet: View {
                 icon: .sparkles, iconTint: Color.liqSuccess.opacity(0.14), iconColor: .liqSuccessFg,
                 title: DateEndCopy.cTitle,
                 bodyText: [(DateEndCopy.cBody1(name) + "\n" + DateEndCopy.cBody2, false)],
-                steps: [(.star, DateEndCopy.cStep1), (.search, DateEndCopy.cStep2)],
-                cta: DateEndCopy.cCta, secondary: DateEndCopy.cancel,
-                ui: ui, onCta: actions.onEnd, onBack: actions.onBack,
-                note: [(DateEndCopy.cNote1, false), (DateEndCopy.cNoteBold1, true), (DateEndCopy.cNote2, false),
-                       (DateEndCopy.cNoteBold2, true), (DateEndCopy.cNote3, false)])
+                // Empty until flow 10 ships (R1): the card is not drawn.
+                steps: metSteps().map { ($0 == DateEndCopy.cStep1 ? BrandIcon.star : BrandIcon.search, $0) },
+                cta: metCta(), secondary: DateEndCopy.cancel,
+                ui: ui, onCta: actions.onEnd, onBack: actions.onBack)
         default:
             DateEndSharedStep(ui: ui, step: step, name: name, zone: zone, actions: actions)
         }
     }
 }
 
-/// H, and the steps it shares with B. Two options: *I'm in danger* and *Something else* are parked.
+/// I, J, K and the steps they share with B. Two options, one once met: *I'm in danger* and *Something else* are parked.
 struct ReportProblemSheet: View {
     let ui: DateEndUi
     let step: EndStep
@@ -191,7 +191,12 @@ struct ReportProblemSheet: View {
 
     var body: some View {
         switch step {
-        case .menu: ReportMenu(actions: actions)
+        case .menu: ReportMenu(name: name, met: ui.met, checkedIn: ui.checkedIn, window: ui.firstWindow, actions: actions)
+        case .first:
+            ImHereFirstContent(
+                window: ui.firstWindow,
+                opens: ui.date.map { imHereClock($0.imHere.opensAt, zone: zone) } ?? "",
+                onImHere: actions.onImHere, onNotNow: actions.onBack)
         default: DateEndSharedStep(ui: ui, step: step, name: name, zone: zone, actions: actions)
         }
     }
@@ -208,15 +213,15 @@ private struct DateEndSharedStep: View {
     var body: some View {
         switch step {
         case .guide:
-            NoShowGuide(name: name, pastMeet: ui.pastMeet,
-                        meetTime: ui.date.map { changeClock($0.meetAt, zone: zone) } ?? "",
+            NoShowGuide(name: name, open: ui.noShowOpen,
+                        endFrom: ui.date.map { changeClock(noShowAt($0.meetAt), zone: zone) } ?? "",
                         chatOpen: ui.chatOpen, onBack: actions.onBack, onMessage: actions.onMessage,
                         onEnd: actions.onConfirmWait)
         case .noShow:
             NoShowConfirm(name: name, ui: ui, onCta: actions.onEnd, onBack: actions.onBack)
         case .uncomfortable:
             UncomfortableStep(ui: ui, onBack: actions.onBack, onHeadOut: actions.onEnd, onStay: actions.onStay)
-        case .menu, .met:
+        case .menu, .met, .first:
             EmptyView()
         }
     }
@@ -232,17 +237,17 @@ private struct WrapMenu: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 4)
-            SheetHeading(text: DateEndCopy.wrapTitle(name))
+            SheetHeading(text: DateEndCopy.bTitle(name))
             Color.clear.frame(height: 18)
             VStack(spacing: 10) {
                 MenuRow(anchor: FitAnchorID.endPickMet, icon: .sparkles, stroke: 2.4,
                         tile: Color.liqSuccess.opacity(0.12), tint: .liqSuccessFg,
                         borderColor: .liqPurple, borderWidth: 1.5,
-                        title: DateEndCopy.metTitle, sub: DateEndCopy.metSub,
+                        title: DateEndCopy.bYes, sub: DateEndCopy.bYesSub,
                         onClick: { actions.onPick(.met) })
                 MenuRow(anchor: FitAnchorID.endPickNoShow, icon: .hourglass, stroke: 2.1,
                         tile: Color.liqOrange.opacity(0.12), tint: .liqOrange,
-                        title: DateEndCopy.noShowTitle, sub: DateEndCopy.noShowSub,
+                        title: DateEndCopy.bNo, sub: DateEndCopy.bNoSub(name),
                         onClick: { actions.onPick(.noShow) })
             }
             Color.clear.frame(height: 14)
@@ -253,8 +258,13 @@ private struct WrapMenu: View {
     }
 }
 
-/// H: the title (4 above, 4 below), the line (18 below), two rows gap 10, `Cancel` 14 under them.
+/// I / J: the title (4 above, 4 below), the line (18 below), the rows gap 10 (`reportOptions`: one once `met`, or once the window closed with no I'm here of your own), `Cancel` 14
+/// under them, in the ink.
 private struct ReportMenu: View {
+    let name: String
+    let met: Bool
+    let checkedIn: Bool
+    let window: ImHereWindow
     let actions: EndActions
 
     var body: some View {
@@ -265,15 +275,21 @@ private struct ReportMenu: View {
             endPara(DateEndCopy.hLine, size: 14, lineHeight: 1.45, color: .liqMuted)
             Color.clear.frame(height: 18)
             VStack(spacing: 10) {
-                MenuRow(anchor: FitAnchorID.endPickNoShow, icon: .hourglass, stroke: 2.1,
-                        tile: .liqRaised, tint: .liqPurple,
-                        title: DateEndCopy.noShowTitle, sub: DateEndCopy.noShowSub,
-                        onClick: { actions.onPick(.noShow) })
-                MenuRow(anchor: FitAnchorID.endPickUncomfortable, icon: .hand, stroke: 2.1,
-                        tile: amber.opacity(0.16), tint: .liqAmberIcon, titleColor: .liqAmberBody,
-                        fill: amber.opacity(0.07), borderColor: Color.liqAmberBorder.opacity(0.32),
-                        title: DateEndCopy.uncomfortableTitle, sub: DateEndCopy.uncomfortableSub,
-                        onClick: { actions.onPick(.uncomfortable) })
+                ForEach(reportOptions(met: met, checkedIn: checkedIn, window: window), id: \.self) { option in
+                    switch option {
+                    case .uncomfortable:
+                        MenuRow(anchor: FitAnchorID.endPickUncomfortable, icon: .hand, stroke: 2.1,
+                                tile: amber.opacity(0.16), tint: .liqAmberIcon, titleColor: .liqAmberBody,
+                                fill: amber.opacity(0.07), borderColor: Color.liqAmberBorder.opacity(0.32),
+                                title: DateEndCopy.uncomfortableTitle, sub: DateEndCopy.uncomfortableSub,
+                                onClick: { actions.onPick(.uncomfortable) })
+                    case .noShow, .met:
+                        MenuRow(anchor: FitAnchorID.endPickNoShow, icon: .hourglass, stroke: 2.1,
+                                tile: .liqRaised, tint: .liqPurple,
+                                title: DateEndCopy.noShowTitle, sub: DateEndCopy.noShowSub(name),
+                                onClick: { actions.onPick(.noShow) })
+                    }
+                }
             }
             Color.clear.frame(height: 14)
             SheetSecondaryButton(label: DateEndCopy.cancel, anchor: FitAnchorID.endCancel, minHeight: 52, fontSize: 15,
@@ -452,8 +468,8 @@ private struct NextCard: View {
     }
 }
 
-/// The shared confirmation beat: hero icon, title, body, "What happens next", an optional note, the error box above
-/// the CTA, one sunset CTA (h 56) and the secondary under it (10 below). Both buttons are inert while the end is in
+/// The shared confirmation beat: hero icon, title, body, "What happens next" (hidden when `steps` is empty: a heading
+/// with no lines is not drawn), the error box above the CTA, one sunset CTA (h 56) and the secondary under it (10 below). Both buttons are inert while the end is in
 /// flight; the CTA then sits at alpha .6.
 struct WrapConfirm: View {
     let icon: BrandIcon
@@ -467,7 +483,6 @@ struct WrapConfirm: View {
     let ui: DateEndUi
     let onCta: () -> Void
     let onBack: () -> Void
-    var note: [(String, Bool)]? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -477,23 +492,7 @@ struct WrapConfirm: View {
                 CenteredBody(runs: bodyText)
             }
             .frame(maxWidth: .infinity)
-            NextCard(steps: steps)
-            if let note {
-                let shape = RoundedRectangle(cornerRadius: 16)
-                HStack(alignment: .top, spacing: 9) {
-                    BrandIconView(icon: .shieldAlert, size: 15, stroke: 2.2, tint: .liqOrange)
-                        .padding(.top, 1)
-                        .accessibilityHidden(true)
-                    endPara(note, size: 12, lineHeight: 1.45, color: .liqMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(14)
-                .frame(maxWidth: .infinity)
-                .background(shape.fill(Color.liqOrange.opacity(0.07)))
-                .overlay(shape.strokeBorder(Color.liqOrange.opacity(0.28), lineWidth: 1))
-                .fitAnchor(FitAnchorID.endNote)
-                Color.clear.frame(height: 14)
-            }
+            if !steps.isEmpty { NextCard(steps: steps) }
             if ui.failed { EndErrorBox() }
             SheetPrimaryButton(label: cta, waiting: ui.ending, anchor: FitAnchorID.endCta, action: onCta)
             Color.clear.frame(height: 10)
@@ -504,29 +503,21 @@ struct WrapConfirm: View {
 
 }
 
-/// E and F, "Not here yet?": the back link, the orange hourglass circle, the title, four numbered cards (gap 10, 18
-/// below) and the buttons. `Message {name}` is hidden while the chat is locked and the end button moves up. The end
-/// button is disabled before the BINDING meet time and says when; from it, it opens G.
+/// E and F, "Not here yet?": the back link, the orange hourglass circle, the title, ONE guide card (the 30 disc `1` and
+/// the line, gap 12, 18 below) and the buttons. `Message {name}` is hidden while the chat is locked and the end button
+/// moves up. The end button is disabled before meet + 10 (`open` false; `endFrom` is `{meet + 10}`) and says when; from
+/// it, it opens G.
 struct NoShowGuide: View {
     let name: String
-    let pastMeet: Bool
-    let meetTime: String
+    let open: Bool
+    let endFrom: String
     let chatOpen: Bool
     let onBack: () -> Void
     let onMessage: () -> Void
     let onEnd: () -> Void
 
-    private var cards: [[(String, Bool)]] {
-        [
-            [(DateEndCopy.guide1Bold(name), true), (DateEndCopy.guide1, false)],
-            [(DateEndCopy.guide2A, false), (DateEndCopy.guide2Bold, true), (DateEndCopy.guide2B, false)],
-            [(DateEndCopy.guide3, false)],
-            [(DateEndCopy.guide4A, false), (DateEndCopy.guide4Bold, true), (DateEndCopy.guide4B, false)],
-        ]
-    }
-
     var body: some View {
-        let end = guideEnd(pastMeet: pastMeet, meetTime: meetTime)
+        let end = guideEnd(open: open, endFrom: endFrom)
         let shape = RoundedRectangle(cornerRadius: 14)
         VStack(alignment: .leading, spacing: 0) {
             WrapBack(onBack: onBack)
@@ -535,25 +526,27 @@ struct NoShowGuide: View {
                 CenteredTitle(text: DateEndCopy.guideTitle)
             }
             .frame(maxWidth: .infinity)
-            VStack(spacing: 10) {
-                ForEach(cards.indices, id: \.self) { i in
-                    HStack(spacing: 12) {
-                        // A numeral in a fixed 30 badge keeps its size at every type size (clipped at AX otherwise).
-                        Text("\(i + 1)")
-                            .font(.custom(PS.loraBold, fixedSize: 15)).foregroundColor(.liqOrange)
-                            .frame(width: 30, height: 30)
-                            .background(Circle().fill(Color.liqElevated))
-                            .overlay(Circle().strokeBorder(Color.liqBorderSoft, lineWidth: 1))
-                            .accessibilityHidden(true)
-                        endPara(cards[i], size: 13.5, lineHeight: 1.45, color: .liqFg)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15))
-                    .frame(maxWidth: .infinity)
-                    .background(shape.fill(Color.liqRaised))
-                    .overlay(shape.strokeBorder(Color.liqBorderSoft, lineWidth: 1))
-                }
+            HStack(spacing: 12) {
+                // A numeral in a fixed 30 badge keeps its size at every type size (clipped at AX otherwise).
+                Text("1")
+                    .font(.custom(PS.loraBold, fixedSize: 15)).foregroundColor(.liqOrange)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Color.liqElevated))
+                    .overlay(Circle().strokeBorder(Color.liqBorderSoft, lineWidth: 1))
+                    .accessibilityHidden(true)
+                // `<b>message {name}</b>` takes the card's own ink, as the reference's `<b>` does: only `10 minutes`
+                // is a `<strong>` with an explicit colour, and both are the same here.
+                endPara([(DateEndCopy.guideA, false), (DateEndCopy.guideBold1, true), (DateEndCopy.guideB, false),
+                         (DateEndCopy.guideBold2(name), true), (DateEndCopy.guideC, false)],
+                        size: 13.5, lineHeight: 1.45, color: .liqFg)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            // 13 14, plus the 1 pt border CSS counts in the box.
+            .padding(EdgeInsets(top: 14, leading: 15, bottom: 14, trailing: 15))
+            .frame(maxWidth: .infinity)
+            .background(shape.fill(Color.liqRaised))
+            .overlay(shape.strokeBorder(Color.liqBorderSoft, lineWidth: 1))
+            .fitAnchor(FitAnchorID.endGuideCard)
             Color.clear.frame(height: 18)
             if messageShown(chatOpen: chatOpen) {
                 SheetPrimaryButton(label: DateEndCopy.message(name), anchor: FitAnchorID.endMessage,
@@ -567,7 +560,7 @@ struct NoShowGuide: View {
     }
 }
 
-/// G, "Thanks for waiting": no verdict on the match, only the ender's own rate is promised. `Back` returns to the guide.
+/// G, "Thanks for waiting": no review, no verdict on the match. `Back` returns to the guide.
 struct NoShowConfirm: View {
     let name: String
     let ui: DateEndUi
@@ -579,13 +572,13 @@ struct NoShowConfirm: View {
             icon: .hourglass, iconTint: Color.liqOrange.opacity(0.12), iconColor: .liqOrange,
             title: DateEndCopy.gTitle,
             bodyText: [(DateEndCopy.gBodyA(name), false), (DateEndCopy.gBodyBold, true)],
-            steps: [(.star, DateEndCopy.gStep1), (.shieldCheck, DateEndCopy.gStep2), (.search, DateEndCopy.gStep3)],
+            steps: [(.shieldCheck, DateEndCopy.gStep1), (.search, DateEndCopy.gStep2)],
             cta: DateEndCopy.gCta, secondary: DateEndCopy.back,
             ui: ui, onCta: onCta, onBack: onBack)
     }
 }
 
-/// I, "I don't feel comfortable": `Head out now` ends the date, `Stay for now` stores a flag and closes.
+/// L, "I don't feel comfortable": `Head out now` ends the date, `Stay for now` stores a flag and closes.
 struct UncomfortableStep: View {
     let ui: DateEndUi
     let onBack: () -> Void
@@ -597,13 +590,13 @@ struct UncomfortableStep: View {
             WrapBack(onBack: onBack)
             VStack(spacing: 0) {
                 HeroCircle(icon: .heart, tint: Color.liqPurple.opacity(0.10), color: .liqPurple, iconSize: 32, stroke: 2.1)
-                CenteredTitle(text: DateEndCopy.iTitle)
-                // The reference's `<b>` stays in the body's colour; only the `<strong>` takes the ink.
-                CenteredBody(runs: [(DateEndCopy.iBodyA, false), (DateEndCopy.iBodyBold1, true), (DateEndCopy.iBodyB, false),
-                                    (DateEndCopy.iBodyBold2, true)], quiet: [1])
+                CenteredTitle(text: DateEndCopy.lTitle)
+                // The reference's `<b>` stays in the body's colour; only a `<strong>` takes the ink.
+                CenteredBody(runs: [(DateEndCopy.lBodyA, false), (DateEndCopy.lBodyBold, true)], quiet: [1])
             }
             .frame(maxWidth: .infinity)
-            NextCard(steps: [(.shieldCheck, DateEndCopy.iStep1), (.home, DateEndCopy.iStep2), (.star, DateEndCopy.iStep3)])
+            // The review line is hidden until flow 10 ships (R1).
+            NextCard(steps: headOutSteps().map { ($0 == DateEndCopy.lStep1 ? BrandIcon.home : BrandIcon.star, $0) })
             if ui.failed { EndErrorBox() }
             SheetPrimaryButton(label: DateEndCopy.headOut, waiting: ui.ending, anchor: FitAnchorID.endCta, action: onHeadOut)
             Color.clear.frame(height: 10)

@@ -1,6 +1,33 @@
 {
-  "registry_version": "1.4.45",
+  "registry_version": "1.4.50",
   "registry_version_note": "Bump this on ANY change to a value set below. This is the string stamped into field_registry_version on every attribute event — it versions the vocabulary, not the taxonomy document.",
+  "changed_in_1_4_50": [
+    "Date 08 — what the other side sees (rebuild), 14 Dec 2026.",
+    "§11 date_partner_ended_no_show · date_partner_ended_met · date_partner_ended_uncomfortable RESPECIFIED; date_partner_ended_didnt_find and date_partner_confirmed_you NEW.",
+    "Rule change 14 Dec 2026: I don't feel comfortable confirms both people (Date 06 addendum 1)."
+  ],
+  "changed_in_1_4_49": [
+    "Date 03 addendum 1 — developer questions, 13 Dec 2026.",
+    "§53 arrival_fail_reason — approximate NEW (Precise location off). Accuracy worse than 100 m with Precise on → no_fix."
+  ],
+  "changed_in_1_4_48": [
+    "Date 11 — Call it off together, 10 Dec 2026.",
+    "§56 calloff_answer (agree · keep) and §57 calloff_answer_entry (chat · date_screen) — NEW.",
+    "§11 date_called_off and date_calloff_expired — NEW rows."
+  ],
+  "changed_in_1_4_47": [
+    "Date 07 — Cancel my date (rebuild), 10 Dec 2026.",
+    "§46 cancel_guard_exit — change_sent NEW.",
+    "§55 cancel_entry — NEW value set (cancel_link · calloff_card · calloff_expired).",
+    "§42 change_entry — cancel_sheet note: time only.",
+    "§11 date_partner_cancelled RESPECIFIED (had to cancel + message, two variants) · date_cancelled_by_you NEW row."
+  ],
+  "changed_in_1_4_46": [
+    "Date 06 — End date and report a problem (rebuild), 9 Dec 2026.",
+    "§45 end_entry — checkin_bar_link RETIRED (removed from values; do not send it). end_date_bar now = End date on the date status bar.",
+    "§43 date_end_reason — RESPECIFIED meanings (Yes / No wording, met for a fact, the end after Thanks for waiting); the Date 08 mapping by end_reason alone is gone. Values unchanged.",
+    "§44 problem_category — unchanged."
+  ],
   "changed_in_1_4_45": [
     "Date 01 — Date screen update, 8 Dec 2026.",
     "§42 change_entry — coordinate_tile RESPECIFIED: the one Change meet time pill (time picker only). Values unchanged.",
@@ -1338,8 +1365,32 @@
               "screen_name": "Date - Partner cancelled",
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 07",
+              "status": "built (SHOWUP-214)",
+              "notes": "RESPECIFIED 1.4.47, Date 07 rebuild, 10 Dec 2026: shown to the person whose match cancelled — \"{name} had to cancel\" with {name}'s message (ScreenPartnerCancelledAlone). Two variants on one screen_id: the date doesn't count · or, if this person had already tapped I'm here, it counts as confirmed. No review. Exit: Find your next date → Search. Also shown after a call-off that turned into a cancel (Date 11). Added 16 Nov 2026 (registry 1.4.37)."
+            },
+            {
+              "screen_id": "date_cancelled_by_you",
+              "screen_name": "Date - Cancelled by you",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 07",
+              "status": "built (SHOWUP-214)",
+              "notes": "Shown to the canceller after Cancel my date (ScreenCancelledAlone): Date cancelled · counts as 1 of the last 5, not confirmed · never in Search again · Search open. No review. Exit: Find your next date → Search. NEW 1.4.47, Date 07 rebuild, 10 Dec 2026."
+            },
+            {
+              "screen_id": "date_called_off",
+              "screen_name": "Date - Called off together",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 11",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match cancelled with the red link (ScreenPartnerCancelled, default variant). Rate untouched, no review. Exit: Find someone who shows up → Search. The chat-end variant is date_ended_in_chat (Date 02). Added 16 Nov 2026 (registry 1.4.37)."
+              "notes": "Shown to BOTH people after date_called_off (ScreenCalledOffTogether): You called it off together · chat closed · doesn't count (or confirmed if you'd tapped I'm here) · Match again question. Exit: Find your next date → Search. NEW 1.4.48, Date 11, 10 Dec 2026."
+            },
+            {
+              "screen_id": "date_calloff_expired",
+              "screen_name": "Date - Call-off not answered",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 11",
+              "status": "ticketed — not built",
+              "notes": "Shown to the requester when the call-off got no answer by the meet time (ScreenCallOffExpired): counts as their cancel. The other person sees date_partner_cancelled with the 'I can't make it today' message. Exit: Find your next date → Search. NEW 1.4.48, Date 11, 10 Dec 2026."
             },
             {
               "screen_id": "date_partner_ended_no_show",
@@ -1347,7 +1398,15 @@
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 08",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match ended the date with My date isn't showing up (end_reason partner_no_show) — whether or not this person had checked in. A claim, not a verdict (ScreenNoShowClosed). Only exit: Proceed to review → flow 10 with the claim headline. Added 17 Nov 2026 (registry 1.4.39)."
+              "notes": "RESPECIFIED 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} ended with No / My date isn't showing up and you never tapped I'm here → \"{name} ended the date\" · counts as not confirmed · no review (ScreenNotConfirmedEnded). If you HAD tapped I'm here, the screen is date_partner_ended_didnt_find instead."
+            },
+            {
+              "screen_id": "date_partner_ended_didnt_find",
+              "screen_name": "Date - Partner ended, didn't find each other",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 08",
+              "status": "ticketed — not built",
+              "notes": "NEW 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} ended with No and you had tapped I'm here too → \"{name} ended the date — you didn't find each other\" · your I'm here stays, confirmed · no review (ScreenEndedDidntFind)."
             },
             {
               "screen_id": "date_partner_ended_uncomfortable",
@@ -1355,7 +1414,7 @@
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 08",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match ended the date with I don't feel comfortable → Head out now (end_reason uncomfortable). No verdict (ScreenDateEndedDiscomfort). Only exit: Proceed to review → flow 10. Added 17 Nov 2026 (registry 1.4.39)."
+              "notes": "RESPECIFIED 1.4.50, Date 08 rebuild, 14 Dec 2026: \"{name} didn't feel comfortable and ended the date\" · counts as confirmed for you (14 Dec 2026: the report means you met) · won't match again · review = only Tell us your side (ScreenDateEndedDiscomfort). Same screen met for a fact or not."
             },
             {
               "screen_id": "date_partner_ended_met",
@@ -1363,7 +1422,15 @@
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 08",
               "status": "ticketed — not built",
-              "notes": "Shown to the person whose match ended the date with We met (end_reason met) (ScreenDateClosed). Only exit: Proceed to review → flow 10. Added 17 Nov 2026 (registry 1.4.39)."
+              "notes": "RESPECIFIED 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} ended with Yes, we met — or after you'd met for a fact (End date skips the question) → \"{name} ended the date, stating you both have met\" · confirmed (ScreenConfirmedByPartner via yes). One screen; the review it opens differs: met for a fact → the met review, otherwise the Did you meet? review."
+            },
+            {
+              "screen_id": "date_partner_confirmed_you",
+              "screen_name": "Date - Partner confirmed you",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 08",
+              "status": "ticketed — not built",
+              "notes": "NEW 1.4.50, Date 08 rebuild, 14 Dec 2026: {name} confirmed you with \"{name} is here\" (you hadn't confirmed yourself) and the date ended → \"{name} confirmed you were there\" · confirmed · the met review (ScreenConfirmedByPartner via guard)."
             },
             {
               "screen_id": "date_timed_out",
@@ -2025,7 +2092,7 @@
       "id": "e42",
       "num": "42",
       "name": "change_entry",
-      "note": "HOW A TIME OR PLACE PICKER WAS OPENED (change_picker_opened / change_picker_dismissed / change_suggested .entry). coordinate_tile = Change meet time / Change location on the locked Coordinate card (chat not open yet) · chat_chip = the change_time / change_place chip in the chat (start grid or dock) · counter_card = Suggest another on the hoisted Coordinate card while the chat is locked · counter_thread = Suggest another on the suggestion card in the chat. Created 10 Nov 2026 with Date 05. · cancel_sheet = Change meet time / Change location on the Cancel this date guard sheet (added 16 Nov 2026, Date 07). · UPDATED 1.4.45 (Date 01 update, 8 Dec 2026): coordinate_tile is now the single Change meet time pill on the locked Coordinate card — it opens the time picker only; there is no Change location tile any more.",
+      "note": "HOW A TIME OR PLACE PICKER WAS OPENED (change_picker_opened / change_picker_dismissed / change_suggested .entry). coordinate_tile = Change meet time / Change location on the locked Coordinate card (chat not open yet) · chat_chip = the change_time / change_place chip in the chat (start grid or dock) · counter_card = Suggest another on the hoisted Coordinate card while the chat is locked · counter_thread = Suggest another on the suggestion card in the chat. Created 10 Nov 2026 with Date 05. · cancel_sheet = Change meet time / Change location on the Cancel this date guard sheet (added 16 Nov 2026, Date 07). · UPDATED 1.4.45 (Date 01 update, 8 Dec 2026): coordinate_tile is now the single Change meet time pill on the locked Coordinate card — it opens the time picker only; there is no Change location tile any more. · UPDATED 1.4.47, Date 07 rebuild, 10 Dec 2026: cancel_sheet = Change meet time on the Cancel my date sheet (time only; there is no Change location).",
       "values": [
         "coordinate_tile",
         "chat_chip",
@@ -2038,7 +2105,7 @@
       "id": "e43",
       "num": "43",
       "name": "date_end_reason",
-      "note": "HOW ONE PERSON ENDED THE DATE FROM A DATE 06 PATH (date_ended.end_reason; wrapup_outcome_selected.outcome uses met | partner_no_show). met = We met → End date and review · partner_no_show = My date isn't showing up → End date and review (End date sheet or Report) · uncomfortable = Report → I don't feel comfortable → Head out now · timed_out = nobody ended it; the server's +2 h switch closed it (Date 09, 17 Nov 2026). The match's Date 08 screen follows from it: met → date_closed_positive · partner_no_show → you_no_showed (checked in or not, 17 Nov 2026) · uncomfortable → date_ended_discomfort · timed_out → both see date_timed_out. Created 10 Nov 2026 with Date 06.",
+      "note": "HOW ONE PERSON ENDED THE DATE (date_ended.end_reason; wrapup_outcome_selected.outcome uses met | partner_no_show). RESPECIFIED 1.4.46 (9 Dec 2026, Date 06 rebuild): met = Yes, we met → End date and review, or met for a fact (no question) · partner_no_show = No, we didn't meet (End date) or My date isn't showing up (Report) → Thanks for waiting → End date, from meet + 10 · uncomfortable = Report → I don't feel comfortable → Head out now · timed_out = nobody ended it; the server's +2 h switch closed it (Date 09). What the other person sees no longer follows end_reason alone: it follows showup-proof-rules.md §6 with both people's I'm here and met_confirmed (Date 08 rebuild). Values unchanged. Created 10 Nov 2026 with Date 06.",
       "values": [
         "met",
         "partner_no_show",
@@ -2062,10 +2129,9 @@
       "id": "e45",
       "num": "45",
       "name": "end_entry",
-      "note": "WHERE AN END STARTED (wrapup_opened.entry, date_ended.entry). end_date_bar = End Date on the End Date bar (after check-in) · checkin_bar_link = the End date link under the Check-in bar (before check-in) · report = the Report a problem sheet · auto_switch = the server's +2 h job, no person (Date 09, 17 Nov 2026). Created 10 Nov 2026 with Date 06.",
+      "note": "WHERE AN END STARTED (wrapup_opened.entry, date_ended.entry). end_date_bar = End date on the date status bar (after your own I'm here, from the meet time; Date 03 draws the bar, Date 06 wires it) · report = the Report a problem sheet · auto_switch = the server's +2 h job, no person (Date 09, 17 Nov 2026). checkin_bar_link RETIRED 1.4.46 (9 Dec 2026, Date 06 rebuild): the Check-in bar and its End date link no longer exist — do not send it. Created 10 Nov 2026 with Date 06.",
       "values": [
         "end_date_bar",
-        "checkin_bar_link",
         "report",
         "auto_switch"
       ]
@@ -2074,11 +2140,12 @@
       "id": "e46",
       "num": "46",
       "name": "cancel_guard_exit",
-      "note": "HOW THE CANCEL GUARD SHEET CLOSED WITHOUT A CANCEL (cancel_abandoned_at_guard.exit). keep = Don't cancel my date · dismissed = scrim or swipe-down · message = Message {name} instead (chat open). Opening a picker is not an exit. Created 16 Nov 2026 with Date 07.",
+      "note": "HOW THE CANCEL MY DATE SHEET CLOSED WITHOUT A CANCEL (cancel_abandoned_at_guard.exit). keep = Keep my date · dismissed = scrim or swipe-down · message = Message {name} (chat open) · change_sent = a time was sent from Change meet time; the sheet closes, the Date screen shows the suggestion, the link is gone for good (NEW 1.4.47, Date 07 rebuild, 10 Dec 2026). Opening or closing the picker without sending is not an exit. Created 16 Nov 2026 with Date 07.",
       "values": [
         "keep",
         "dismissed",
-        "message"
+        "message",
+        "change_sent"
       ]
     },
     {
@@ -2169,12 +2236,13 @@
       "id": "e53",
       "num": "53",
       "name": "arrival_fail_reason",
-      "note": "WHY AN I'M HERE ATTEMPT STORED NOTHING (arrival_check_failed.reason). no_fix · too_far (more than 50 m — never send the distance) · not_saved (server not reached) · scan_failed (unreadable or wrong code). NEW 1.4.44, Date 03.",
+      "note": "WHY AN I'M HERE ATTEMPT STORED NOTHING (arrival_check_failed.reason). no_fix · too_far (more than 50 m — never send the distance) · not_saved (server not reached) · scan_failed (unreadable or wrong code). NEW 1.4.44, Date 03. · approximate (NEW 1.4.49, Date 03 addendum 1, 13 Dec 2026) = the phone shares only an approximate location (Precise off); checked before the distance. A precise fix with reported accuracy worse than 100 m sends no_fix.",
       "values": [
         "no_fix",
         "too_far",
         "not_saved",
-        "scan_failed"
+        "scan_failed",
+        "approximate"
       ]
     },
     {
@@ -2186,6 +2254,37 @@
         "first",
         "fallback",
         "partner_here"
+      ]
+    },
+    {
+      "id": "e55",
+      "num": "55",
+      "name": "cancel_entry",
+      "note": "HOW A DATE WAS CANCELLED (date_cancelled.entry). cancel_link = Cancel my date on the Cancel my date sheet (Date 07) · calloff_card = Cancel my date on the Call it off card after {name} tapped Keep the date (Date 11) · calloff_expired = the call-off request got no answer by the meet time; the server counts it as the requester's cancel (Date 11). NEW 1.4.47, Date 07 rebuild, 10 Dec 2026.",
+      "values": [
+        "cancel_link",
+        "calloff_card",
+        "calloff_expired"
+      ]
+    },
+    {
+      "id": "e56",
+      "num": "56",
+      "name": "calloff_answer",
+      "note": "THE ANSWER TO A CALL-OFF REQUEST (calloff_answered.answer). agree = Agree (the date is called off together, counts for neither) · keep = Keep the date (the requester's card turns to 'wants to keep the date'). NEW 1.4.48, Date 11, 10 Dec 2026.",
+      "values": [
+        "agree",
+        "keep"
+      ]
+    },
+    {
+      "id": "e57",
+      "num": "57",
+      "name": "calloff_answer_entry",
+      "note": "WHERE THE CALL-OFF REQUEST WAS ANSWERED (calloff_answered.entry). chat = the request card in the chat · date_screen = the hoisted Coordinate card on the Date screen (Date 01's slot). NEW 1.4.48, Date 11, 10 Dec 2026.",
+      "values": [
+        "chat",
+        "date_screen"
       ]
     }
   ],

@@ -2,8 +2,8 @@
 // ShowUp · G and H, after a date is ended in the chat (SHOWUP-194): the reference's `ScreenPartnerCancelled`
 // with its `viaChat` variant -- G when you ended it, H when the match did. Android's `DateEndedScreen.kt`.
 //
-// Date 07 extends this component for Cancel this date; it never forks it. No review follows and nobody's
-// Show-up Rate moves; `Find your next date` opens Search.
+// Date 07's cancel outcomes (F, G, H) are `ProofOutcomeScreen`'s, not this one's (SHOWUP-214): this screen is Date 02's
+// alone. No review follows; `Find your next date` opens Search.
 
 import SwiftUI
 
@@ -20,9 +20,6 @@ struct DateEndedScreen: View {
     var body: some View {
         let g = outcome.endedByYou
         let name = outcome.name
-        // Date 07's default variant (H of Cancel this date): the match of a red-link cancel. Same component, never a fork:
-        // the hero, the row anatomy and the pinned CTA are shared; the strings and the three rows are the variant's.
-        let cancelled = cancelledOnYou(outcome)
         ZStack {
             Color.liqCream.ignoresSafeArea()
             WelcomeBackdrop(peachWash: false, placement: .atmosphere, orangeAlpha: 0.26, violetAlpha: 0.22)
@@ -32,13 +29,13 @@ struct DateEndedScreen: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(spacing: 0) {
-                        hero(g: g, cancelled: cancelled, name: name)
-                        rows(g: g, cancelled: cancelled, name: name).padding(.top, 14)
+                        hero(g: g, name: name)
+                        rows(g: g).padding(.top, 14)
                     }
                     .padding(EdgeInsets(top: 4, leading: 20, bottom: 12, trailing: 20))
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                PrimaryButton(label: cancelled ? CancelCopy.hCta : ChatCopy.findNext, action: onFindNext) {
+                PrimaryButton(label: ChatCopy.findNext, action: onFindNext) {
                     BrandIconView(icon: .search, size: 18, stroke: 2.4, tint: .white)
                 }
                 .fitTapArea()
@@ -50,17 +47,14 @@ struct DateEndedScreen: View {
 
     /// The headline's runs for the variant -- one `if` chain, not a nested ternary of literals, which the Swift type
     /// checker can give up on ("expression too complex").
-    private func headlineParts(g: Bool, cancelled: Bool, name: String) -> [(String, Bool)] {
-        if cancelled {
-            return [(CancelCopy.hHeadlineLead(name), false), (CancelCopy.hHeadlineItalic, true), (CancelCopy.hHeadlineRest, false)]
-        }
+    private func headlineParts(g: Bool, name: String) -> [(String, Bool)] {
         if g {
             return [(ChatCopy.gHeadlineLead, false), (ChatCopy.gHeadlineItalic, true), (ChatCopy.gHeadlineRest, false)]
         }
         return [(ChatCopy.hHeadlineLead(name), false), (ChatCopy.hHeadlineItalic, true), (ChatCopy.hHeadlineRest, false)]
     }
 
-    private func hero(g: Bool, cancelled: Bool, name: String) -> some View {
+    private func hero(g: Bool, name: String) -> some View {
         VStack(spacing: 0) {
             MatchPhoto(name: name, photoURL: photoURL, size: 72)
                 .overlay(alignment: .bottomTrailing) {
@@ -73,11 +67,11 @@ struct DateEndedScreen: View {
                         .accessibilityHidden(true)
                 }
             WashHeadline(
-                parts: headlineParts(g: g, cancelled: cancelled, name: name),
+                parts: headlineParts(g: g, name: name),
                 fontSize: 26, lineHeightMultiple: 1.15, trackingEm: -0.01, balance: true, centered: true, heading: true)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 16)
-            PrettyText(runs: cancelled ? boldPairs(CancelCopy.hBody) : boldRuns(g ? ChatCopy.gBody(name) : ChatCopy.hBody, ChatCopy.outcomeBold),
+            PrettyText(runs: boldRuns(g ? ChatCopy.gBody(name) : ChatCopy.hBody, ChatCopy.outcomeBold),
                        font: chatFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.55, color: .liqMuted,
                        emphasisFont: chatFont(PS.manropeBold, 14, .bold), emphasisColor: .liqFg, centered: true)
                 .padding(.top, 12)
@@ -87,29 +81,16 @@ struct DateEndedScreen: View {
         .background(RoundedRectangle(cornerRadius: 28).fill(Gradients.lilac()))
     }
 
-    /// The variant's three rows, each its own tile (gap 9); the chat's G and H keep their one.
-    @ViewBuilder
-    private func rows(g: Bool, cancelled: Bool, name: String) -> some View {
-        if cancelled {
-            let texts = CancelCopy.hRows(name)
-            VStack(spacing: 9) {
-                row(icon: .shieldCheck, fill: Color.liqSuccess.opacity(0.12), tint: .liqSuccessFg,
-                    runs: boldPairs(texts[0]), top: true, index: 0)
-                row(icon: .heart, fill: Color.liqRaised, tint: .liqPurple, runs: boldPairs(texts[1]), top: true, index: 1)
-                row(icon: .userX, fill: Color.liqOrange.opacity(0.12), tint: .liqOrange,
-                    runs: boldPairs(texts[2]), top: true, index: 2)
-            }
-        } else {
-            row(icon: .shieldCheck, fill: Color.liqSuccess.opacity(0.12), tint: .liqSuccessFg,
-                runs: boldRuns(g ? ChatCopy.gRow(name) : ChatCopy.hRow, ChatCopy.outcomeBold), top: false, index: 0)
-        }
+    /// The chat's G and H keep their one row.
+    private func rows(g: Bool) -> some View {
+        row(icon: .shieldCheck, fill: Color.liqSuccess.opacity(0.12), tint: .liqSuccessFg,
+            runs: boldRuns(g ? ChatCopy.gRow(outcome.name) : ChatCopy.hRow, ChatCopy.outcomeBold), index: 0)
     }
 
-    /// H's rows (the reference sets no `alignItems`): the tile tops the row and only the text is centred on it. Date
-    /// 02's one row keeps its centred tile.
-    private func row(icon: BrandIcon, fill: Color, tint: Color, runs: [(String, Bool)], top: Bool, index: Int) -> some View {
+    /// Date 02's one row keeps its centred tile.
+    private func row(icon: BrandIcon, fill: Color, tint: Color, runs: [(String, Bool)], index: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: 14)
-        return HStack(alignment: top ? .top : .center, spacing: 12) {
+        return HStack(alignment: .center, spacing: 12) {
             IconTile(size: 34, radius: 11, fill: fill, icon: icon, iconSize: 17, tint: tint, stroke: 2)
                 .fitAnchor("outcome:tile:\(index)")
             PrettyText(runs: runs,
@@ -117,7 +98,7 @@ struct DateEndedScreen: View {
                        emphasisFont: chatFont(PS.manropeBold, 13, .bold), emphasisColor: .liqFg)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Only the text is centred on the 34 tile when it is a line or two; taller, it fills the row.
-                .frame(minHeight: top ? 34 : 0, alignment: .center)
+                .frame(minHeight: 0, alignment: .center)
         }
         // Pad 13 plus the 1 px border, which CSS counts in the box.
         .padding(14)

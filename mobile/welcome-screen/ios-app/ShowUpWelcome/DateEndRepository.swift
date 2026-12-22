@@ -10,10 +10,15 @@ import ShowUpAPI
 /// How the viewer ends the date (registry section 43). The raw value is the wire value.
 enum EndReason: String, CaseIterable, Sendable { case met, partnerNoShow = "partner_no_show", uncomfortable }
 
-/// Where the end started (registry section 45). The raw value is the wire value.
+/// Where the end started (registry section 45). The raw value is the wire value. `checkin_bar_link` is retired
+/// (SHOWUP-213, R9): the Check-in bar it hung from is gone, so a client can no longer send it.
 enum EndEntry: String, CaseIterable, Sendable {
-    case endDateBar = "end_date_bar", checkinBarLink = "checkin_bar_link", report
+    case endDateBar = "end_date_bar", report
 }
+
+/// Where the cancel started (registry section 55). The raw value is the wire value. Date 11 adds `calloff_card` and
+/// `calloff_expired`; the server accepts only `cancel_link` from a client until it does.
+enum CancelEntry: String, CaseIterable, Sendable { case cancelLink = "cancel_link" }
 
 /// The code of a refusal that is a 404: the server has the end and cancel routes switched off.
 let refusedNotFound = "not_found"
@@ -24,15 +29,16 @@ let refusedUnknown = "unknown"
 /// What `End date` came back with. Named apart from the chat's `EndResult`, which is Date 02's.
 enum EndDateResult: Equatable, Sendable {
     case ended(EndedOutcome)
-    /// 409 `date_not_active`, `before_meet` or `not_checked_in`; or `refusedNotFound` when the switch is off.
+    /// 409 `date_not_active`, `not_checked_in`, `before_meet`, `before_no_show_time` or `met_for_a_fact`; or
+    /// `refusedNotFound` when the switch is off.
     case refused(code: String)
     case failed(CallFailure)
 }
 
-/// What `Cancel` came back with.
+/// What `Cancel my date` came back with.
 enum CancelResult: Equatable, Sendable {
     case cancelled(EndedOutcome)
-    /// 409 `date_not_active` or `checked_in`; or `refusedNotFound` when the switch is off.
+    /// 409 `date_not_active`, `checked_in` or `cancel_link_gone`; or `refusedNotFound` when the switch is off.
     case refused(code: String)
     case failed(CallFailure)
 }
@@ -44,9 +50,10 @@ protocol DateEndStoring: Sendable {
     func flagDiscomfort(dateId: String) async -> Bool
 }
 
-/// Cancel from the red link, behind a protocol for the same reason.
+/// Cancel from the red link, behind a protocol for the same reason. `message` is the person's own text, sent as typed:
+/// the server trims it and holds it to 20 to 300 UTF-16 units. It is never logged and never an analytics property.
 protocol CancelStoring: Sendable {
-    func cancel(dateId: String) async -> CancelResult
+    func cancel(dateId: String, message: String) async -> CancelResult
 }
 
 extension EndedOutcome {
@@ -57,7 +64,10 @@ extension EndedOutcome {
                   reason: OutcomeReason.fromWire(dto.reason.value1.rawValue),
                   partnerScreen: PartnerScreen.fromWire(dto.partnerScreen?.value1.rawValue),
                   // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
-                  meetAt: dto.meetAt.flatMap(parseMeetAt))
+                  meetAt: dto.meetAt.flatMap(parseMeetAt),
+                  // Date 07 G / H, both optional on the wire: an older server sends neither.
+                  cancelMessage: dto.cancelMessage,
+                  youWereHere: dto.youWereHere ?? false)
     }
 }
 
@@ -105,9 +115,14 @@ struct DateEndRepository: DateEndStoring {
 struct CancelRepository: CancelStoring {
     let api: ShowUpAPI
 
-    func cancel(dateId: String) async -> CancelResult {
+    func cancel(dateId: String, message: String) async -> CancelResult {
+        // By wire value, not case name: a regenerated enum case must not change what is sent.
+        guard let wireEntry = Components.Schemas.CancelEntry(rawValue: CancelEntry.cancelLink.rawValue) else {
+            return .failed(.server)
+        }
+        let dto = Components.Schemas.CancelDateDto(entry: .init(value1: wireEntry), message: message)
         do {
-            switch try await api.client.cancelDate(path: .init(id: dateId), body: .json(.init())) {
+            switch try await api.client.cancelDate(path: .init(id: dateId), body: .json(dto)) {
             case .ok(let ok):
                 return .cancelled(EndedOutcome(try ok.body.json, api: api))
             case let .undocumented(statusCode, payload) where statusCode == 409 || statusCode == 404:

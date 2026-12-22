@@ -35,6 +35,8 @@ struct ImHereActions {
     var onRetry: () -> Void = {}
     /// E's and G's second button: `Show your code instead`, or `Scan {name}'s code` once {name} is here.
     var onAlternative: () -> Void = {}
+    /// A's `Open settings`.
+    var onOpenSettings: () -> Void = {}
     /// H's and L's link `Confirm {name} is here instead`.
     var onPartnerGuard: () -> Void = {}
     /// J's `Not yet` and its scrim.
@@ -48,6 +50,7 @@ struct ImHereActions {
         case .close: onClose()
         case .retry: onRetry()
         case .alternative: onAlternative()
+        case .openSettings: onOpenSettings()
         case .partnerGuard: onPartnerGuard()
         case .notYet: onNotYet()
         case .confirmPartner: onConfirmPartner()
@@ -63,6 +66,7 @@ func imHereActions(_ model: ImHereModel?) -> ImHereActions {
         onClose: { model?.close() },
         onRetry: { model?.retry() },
         onAlternative: { model?.alternative() },
+        onOpenSettings: { model?.openSettings() },
         onPartnerGuard: { model?.openPartnerGuard() },
         onNotYet: { model?.notYet() },
         onConfirmPartner: { model?.confirmPartner() })
@@ -70,7 +74,7 @@ func imHereActions(_ model: ImHereModel?) -> ImHereActions {
 
 /// What a sheet's button runs.
 enum ImHereVerb: Equatable, Sendable {
-    case close, retry, alternative, partnerGuard, notYet, confirmPartner
+    case close, retry, alternative, openSettings, partnerGuard, notYet, confirmPartner
 }
 
 /// How a sheet's button is drawn: `PROOF_BTN.primary`, `.secondary` or `.quiet`.
@@ -88,9 +92,9 @@ struct ImHereButtonSpec: Equatable {
     var muted = false
 }
 
-/// E (no fix), G (too far) and F (not saved).
+/// E (no fix), G (too far), F (not saved) and A (precise location is off, addendum 1).
 enum ImHereErrorKind: Equatable, Sendable {
-    case noFix, far, save
+    case noFix, far, save, approx
 }
 
 /// H (first to tap, confirmed), I (Show your code instead, not confirmed) and L (from K's `{name} is here`).
@@ -103,10 +107,12 @@ func imHereLocatingButtons() -> [ImHereButtonSpec] {
     [ImHereButtonSpec(kind: .secondary, label: ImHereCopy.cancel, verb: .close)]
 }
 
-/// E, G and F: `Try again`; on E and G the secondary -- `Show your code instead` with `users`, or `Scan {name}’s code`
+/// E, G, F and A: `Try again` -- on A, `Open settings` in its place (the same primary pill); on E, G and A the secondary -- `Show your code instead` with `users`, or `Scan {name}’s code`
 /// with `camera` once {name} is here; and `Not now`. F has no secondary. No distance anywhere.
 func imHereErrorButtons(_ kind: ImHereErrorKind, name: String, partnerHere: Bool) -> [ImHereButtonSpec] {
-    var buttons = [ImHereButtonSpec(kind: .primary, label: ImHereCopy.tryAgain, verb: .retry)]
+    var buttons = [kind == .approx
+        ? ImHereButtonSpec(kind: .primary, label: ImHereCopy.openSettings, verb: .openSettings)
+        : ImHereButtonSpec(kind: .primary, label: ImHereCopy.tryAgain, verb: .retry)]
     if kind != .save {
         buttons.append(partnerHere
             ? ImHereButtonSpec(kind: .secondary, label: ImHereCopy.named(ImHereCopy.scanCode, name), verb: .alternative,
@@ -140,7 +146,7 @@ func imHereBothButtons() -> [ImHereButtonSpec] {
 
 /// The popups drawn as a sheet; the other two are the full-screen scanner.
 let imHereSheetPopups: Set<ImHerePopup> = [
-    .locating, .noFix, .notSaved, .tooFar, .qrFirst, .qrFallback, .qrArrived, .partnerGuard, .bothHere,
+    .locating, .noFix, .notSaved, .tooFar, .approx, .qrFirst, .qrFallback, .qrArrived, .partnerGuard, .bothHere,
 ]
 
 /// O and P.
@@ -164,6 +170,7 @@ func imHereSheetLabel(_ popup: ImHerePopup, name: String) -> String {
     case .noFix: template = ImHereCopy.noFixTitle
     case .notSaved: template = ImHereCopy.notSavedTitle
     case .tooFar: template = ImHereCopy.tooFarTitle
+    case .approx: template = ImHereCopy.approxTitle
     case .qrFirst: template = ImHereCopy.qrFirstTitle
     case .qrFallback: template = ImHereCopy.qrFallbackTitle
     case .qrArrived: template = ImHereCopy.qrArrivedTitle
@@ -253,15 +260,12 @@ struct ImHereOver<Scanner: View, Content: View>: View {
     @ViewBuilder let scanner: @MainActor () -> Scanner
     @ViewBuilder let content: () -> Content
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
         let sheet = imHereBlurs(ui.popup)
         let covered = imHereCovers(ui.popup)
         ZStack {
             content()
-                .blur(radius: sheet ? modalShellBlur : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: Motion.sheet), value: sheet)
+                .modalShellBackdrop(sheet)
                 .accessibilityHidden(covered)
             ImHereSheetHost(ui: ui, name: name, place: place, question: question, actions: actions)
             if covered { scanner() }
@@ -310,6 +314,8 @@ struct ImHereSheetHost: View {
             ImHereErrorSheet(kind: .save, name: name, place: place, partnerHere: ui.partnerHere, actions: actions)
         case .tooFar:
             ImHereErrorSheet(kind: .far, name: name, place: place, partnerHere: ui.partnerHere, actions: actions)
+        case .approx:
+            ImHereErrorSheet(kind: .approx, name: name, place: place, partnerHere: ui.partnerHere, actions: actions)
         case .qrFirst:
             ImHereQrSheet(kind: .confirmed, name: name, code: ui.code, actions: actions)
         case .qrFallback:
@@ -533,6 +539,9 @@ struct ImHereErrorSheet: View {
         case .far:
             return ProofSheetHero(icon: .navigation, title: [(ImHereCopy.tooFarTitle, false)],
                                   text: ImHereCopy.placed(ImHereCopy.tooFarBody, place), tint: tint, color: .liqDanger)
+        case .approx:
+            return ProofSheetHero(icon: .mapPin, title: [(ImHereCopy.approxTitle, false)],
+                                  text: ImHereCopy.placed(ImHereCopy.approxBody, place), tint: tint, color: .liqDanger)
         case .save:
             return ProofSheetHero(icon: .alertCircle, title: [(ImHereCopy.notSavedTitle, false)],
                                   text: ImHereCopy.notSavedBody, tint: tint, color: .liqDanger)
@@ -716,36 +725,64 @@ struct BothHereSheet: View {
     }
 }
 
-// MARK: - the Report entry (built here; Date 06 wires it)
+// MARK: - the Report entry (Date 03's sheet; Date 06 wires it, SHOWUP-213 R4)
 
 /// `ImHereFirstSheet`, Report a problem before your own I'm here: the pin hero, `Tap I’m here first.`, then `So we know
 /// you made it to the meeting point.` with `I’m here` and `Not now` (muted secondary), gap 10 -- or, outside the window
-/// (`canTap` false), `I’m here opens at {meet − 10}.` with `Not now` alone. Its own shell, as the reference draws it.
+/// (`window` .before), `I’m here opens at {meet − 10}.` with `Not now` alone; after meet + 30 (`.closed`) neither the line
+/// nor the button, only the title and `Not now`. Its own shell, as the reference draws it.
 ///
-/// SHOWN ONLY IN THE DEV FRAMES (R15): Date 06 wires it to Report. `onImHere` is the host's `tap(.report)`.
+/// `onImHere` is the host's `tap(.report)`. Date 06 draws the same body inside its one sheet (`ImHereFirstContent`) so
+/// the step replaces the menu with no second sheet dropping; this wrapper is what Date 03's own frames and previews show.
 struct ImHereFirstSheet: View {
-    let canTap: Bool
+    let window: ImHereWindow
     let opens: String
     let onImHere: () -> Void
     let onNotNow: () -> Void
 
     var body: some View {
-        ModalShell(label: ImHereCopy.firstTitle, onDismiss: { _ in onNotNow() },
-                   contentPadding: EdgeInsets(top: 14, leading: 24, bottom: 22, trailing: 24)) {
-            VStack(spacing: 0) {
-                ProofSheetHero(icon: .mapPin, title: [(ImHereCopy.firstTitle, false)],
-                               text: canTap ? ImHereCopy.firstBody : ImHereCopy.firstBodyClosedText(opens))
-                VStack(spacing: 10) {
-                    if canTap {
-                        SheetPrimaryButton(label: ImHereCopy.imHere, anchor: FitAnchorID.imHerePrimary, action: onImHere)
-                    }
-                    SheetSecondaryButton(label: ImHereCopy.notNow, anchor: FitAnchorID.imHereSecondary,
-                                         textColor: .liqMuted, action: onNotNow)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .fitAnchor(FitAnchorID.imHereSheet)
+        ModalShell(label: ImHereCopy.firstTitle, onDismiss: { _ in onNotNow() }, contentPadding: ImHereFirstContent.padding) {
+            ImHereFirstContent(window: window, opens: opens, onImHere: onImHere, onNotNow: onNotNow, padded: false)
         }
         .fitModal()
+    }
+}
+
+/// The sheet's body without its shell: one copy, drawn by `ImHereFirstSheet` and by Date 06's Report sheet. `padded`
+/// adds the shell's own content padding for a host whose shell has none (Date 06's, whose steps pad themselves).
+struct ImHereFirstContent: View {
+    let window: ImHereWindow
+    let opens: String
+    let onImHere: () -> Void
+    let onNotNow: () -> Void
+    var padded = true
+
+    /// 14 24 22, the padding `ImHereFirstSheet` gives its shell.
+    static let padding = EdgeInsets(top: 14, leading: 24, bottom: 22, trailing: 24)
+
+    /// After meet + 30 the window never opens again, so "opens at" would be false: title and `Not now` only.
+    private var bodyText: String? {
+        switch window {
+        case .open: return ImHereCopy.firstBody
+        case .before: return ImHereCopy.firstBodyClosedText(opens)
+        case .closed: return nil
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ProofSheetHero(icon: .mapPin, title: [(ImHereCopy.firstTitle, false)],
+                           text: bodyText)
+            VStack(spacing: 10) {
+                if window == .open {
+                    SheetPrimaryButton(label: ImHereCopy.imHere, anchor: FitAnchorID.imHerePrimary, action: onImHere)
+                }
+                SheetSecondaryButton(label: ImHereCopy.notNow, anchor: FitAnchorID.imHereSecondary,
+                                     textColor: .liqMuted, action: onNotNow)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(padded ? Self.padding : EdgeInsets())
+        .fitAnchor(FitAnchorID.imHereSheet)
     }
 }

@@ -107,6 +107,7 @@ class ImHereViewModelTest {
     private val fix = LocationFix(52.5186, 13.3761, 8.0)
     private var reads = 0
     private var readAnswer: suspend () -> LocationFix? = { fix }
+    private var approximate = false
     private var ids = 0
     private var rereads = 0
 
@@ -122,6 +123,7 @@ class ImHereViewModelTest {
     private fun vm() = ImHereViewModel(
         store = store,
         reader = { reads++; readAnswer() },
+        precise = { approximate },
         ledger = ledger,
         analytics = analytics,
         clock = { now },
@@ -257,6 +259,125 @@ class ImHereViewModelTest {
         assertEquals(ImHereState.None, vm.state)
         assertEquals(emptyList<FakeImHereStore.Tap>(), store.taps)
         assertEquals(listOf(submitted(), failed(ImHereFailReason.NoFix)), analytics.all())
+    }
+
+    // ── Addendum 1 (SHOWUP-216): Precise location off, and the 100 m accuracy rule ───────────────
+
+    @Test
+    fun `Precise off is the approximate sheet before any fix is read or the server is called, on every entry`() = runTest(dispatcher) {
+        approximate = true
+        for (entry in ImHereEntry.entries) {
+            reads = 0
+            analytics.clear()
+            val vm = ready()
+            assertTrue(vm.tap(entry)); runCurrent()
+            assertEquals("$entry", ImHerePopup.Approx, vm.popup)
+            assertEquals("$entry: no fix read", 0, reads)
+            assertEquals("$entry: no server call", emptyList<FakeImHereStore.Tap>(), store.taps)
+            assertEquals(ImHereState.None, vm.state)
+            assertEquals(listOf(submitted(entry), failed(ImHereFailReason.Approximate)), analytics.all())
+        }
+    }
+
+    @Test
+    fun `Precise on goes on to the fix, and turning it on after the sheet lets the next tap through with no auto-retry`() = runTest(dispatcher) {
+        approximate = true
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        // Open settings: the sheet closes; nothing is read or sent until the person taps again.
+        var opened = 0
+        vm.actions(openSettings = { opened++ }).onOpenSettings()
+        runCurrent()
+        assertEquals(1, opened)
+        assertEquals(null, vm.popup)
+        assertEquals(0, reads)
+        approximate = false
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.QrFirst, vm.popup)
+        assertEquals(1, store.taps.size)
+    }
+
+    @Test
+    fun `back in front with Precise now on closes a stale approximate sheet, with no retry, no event and nothing stored`() = runTest(dispatcher) {
+        approximate = true
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        // Home gesture, Settings, back with Precise still off: the sheet still holds.
+        vm.foregrounded(); runCurrent()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        // Precise switched on this time: the sheet goes, and the person taps again.
+        analytics.clear()
+        approximate = false
+        vm.foregrounded(); runCurrent()
+        assertEquals(null, vm.popup)
+        assertEquals(0, reads)
+        assertEquals(emptyList<FakeImHereStore.Tap>(), store.taps)
+        assertEquals(emptyList<String>(), analytics.names())
+        assertEquals(ImHereState.None, vm.state)
+    }
+
+    @Test
+    fun `coming back in front leaves every other sheet as it was`() = runTest(dispatcher) {
+        val vm = ready()
+        readAnswer = { null }
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        vm.foregrounded(); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        vm.close()
+        vm.openScanner()
+        vm.foregrounded(); runCurrent()
+        assertEquals(ImHerePopup.Scanner, vm.popup)
+        vm.close()
+        vm.foregrounded(); runCurrent()
+        assertEquals(null, vm.popup)
+    }
+
+    @Test
+    fun `the approximate sheet's second button is Show your code, or the scanner once the other person is here, and Try again does nothing`() = runTest(dispatcher) {
+        approximate = true
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        vm.retry(); runCurrent()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        assertEquals(0, reads)
+        vm.alternative(); runCurrent()
+        assertEquals(ImHerePopup.QrFallback, vm.popup)
+
+        val there = ready(imHereBlock(partnerHere = true))
+        there.tap(ImHereEntry.CoordinateCard); runCurrent()
+        assertEquals(ImHerePopup.Approx, there.popup)
+        there.alternative(); runCurrent()
+        assertEquals(ImHerePopup.Scanner, there.popup)
+    }
+
+    @Test
+    fun `an accuracy worse than 100 m is E with no_fix and no server call, exactly 100 and no accuracy go through`() = runTest(dispatcher) {
+        for ((accuracy, sent) in listOf(99.9 to true, 100.0 to true, null to true, 100.1 to false, 250.0 to false)) {
+            store.taps.clear()
+            analytics.clear()
+            readAnswer = { LocationFix(52.5186, 13.3761, accuracy) }
+            val vm = ready()
+            vm.tap(ImHereEntry.DateScreen); runCurrent()
+            assertEquals("accuracy $accuracy sent", sent, store.taps.isNotEmpty())
+            if (!sent) {
+                assertEquals("accuracy $accuracy", ImHerePopup.NoFix, vm.popup)
+                assertEquals(listOf(submitted(), failed(ImHereFailReason.NoFix)), analytics.all())
+            }
+        }
+    }
+
+    @Test
+    fun `the server's 409 inaccurate is the same E with no_fix, nothing stored`() = runTest(dispatcher) {
+        store.tapAnswers += ImHereResult.Refused(ImHereRefusal.Inaccurate)
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        assertEquals(ImHereState.None, vm.state)
+        assertEquals(listOf(submitted(), failed(ImHereFailReason.NoFix)), analytics.all())
+        assertEquals(ImHereRefusal.Inaccurate, ImHereRefusal.fromWire("inaccurate"))
     }
 
     @Test
@@ -884,5 +1005,35 @@ class ImHereViewModelTest {
         assertFalse(values.any { it == "wrapup" })
         assertFalse(values.any { it.contains("52.5186") || it.contains("13.3761") || it == "8.0" })
         assertFalse(values.any { it == "u2" })
+    }
+
+    @Test
+    fun `the dev seam raises Approx, emits nothing, and is a no-op while a check is running or a sheet is up`() = runTest(dispatcher) {
+        val vm = ready()
+        vm.devShowApproxSheet()
+        assertEquals(ImHerePopup.Approx, vm.popup)
+        assertEquals(emptyList<String>(), analytics.names())
+        // A sheet already up stays as it is.
+        vm.close()
+        readAnswer = { null }
+        assertTrue(vm.tap(ImHereEntry.DateScreen)); runCurrent()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        vm.devShowApproxSheet()
+        assertEquals(ImHerePopup.NoFix, vm.popup)
+        // A check in flight (the read never answers) keeps its Locating sheet.
+        vm.close()
+        readAnswer = { kotlinx.coroutines.awaitCancellation() }
+        assertTrue(vm.tap(ImHereEntry.DateScreen)); runCurrent()
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        vm.devShowApproxSheet()
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        // A confirm on its way (busy, its guard sheet still up): the request's own sheet stays.
+        val busy = ready(imHereBlock(ImHereState.You))
+        busy.partnerArrived(); runCurrent()
+        busy.openPartnerGuard()
+        busy.confirmPartner()
+        assertTrue(busy.ui.value.busy)
+        busy.devShowApproxSheet()
+        assertEquals(ImHerePopup.PartnerGuard, busy.popup)
     }
 }

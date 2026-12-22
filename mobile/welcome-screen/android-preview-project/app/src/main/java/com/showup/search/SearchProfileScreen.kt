@@ -23,6 +23,7 @@
 package com.showup.search
 
 import com.showup.designsystem.blurBehindModalShell
+import com.showup.designsystem.modalShellBlur
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -66,7 +67,6 @@ import androidx.compose.ui.Modifier
 import com.showup.welcome.WORDMARK_TAB_GAP
 import com.showup.designsystem.cssLineBox
 import androidx.compose.runtime.getValue
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -191,11 +191,7 @@ fun SearchProfileScreen(
     val behind = if (modal) Modifier.clearAndSetSemantics {} else Modifier
     val motion = rememberMotion()
     // The like sheets' backdrop blur, faded over the sheet's own rise. The coach's scrim has none.
-    val sheetBlur by animateFloatAsState(
-        if (state.sheet != null) 1f else 0f,
-        tween(if (motion.enabled) Motion.SHEET else 0, easing = ShowUpEasing),
-        label = "searchSheetBlur",
-    )
+    val sheetBlur = modalShellBlur(state.sheet != null)
 
     Box(Modifier.fillMaxSize().background(Cream)) {
         SearchFrame(

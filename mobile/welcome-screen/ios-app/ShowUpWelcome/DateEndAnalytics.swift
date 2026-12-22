@@ -1,7 +1,7 @@
 // DateEndAnalytics.swift
-// ShowUp · Date 06's client events (SHOWUP-197; family N, registry 1.4.39). Android's `DateEndAnalytics.kt`.
+// ShowUp · Date 06's client events (SHOWUP-213; family N, registry 1.4.50). Android's `DateEndAnalytics.kt`.
 //
-// NOT FROM HERE: `date_ended` and `problem_stay_flagged` (the server's), `screen_viewed` for B to J (they are sheets
+// NOT FROM HERE: `date_ended` and `problem_stay_flagged` (the server's), `screen_viewed` for B to L (they are sheets
 // on `date_screen`), the retired wrapup_prompted / wrapup_confirmed / grace_period_* / no_penalty_exit_granted, and
 // anything carrying a coordinate, a distance, a place or free text.
 
@@ -13,17 +13,20 @@ enum DateEndAnalytics {
     static let problemReportOpenedName = "problem_report_opened"
     static let problemCategorySelectedName = "problem_category_selected"
 
-    /// B opens. `entry` is `end_date_bar` or `checkin_bar_link`.
-    static func wrapupOpened(dateId: String, entry: EndEntry, checkedIn: Bool, minutesVsStart: Int) -> ChatAnalytics.Event {
+    /// End date opens (B, or D when met for a fact). The entry is always `end_date_bar` (section 45): `checkin_bar_link`
+    /// is retired with the check-in bar, so there is no parameter to pass it in.
+    static func wrapupOpened(dateId: String, checkedIn: Bool, metConfirmed: Bool, minutesVsStart: Int) -> ChatAnalytics.Event {
         (wrapupOpenedName, [
             "date_id": dateId,
-            "entry": entry.rawValue,
+            "entry": EndEntry.endDateBar.rawValue,
             "checked_in": checkedIn,
+            "met_confirmed": metConfirmed,
             "minutes_vs_start": minutesVsStart,
         ].merging(Stamp.of(0)) { a, _ in a })
     }
 
-    /// A B option tapped, before any gate (registry section 43 `outcome`: met or partner_no_show).
+    /// B's Yes or No tapped (registry section 43 `outcome`: met or partner_no_show). Never fired when met for a fact:
+    /// B is not shown then.
     static func wrapupOutcomeSelected(dateId: String, option: EndOption, checkedIn: Bool) -> ChatAnalytics.Event {
         (wrapupOutcomeSelectedName, [
             "date_id": dateId,
@@ -32,16 +35,17 @@ enum DateEndAnalytics {
         ].merging(Stamp.of(0)) { a, _ in a })
     }
 
-    /// H opens.
-    static func problemReportOpened(dateId: String, checkedIn: Bool, minutesVsStart: Int) -> ChatAnalytics.Event {
+    /// Report opens (I, or J when met for a fact).
+    static func problemReportOpened(dateId: String, checkedIn: Bool, metConfirmed: Bool, minutesVsStart: Int) -> ChatAnalytics.Event {
         (problemReportOpenedName, [
             "date_id": dateId,
             "checked_in": checkedIn,
+            "met_confirmed": metConfirmed,
             "minutes_vs_start": minutesVsStart,
         ].merging(Stamp.of(0)) { a, _ in a })
     }
 
-    /// An H option tapped, before any gate (section 44 `category`: partner_no_show or uncomfortable).
+    /// A Report option tapped, before K (Tap I'm here first) (section 44 `category`: partner_no_show or uncomfortable).
     static func problemCategorySelected(dateId: String, option: EndOption, checkedIn: Bool) -> ChatAnalytics.Event {
         (problemCategorySelectedName, [
             "date_id": dateId,

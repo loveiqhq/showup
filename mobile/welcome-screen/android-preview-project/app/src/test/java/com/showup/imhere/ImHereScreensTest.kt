@@ -51,6 +51,7 @@ class ImHereScreensTest {
             onPartnerGuard = { made += "guard" },
             onNotYet = { made += "notYet" },
             onConfirmPartner = { made += "confirm" },
+            onOpenSettings = { made += "settings" },
         )
     }
 
@@ -203,6 +204,43 @@ class ImHereScreensTest {
     }
 
     @Test
+    fun `Approx - Precise location is off, Open settings in Try again's place, then the code and Not now`() = runComposeUiTest {
+        val calls = Calls()
+        var state by mutableStateOf(ui(ImHerePopup.Approx))
+        setContent { ImHereSheetHost(state, "Leonie", "Cafe Krone", null, calls.actions) }
+        assertText(
+            "Precise location is off",
+            "I’m here needs your precise location to check you’re at Cafe Krone. Turn it on for Show Up, or show your code instead.",
+            "Open settings", "Show your code instead", "Not now",
+        )
+        onAllNodesWithText("Try again").assertCountEquals(0)
+        // No "move closer", no distance, never "too far".
+        for (d in listOf("closer", "too far", "metre")) onAllNodesWithText(d, substring = true).assertCountEquals(0)
+        val primary = onNodeWithTag(IM_HERE_PRIMARY_TAG).top()
+        val instead = onNodeWithText("Show your code instead").top()
+        val notNow = onNodeWithText("Not now").top()
+        assertTrue(primary < instead && instead < notNow)
+        onNodeWithText("Open settings").performClick()
+        onNodeWithText("Show your code instead").performClick()
+        onNodeWithText("Not now").performClick()
+        assertEquals(listOf("settings", "alternative", "close"), calls.made)
+        assertTargets()
+        // {name} already here: the same E / G rule, the second button scans.
+        state = ui(ImHerePopup.Approx, partnerHere = true)
+        waitForIdle()
+        onNodeWithText("Scan Leonie’s code").assertExists()
+        onAllNodesWithText("Show your code instead").assertCountEquals(0)
+        assertEquals("Precise location is off", sheetLabel(ImHerePopup.Approx, "Leonie"))
+    }
+
+    @Test
+    fun `Approx - the app settings intent is the package's details page`() {
+        val intent = appSettingsIntent("com.showup")
+        assertEquals(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, intent.action)
+        assertEquals("package:com.showup", intent.data.toString())
+    }
+
+    @Test
     fun `F - not saved, Try again and Not now only`() = runComposeUiTest {
         sheet(ui(ImHerePopup.NotSaved))
         assertText("Couldn’t save your I’m here", "Check your connection and try again.", "Try again", "Not now")
@@ -351,19 +389,28 @@ class ImHereScreensTest {
 
     @Test
     fun `Tap I'm here first, inside the window and outside it`() = runComposeUiTest {
-        var canTap by mutableStateOf(true)
+        var window by mutableStateOf(ImHereWindow.Open)
         var taps = 0
         var notNow = 0
-        setContent { ImHereFirstSheet(canTap, "18:50", onImHere = { taps++ }, onNotNow = { notNow++ }) }
+        setContent { ImHereFirstSheet(window, "18:50", onImHere = { taps++ }, onNotNow = { notNow++ }) }
         assertText("Tap I’m here first.", "So we know you made it to the meeting point.", "I’m here", "Not now")
         onNodeWithText("I’m here").performClick()
         onNodeWithText("Not now").performClick()
         assertEquals(1, taps)
         assertEquals(1, notNow)
-        canTap = false
+        window = ImHereWindow.Before
         waitForIdle()
         onNodeWithText("I’m here opens at 18:50.").assertExists()
         onAllNodesWithText("I’m here").assertCountEquals(0)
+        // After meet + 30 the window never reopens: no line, no button, Not now still leaves.
+        window = ImHereWindow.Closed
+        waitForIdle()
+        onAllNodesWithText("I’m here opens at 18:50.").assertCountEquals(0)
+        onAllNodesWithText("So we know you made it to the meeting point.").assertCountEquals(0)
+        onAllNodesWithText("I’m here").assertCountEquals(0)
+        onNodeWithText("Tap I’m here first.").assertExists()
+        onNodeWithText("Not now").performClick()
+        assertEquals(2, notNow)
     }
 
     @Test

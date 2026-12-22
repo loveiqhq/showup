@@ -71,19 +71,20 @@ export class DatesController {
   }
 
   /**
-   * Cancel a date from the red link (Date 07): a no-show for the canceller, a permanent pair block,
-   * the match told. Body `{}`; an old `reason` is accepted and ignored.
+   * Cancel my date (Date 07, SHOWUP-214): one date not confirmed for the canceller, a permanent pair
+   * block, the match told and shown the message (20 to 300 characters, trimmed).
    */
   @Post('dates/:id/cancel')
   @ApiOperation({ operationId: 'cancelDate' })
-  @ApiBody({ type: CancelDateDto, required: false })
+  @ApiBody({ type: CancelDateDto })
   @HttpCode(200)
   @ApiOkResponse({ type: EndedOutcomeDto })
   async cancel(
     @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CancelDateDto,
   ): Promise<EndedOutcomeDto> {
-    return this.cancels.cancel(id, user.id);
+    return this.cancels.cancel(id, user.id, dto);
   }
 
   /** Confirm the date happened and rate it. Completes once both people confirm. */
@@ -174,9 +175,10 @@ export class DatesController {
   /**
    * Ends the date for both people from the Date screen (Date 06, SHOWUP-197): we met, my date is not
    * showing up, or I do not feel comfortable. 200 with the outcome; 409 with a body `code` of
-   * `date_not_active` (over already, or the other person got there first), `before_meet` (a no-show
-   * before the agreed time) or `not_checked_in` (a no-show or uncomfortable end without the caller's
-   * own I'm here, Date 03); 404 while `DATE_ENDS_ENABLED` is off.
+   * `date_not_active` (over already, or the other person got there first), `not_checked_in` (no
+   * I'm here of the caller's own, Date 03), `before_meet` (met before the agreed time),
+   * `before_no_show_time` (a no-show before meet + 10 min) or `met_for_a_fact` (a no-show once the two
+   * met for a fact); 404 while `DATE_ENDS_ENABLED` is off.
    */
   @Post('dates/:id/end')
   @ApiOperation({ operationId: 'endDate' })
@@ -243,7 +245,7 @@ export class DatesController {
    * the tap is inside meet − 10 … meet + 30 (its client time counts within 60 s of the server's),
    * and within 50 m of the meeting point. 200 with the caller's `imHere`, also for a repeat of a
    * stored I'm here (nothing more is stored). 409 with a body `code` of `not_active`,
-   * `outside_window` or `too_far`; nothing is stored and no distance is ever answered.
+   * `outside_window`, `too_far` or `inaccurate` (accuracy worse than 100 m); nothing is stored and no distance is ever answered.
    */
   @Post('dates/:id/im-here')
   @ApiOperation({ operationId: 'tapImHere' })
@@ -325,7 +327,7 @@ export class DatesController {
   /**
    * Suggest a new meet time or place (Date 05). The binding values do not change until the other
    * person agrees. 404 unknown date, 403 not yours, 400 a missing value or a non-public place, 409 past
-   * meet - 0:30, once either person is here (I'm here), for a time outside the slots or for the current place, 503 when
+   * meet - 0:45, once either person is here (I'm here), for a time outside the slots or for the current place, 503 when
    * places cannot be fetched. A resend of a `clientId` answers 201 with the stored suggestion.
    */
   @Post('dates/:id/suggestions')

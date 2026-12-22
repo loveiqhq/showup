@@ -76,8 +76,21 @@ sealed interface AppRoute {
         val name: String,
         val endedByYou: Boolean,
         val photoUrl: String?,
-        /** Date 07's H: the other person cancelled (the default variant of the same screen). */
-        val cancelled: Boolean = false,
+    ) : AppRoute
+
+    /**
+     * F, G or H (SHOWUP-214): what each person sees once a date is cancelled. One route, because it is one component with
+     * three payloads: [byYou] is the canceller's F; otherwise G, or H when [youWereHere]. Everything it draws rides in the
+     * route, so a process death on it restores the same screen. [message] is the canceller's own words, for G and H.
+     */
+    @Serializable
+    data class DateCancelled(
+        val dateId: String,
+        val name: String,
+        val byYou: Boolean,
+        val photoUrl: String?,
+        val message: String? = null,
+        val youWereHere: Boolean = false,
     ) : AppRoute
 
     /**

@@ -43,6 +43,32 @@ class ImHereCopyTest {
         assertEquals("no template twice", ImHereCopy.ALL.size, ImHereCopy.ALL.toSet().size)
     }
 
+    /** Philipp's addendum, the newer authority for the three strings the ticket's copy section does not have. */
+    @Test
+    fun `addendum 1's strings are Philipp's text, apostrophes typographic`() {
+        val comment = File("../../../../design_handoff_showup/date/tickets/03-addendum-1-comment.md").readText()
+        assertEquals(
+            listOf(
+                "Precise location is off",
+                "I’m here needs your precise location to check you’re at {place}. Turn it on for Show Up, or show your code instead.",
+                "Open settings",
+            ),
+            ImHereCopy.ADDENDUM,
+        )
+        for (s in ImHereCopy.ADDENDUM) {
+            assertTrue("in the addendum: $s", comment.contains(s.replace('’', '\'')))
+            assertFalse("straight apostrophe in: $s", s.contains('\''))
+        }
+        assertEquals(
+            "I’m here needs your precise location to check you’re at Cafe Krone. Turn it on for Show Up, or show your code instead.",
+            ImHereCopy.placed(ImHereCopy.APPROX_BODY, "Cafe Krone"),
+        )
+        // The card's closed line, scan and chat are the ones the bar and the card already carry.
+        assertTrue(comment.contains(ImHereCopy.BAR_CLOSED.replace('’', '\'')))
+        val pronoun = Regex("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs)\\b")
+        for (s in ImHereCopy.ADDENDUM) assertFalse("pronoun in: $s", pronoun.containsMatchIn(s))
+    }
+
     @Test
     fun `apostrophes are typographic, and nothing says check-in`() {
         for (s in ImHereCopy.ALL) {

@@ -18,6 +18,7 @@ const PHONES = {
   b: '+491707770002',
   c: '+491707770003',
 };
+const CANCEL = { message: 'Something came up and I am so sorry.' };
 const VENUE_NAME = 'E2E Dates Venue';
 
 const BRANDENBURG_GATE = { lat: 52.5163, lng: 13.3777 };
@@ -142,7 +143,7 @@ describe('Dates (e2e)', () => {
 
   it('cancelling records the canceller and moves the date to cancelled', async () => {
     const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    const outcome = await cancels.cancel(date!.id, id.a);
+    const outcome = await cancels.cancel(date!.id, id.a, CANCEL);
     expect(outcome.reason).toBe('cancelled');
     const cancelled = await dates.listForUser(id.a);
     const row = cancelled.find((d) => d.id === date!.id)!;
@@ -170,12 +171,12 @@ describe('Dates (e2e)', () => {
 
   it('rejects acting on a date you are not part of', async () => {
     const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    await expect(cancels.cancel(date!.id, id.c)).rejects.toThrow();
+    await expect(cancels.cancel(date!.id, id.c, CANCEL)).rejects.toThrow();
   });
 
   it('blocks an invalid stage move (confirming a cancelled date)', async () => {
     const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    await cancels.cancel(date!.id, id.a);
+    await cancels.cancel(date!.id, id.a, CANCEL);
     await expect(dates.confirmHappened(date!.id, id.b, 5)).rejects.toThrow();
   });
 

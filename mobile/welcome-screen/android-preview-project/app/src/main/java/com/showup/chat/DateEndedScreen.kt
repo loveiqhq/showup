@@ -3,8 +3,8 @@
  * ShowUp · G and H, after a date is ended in the chat (SHOWUP-194): the reference's
  * `ScreenPartnerCancelled` with its `viaChat` variant -- G when you ended it, H when the match did
  *
- * Date 07 extends this component for Cancel this date; it never forks it. No review follows and
- * nobody's Show-up Rate moves; `Find your next date` opens Search.
+ * Date 02's own G and H only. Date 07's cancel outcomes (F, G, H) are `ProofOutcome`'s (SHOWUP-214), not variants of this
+ * screen. No review follows; `Find your next date` opens Search.
  */
 package com.showup.chat
 
@@ -45,9 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.showup.date.EndedOutcome
-import com.showup.date.cancel.CancelCopy
-import com.showup.date.cancel.cancelledOnYou
-import com.showup.date.cancel.runsToText
 import com.showup.date.IconTile
 import com.showup.date.MatchPhoto
 import com.showup.designsystem.BorderSoft
@@ -90,9 +87,6 @@ const val OUTCOME_TILE_TAG = "outcome:tile"
 fun DateEndedScreen(outcome: EndedOutcome, photoUrl: String?, onFindNext: () -> Unit) {
     val g = outcome.endedByYou
     val name = outcome.name
-    // Date 07's default variant (H of Cancel this date): the match of a red-link cancel. Same component, never a fork:
-    // the hero, the row anatomy and the pinned CTA are shared; the strings and the three rows are the variant's.
-    val cancelled = cancelledOnYou(outcome)
     Box(Modifier.fillMaxSize().background(Cream)) {
         WelcomeBackdrop(peachWash = false, placement = OrbPlacement.Atmosphere, orangeAlpha = 0.26f, violetAlpha = 0.22f)
         // The CTA is pinned, as the reference draws it at the foot once the flexible space has taken the rest;
@@ -127,9 +121,7 @@ fun DateEndedScreen(outcome: EndedOutcome, photoUrl: String?, onFindNext: () -> 
                         }
                         Spacer(Modifier.height(16.dp))
                         WashHeadline(
-                            parts = if (cancelled) {
-                                listOf(CancelCopy.H_HEADLINE_LEAD.format(name) to false, CancelCopy.H_HEADLINE_ITALIC to true, CancelCopy.H_HEADLINE_REST to false)
-                            } else if (g) {
+                            parts = if (g) {
                                 listOf(ChatCopy.G_HEADLINE_LEAD to false, ChatCopy.G_HEADLINE_ITALIC to true, ChatCopy.G_HEADLINE_REST to false)
                             } else {
                                 listOf(ChatCopy.H_HEADLINE_LEAD.format(name) to false, ChatCopy.H_HEADLINE_ITALIC to true, ChatCopy.H_HEADLINE_REST to false)
@@ -141,27 +133,18 @@ fun DateEndedScreen(outcome: EndedOutcome, photoUrl: String?, onFindNext: () -> 
                             textAlign = TextAlign.Center,
                         )
                         Spacer(Modifier.height(12.dp))
-                        val body = if (cancelled) runsToText(CancelCopy.H_BODY) else withBold(if (g) ChatCopy.G_BODY.format(name) else ChatCopy.H_BODY, ChatCopy.OUTCOME_BOLD)
+                        val body = withBold(if (g) ChatCopy.G_BODY.format(name) else ChatCopy.H_BODY, ChatCopy.OUTCOME_BOLD)
                         Text(body, modifier = Modifier.prettyWrap(body, HeroText, centered = true).cssLineBox(HeroText.lineHeight), style = HeroText)
                     }
                     Spacer(Modifier.height(14.dp))
                     val rowShape = RoundedCornerShape(14.dp)
-                    // The variant's three rows, each its own tile; the chat's G and H keep their one.
-                    val rows: List<Triple<BrandIcon, Pair<Brush, Color>, androidx.compose.ui.text.AnnotatedString>> = if (cancelled) {
-                        val texts = CancelCopy.hRows(name).map(::runsToText)
-                        listOf(
-                            Triple(BrandIcon.ShieldCheck, SolidColor(Success.copy(alpha = 0.12f)) to SuccessFg, texts[0]),
-                            Triple(BrandIcon.Heart, SolidColor(Raised) to Purple, texts[1]),
-                            Triple(BrandIcon.UserX, SolidColor(Orange.copy(alpha = 0.12f)) to Orange, texts[2]),
-                        )
-                    } else {
-                        listOf(
-                            Triple(
-                                BrandIcon.ShieldCheck, SolidColor(Success.copy(alpha = 0.12f)) to SuccessFg,
-                                withBold(if (g) ChatCopy.G_ROW.format(name) else ChatCopy.H_ROW, ChatCopy.OUTCOME_BOLD),
-                            ),
-                        )
-                    }
+                    // Date 02's one row.
+                    val rows: List<Triple<BrandIcon, Pair<Brush, Color>, androidx.compose.ui.text.AnnotatedString>> = listOf(
+                        Triple(
+                            BrandIcon.ShieldCheck, SolidColor(Success.copy(alpha = 0.12f)) to SuccessFg,
+                            withBold(if (g) ChatCopy.G_ROW.format(name) else ChatCopy.H_ROW, ChatCopy.OUTCOME_BOLD),
+                        ),
+                    )
                     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         rows.forEach { (icon, tile, row) ->
                             Row(
@@ -172,9 +155,7 @@ fun DateEndedScreen(outcome: EndedOutcome, photoUrl: String?, onFindNext: () -> 
                                     .border(1.dp, BorderSoft, rowShape)
                                     // Pad 13 plus the 1 px border, which CSS counts in the box.
                                     .padding(14.dp),
-                                // H's rows (the reference sets no `alignItems`): the tile tops the row and only the text is
-                                // centred on it. Date 02's one row keeps its centred tile.
-                                verticalAlignment = if (cancelled) Alignment.Top else Alignment.CenterVertically,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(Modifier.testTag(OUTCOME_TILE_TAG)) { IconTile(34.dp, 11.dp, tile.first, icon, 17.dp, tile.second, 2f) }
                                 Spacer(Modifier.width(12.dp))
@@ -182,7 +163,6 @@ fun DateEndedScreen(outcome: EndedOutcome, photoUrl: String?, onFindNext: () -> 
                                     row,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .then(if (cancelled) Modifier.align(Alignment.CenterVertically) else Modifier)
                                         .prettyWrap(row, RowText)
                                         .cssLineBox(RowText.lineHeight),
                                     style = RowText,
@@ -192,7 +172,7 @@ fun DateEndedScreen(outcome: EndedOutcome, photoUrl: String?, onFindNext: () -> 
                     }
             }
             PrimaryButton(
-                if (cancelled) CancelCopy.H_CTA else ChatCopy.FIND_NEXT,
+                ChatCopy.FIND_NEXT,
                 onFindNext,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp).testTag(CHAT_CTA_TAG),
                 leading = { Icon(BrandIcon.Search, 18.dp, tint = Color.White, strokeWidth = 2.4f) },

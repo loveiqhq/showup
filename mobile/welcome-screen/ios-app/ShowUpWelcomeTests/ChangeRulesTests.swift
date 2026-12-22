@@ -7,7 +7,7 @@ import XCTest
 
 final class ChangeRulesTests: XCTestCase {
     private let meet = Date(timeIntervalSince1970: 1_794_938_400) // 2026-11-17T18:00:00Z, 19:00 in Berlin
-    private var cutoff: Date { meet.addingTimeInterval(-30 * 60) }
+    private var cutoff: Date { meet.addingTimeInterval(-45 * 60) }
     private var slot: Date { meet.addingTimeInterval(30 * 60) }
     private let berlin = TimeZone(identifier: "Europe/Berlin")!
 
@@ -40,10 +40,10 @@ final class ChangeRulesTests: XCTestCase {
         XCTAssertEqual(placeTypeTag(.restaurant), "RESTAURANT")
     }
 
-    func testTheDeadlineIsTheBindingTimeLessHalfAnHourFromTheBindingTime() {
+    func testTheDeadlineIsTheBindingTimeLess45MinutesFromTheBindingTime() {
         XCTAssertEqual(changeDeadline(binding: meet), cutoff)
         XCTAssertEqual(changeClock(meet, zone: berlin), "19:00")
-        XCTAssertEqual(changeClock(cutoff, zone: berlin), "18:30")
+        XCTAssertEqual(changeClock(cutoff, zone: berlin), "18:15")
     }
 
     func testTheLatestSlotIsTheLastTheServerSentAndNilWhenItSentNone() {

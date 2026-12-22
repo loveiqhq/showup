@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -10,10 +11,18 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateBy,
+  type ValidationArguments,
 } from 'class-validator';
 
 import { DateChatMessage } from '../entities/date-chat-message.entity';
 import { DateEntity } from '../entities/date.entity';
+import {
+  CANCEL_MESSAGE_MAX,
+  CANCEL_MESSAGE_MIN,
+  CLIENT_CANCEL_ENTRIES,
+  CancelEntry,
+} from '../util/date-cancel';
 import { DateStatus } from '../util/date-lifecycle';
 import { CHAT_MESSAGE_MAX_LENGTH, ChatReason } from '../util/pre-date-chat';
 
@@ -32,16 +41,52 @@ export class ConfirmHappenedDto {
   rating: number;
 }
 
-/** Body for cancelling a date: empty. An old `reason` is still accepted and ignored (Date 07). */
+/**
+ * Length in UTF-16 code units (JS `.length`, Kotlin `String.length`, Swift `utf16.count`): the unit
+ * the apps count in. class-validator's own MinLength/MaxLength count code points, so an emoji would
+ * be 1 here and 2 on the phone, and the counter and the server would disagree.
+ * A NUL is refused here too: Postgres `text` cannot store U+0000, so it would fail the cancel's
+ * transaction with a 500 instead of a 400.
+ */
+function Utf16Length(min: number, max: number): PropertyDecorator {
+  return ValidateBy({
+    name: 'utf16Length',
+    validator: {
+      validate: (v: unknown) =>
+        typeof v === 'string' &&
+        v.length >= min &&
+        v.length <= max &&
+        !v.includes('\u0000'),
+      defaultMessage: ({ property }: ValidationArguments) =>
+        `${property} must be between ${min} and ${max} characters, with no NUL`,
+    },
+  });
+}
+
+/** Body of `POST /dates/:id/cancel` (Date 07, SHOWUP-214). */
 export class CancelDateDto {
+  @ApiProperty({
+    description: `Why, for the other person to read. Trimmed by the server, then ${CANCEL_MESSAGE_MIN} to ${CANCEL_MESSAGE_MAX} characters (UTF-16 code units).`,
+    minLength: CANCEL_MESSAGE_MIN,
+    maxLength: CANCEL_MESSAGE_MAX,
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @Utf16Length(CANCEL_MESSAGE_MIN, CANCEL_MESSAGE_MAX)
+  message: string;
+
   @ApiPropertyOptional({
-    deprecated: true,
-    description: 'Ignored. No reason is asked for a cancel (Date 07).',
+    enum: CLIENT_CANCEL_ENTRIES,
+    enumName: 'CancelEntry',
+    default: CancelEntry.CancelLink,
+    description:
+      'Where the cancel started (registry §55). Only `cancel_link` is accepted until Date 11 defines the call-off paths.',
   })
   @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  reason?: string;
+  @IsIn(CLIENT_CANCEL_ENTRIES)
+  entry?: CancelEntry;
 }
 
 /** A date as seen by one of its participants. */

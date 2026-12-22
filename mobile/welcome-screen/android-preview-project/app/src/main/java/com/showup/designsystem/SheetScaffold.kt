@@ -216,7 +216,8 @@ fun SheetScaffold(
     )
     val fade by animateFloatAsState(
         targetValue = if (shown) 1f else 0.85f,
-        animationSpec = tween(durationMillis = if (motion.enabled) Motion.SHEET else 0),
+        // The kit's sheet-rise is one 360 on the house curve for the rise AND the fade.
+        animationSpec = tween(durationMillis = if (motion.enabled) Motion.SHEET else 0, easing = ShowUpEasing),
         label = "sheetFade",
     )
 

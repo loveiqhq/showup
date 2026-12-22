@@ -45,7 +45,7 @@ class ChangeSheetsTest {
     private fun ui(kind: ChangeKind, block: ChangePickerUi.() -> ChangePickerUi = { this }) =
         ChangePickerUi(kind = kind, entry = ChangeEntry.CoordinateTile).block()
 
-    private val note = "19:00 at Cafe Krone stays binding unless Leonie agrees by 18:30. Not showing up there counts as a no-show."
+    private val note = "19:00 at Cafe Krone stays binding unless Leonie agrees by 18:15. Not showing up there counts as a no-show."
 
     // ── A ────────────────────────────────────────────────────────────────────
 
@@ -55,7 +55,7 @@ class ChangeSheetsTest {
         onNodeWithText("Suggest a new time").assertExists()
         onNodeWithText("Your current meet time: 19:00").assertExists()
         onNodeWithText("Choose a time within Leonie's availability. Latest possible meet time: 22:00.").assertExists()
-        onNodeWithText("Leonie has to agree by 18:30, so you both still arrive on time. If not, 19:00 stays binding.").assertExists()
+        onNodeWithText("Leonie has to agree by 18:15, so you both still arrive on time. If not, 19:00 stays binding.").assertExists()
         for (t in listOf("19:15", "19:30", "19:45", "20:00", "22:00")) onNodeWithText(t).assertExists()
         onNodeWithText(note).assertExists()
         onNodeWithTag(CHANGE_PRIMARY_TAG).assertIsNotEnabled()
@@ -121,7 +121,7 @@ class ChangeSheetsTest {
         onNodeWithText("Suggest a new place").assertExists()
         onNodeWithText("Your current meet place: Cafe Krone").assertExists()
         onNodeWithText("Choose a public place: café, bar or restaurant.").assertExists()
-        onNodeWithText("Leonie has to agree by 18:30, so you both still arrive on time. If not, Cafe Krone stays binding.").assertExists()
+        onNodeWithText("Leonie has to agree by 18:15, so you both still arrive on time. If not, Cafe Krone stays binding.").assertExists()
         onNodeWithText("Search cafés, bars, restaurants").assertExists()
         onNodeWithText("Nearby public places").assertExists()
         onNodeWithText("Bar Lenz").assertExists()

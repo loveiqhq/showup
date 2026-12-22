@@ -40,6 +40,8 @@ import com.showup.date.DATE_COMMON_TAG
 import com.showup.date.DATE_COORDINATE_TAG
 import com.showup.date.DATE_FOOTER_BAR_TAG
 import com.showup.date.DATE_HERO_TAG
+import com.showup.date.DATE_IM_HERE_CLOSED_LINE_TAG
+import com.showup.date.DATE_IM_HERE_OPEN_CHAT_TAG
 import com.showup.date.DATE_IM_HERE_SCAN_TAG
 import com.showup.date.DATE_IM_HERE_TAP_TAG
 import com.showup.date.DATE_INTENT_TAG
@@ -98,14 +100,21 @@ internal object ImHereFit {
 
     private fun frame(id: String): () -> ImHereFitFrame = {
         val scroll = ScrollState(0)
-        ImHereFitFrame(id, scroll) { ImHereSamples.frame(id, scroll = scroll) }
+        ImHereFitFrame(id, scroll) {
+            when (id) {
+                "approx" -> ImHereSamples.addendum("A", scroll = scroll)
+                "approx-partner" -> ImHereSamples.addendum("A-partner", scroll = scroll)
+                "N-closed" -> ImHereSamples.addendum("B", scroll = scroll)
+                else -> ImHereSamples.frame(id, scroll = scroll)
+            }
+        }
     }
 
     /** The Date screen itself: the bar (A, B, C), the status bar (K, M) and N's card. */
-    val SCREENS = listOf("A", "B", "C", "K", "K-no-end", "M", "N", "N-you-here").map(::frame)
+    val SCREENS = listOf("A", "B", "C", "K", "K-no-end", "M", "N", "N-you-here", "N-closed").map(::frame)
 
     /** The check, its failures and the code instead, over A. */
-    val SHEETS_OVER_A = listOf("D", "E", "F", "G", "G-partner", "I").map(::frame)
+    val SHEETS_OVER_A = listOf("D", "E", "F", "G", "G-partner", "I", "approx", "approx-partner").map(::frame)
 
     /** The code, the guard, both here, and the Report entry. */
     val SHEETS_AFTER = listOf("H", "H-loading", "J", "J-busy", "L", "Q", "Q-no-list", "first", "first-closed").map(::frame)
@@ -115,12 +124,15 @@ internal object ImHereFit {
 
     private val meet: Instant = DateSamples.DATE.meetAt
 
-    private fun gate(label: String, state: LocationState, now: Instant, day: String = "today", place: String? = "Cafe Krone"): () -> ImHereFitFrame = {
+    private fun gate(
+        label: String, state: LocationState, now: Instant, day: String = "today", place: String? = "Cafe Krone",
+        name: String = "Leonie",
+    ): () -> ImHereFitFrame = {
         ImHereFitFrame(label, null) {
             ProfileLocationScreen(
                 state = state,
                 context = LocationScreenContext.Date(
-                    name = "Leonie", meetDay = day, meetAt = meet, place = place, photoUrl = null,
+                    name = name, meetDay = day, meetAt = meet, place = place, photoUrl = null,
                     now = now, zone = DateSamples.ZONE, onTab = {},
                 ),
             )
@@ -135,6 +147,10 @@ internal object ImHereFit {
         gate("gate denied, after the meet", LocationState.Denied, meet.plusSeconds(10 * 60)),
         gate("gate denied, tomorrow", LocationState.Denied, meet.minusSeconds(20 * 3600), day = "tomorrow"),
         gate("gate denied, no place", LocationState.Denied, meet.minusSeconds(78 * 60), place = null),
+        // SHOWUP-216 (21 Dec): the bodies grew ("tap I'm here ... so {name} knows you're there") and {name} is live, so
+        // the longest body (services off) and the longest name are the 375 x 667 worst case.
+        gate("gate services off, long name", LocationState.ServicesOff, meet.minusSeconds(78 * 60), name = "Maximiliana-Rose"),
+        gate("gate denied, long name", LocationState.Denied, meet.minusSeconds(78 * 60), name = "Maximiliana-Rose"),
     )
 
     val ALL = SCREENS + SHEETS_OVER_A + SHEETS_AFTER + SCANNER + GATES
@@ -148,8 +164,10 @@ internal object ImHereFit {
         "M" -> listOf(END_BAR_BUTTON_TAG)
         "N" -> listOf(DATE_ARRIVAL_TAG, DATE_IM_HERE_TAP_TAG, DATE_IM_HERE_SCAN_TAG, IM_HERE_BAR_BUTTON_TAG)
         "N-you-here" -> listOf(DATE_ARRIVAL_TAG, END_BAR_BUTTON_TAG)
+        "N-closed" -> listOf(DATE_ARRIVAL_TAG, DATE_IM_HERE_CLOSED_LINE_TAG, DATE_IM_HERE_SCAN_TAG,
+            DATE_IM_HERE_OPEN_CHAT_TAG, IM_HERE_BAR_SCAN_TAG)
         "D" -> listOf(IM_HERE_SECONDARY_TAG)
-        "E", "G", "G-partner" -> listOf(IM_HERE_PRIMARY_TAG, IM_HERE_SECONDARY_TAG, IM_HERE_QUIET_TAG)
+        "E", "G", "G-partner", "approx", "approx-partner" -> listOf(IM_HERE_PRIMARY_TAG, IM_HERE_SECONDARY_TAG, IM_HERE_QUIET_TAG)
         "F" -> listOf(IM_HERE_PRIMARY_TAG, IM_HERE_QUIET_TAG)
         "H", "L" -> listOf(IM_HERE_CODE_TAG, IM_HERE_PRIMARY_TAG, IM_HERE_QUIET_TAG)
         "H-loading" -> listOf(IM_HERE_CODE_PENDING_TAG, IM_HERE_PRIMARY_TAG, IM_HERE_QUIET_TAG)
@@ -171,6 +189,7 @@ internal object ImHereFit {
         "Q-no-list" -> listOf(IM_HERE_ICE_BREAKER_TAG)
         "K-no-end" -> listOf(END_BAR_BUTTON_TAG)
         "M" -> listOf(STATUS_BAR_PARTNER_TAG, DATE_ARRIVAL_TAG)
+        "N-closed" -> listOf(DATE_IM_HERE_TAP_TAG)
         "first-closed" -> listOf(IM_HERE_PRIMARY_TAG)
         "O" -> listOf(IM_HERE_SCAN_RETRY_TAG)
         else -> emptyList()
@@ -250,6 +269,10 @@ internal object ImHereFit {
         primary(label).forEach { t -> if (f.tagged(t) == null) fail(t, "NOT DRAWN", label) }
         absent(label).forEach { t -> if (f.tagged(t) != null) fail(t, "DRAWN WHERE THE TICKET HAS NONE", label) }
         if (evidence) {
+            // Frame B is captured with the partner card at the top. Return to the hero
+            // before checking the scroll region and the end of the column below.
+            val cardScroll = frame.scroll?.takeIf { label == "N-closed" }
+            if (cardScroll != null) f.scrollToTag(cardScroll, DATE_ARRIVAL_TAG)
             val visibleTop = if (sheet != null) maxOf(f.height * (1f - SHEET_CAP), sheet.top - 12f) else 0f
             // N's card is in the column, so what is visible of it ends where the footer starts; the footer's own button
             // ends at the screen's bottom. The card's box is not held whole: its bottom padding may pass under the footer.
@@ -277,6 +300,7 @@ internal object ImHereFit {
             if (label.startsWith("N")) f.textsIn(DATE_FOOTER_BAR_TAG).forEach { (t, r) ->
                 if (r.bottom > f.height + SLACK) fail("\"${t.take(40)}\"", "NOT FULLY VISIBLE ON AN EVIDENCE PHONE", "bottom %.1f of %.1f".format(r.bottom, f.height))
             }
+            if (cardScroll != null) f.settle { cardScroll.dispatchRawDelta(-cardScroll.value.toFloat()) }
         }
 
         // 6. Scroll only where the ticket allows.
@@ -322,7 +346,7 @@ internal object ImHereFit {
             val scroll = frame.scroll
             if (scroll != null) {
                 f.settle { scroll.dispatchRawDelta(1e7f) }
-                val last = f.tagged(DATE_CANCEL_TAG)?.let { "Cancel this date" to it } ?: f.tagged(DATE_WORKS_TAG)?.let { "How the date works" to it }
+                val last = f.tagged(DATE_CANCEL_TAG)?.let { "Cancel my date" to it } ?: f.tagged(DATE_WORKS_TAG)?.let { "How the date works" to it }
                 if (last == null) fail("the column's last item", "NOT DRAWN", label)
                 else if (last.second.bottom > footerTop + SLACK) fail(last.first, "HIDDEN BEHIND THE FOOTER", "%.1fdp under it at the end of the scroll".format(last.second.bottom - footerTop))
                 val tabNow = f.tagged(TAB_BAR_TAG)

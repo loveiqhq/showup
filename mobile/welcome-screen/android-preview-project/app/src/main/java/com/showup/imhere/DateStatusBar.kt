@@ -10,6 +10,8 @@
  * NO BACKDROP BLUR. `rgba(255,251,247,.96)` + `blur(20px)` is composited: the tint at 96 % over [Cream], opaque, so
  * what scrolls behind never shows through (the 193 rule for glass bars, as `EndDateBar` had it).
  *
+ * END DATE IS LOCKED BEFORE THE MEET TIME (SHOWUP-213 A, R11): [endFrom] draws it disabled as `From {meet}`, in M and K alike.
+ *
  * END DATE WAITS FOR THE SWITCH. Date 06's end routes are behind the server's `DATE_ENDS_ENABLED`; with them off
  * [onEnd] is null and no End date is drawn. K keeps `{name} is here` (this ticket's), full width; M, whose one
  * line and one button are both about End date, is the host's to leave out.
@@ -55,6 +57,9 @@ import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
+import com.showup.designsystem.FgSubtle
+import com.showup.designsystem.Raised
+import com.showup.date.end.DateEndCopy
 import com.showup.designsystem.Manrope
 import com.showup.designsystem.Muted
 import com.showup.designsystem.Purple
@@ -91,6 +96,12 @@ fun DateStatusBar(
     modifier: Modifier = Modifier,
     /** K: `{name} is here`, which opens L. Null is M. */
     onPartnerHere: (() -> Unit)? = null,
+    /**
+     * Date 06 (SHOWUP-213, R11): the agreed meet time, formatted, while the screen's clock is before it. End date is then
+     * locked -- disabled, `From {meet}` with a clock icon, in both bar states -- and [onEnd] is not called. Null: from the
+     * meet time on. The host re-evaluates it on every clock tick, so the button enables at the meet time to the second.
+     */
+    endFrom: String? = null,
 ) {
     val bar = modifier
         .fillMaxWidth()
@@ -102,7 +113,7 @@ fun DateStatusBar(
     val line = if (onPartnerHere != null) ImHereCopy.named(ImHereCopy.STATUS_WAITING_LINE, name) else ImHereCopy.STATUS_BOTH_LINE
     if (onPartnerHere == null) {
         if (onEnd != null) {
-            InfoBesideEnd(bar, info = { Info(name, line, Modifier.fillMaxWidth()) }, end = { EndButton(onEnd) })
+            InfoBesideEnd(bar, info = { Info(name, line, Modifier.fillMaxWidth()) }, end = { EndButton(onEnd, endFrom) })
         } else {
             Row(bar, verticalAlignment = Alignment.CenterVertically) { Info(name, line, Modifier.weight(1f)) }
         }
@@ -113,9 +124,9 @@ fun DateStatusBar(
                 FlexPair(
                     gap = 8.dp,
                     firstBase = PARTNER_PAD * 2,
-                    secondBase = END_PAD * 2,
+                    secondBase = (if (endFrom != null) LOCKED_PAD else END_PAD) * 2,
                     first = { PartnerButton(name, onPartnerHere) },
-                    second = { EndButton(onEnd) },
+                    second = { EndButton(onEnd, endFrom) },
                 )
             } else {
                 PartnerButton(name, onPartnerHere)
@@ -200,6 +211,9 @@ internal fun FlexPair(gap: Dp, firstBase: Dp, secondBase: Dp, first: @Composable
 private val PARTNER_PAD = 14.dp
 private val END_PAD = 17.5.dp
 
+/** The locked End date's side padding: `0 16px` inside a 1 px border, not the 1.5 px one. */
+private val LOCKED_PAD = 17.dp
+
 /** The tile and the two lines, gap 12, centred. */
 @Composable
 private fun Info(name: String, line: String, modifier: Modifier) {
@@ -222,26 +236,34 @@ private fun Info(name: String, line: String, modifier: Modifier) {
 
 /**
  * `End date`: white, the 1.5 violet border, violet 14 / 700. It fills the width its parent gives it: K's `flex: 1`
- * half, M's own width (its intrinsic, [InfoBesideEnd]), or the full row once M stacks.
+ * half, M's own width (its intrinsic, [InfoBesideEnd]), or the full row once M stacks. [endFrom] set is the locked state
+ * (SHOWUP-213 A): the raised fill, the subtle ink, a 1 px soft border, `clock` 15 / 2.2 and `From {meet}`, gap 7; drawn as
+ * a disabled button, so it has no click, no press scale and no event.
  */
 @Composable
-private fun EndButton(onEnd: () -> Unit) {
+private fun EndButton(onEnd: () -> Unit, endFrom: String? = null) {
+    val locked = endFrom != null
+    val label = if (locked) DateEndCopy.END_FROM.format(endFrom) else ImHereCopy.END_DATE
     DrawnSmall(
-        label = ImHereCopy.END_DATE,
-        onClick = onEnd,
+        label = label,
+        onClick = if (locked) null else onEnd,
         touch = Modifier.testTag(END_BAR_BUTTON_TAG),
         modifier = Modifier.fillMaxWidth(),
     ) { press ->
-        Box(
+        Row(
             press
                 .fillMaxWidth()
                 .heightIn(min = 40.dp)
-                .background(Elevated, RoundedCornerShape(50))
-                .border(1.5.dp, Purple, RoundedCornerShape(50))
-                // Pad 0 16 plus the 1.5 border CSS counts in the width.
-                .padding(horizontal = END_PAD),
-            contentAlignment = Alignment.Center,
-        ) { Text(ImHereCopy.END_DATE, style = ButtonLabel.copy(color = Purple), maxLines = 1, softWrap = false) }
+                .background(if (locked) Raised else Elevated, RoundedCornerShape(50))
+                .border(if (locked) 1.dp else 1.5.dp, if (locked) BorderSoft else Purple, RoundedCornerShape(50))
+                // Pad 0 16 plus the border CSS counts in the width.
+                .padding(horizontal = if (locked) LOCKED_PAD else END_PAD),
+            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (locked) Icon(BrandIcon.Clock, 15.dp, tint = FgSubtle, strokeWidth = 2.2f)
+            Text(label, style = ButtonLabel.copy(color = if (locked) FgSubtle else Purple), maxLines = 1, softWrap = false)
+        }
     }
 }
 

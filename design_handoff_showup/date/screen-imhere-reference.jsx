@@ -1,4 +1,6 @@
 // ═════════════════════════════════════════════════════════════
+// ADDENDUM 1 (13 Dec 2026): ImHereErrorSheet kind 'approx' (Precise location off) · CoordinateModule hereClosed
+// (the {name}-is-here card after meet + 30) · DateStatusBar endFrom (Date 06). Re-extracted from the kit.
 // Date 03 — I'm here · REFERENCE IMPLEMENTATION
 // Replaces screen-checkin-reference.jsx (Arrival check-in, retired 8 Dec 2026).
 // Extracted from ui_kits/show-up/screens-date-proof.jsx and screens-date-chat.jsx
@@ -120,13 +122,16 @@ function ImHereErrorSheet({ kind = 'nofix', name = 'Leonie', place = 'Cafe Krone
     // 6 Dec 2026 (user): no exact distance — just too far.
     far:   { icon: 'navigation', title: "You're too far away from the meeting point", body: <>Move closer to {place} and try again.</> },
     save:  { icon: 'alert-circle', title: "Couldn't save your I'm here", body: 'Check your connection and try again.' },
+    // 13 Dec 2026 (user): the phone shares only an approximate location — the 50 m check can't work,
+    // so never say "move closer". Open settings replaces Try again.
+    approx: { icon: 'map-pin', title: 'Precise location is off', body: <>I'm here needs your precise location to check you're at {place}. Turn it on for Show Up, or show your code instead.</> },
   }[kind];
   return (
     <ModalShell onCancel={onClose}>
       <div style={{ padding: '14px 24px 22px' }}>
         <ProofSheetHero icon={copy.icon} tint="rgba(251,50,59,0.10)" color="var(--liq-danger)" title={copy.title} body={copy.body}/>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <button onClick={onRetry} style={PROOF_BTN.primary}>Try again</button>
+          <button onClick={onRetry} style={PROOF_BTN.primary}>{kind === 'approx' ? 'Open settings' : 'Try again'}</button>
           {kind !== 'save' && (
             <button onClick={onAlt} style={PROOF_BTN.secondary}>
               <Icon name={partnerHere ? 'camera' : 'users'} size={17} stroke={2.2}/>{partnerHere ? `Scan ${name}'s code` : 'Show your code instead'}
@@ -292,7 +297,7 @@ function useImHere({ name = 'Leonie', place = 'Cafe Krone', initialState = 'none
   const both = () => { setState('both'); setMet(true); setPopup('both'); }; // scan / guard only
   let sheets = null;
   if (popup === 'locating') sheets = <ImHereLocatingSheet place={place} onCancel={close}/>;
-  else if (popup === 'locerror' || popup === 'far' || popup === 'saveerror') sheets = <ImHereErrorSheet kind={popup === 'locerror' ? 'nofix' : popup === 'far' ? 'far' : 'save'} name={name} place={place} partnerHere={partnerHere} onRetry={tap} onAlt={() => setPopup(partnerHere ? 'scan' : 'qr-pending')} onClose={close}/>;
+  else if (popup === 'locerror' || popup === 'far' || popup === 'saveerror' || popup === 'approx') sheets = <ImHereErrorSheet kind={popup === 'locerror' ? 'nofix' : popup === 'far' ? 'far' : popup === 'approx' ? 'approx' : 'save'} name={name} place={place} partnerHere={partnerHere} onRetry={tap} onAlt={() => setPopup(partnerHere ? 'scan' : 'qr-pending')} onClose={close}/>;
   else if (popup === 'qr' || popup === 'qr-pending' || popup === 'qr-arrived') sheets = <ImHereQrSheet name={name} confirmed={popup !== 'qr-pending'} arrived={popup === 'qr-arrived'} onClose={close} onPartnerHere={() => setPopup(popup === 'qr-arrived' ? 'guard-arrived' : 'guard')}/>;
   else if (popup === 'guard' || popup === 'guard-arrived') sheets = <PartnerHereGuard name={name} onNotYet={() => setPopup(popup === 'guard-arrived' ? 'qr-arrived' : 'qr')} onYes={both}/>;
   else if (popup === 'scan' || popup === 'scanfail') sheets = <ImHereScanner name={name} error={popup === 'scanfail'} onCancel={close} onRetry={() => setPopup('scan')} onSuccess={both}/>;
@@ -309,15 +314,17 @@ function useImHere({ name = 'Leonie', place = 'Cafe Krone', initialState = 'none
 // ("{name} is here") instead of the old "My code" link — it opens your code for her to scan,
 // with "Confirm {name} is here instead" below (a dead phone). No pronouns, 8 Dec 2026. Two buttons
 // don't fit one row at 390, so this state stacks: text on top, buttons below.
-function DateStatusBar({ name = 'Leonie', onWrap, onShowCode = null }) {
+function DateStatusBar({ name = 'Leonie', onWrap, onShowCode = null, endFrom = null }) {
+  const locked = !!endFrom;
   const endBtn = (
-    <button onClick={onWrap} style={{
-      height: 40, padding: '0 16px', borderRadius: 9999, flex: onShowCode ? 1 : 'none', cursor: 'pointer',
-      background: '#fff', color: 'var(--liq-primary-500)', border: '1.5px solid var(--liq-primary-500)',
+    <button onClick={locked ? undefined : onWrap} disabled={locked} aria-disabled={locked} style={{
+      height: 40, padding: '0 16px', borderRadius: 9999, flex: onShowCode ? 1 : 'none', cursor: locked ? 'default' : 'pointer',
+      background: locked ? 'var(--liq-bg-raised)' : '#fff', color: locked ? 'var(--liq-fg-subtle)' : 'var(--liq-primary-500)',
+      border: locked ? '1px solid var(--liq-border-soft)' : '1.5px solid var(--liq-primary-500)',
       fontFamily: 'var(--liq-font-sans)', fontWeight: 700, fontSize: 14,
       display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7, whiteSpace: 'nowrap',
     }}>
-      End date
+      {locked ? <><Icon name="clock" size={15} stroke={2.2}/>From {endFrom}</> : 'End date'}
     </button>
   );
   const info = (
@@ -362,7 +369,7 @@ function DateStatusBar({ name = 'Leonie', onWrap, onShowCode = null }) {
 }
 
 // ─── CoordinateModule (from screens-date-chat.jsx) — only the unread.arrival branch is Date 03 ───
-function CoordinateModule({ open = false, name = 'Leonie', opensAt = '17:30', countdown = '3h 05m', onOpen, onAgree, onSuggest, onChangeTime, onChangePlace, unread = null, earlyChange = true, youHere = false, onImHere, onScan, onKeepDate, onAgreeCallOff }) {
+function CoordinateModule({ open = false, name = 'Leonie', opensAt = '17:30', countdown = '3h 05m', onOpen, onAgree, onSuggest, onChangeTime, onChangePlace, unread = null, earlyChange = true, youHere = false, onImHere, onScan, onKeepDate, onAgreeCallOff, hereClosed = false }) {
   // ── Live + a message from the match is waiting, unread ──
   // The card stops being a passive "open chat" affordance and becomes the
   // signal itself: it adopts the reason's tone, surfaces WHO + WHY + a
@@ -462,6 +469,15 @@ function CoordinateModule({ open = false, name = 'Leonie', opensAt = '17:30', co
             <div style={{ marginTop: 14, display: 'flex', gap: 8 }}>
               <button onClick={onKeepDate} style={{ flex: 1, minHeight: 48, borderRadius: 9999, cursor: 'pointer', background: '#fff', color: t.fg, border: `1.5px solid ${t.chipBorder}`, fontFamily: 'var(--liq-font-sans)', fontWeight: 700, fontSize: 15 }}>Keep the date</button>
               <button onClick={onAgreeCallOff} style={{ flex: 1, minHeight: 48, borderRadius: 9999, cursor: 'pointer', border: 'none', background: t.fg, color: '#fff', boxShadow: 'var(--liq-shadow-cta)', fontFamily: 'var(--liq-font-sans)', fontWeight: 700, fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}><Icon name="check" size={17} stroke={2.6}/> Agree</button>
+            </div>
+          ) : arrival && !youHere && hereClosed ? (
+            // 13 Dec 2026 (user): after meet + 30 the I'm here window is closed — I'm here is gone (never a dead button).
+            // A scan still works until the date ends (rules §5) and counts as your own I'm here. At meet + 2 h the
+            // date closes and this screen is replaced by Date 09's outcome — there is no card state for that.
+            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <p style={{ margin: '0 2px', fontSize: 12.5, lineHeight: 1.45, color: 'var(--liq-fg-muted)', textWrap: 'pretty' }}>The I'm here window has closed. If {name} is with you, scan {name}'s code.</p>
+              <button onClick={onScan} style={{ width: '100%', minHeight: 48, borderRadius: 9999, cursor: 'pointer', border: 'none', background: t.fg, color: '#fff', boxShadow: 'var(--liq-shadow-cta)', fontFamily: 'var(--liq-font-sans)', fontWeight: 700, fontSize: 15, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="camera" size={18} stroke={2.2}/> Scan {name}'s code</button>
+              <button onClick={onOpen} style={{ width: '100%', minHeight: 46, borderRadius: 9999, cursor: 'pointer', background: '#fff', color: t.fg, border: `1.5px solid ${t.chipBorder}`, fontFamily: 'var(--liq-font-sans)', fontWeight: 700, fontSize: 14.5, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Icon name="message-circle" size={17} stroke={2.2}/> Open chat</button>
             </div>
           ) : arrival && !youHere ? (
             // A15 (1 Dec 2026): second person — I'm here (GPS) is the main action, scan is secondary (Q5).

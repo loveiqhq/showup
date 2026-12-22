@@ -1,66 +1,103 @@
 // CancelRules.swift
-// ShowUp · Date 07's plain rules (SHOWUP-198). Android's `CancelRules.kt`.
+// ShowUp · Date 07's plain rules (SHOWUP-214; the 198 penalty guard is retired). Android's `CancelRules.kt`.
 //
-// The guard sheet follows Date 05's gate and never a copy of it (R12): `changeClosed` reads `changeWindowOpen`, the
-// first half of `changeKindAvailable`, and `cancelTiles` filters through `changeKindAvailable` itself.
-// `minutesBeforeStart` is the Date screen's (`DateRules.swift`), so this sheet's events agree with Date 05's.
+// The message's 20 to 300 rule, the counter's danger threshold, the surrogate-safe cut, and which parts of the sheet
+// show. Lengths are UTF-16 code units (`utf16.count`), as the server's JS `.length` and Kotlin's `String.length` count
+// them, never Swift's `String.count` (R3, R7): an emoji is two units here and one `Character`.
+//
+// The time tile follows `timeChangePossible` -- the Date screen's pill and Date 05's gate, one check, never a copy --
+// and `Message {name}` follows the chat alone. `minutesBeforeStart` is the Date screen's (`DateRules.swift`).
 
 import Foundation
 
-/// I: from Date 05's cutoff, or once either person has checked in, a new time or place can no longer be agreed.
-/// A server that sends no `change` block (before Date 05) is not "closed": nothing was ever offered, so there are no
-/// tiles and no body line, and `Message {name} instead` follows the chat alone -- it must not open a locked chat.
-func changeClosed(_ change: DateChange?, now: Date) -> Bool {
-    guard let change else { return false }
-    return !changeWindowOpen(change, now: now)
-}
+/// The message's bounds (the ticket's 10 Dec 2026 decision): at least 20 once trimmed, at most 300 as typed.
+let cancelNoteMin = 20
+let cancelNoteMax = 300
+/// The counter turns to the danger ink from here, counting the raw text.
+let cancelNoteWarnAt = 280
 
-/// The tiles that still show, in the chips' order: Date 05's own gate for each kind.
-func cancelTiles(_ change: DateChange?, now: Date) -> [ChangeKind] {
-    [ChangeKind.time, ChangeKind.place].filter { changeKindAvailable(change, kind: $0, now: now) }
-}
+/// The message as the server will read it: trimmed of whitespace and newlines at both ends.
+func cancelNoteTrimmed(_ note: String) -> String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-/// The body line shows only with something under it: a tile Date 05 still offers, or D's confirmation.
-func solutionBodyShown(tiles: [ChangeKind], sent: Bool, changeClosed: Bool) -> Bool {
-    !changeClosed && (!tiles.isEmpty || sent)
-}
+/// `Cancel my date` is enabled only from 20 characters of the TRIMMED text: nineteen plus spaces stays disabled.
+func canCancelWith(_ note: String) -> Bool { cancelNoteTrimmed(note).utf16.count >= cancelNoteMin }
 
-/// `Message {name} instead`: whenever the chat is open (C), and always from the cutoff (I) -- it is open by then.
-func showMessage(chatOpen: Bool, changeClosed: Bool) -> Bool { chatOpen || changeClosed }
+/// The counter's `{n}`: the RAW length, spaces included.
+func cancelNoteCount(_ note: String) -> Int { note.utf16.count }
 
-/// D's `{value}`: the requested time on the phone's clock, or the requested place's name. Empty when none was chosen.
-func sentLabel(kind: ChangeKind, slot: Date?, placeName: String?, zone: TimeZone) -> String {
-    switch kind {
-    case .time: return slot.map { changeClock($0, zone: zone) } ?? ""
-    case .place: return placeName ?? ""
+/// The counter's danger ink from 280.
+func cancelCounterDanger(_ note: String) -> Bool { note.utf16.count >= cancelNoteWarnAt }
+
+/// `note` cut to 300 UTF-16 units, never inside a character: a paste that runs past it keeps what fits, and a
+/// surrogate pair (or any grapheme) that would straddle the limit is dropped whole, so the text stays valid.
+func cappedNote(_ note: String) -> String {
+    guard note.utf16.count > cancelNoteMax else { return note }
+    var out = ""
+    for character in note {
+        if out.utf16.count + String(character).utf16.count > cancelNoteMax { break }
+        out.append(character)
     }
+    return out
 }
+
+/// The sheet's chat state at `now`: the chat opens at meet - 1:30 and only then, so the screen's own clock decides, with
+/// the server's word (`coordinateOpen`) as the Date screen reads it (`dateState`).
+func cancelChatOpen(_ date: ActiveDate, now: Date) -> Bool {
+    dateState(now: now, unlockAt: date.unlockAt, unread: date.unread, coordinateOpen: date.coordinateOpen) != .locked
+}
+
+/// `Change meet time` and its line show while a time change is possible: before meet - 0:45, neither person here, a later
+/// slot in the other person's availability. The Date screen's own check (`timeChangePossible`).
+func cancelTimeTileShown(_ date: ActiveDate, now: Date) -> Bool { timeChangePossible(date, now: now) }
+
+/// The solution box holds the tile (with its line), `Message {name}` (with its line), or both; with neither there is
+/// no box -- a heading with nothing under it is never drawn (decided 21 Dec 2026, reported to Esma).
+func cancelSolutionShown(timeTile: Bool, chatOpen: Bool) -> Bool { timeTile || chatOpen }
 
 /// The red link shows while the date is active (a date is only passed here while it is), until THIS user's own I'm here
 /// is stored (SHOWUP-211: the cancel block reads `imHere`, R3) -- the other person's does not hide it -- and the end
 /// routes are on (R1: a cancel with nowhere to land stays hidden in production).
 func cancelLinkShown(_ date: ActiveDate) -> Bool { date.endsEnabled && !date.youHere }
 
-/// The portrait's pill: the chat header's line, `Today · 19:00 · Cafe Krone`, from the binding values (R10).
-func guardPill(_ date: ActiveDate, zone: TimeZone) -> String { headerLine(date, zone: zone) }
+/// ① `{day} · {meet} · {place}`. The ticket draws `Tonight · 19:00 · Cafe Krone` for a 19:00 date today (Esma, 21 Dec 2026:
+/// follow the ticket). "Tonight" only fits an evening, so a date today before `tonightFromHour` reads `Today`, and a date
+/// tomorrow reads `Tomorrow`, as the Date screen's header line does. Android's `guardPill`.
+func guardPill(_ date: ActiveDate, zone: TimeZone) -> String {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    let day: String
+    if date.meetDay == "tomorrow" {
+        day = ChatCopy.tomorrow
+    } else if calendar.component(.hour, from: date.meetAt) >= tonightFromHour {
+        day = CancelCopy.tonight
+    } else {
+        day = ChatCopy.today
+    }
+    return [day, meetTime(date.meetAt, zone: zone), date.place?.name].compactMap { $0 }.joined(separator: " · ")
+}
 
-/// H: the other person called the date off. The canceller's own landing is `landAfterEnd`.
+/// The local hour from which a date today is "Tonight" on the pill.
+let tonightFromHour = 17
+
+/// G or H: the other person called the date off.
 func cancelledOnYou(_ outcome: EndedOutcome) -> Bool { outcome.reason == .cancelled && !outcome.endedByYou }
 
-/// Where an ended date goes for the person who finds it ended: G, H, Date 08's screen (with the payload the server
-/// picked), or the landing after an end. Android's `EndedRoute`; the screen rides in the case, so no caller unwraps it.
-enum EndedRoute: Equatable { case dateEnded, partnerCancelled, partnerEnded(PartnerScreen), land }
+/// Where an ended date goes for the person who finds it ended: Date 02's G / H, Date 07's F (the canceller) or G / H
+/// (the one cancelled on), Date 08's screen (with the payload the server picked), or the landing after an end. Android's
+/// `EndedRoute`; the screen rides in the case, so no caller unwraps it.
+enum EndedRoute: Equatable { case dateEnded, cancelledByYou, partnerCancelled, partnerEnded(PartnerScreen), land }
 
 /// ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read).
-/// The +2 h switch is Date 09, for both people. Then: the chat's own end is G, a cancel by the other person is H, a Date 06 end by the other person is Date 08 (the server
-/// sends `EndedOutcome.partnerScreen` only to the match; an older server sends none, so that end lands), everything
-/// else -- the canceller's own cancel and Date 06's own end -- lands (flow 10 plugs in there).
+/// The +2 h switch is Date 09, for both people. Then: the chat's own end is Date 02's G / H, a cancel by you is F, a
+/// cancel by the other person is G or H, a Date 06 end by the other person is Date 08 (the server sends
+/// `EndedOutcome.partnerScreen` only to the match; an older server sends none, so that end lands), everything else --
+/// Date 06's own end -- lands (flow 10 plugs in there).
 func endedRoute(_ outcome: EndedOutcome) -> EndedRoute {
     // The +2 h switch comes FIRST (Date 09, SHOWUP-200): nobody ended it, so both people land on Date 08's screen, whatever
     // `endedByYou` or `partnerScreen` say. The unknown-reason fallback below is Date 02's G.
     if outcome.reason == .timedOut { return .partnerEnded(.dateTimedOut) }
     if outcome.reason == .chat { return .dateEnded }
-    if cancelledOnYou(outcome) { return .partnerCancelled }
+    if outcome.reason == .cancelled { return outcome.endedByYou ? .cancelledByYou : .partnerCancelled }
     if let screen = outcome.partnerScreen, !outcome.endedByYou { return .partnerEnded(screen) }
     return .land
 }
@@ -73,10 +110,8 @@ func partnerEndedToShow(_ outcome: EndedOutcome, once: inout LandedOnce) -> Part
     return screen
 }
 
-// `CancelUi` has members named `changeClosed` and `showMessage`, which hide the free functions inside the type (as
-// `pastMeet` does for `DateEndUi`); it calls these.
-func cancelChangeClosed(_ change: DateChange?, now: Date) -> Bool { changeClosed(change, now: now) }
-func cancelShowMessage(chatOpen: Bool, changeClosed closed: Bool) -> Bool { showMessage(chatOpen: chatOpen, changeClosed: closed) }
-func cancelSolutionBodyShown(tiles: [ChangeKind], sent: Bool, changeClosed closed: Bool) -> Bool {
-    solutionBodyShown(tiles: tiles, sent: sent, changeClosed: closed)
+/// The field's VoiceOver label: its title and the counter's state, so the person hears how much is typed and what is left
+/// as they land on it. Not ticket copy: it is spoken, never drawn.
+func cancelNoteAccessibilityLabel(name: String, count: Int) -> String {
+    "\(CancelCopy.noteLabel(name)), \(count) of \(cancelNoteMax) characters"
 }
