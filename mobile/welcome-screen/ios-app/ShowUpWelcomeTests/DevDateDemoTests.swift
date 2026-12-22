@@ -253,16 +253,27 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertTrue(date.endsEnabled)
     }
 
-    func testAnEndIsRefusedBeforeTheMeetTimeAndWithoutACommittedCheckIn() async {
+    // Android's `DevDateDemoTest` end block, case for case. The server's order (SHOWUP-213 R5): not active, then no
+    // I'm here of your own, then the reason's own rule.
+
+    func testAnEndIsRefusedWithoutYourOwnImHereFirstThenByTheReasonsOwnRule() async throws {
         let demo = demo("B")
-        let early = await demo.end(dateId: "x", reason: .partnerNoShow, entry: .endDateBar)
+        for reason in EndReason.allCases {
+            let refused = await demo.end(dateId: "x", reason: reason, entry: .report)
+            XCTAssertEqual(refused, .refused(code: "not_checked_in"))
+        }
+        await checkedIn(demo)
+        let early = await demo.end(dateId: "x", reason: .met, entry: .endDateBar)
         XCTAssertEqual(early, .refused(code: "before_meet"))
-        let unchecked = await demo.end(dateId: "x", reason: .uncomfortable, entry: .report)
-        XCTAssertEqual(unchecked, .refused(code: "not_checked_in"))
+        let endsEnabled = try await read(demo).endsEnabled
+        XCTAssertTrue(endsEnabled)
     }
 
-    func testMetNeedsNoCheckInAndTheNextReadReportsTheOutcomeUntilItIsSeen() async {
-        let demo = demo("B")
+    func testMetNeedsYourOwnImHereAndTheMeetTimeAndTheNextReadReportsTheOutcomeUntilItIsSeen() async throws {
+        let (demo, clock) = movable("B")
+        await checkedIn(demo)
+        let meetAt = try await read(demo).meetAt
+        clock.withLock { $0 = meetAt }
         let result = await demo.end(dateId: "x", reason: .met, entry: .endDateBar)
         guard case .ended(let outcome) = result else { return XCTFail("expected an end") }
         XCTAssertEqual(outcome.reason, .met)
@@ -274,23 +285,31 @@ final class DevDateDemoTests: XCTestCase {
         guard case .success(.none) = await demo.active(zone: "UTC") else { return XCTFail("expected none") }
     }
 
-    func testUncomfortableAndANoShowEndOnceCheckedInANoShowOnlyFromTheMeetTime() async {
-        let demo = demo("B")
-        _ = await demo.createTestDate(minutes: 0)
+    func testUncomfortableEndsOnceCheckedInANoShowOnlyFromMeetPlus10AndNeverWhenMetForAFact() async throws {
+        let (demo, clock) = movable("B")
         await checkedIn(demo)
-        // The server's order (SHOWUP-213 R5): a no-show is held to meet + 10, not the meet time.
-        let noShow = await demo.end(dateId: "x", reason: .partnerNoShow, entry: .report)
-        XCTAssertEqual(noShow, .refused(code: "before_no_show_time"))
+        let meetAt = try await read(demo).meetAt
+        clock.withLock { $0 = meetAt }
+        let early = await demo.end(dateId: "x", reason: .partnerNoShow, entry: .endDateBar)
+        XCTAssertEqual(early, .refused(code: "before_no_show_time"))
+        clock.withLock { $0 = meetAt.addingTimeInterval(10 * 60) }
+        guard case .ended(let noShow) = await demo.end(dateId: "x", reason: .partnerNoShow, entry: .endDateBar) else {
+            return XCTFail("expected a no-show end")
+        }
+        XCTAssertEqual(noShow.reason, .partnerNoShow)
 
         let other = self.demo("B")
-        let unchecked = await other.end(dateId: "x", reason: .uncomfortable, entry: .report)
-        XCTAssertEqual(unchecked, .refused(code: "not_checked_in"))
         await checkedIn(other)
-        let early = await other.end(dateId: "x", reason: .partnerNoShow, entry: .report)
-        XCTAssertEqual(early, .refused(code: "before_no_show_time"))
-        let uncomfortable = await other.end(dateId: "x", reason: .uncomfortable, entry: .report)
-        guard case .ended(let outcome) = uncomfortable else { return XCTFail("expected an end") }
-        XCTAssertEqual(outcome.reason, .uncomfortable)
+        guard case .ended(let uncomfortable) = await other.end(dateId: "x", reason: .uncomfortable, entry: .report) else {
+            return XCTFail("expected an end")
+        }
+        XCTAssertEqual(uncomfortable.reason, .uncomfortable)
+
+        let (met, metClock) = movable("213D")
+        let metAt = try await read(met).meetAt
+        metClock.withLock { $0 = metAt.addingTimeInterval(10 * 60) }
+        let refused = await met.end(dateId: "x", reason: .partnerNoShow, entry: .endDateBar)
+        XCTAssertEqual(refused, .refused(code: "met_for_a_fact"))
     }
 
     func testStayForNowSucceedsAndLeavesTheDateActive() async throws {

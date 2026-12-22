@@ -58,7 +58,7 @@ final class ChangeSheetsTests: XCTestCase {
 
     func testTheBindingNoteReadsTheTicketsSentenceBoldThenTheRest() {
         XCTAssertEqual(
-            ChangeCopy.bindingBold(time: "19:00", place: "Cafe Krone", name: "Leonie", deadline: "18:30") + ChangeCopy.bindingRest,
+            ChangeCopy.bindingBold(time: "19:00", place: "Cafe Krone", name: "Leonie", deadline: "18:15") + ChangeCopy.bindingRest,
             note)
         XCTAssertEqual(ChangeCopy.bindingBoldYou(time: "19:00", place: "Cafe Krone", deadline: "18:30"),
                        "19:00 at Cafe Krone stays binding unless you agree by 18:30.")

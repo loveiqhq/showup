@@ -443,6 +443,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let cancel = CancelModel(store: store, analytics: RecordingAnalytics(), reread: { routed.append(endedRoute(timedOut)) })
         cancel.bind(date(checkedIn: false), now: meet.addingTimeInterval(-3 * 3600))
         cancel.open()
+        cancel.setNote("I'm so sorry, something came up tonight.") // SHOWUP-214: the message is required (20+)
         cancel.cancel()
         await eventually("the refusal re-read the date") { !routed.isEmpty }
         XCTAssertFalse(cancel.ui.failed, "no error box")
