@@ -172,18 +172,23 @@ struct TimePlaceCard: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.bottom, 13)
+            let timeTag = changeTagFor(date, kind: .time, now: now, zone: zone)
             HStack(alignment: .top, spacing: 12) {
                 IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .clock, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                 VStack(alignment: .leading, spacing: 0) {
                     BaselineWrap(label: DateCopy.meetingTime, value: meetTime(date.meetAt, zone: zone))
-                    if let tag = changeTagFor(date, kind: .time, now: now, zone: zone) {
+                    if let tag = timeTag, !tag.isWaiting {
                         ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:time-change-tag")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let tag = timeTag, tag.isWaiting {
+                ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:time-change-tag")
+            }
             if let place = date.place {
                 Rectangle().fill(Color.liqFg.opacity(0.10)).frame(height: 1).padding(.vertical, 10)
+                let placeTag = changeTagFor(date, kind: .place, now: now, zone: zone)
                 HStack(alignment: .top, spacing: 12) {
                     IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .mapPin, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                     VStack(alignment: .leading, spacing: 0) {
@@ -208,11 +213,14 @@ struct TimePlaceCard: View {
                             }
                         }
                         .padding(.top, 3)
-                        if let tag = changeTagFor(date, kind: .place, now: now, zone: zone) {
+                        if let tag = placeTag, !tag.isWaiting {
                             ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let tag = placeTag, tag.isWaiting {
+                    ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
                 }
             }
             // ONE compact note while the viewer has any own suggestion waiting, with the CURRENT binding values.
@@ -225,11 +233,16 @@ struct TimePlaceCard: View {
     }
 }
 
+private extension ChangeTagText {
+    var isWaiting: Bool { if case .waiting = self { return true } else { return false } }
+}
+
 /// The line under the time or place value while a change is live (`ChangeTag`). Waiting: the amber box (pad 9 11,
-/// radius 12, `clock` 15 / 2.4, gap 9, 8 above), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
+/// radius 12, `clock` 15 / 2.4, gap 9), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
 /// 12.5 / 500 with the value bold. Changed: `refresh` 12 / 2.4, gap 6, 4 above, 12.5 muted, `Changed` bold in ink and
-/// `was {original}` struck. Both are the full width of the row, so they sit under the value, never beside it.
-/// Android's `ChangeTag`.
+/// `was {original}` struck. Changed sits under the value, in the text column. Waiting is the card's full width under
+/// the row, 12 below it, so it lines up with the icon and the binding note (Esma, 23 Dec 2026; the reference indents
+/// it to the text column). Android's `ChangeTag`.
 private struct ChangeTag: View {
     let tag: ChangeTagText
     let name: String
@@ -247,7 +260,7 @@ private struct ChangeTag: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, 12)
         case .changed(let was):
             HStack(spacing: 6) {
                 BrandIconView(icon: .refresh, size: 12, stroke: 2.4, tint: .liqMuted)
