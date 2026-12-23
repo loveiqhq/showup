@@ -368,8 +368,7 @@ private fun Tile(inert: Boolean, onClick: () -> Unit) {
 
 /**
  * `Message {name}`: white, h 48, radius 14, the orange hairline, `message-circle` 17 / 2.4 over 15 / 700, all in
- * `--liq-orange-500` as the reference draws it. The text is 2.9:1 on white; the swap to [com.showup.designsystem.OrangeFg]
- * is held back by design (listed in files-214.md, "Contrast (not applied)").
+ * `--liq-orange-500` as the reference draws it: the CTA orange, as everywhere else (Esma, 22 Dec 2026: no darker orange).
  */
 @Composable
 private fun MessageButton(name: String, onClick: () -> Unit, inert: Boolean) {

@@ -16,19 +16,14 @@ import com.showup.designsystem.ReasonDarkRed
 import com.showup.welcome.BrandIcon
 import com.showup.designsystem.Danger as DangerInk
 import com.showup.designsystem.Orange as OrangeInk
-import com.showup.designsystem.OrangeFg
 
 /**
  * The reference's `REASON_TONES`: the ink, the panel fill and the chip border of each tone. Two
  * colours are imported under another name because the entries `Orange` and `Danger` shadow them here.
- * [accent] is the tone's decorative orange (rail, tag dot, pulse ring: no text on it, so 3:1 is enough); it is [fg] unless a tone's
- * ink had to be darkened for text contrast, as [CallOff]'s was.
  */
-enum class ReasonTone(val fg: Color, val bg: Color, val chipBorder: Color, val accent: Color = fg) {
+enum class ReasonTone(val fg: Color, val bg: Color, val chipBorder: Color) {
     Violet(Purple, Purple.copy(alpha = 0.10f), Purple.copy(alpha = 0.20f)),
     Orange(OrangeInk, OrangeInk.copy(alpha = 0.11f), OrangeInk.copy(alpha = 0.22f)),
-    // The call-off card (Date 11 J): the orange tone with an ink that passes AA for its tag, `Keep the date` and the white label on `Agree`.
-    CallOff(OrangeFg, OrangeInk.copy(alpha = 0.11f), OrangeInk.copy(alpha = 0.22f), OrangeInk),
     Danger(DangerFg, DangerInk.copy(alpha = 0.10f), DangerInk.copy(alpha = 0.22f)),
     DarkRed(ReasonDarkRed, ReasonDarkRed.copy(alpha = 0.09f), ReasonDarkRed.copy(alpha = 0.28f)),
 }

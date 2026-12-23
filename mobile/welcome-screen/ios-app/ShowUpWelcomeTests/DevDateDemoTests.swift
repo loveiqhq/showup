@@ -287,9 +287,13 @@ final class DevDateDemoTests: XCTestCase {
 
     func testUncomfortableEndsOnceCheckedInANoShowOnlyFromMeetPlus10AndNeverWhenMetForAFact() async throws {
         let (demo, clock) = movable("B")
-        await checkedIn(demo)
         let meetAt = try await read(demo).meetAt
         clock.withLock { $0 = meetAt }
+        // Your own I'm here by the tap, inside the window: a scan of Leonie's code would make it met for a fact.
+        guard let fix = await demo.fix() else { return XCTFail("no fix") }
+        guard case .stored = await demo.tap(dateId: "x", fix: fix, entry: .dateScreen, clientTime: meetAt, clientId: "k1") else {
+            return XCTFail("expected the tap stored")
+        }
         let early = await demo.end(dateId: "x", reason: .partnerNoShow, entry: .endDateBar)
         XCTAssertEqual(early, .refused(code: "before_no_show_time"))
         clock.withLock { $0 = meetAt.addingTimeInterval(10 * 60) }

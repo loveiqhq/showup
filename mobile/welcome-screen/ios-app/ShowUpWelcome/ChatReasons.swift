@@ -9,28 +9,22 @@
 import SwiftUI
 
 /// The reference's `REASON_TONES`: the ink, the panel fill and the chip border of each tone.
-/// `callOff` is the call-off card's orange (Date 11 J) with an ink that passes AA for its tag, `Keep the date` and the white label on
-/// `Agree`. `accent` is the decorative orange (rail, tag dot, pulse ring: no text on it, so 3:1 is enough): `fg` unless a tone's ink
-/// had to be darkened for text contrast.
 enum ReasonTone: Equatable, Sendable {
-    case violet, orange, callOff, danger, darkRed
+    case violet, orange, danger, darkRed
 
     var fg: Color {
         switch self {
         case .violet: return .liqPurple
         case .orange: return .liqOrange
-        case .callOff: return .liqOrangeFg
         case .danger: return .liqDangerFg
         case .darkRed: return .liqReasonDarkRed
         }
     }
 
-    var accent: Color { self == .callOff ? .liqOrange : fg }
-
     var bg: Color {
         switch self {
         case .violet: return Color.liqPurple.opacity(0.10)
-        case .orange, .callOff: return Color.liqOrange.opacity(0.11)
+        case .orange: return Color.liqOrange.opacity(0.11)
         case .danger: return Color.liqDanger.opacity(0.10)
         case .darkRed: return Color.liqReasonDarkRed.opacity(0.09)
         }
@@ -39,7 +33,7 @@ enum ReasonTone: Equatable, Sendable {
     var chipBorder: Color {
         switch self {
         case .violet: return Color.liqPurple.opacity(0.20)
-        case .orange, .callOff: return Color.liqOrange.opacity(0.22)
+        case .orange: return Color.liqOrange.opacity(0.22)
         case .danger: return Color.liqDanger.opacity(0.22)
         case .darkRed: return Color.liqReasonDarkRed.opacity(0.28)
         }
