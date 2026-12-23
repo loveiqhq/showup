@@ -1280,7 +1280,9 @@ private struct TutorialFlow: View {
     private func makeImHere() -> ImHereModel {
         #if DEBUG
         if let devDate {
-            return ImHereModel(store: devDate, reader: devDate, ledger: InMemoryBothHereLedger(),
+            let ledger = InMemoryBothHereLedger()
+            if bothHereSeenFrames.contains(devDate.frame) { ledger.markSeen(DevDateDemo.demoDateId) }
+            return ImHereModel(store: devDate, reader: devDate, ledger: ledger,
                                analytics: AppAnalytics.shared, reread: { dateModel.foreground() })
         }
         #endif

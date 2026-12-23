@@ -600,6 +600,16 @@ class DevDateDemoTest {
     }
 
     @Test
+    fun `a frame that opens with both already here starts with Q seen, so its own sheet is not covered`() = runTest {
+        // An ended frame (214G / H) has no I'm here block to read.
+        val bothAtOpen = DEV_LIVE_FRAMES.filter {
+            val read = (demo(it).active("Europe/Berlin") as Outcome.Ok).value
+            read is DateRead.Active && read.date.imHere.state == ImHereState.Both
+        }.toSet()
+        assertEquals(BOTH_HERE_SEEN_FRAMES, bothAtOpen)
+    }
+
+    @Test
     fun `D and J are met for a fact, nobody else is`() = runTest {
         for (f in DateEndSamples.LETTERS.map { "213$it" }) assertEquals(f, f == "213D" || f == "213J", demo(f).read().imHere.met)
     }
