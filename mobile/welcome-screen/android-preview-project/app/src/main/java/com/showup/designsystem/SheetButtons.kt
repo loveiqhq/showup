@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -65,15 +67,17 @@ fun SheetPrimaryButton(
             // The glow behind, then the reference's 135deg sunset clipped to the radius-18 shape.
             .then(if (enabled) Modifier.roundedShadows(Brush.linearGradient(colorStops = SunsetStops.toTypedArray()), 18.dp, glow) else Modifier)
             .clip(RoundedCornerShape(18.dp))
-            .cssLinearGradient(135f, SunsetStops.map { it.second }, SunsetStops.map { it.first }),
+            .cssLinearGradient(135f, SunsetStops.map { it.second }, SunsetStops.map { it.first })
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
         if (leading == null) {
-            Text(label, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 16.5.sp)
+            Text(label, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 16.5.sp, textAlign = TextAlign.Center)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
                 leading()
-                Text(label, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 16.5.sp)
+                Text(label, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 16.5.sp, textAlign = TextAlign.Center)
             }
         }
     }
@@ -108,16 +112,18 @@ fun SheetSecondaryButton(
             .heightIn(min = minHeight)
             .then(if (still) Modifier.semantics { role = Role.Button; disabled() } else Modifier.pressable(Role.Button, onClick = onClick))
             .background(if (locked) Raised else Elevated, shape)
-            .border(1.dp, BorderSoft, shape),
+            .border(1.dp, BorderSoft, shape)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         contentAlignment = Alignment.Center,
     ) {
         val ink = if (locked) FgSubtle else textColor
         if (leading == null) {
-            Text(label, color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fontSize)
+            Text(label, color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fontSize, textAlign = TextAlign.Center)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(leadingGap), verticalAlignment = Alignment.CenterVertically) {
                 leading()
-                Text(label, color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fontSize)
+                Text(label, color = ink, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = fontSize, textAlign = TextAlign.Center)
             }
         }
     }

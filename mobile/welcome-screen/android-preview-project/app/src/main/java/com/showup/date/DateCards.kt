@@ -428,21 +428,26 @@ internal fun CopyAddress(copied: Boolean, onCopy: () -> Unit) {
 
 // ── ⑥ ⑦ ⑧ Coordinate ────────────────────────────────────────────────────────
 
-/** A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`. */
+/**
+ * A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`. 48 is a floor, not a height: at the
+ * largest text a label that wraps grows the pill instead of being clipped (the change pill does the same).
+ */
 @Composable
 private fun CoordinateCta(label: String, fill: Color, shadows: List<com.showup.designsystem.CssShadow>, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .pressable(Role.Button, onClick = onClick)
-            .pillShadows(SolidColor(fill), shadows),
+            .pillShadows(SolidColor(fill), shadows)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(BrandIcon.MessageCircle, 18.dp, tint = Elevated, strokeWidth = 2.2f)
         Spacer(Modifier.width(8.dp))
-        Text(label, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(label, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -919,7 +924,9 @@ private fun ImHereFilledButton(icon: BrandIcon, label: String, tone: ReasonTone,
             .heightIn(min = ComponentSizes.controlHeightMedium)
             .testTag(tag)
             .pressable(Role.Button, onClick = onClick)
-            .pillShadows(SolidColor(tone.fg), ShadowCta),
+            .pillShadows(SolidColor(tone.fg), ShadowCta)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -941,7 +948,9 @@ private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone
             .testTag(tag)
             .pressable(Role.Button, onClick = onClick)
             .background(Elevated, pill)
-            .border(1.5.dp, tone.chipBorder, pill),
+            .border(1.5.dp, tone.chipBorder, pill)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -953,8 +962,8 @@ private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone
 
 /**
  * N's two buttons, the main action on top, their labels in Blink's line box (the pixel audit's). Each grows with its
- * label at the largest type, never cut. No padding of their own: the reference gives these buttons only a min-height, centring and the gap (Chrome's default 1 x 6 button
- * padding is not reproduced, as on every button ported from the kit).
+ * label at the largest type, never cut. The reference gives them only a min-height, centring and the gap; the 16 / 4
+ * inset (23 Dec 2026) changes nothing at one line and keeps a wrapped label clear of the pill's rounded ends.
  */
 @Composable
 private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Unit, onScan: () -> Unit) {

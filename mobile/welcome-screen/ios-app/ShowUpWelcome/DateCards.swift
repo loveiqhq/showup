@@ -330,7 +330,8 @@ struct CopyAddress: View {
 
 // MARK: - ⑥ ⑦ ⑧ Coordinate
 
-/// A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`.
+/// A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`. 48 is a floor, not a height: at the
+/// largest text a label that wraps grows the pill instead of being clipped (the change pill does the same).
 private struct CoordinateCta: View {
     let label: String
     let fill: Color
@@ -342,9 +343,13 @@ private struct CoordinateCta: View {
             HStack(spacing: 8) {
                 BrandIconView(icon: .messageCircle, size: 18, stroke: 2.2, tint: .liqElevated)
                 Text(label).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            // A label that wraps keeps clear of the rounded ends; one line never reaches them.
+            .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
+            .frame(minHeight: 48)
             .background(ShadowedPill(fill: fill, shadows: shadows))
             .fitTapArea()
         }
@@ -792,6 +797,7 @@ private struct ImHereCoordinate: View {
                                 .font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                                 .multilineTextAlignment(.center)
                         }
+                        .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                         .frame(maxWidth: .infinity, minHeight: ComponentSizes.controlHeightMedium)
                         .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
                         .fitTapArea()
@@ -809,6 +815,7 @@ private struct ImHereCoordinate: View {
                         Text(ImHereCopy.openChat).font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
@@ -830,6 +837,7 @@ private struct ImHereCoordinate: View {
                         Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
                     .fitTapArea()
@@ -844,6 +852,7 @@ private struct ImHereCoordinate: View {
                             .font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))

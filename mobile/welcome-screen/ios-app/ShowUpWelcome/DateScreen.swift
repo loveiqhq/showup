@@ -11,7 +11,7 @@
 // with a spacer of its measured height, so the last card clears it by the 80.
 //
 // ORDER IS FIXED (the ticket): hero → time + place → Coordinate → Report → intent → quick actions →
-// About → common → How the date works → Match Mate (Date 10 adds it here) → Cancel this date. In C the
+// About → common → How the date works → Match Mate (Date 10 adds it here) → Cancel my date. In C the
 // SAME Coordinate card moves above time + place; nothing else moves. No header, no back.
 //
 // THE WASH IS OVER THE CARDS, NOT UNDER THEM. It is `position: absolute` in the kit and the cards are

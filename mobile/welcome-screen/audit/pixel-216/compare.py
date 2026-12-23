@@ -54,10 +54,10 @@ SHELL = {"card-B": {"1", "Leonie", "IS HERE", "is here · 18:58"}}
 ANDROID_EXTRAS_OK = {"loc-rows": "the whole step is drawn; only rows 3 and 4 are audited (the headline, rows 1 and 2, the note, the footer are not)"}
 
 # Owner-approved deviations: (case, part) -> (axes not gated, the ruling). The delta is measured and printed.
-# Esma, 20 Dec 2026, took the sheet's own layout for the location rows (frame C: each pip centred on its row's text block), so the
-# row-4 pip's y is gated like every other box and nothing is approved here. (It was approved on y, -18.97 dp, under Philipp's
-# 8 Oct 2026 pip-on-title rule.)
-APPROVED_BOX = {}
+# Esma, 23 Dec 2026 (her screenshot of rows 2 and 4, whose titles started under their pips): each title starts level with its
+# pip, replacing her 20 Dec choice of the sheet's layout (frame C, each pip centred on its row's text block). So the row-4 pip
+# sits higher than the sheet's on y only; x, w and h stay gated, and the delta is still measured and printed.
+APPROVED_BOX = {("loc-rows", "pip4"): ("y", "Esma 23 Dec 2026: each title starts level with its pip")}
 
 # Colour samples: (name, anchor, fx, fy, dx, dy, mode). The anchor is a part name or "text:<string>"; the point is
 # anchor.x + fx * w + dx, anchor.y + fy * h + dy, in dp from the surface. mode "px" reads that pixel; "max" the brightest

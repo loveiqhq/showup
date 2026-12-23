@@ -455,8 +455,8 @@ class EvidenceScreenshots {
      * screen for exactly this reason. These are the frames to look at.
      */
     /**
-     * Location's state A (SHOWUP-165), as frame C of the 13 Dec sheet draws the benefit rows (Esma, 20 Dec 2026):
-     * each pip centred on its row's text block, the row the taller of the two. The ticket frames, and the
+     * Location's state A (SHOWUP-165), the benefit rows as Esma set them on 23 Dec 2026: each title starts level with
+     * its pip (a title-only row stays centred on it), the row the taller of the two. The ticket frames, and the
      * narrowest phone at the largest system font, where a layout change bites first.
      */
     @Test

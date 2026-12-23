@@ -51,8 +51,9 @@ func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
 
 /// A later time can still be asked for: the server's three conditions (`changeAllowed`: nobody has a stored I'm here, a
 /// later slot exists) and the clock before meet - 0:45. ONE check for the Date screen's pill and Date 07's `Change meet
-/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's
-/// `timeChangePossible`.
+/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's tile reads
+/// Date 05's `changeKindAvailable` instead; the server builds `changeAllowed` and `change` from the same facts (no I'm
+/// here, a later slot, before meet - 0:45), so the two agree.
 func timeChangePossible(_ date: ActiveDate, now: Date) -> Bool {
     date.changeAllowed && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
 }

@@ -420,7 +420,19 @@ describe('Date 06 end and report (e2e)', () => {
       expect((await dateRow()).endConfirmedPartner).toBe(true);
     });
 
+    it('Stay for now is 409 not_checked_in before your own I’m here, and stores nothing', async () => {
+      const res = await discomfort('you').expect(409);
+      expect(res.body).toMatchObject({ code: 'not_checked_in' });
+      const [{ n }] = await db.query<Array<{ n: number }>>(
+        `SELECT count(*)::int AS n FROM date_discomfort_flags WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(n).toBe(0);
+      expect(named('problem_stay_flagged')).toHaveLength(0);
+    });
+
     it('Stay for now stores one flag per tap, fires each time and leaves the date on', async () => {
+      await imHere('you');
       await discomfort('you').expect(204);
       await discomfort('you').expect(204);
       const [{ n }] = await db.query<Array<{ n: number }>>(
