@@ -28,9 +28,9 @@ every string drawn on both sides.
 1. **The CTA's sunset fill was up to 10 per channel off at its ends (8 / 10 on every frame).** `PrimaryButton` draws the sunset corner to
    corner, CSS `linear-gradient(135deg)` puts the ends on the box's corners only for a square (PIXEL-201). Fix: `ProofOutcome` passes
    `cssGradient = true` on Android and `cssGradient: true` on iOS (the opt-in 201 built). **This moves the CTA's gradient on every
-   `ProofOutcome` screen (Date 07's F, G and H and Date 08's A to E; Date 06 is not on `ProofOutcome`), towards the reference. Needs
-   Esma's OK as a visible change, as the app-wide question 201 raised is still open for the other sunset buttons.** Date 09's own
-   `TimedOutScreen` is out of scope here and keeps the default gradient on both platforms.
+   `ProofOutcome` screen (Date 07's F, G and H and Date 08's A to E; Date 06 is not on `ProofOutcome`), towards the reference.** Ruled
+   24 Dec 2026 (Esma: "it looks the same basically, do whatever you think is best"): the CSS way, app-wide. PR #217 makes it
+   `PrimaryButton`'s default on both platforms, Date 09 included, so the explicit flag here becomes redundant once that merges.
 2. Boxes needed no fix: hero, badge, rows, tiles and CTA were within 0.7 dp from the first run (the shared `ProofOutcome` carries the
    reference's numbers, and E's `heroPadH` of 22 is the reference's own).
 
@@ -60,16 +60,19 @@ every string drawn on both sides.
   `ProofOutcome` with `proofRow.searchOpen` and its default CTA.
 * The avatar's initial `L`: the reference draws Leonie's photo, the sample date has no photo URL (as in PIXEL-216).
 
-## Needs a ruling
+## Rulings (24 Dec 2026)
 
-1. The CTA gradient change above (shared by Date 07 and 08).
-2. The widened tolerances above (the C and D break is now explained by the device evidence).
-3. **E scrolls at 375 x 667** (its hero and four rows run past the 647 dp usable; `PartnerEndedFitTest` records the numbers). The ticket asks for
-   "four rows" on `ProofOutcome` and the layout rule says no scroll; the four rows cannot fit 667 at the reference's sizes. The content scrolls
-   and the CTA stays pinned and visible (item 3 above). Philipp to confirm.
-4. **The B and C titles break their first line one word later on a real renderer than in the reference (NOT a pass).** On the device
-   (`device-390dp-heroes.png`): C reads `Leonie ended the` / `date, stating` / `you both have met` and B reads `Leonie ended the` /
-   `date — you` / `didn't find each other`. The reference breaks `Leonie ended` / `the date, stating ...` and `Leonie ended` / `the date — you ...`.
-   Cause: the shared balanced wrap (`PrettyWrap.balancedWidthPx` and its iOS twin) is a bisection plus greedy fill, whereas Chrome's
-   `text-wrap: balance` evens the lines out. `compare.py` cannot see it: only block boxes (top, height, line count) are gated, and the line
-   count is the same. The shared balancer is NOT changed in this ticket; Esma / Philipp to decide whether it should be.
+1. **CTA gradient:** the CSS way, app-wide (item 1 above; PR #217).
+2. **Widened tolerances:** kept. The C and D sub-line break that needed them is a Robolectric artifact; the device draws the
+   reference's break (`device-390dp-heroes.png`).
+3. **E scrolls at 375 x 667:** accepted by Esma. Its hero and four rows run past the 647 dp usable (`PartnerEndedFitTest` records the
+   numbers); the content scrolls and the CTA stays pinned and visible (item 3 above). E's "In the next step" row stays until flow 10:
+   the ticket replaces only C and D's review rows.
+4. **B and C titles break their first line one word later than the reference: kept as the phone draws them** (Esma left it to us).
+   On the device (`device-390dp-heroes.png`): C reads `Leonie ended the` / `date, stating` / `you both have met` and B reads
+   `Leonie ended the` / `date — you` / `didn't find each other`. The reference breaks `Leonie ended` / `the date, stating ...` and
+   `Leonie ended` / `the date — you ...`. Cause: Chrome's `text-wrap: balance` narrows the box below the unbreakable washed phrase and
+   lets that line overflow, so it evens out the other lines; `PrettyWrap.balancedWidthPx` (and its iOS twin) never goes below the
+   widest unbreakable piece (`minContentPx`), because Android and iOS would split that piece mid-word instead of letting it overflow.
+   Same three lines, same size and words. Changing it would re-wrap every balanced headline in the app, so the shared balancer stays.
+   `compare.py` cannot see it: only block boxes (top, height, line count) are gated, and the line count is the same.
