@@ -127,8 +127,10 @@ final class PartnerEndedScreenTests: XCTestCase {
               let cta = frames[FitAnchorID.proofCta] else {
             return XCTFail("the hero, the rows or the CTA is not drawn", file: file, line: line)
         }
-        XCTAssertLessThanOrEqual(hero.maxY, rows.minY, file: file, line: line)
-        XCTAssertLessThanOrEqual(rows.maxY, cta.minY, file: file, line: line)
+        // Within 0.01: the rows' anchor includes their 16 top padding, so its top IS the hero's bottom, and the two sums can
+        // differ in the last bit (296.7166666666667 against 296.71666666666664 on CI's iPhone).
+        XCTAssertLessThanOrEqual(hero.maxY, rows.minY + 0.01, file: file, line: line)
+        XCTAssertLessThanOrEqual(rows.maxY, cta.minY + 0.01, file: file, line: line)
         for index in x.rows.indices {
             XCTAssertNotNil(frames[FitAnchorID.proofRow(index)], "row \(index) is not drawn", file: file, line: line)
         }
