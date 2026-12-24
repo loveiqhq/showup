@@ -134,10 +134,10 @@ final class DevMenuRulesTests: XCTestCase {
         XCTAssertEqual(Set(devStates.map(\.id)).count, devStates.count)
         var perTicket: [String: Int] = [:]
         for state in devStates { perTicket[String(state.id.prefix(3)), default: 0] += 1 }
-        // 199: A, B, C and the chat variant of A. 200: the Date screen when the switch lands, and the chat.
+        // 217: A to E and the chat variant of C. 200: the Date screen when the switch lands, and the chat.
         // 201: Match Mate, the seed, the longest question, a list of 3, and no list.
         XCTAssertEqual(perTicket, ["178": 2, "179": 5, "180": 3, "181": 5, "182": 3, "183": 5, "184": 10, "194": 11, "196": 14,
-                                    "213": 12, "214": 8, "199": 4, "200": 2, "201": 4, "211": 20, "212": 7, "216": 4])
+                                    "213": 12, "214": 8, "217": 6, "200": 2, "201": 4, "211": 20, "212": 7, "216": 4])
         XCTAssertEqual(devStateTickets.count, 17)
     }
 

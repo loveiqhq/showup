@@ -390,7 +390,7 @@ private struct TutorialFlow: View {
     @State private var landedOnce = LandedOnce()
     /// Where G or H was reached from, for its `screen_viewed` referrer.
     @State private var outcomeFrom: ProfileScreen = .dateScreen
-    // ── what the other side sees (SHOWUP-199, Date 08) ────────────────────────
+    // ── what the other side sees (SHOWUP-217, Date 08) ────────────────────────
     //
     /// Where Date 08 was reached from, for its `screen_viewed` referrer: none on a launch, when nothing led there.
     @State private var partnerEndedFrom: ProfileScreen?
@@ -1607,8 +1607,8 @@ private struct TutorialFlow: View {
 
     /// `Proceed to review` on Date 08: the FLOW 10 SLOT (R1). Flow 10 is not built, so this does what `landAfterEnd`
     /// does -- the end is marked seen and Search opens -- once per date. Until it is tapped the end stays unseen, so
-    /// every read and every launch returns to Date 08. When flow 10 exists this opens its `ScreenRating` (`claimedNoShow`
-    /// for `PartnerScreen.youNoShowed`) and the mark-seen moves to the review's send. Nothing else changes.
+    /// every read and every launch returns to Date 08. When flow 10 exists this opens the review `partnerReviewRoute`
+    /// names and the mark-seen moves to the review's send. Nothing else changes.
     private func startReview(_ outcome: EndedOutcome) {
         guard reviewStarted.first(outcome.dateId) else { return }
         let store = chatStore
@@ -1864,11 +1864,11 @@ private struct TutorialFlow: View {
             }
     }
 
-    /// DATE 08 (SHOWUP-199): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to review` is
+    /// DATE 08 (SHOWUP-217): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to review` is
     /// the only way on, and until it is tapped the end stays unseen, so every launch returns here. One view per showing,
     /// with the referrer the routing recorded.
     private func partnerEndedView(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?,
-                                  meetAt: String?) -> some View {
+                                  meetAt: String?, metConfirmed: Bool) -> some View {
         PartnerEndedRoute(
             screen: screen,
             name: name,
@@ -1876,7 +1876,12 @@ private struct TutorialFlow: View {
             // Date 09's `{time}` in the device's zone and 12 / 24 h setting; nil (none, or one that does not parse) drops it.
             meetTime: meetClockOf(meetAt, timeZone: .current, is24h: deviceUses24h()),
             onShown: { chatEvents.partnerEndedShown(screen, referrer: partnerEndedFrom) },
-            onProceed: { startReview(EndedOutcome(dateId: dateId, name: name, endedByYou: false, partnerScreen: screen)) })
+            // The CTA leads where `partnerReviewRoute` says: Search until flow 10 ships (R1). FLOW 10 PLUGS IN HERE with
+            // `partnerReviewRoute(screen, metConfirmed:)`; `metConfirmed` rides the route for it.
+            onProceed: {
+                startReview(EndedOutcome(dateId: dateId, name: name, endedByYou: false, partnerScreen: screen,
+                                         metConfirmed: metConfirmed))
+            })
     }
 
     /// The match's profile, read-only (SHOWUP-193 ⑫): Search's profile view with nothing to decide,
@@ -2456,7 +2461,7 @@ private struct TutorialFlow: View {
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
         guard dateModel.state.date != nil else { return }
-        // SHOWUP-199: Leonie ends the demo date and the app's own routing shows Date 08, the same call as the developer
+        // SHOWUP-217: Leonie ends the demo date and the app's own routing shows Date 08, the same call as the developer
         // menu's. The chat frame goes into the chat first and lets her end it a moment later, so the chat's poll finds
         // the end, as it would for a real match; the Date screen frames read again at once instead of waiting 15 s.
         if let end = demoPartnerEnd(frame) {
@@ -2658,8 +2663,9 @@ private struct TutorialFlow: View {
                     case .chatTutorial: chatTutorialView
                     case .chat(let entry): chatView(entry)
                     case .dateEnded(let outcome, let photoURL): dateEndedView(outcome, photoURL: photoURL)
-                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt):
-                        partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL, meetAt: meetAt)
+                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt, let metConfirmed):
+                        partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL, meetAt: meetAt,
+                                         metConfirmed: metConfirmed)
                     case .changePicker: changePickerView
                     }
                 }

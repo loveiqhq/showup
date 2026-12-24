@@ -1,160 +1,137 @@
-# [Date 08] What the other side sees — the three screens B gets when A ends the date
+# [Date 08] What the other side sees — when {name} ended the date
 
-**Parent:** [Epic] 07a Match & date confirmation (`date/tickets/00-epic.md`) · **Type:** Story · **Priority:** High
-**Attachments:** `date-08-partner-end-attachment.zip` (the handoff folder, `design_handoff_showup/`) · `date-08-partner-end-spec-sheet.png`
-**Blocks:** nothing else in 07a.
-**Blocked by:** Date 06 End date and report a problem (`end_reason`, the end endpoint, the ended state) · flow 10 Review your date (`ScreenRating`, incl. the `claimedNoShow` headline) — see *Dependencies*
+**Parent:** [Epic] 07a Match & date confirmation — proof rework (8 Dec 2026) · **Type:** Story · **Priority:** High — after 06, 07, 11 in the epic's build order
+**Replaces:** [Date 08] What the other side sees (17 Nov 2026) — **retired**. The claim screens are removed, not adapted.
+**Blocked by:** Date 06 (the stored end: `end_reason`, both I'm here, `met_confirmed`, who confirmed whom) · Date 07 (`ProofOutcome`, `proofRow`)
+**Blocks:** flow 10 (the review each screen opens)
+**Attachments:** `08-what-the-other-side-sees-spec-sheet.png` (frames A–E · callouts ①–⑩; violet = flow 10's review)
+
+📎 **Reference implementation:** `design_handoff_showup/date/screen-partner-end-reference.jsx` — the code that renders the attached spec sheet. Load `screen-imhere-reference.jsx` (03) and `screen-cancel-my-date-reference.jsx` (07) first.
+Shell components: `design_handoff_showup/components/shared.jsx` · Tokens: `design_handoff_showup/tokens/colors_and_type.css` · Rules: **`design_handoff_showup/showup-proof-rules.md` §6, §8**
+**Order of authority:** reference file wins on numbers · ticket wins on behaviour, scope and copy · PNG wins on nothing · on whether a date counts or is confirmed, `showup-proof-rules.md` wins over everything.
 
 ## Description
 
-When one person (**A**) ends the date from Date 06, the other person (**B**) is moved straight to one full screen that says how A ended it. Each screen has one way out, **Proceed to review**, into flow 10.
+When **{name} ends the date** (Date 06), the other person sees one outcome screen. Which one depends on the **facts at the moment of the end** — never on a claim. Each screen says what the date counts as and where to go next: a review, or straight back to Search.
 
-| A ended it with | A goes to (Date 06 / flow 10) | B sees (this ticket) | B then goes to (flow 10) |
+(Endings by **cancel** are Date 07, **called off together** Date 11, **+ 2 h** Date 09, **account gone** Date 12.)
+
+**Five frames, one ticket:**
+
+| | Frame | When | Kit |
 |---|---|---|---|
-| We met | normal review | **C** `date-closed-positive` | normal review |
-| My date isn't showing up | normal review, no-show branch | **A** `you-no-showed` — **whether or not B checked in** | normal review with the **claim headline** |
-| I don't feel comfortable → Head out now | `rating-uncomfortable` (no penalty) | **B** `date-ended-discomfort` | normal review |
+| A | {name} ended the date — not confirmed | {name} ended with No / My date isn't showing up; you **never** tapped I'm here | `<ScreenNotConfirmedEnded/>` |
+| B | …you didn't find each other | same end; you **had** tapped I'm here | `<ScreenEndedDidntFind/>` |
+| C | …stating you both have met | {name} ended with Yes, we met — or after you'd met for a fact | `<ScreenConfirmedByPartner via="yes" met={…}/>` |
+| D | {name} confirmed you were there | you were confirmed only by {name}'s "{name} is here", then the date ended | `<ScreenConfirmedByPartner via="guard"/>` |
+| E | {name} didn't feel comfortable | {name}: I don't feel comfortable → Head out now | `<ScreenDateEndedDiscomfort/>` |
 
-**"You didn't show up" is A's claim, not a verdict.** A no-show end needs A's stored check-in (Date 06 server rule). After both reviews an automated check in flow 10 compares the two check-ins (150 m circles overlapping, similar time) and the chat contact. B's Show-up Rate only drops if the no-show is proven. This screen states no rate change.
+## Which screen — the server decides
 
-**Three frames, one screen component:**
+From the stored end (Date 06):
 
-| | Frame | `end_reason` | Reference |
-|---|---|---|---|
-| A | You didn't show up | `partner_no_show` | `ScreenNoShowClosed` |
-| B | Your date ended it — uncomfortable | `uncomfortable` | `ScreenDateEndedDiscomfort` |
-| C | Your date ended it — we met | `met` | `ScreenDateClosed` |
+| `end_reason` | Condition (the other person = you) | Screen | You count | Review |
+|---|---|---|---|---|
+| `partner_no_show` | you had **no** I'm here | **A** | ✗ not confirmed | none |
+| `partner_no_show` | you **had** your own I'm here | **B** | ✓ | none |
+| `met` | you were confirmed only by {name}'s "{name} is here" | **D** | ✓ | met review |
+| `met` | met for a fact (scan, or you confirmed {name}) | **C** (`met`) | ✓ | met review |
+| `met` | not met for a fact (both by GPS, or you never tapped — {name}'s Yes confirms you) | **C** | ✓ | *Did you meet {name}?* review |
+| `uncomfortable` | any | **E** | ✓ (14 Dec 2026) | only *Tell us your side* |
 
-## Decided before build (17 Nov 2026)
+`partner_no_show` can't happen after met for a fact (Date 06 refuses it).
 
-- **The server picks the screen from `end_reason` alone.** B's check-in state no longer matters here. ⚠ Supersedes Date 06's 10 Nov rule *"no-show end, match checked in → `date-closed-positive`"*. Date 06 is updated to match.
-- **A is a claim.** Row 1 is unchanged. Rows 2 and 3 send B to the review and explain the automated check. **Removed:** "Show-up Rate dropped to 2 of 3 dates" and "less visible… lose App access".
-- **B is gender-neutral** ("saying they…") and names **uncomfortable only**. *Unsafe* is out of MVP; the kit's `rating-unsafe` artboards are parked.
-- **C is for We met only.**
-- **No way around the review.** No back, no close, no swipe-down. **Proceed to review** is the only tappable element, and nothing else in the app opens until B's review is sent.
-- **Shown at once.** The screen replaces whatever B has open (the Date screen, the chat, any sheet) the moment the server confirms A's end.
-- **Simultaneous ends are not handled specially.** The server serialises ends per date (Date 06). The first one wins, and the second request returns *already ended*.
-- **Push copy is deferred** (all push copy is written in one pass at the end of the project).
+## Decided before build (29 Nov – 14 Dec 2026)
+
+- **No claims.** A screen never says the other person failed to show up "according to {name}" or "we'll check later". It states the facts.
+- **A positive statement helps, nothing hurts** (rule 5): {name}'s Yes confirms you; nothing removes a ✓.
+- **I don't feel comfortable confirms both** (14 Dec 2026): it means the two met. E always shows "this date counts as confirmed for you", and the two never match again. (Date 06 writes it — its description is updated.)
+- **One "met" screen** (14 Dec): "{name} ended the date, stating you both have met" covers both-tapped, you-never-tapped and met-for-a-fact. Only the review it opens differs.
+- **E's copy stays** (14 Dec), with the title reworded without a pronoun and the two facts added (counts as confirmed · won't match again).
+- **Until flow 10 ships** (epic rule): every *Proceed to review* reads **Find your next date**, the two review rows are hidden, and Search opens.
+- **Shown live:** if the app is open when the end arrives (often both are at the café), the screen switches straight away — no reload by the user.
+
+## Retire — remove from the build
+
+- The 17 Nov **claim screens** (`you-no-showed` as a claim "checked later", the claimed no-show review entry) and `ScreenNoShowClosed`.
+- **`ScreenDateClosed`** — merged into C.
+- Choosing the screen by **`end_reason` alone** (17 Nov rule) — it now follows the table above.
+- The separate "met" variant of the discomfort screen — merged into E.
 
 ## Layout — read this before building
 
-⚠ **One screen component, three payloads.** Badge icon, hero gradient, avatar or heart disc, headline, sub and rows change. Layout, sizes and the CTA do not. Never three copies of the layout.
-
-⚠ **Full screen, not a sheet.** Column: hero card → rows → **flex spacer** → CTA. The CTA sits at the bottom via the spacer — never absolute Y. On 375 × 667 the column scrolls and the CTA is the last item.
-
-⚠ **B's hero is tighter on purpose** (padding 28 22, avatar → headline 16, rows margin-top 16) because its headline runs three lines. Values are in the reference file.
-
-📎 All specs are on the attached **date-08-partner-end-spec-sheet.png** — type, colour, sizing, spacing and layout rules, keyed ①–⑨ across three frames. Black callouts are built here; **violet callouts open another ticket's UI**. The design system has colour and type tokens only, with no spacing scale, so the raw px values are intentional.
-
-> **Reference implementation:** `design_handoff_showup/date/screen-partner-end-reference.jsx` — the code that renders the attached spec sheet. Read values from it rather than measuring the PNG. Frame components are in the table above; `name` is A's first name.
-> Shell components: `design_handoff_showup/components/shared.jsx` · Tokens: `design_handoff_showup/tokens/colors_and_type.css`
-> **Order of authority:** reference file wins on numbers · ticket wins on behaviour, scope and copy · PNG wins on nothing.
+- **Full screens on `ProofOutcome`** (built in Date 07): hero card → rows → flex spacer → one CTA. No back, no TabBar.
+- **E** still has its own layout in the kit (it predates `ProofOutcome`): build it on `ProofOutcome` with E's content — blush tone, hand badge, the four rows.
+- Never absolute Y; check 375 × 667 first.
 
 ## What is not ours
 
-- **How the date ends** — Date 06 stores `end_reason`, who ended it and both check-ins, and owns the end endpoint.
-- **Flow 10** — `ScreenRating`, its `claimedNoShow` headline (`{name} said you *didn't show up*.`), `rating-uncomfortable` for A, and the automated no-show check. This ticket only routes into it.
-- **Status bar and home indicator** are mocks. Anchor to the safe-area insets.
+- **The end itself and its validations** — Date 06. **The reviews** — flow 10. **Push copy** — notifications pass.
 
 ## Copy — final strings
 
-`{name}` is A's (the match's) first name.
+`{name}` is the other person's first name.
 
-**A · You didn't show up:** `{name} ended the date, stating you *didn't show up.*` · `{name} **ended the date** after waiting for you.` / `It's now closed.`
-Rows: `**Not showing up** to a date — or being **very late** without reaching out to your date — shows **no respect for each other's time.**` · `To clear this up, **proceed to the review** and **give us your side.**` · `Once you've completed the review, we run an **automated check**: did you both check in, and did you message each other? Your **Show-up Rate only drops** if the no-show is **proven.**`
-
-**B · Uncomfortable:** `{name} ended the date, saying they *didn't feel comfortable* in the situation.` · `The date is now closed.`
-Rows: `**Respect is non-negotiable** at Show Up. Behaviour that leaves someone feeling **uncomfortable** is not accepted here.` · `So far we only have **one side of the story.** In the next step, tell us **what happened from your point of view.**` · `We **review every report** and **act on it where it's needed.**`
-
-**C · We met:** `{name} ended the date, stating you both have *met.*` · `Thank you for being real and showing up to your date.`
-Rows: `We hope it was a good one. **Head into the review** and tell us how it went — it takes a minute.` · `Once the review is done, you're free to **search for your next date.**`
-
-**CTA (all three):** `Proceed to review`
-
-Product terms capitalise exactly: **Show Up · Show-up Rate**.
+**A (① ②):** `{name} ended the date` · `You didn't tap I'm here, so this date counts as not confirmed.` · rows `Counts as 1 of your last 5 dates, not confirmed.` · `Search is open again.` · CTA `Find your next date`
+**B (③):** `{name} ended the date — you didn't find each other` · `You were both at the meeting point.` · rows `Your I'm here stays — this date counts as confirmed for you.` · `Search is open again.` · CTA `Find your next date`
+**C (④ ⑤):** `{name} ended the date, stating you both have met` · `Your date counts as confirmed — thank you for showing up.` · rows `Head into the review and tell us how it went — it takes a minute.` · `Once the review is done, you're free to search for your next date.` · CTA `Proceed to review`
+**D (⑥):** `{name} confirmed you were there` · `{name} ended the date. Your date counts as confirmed — thank you for showing up.` · rows as C · CTA `Proceed to review`
+**E (⑦–⑩):** `{name} didn't feel comfortable and ended the date.` · `The date is now closed. You and {name} won't match again.` · rows `Your I'm here stays — this date counts as confirmed for you.` · `Respect is non-negotiable at Show Up. Behaviour that leaves someone feeling uncomfortable is not accepted here.` · `So far we only have one side of the story. In the next step, tell us what happened from your point of view.` · `We review every report and act on it where it's needed.` · CTA `Proceed to review`
+**Until flow 10 ships:** C, D, E's CTA reads `Find your next date`; C and D's two review rows are replaced by `Search is open again.`
 
 ## Behaviour
 
-**Trigger**
+- **Arriving:** when the end is stored, the other phone shows the matching screen — live if the app is open (Date screen or chat), else on the next open, or from the push. The Date screen and the chat are gone for this date.
+- **A, B:** `Find your next date` → Search. Search, Likes and Instant are open.
+- **C, D:** `Proceed to review` → flow 10: the **met review** for D and for C with `met`, else the **Did you meet {name}?** review. Search opens once the review is sent.
+- **E:** `Proceed to review` → flow 10's **Tell us your side** (required, never shown to {name}). Search opens once it's sent. The two never match again.
+- **Reopen:** until the person has gone on (A, B) or sent the review (C, D, E), every open lands on this screen again.
 
-- On server success of any Date 06 end, the server marks B's date state **ended, review pending** with A's `end_reason`, and notifies B's client (realtime + push trigger with a placeholder string).
-- B's client shows the screen for that `end_reason` **at once**, over whatever is open. Open sheets and the chat close; an unsent chat draft is discarded.
-- If B's app is closed, the screen is the first thing shown on the next open.
+## Data
 
-**On the screen**
-
-- No back, no close, no swipe, and the Android back button does nothing. The TabBar is not shown.
-- `Proceed to review` → flow 10: A → `ScreenRating claimedNoShow` · B, C → `ScreenRating`.
-- Until B's review is sent, every app open returns to this screen, or to the review if B has started it. Search, Likes and Instant stay blocked (epic rule 5).
-
-**Edge cases**
-
-- **A's end arrives while B is mid-way through their own end (Date 06 sheet open):** B's sheet closes and B sees A's screen. B's request, if sent, returns *already ended* and stores nothing.
-- **B was offline at the moment of the end:** the screen shows on reconnect or next open, from the server state — never from a cached Date screen.
-
-## Data stored
-
-- Nothing new. The screen reads `end_reason` from Date 06's record. B's review state is flow 10's.
+Nothing new is stored here — the end, both records and the pair block are written by Date 06. This story reads them.
 
 ## Build inventory
 
-- **Client:** one `PartnerEndedScreen` with three payloads (`ScreenNoShowClosed` · `ScreenDateEndedDiscomfort` · `ScreenDateClosed` in the reference); the routing from B's ended state to the right payload; the forced presentation over any screen or sheet; the no-exit rule; routing `Proceed to review` into flow 10 with `claimedNoShow` for A.
-- **Server:** B's *ended, review pending* state with `end_reason` (written by Date 06's end transaction); the realtime notification to B; the push trigger with a placeholder string.
-- **Not built here:** Date 06's sheets and end endpoint · flow 10 and its `claimedNoShow` headline · the automated no-show check · push copy.
+- **Client:** `ScreenNotConfirmedEnded` (A), `ScreenEndedDidntFind` (B), `ScreenConfirmedByPartner` (`via yes` + `met`, `via guard`) (C, D), E on `ProofOutcome`; the live switch from the Date screen / chat; routing to flow 10 (or Search until it ships).
+- **Server:** the screen choice per the table, returned with the date state; the push trigger.
+- **Remove:** everything under *Retire*.
 
 ## Acceptance criteria
 
-- [ ] After a Date 06 end, B sees the screen for A's `end_reason`: met → C · partner_no_show → A · uncomfortable → B
-- [ ] A is shown for every no-show end, **whether or not B had checked in**
-- [ ] The screen appears at once over the Date screen, the chat or an open sheet; if the app was closed it is the first screen on the next open
-- [ ] There is no back, close or swipe-down; Android back does nothing; `Proceed to review` is the only tappable element
-- [ ] `Proceed to review` opens flow 10 — with the claim headline from A, the normal review from B and C
-- [ ] Until B's review is sent, every app open returns to this screen or to the started review; Search, Likes and Instant stay blocked
-- [ ] A contains no Show-up Rate value and no "less visible / lose App access" line
-- [ ] B uses no gendered pronoun and does not mention "unsafe"
-- [ ] The three frames share one screen component; switching payloads changes no layout value
+- [ ] Each row of *Which screen* leads to its screen and review on the other phone — test all six rows
+- [ ] A shows not confirmed and no review; B shows confirmed and no review; both go straight to Search
+- [ ] C opens the met review after met for a fact, else the Did you meet? review; D opens the met review
+- [ ] E shows "this date counts as confirmed for you" also when the person never tapped I'm here, and the two never see each other in Search again
+- [ ] If the app is open when {name} ends the date, the screen switches without a user action
+- [ ] Until flow 10 ships, no "Proceed to review" is visible and Search opens from every screen
+- [ ] No screen says "they"/"her"/"his"; no screen mentions a claim or a later check
 - [ ] Copy matches the strings above exactly
-- [ ] **Evidence of done:** screenshots of **A, B and C** at **375 × 667, 390 × 844 and 430 × 932** — 9 images. On 375 × 667, state that the CTA is reached by scrolling. Plus one recording on two phones: A ends with *My date isn't showing up* while B is in the chat → B's chat closes and A appears → Proceed to review → flow 10 with the claim headline → kill and reopen B's app before sending → B lands back in the review.
+- [ ] **Evidence of done:** screenshots of **A–E** at **375 × 667, 390 × 844 and 430 × 932** — 15 images. Plus one recording on two phones: both at the café, scan → {name} taps End date → the other phone switches live to C → met review.
 
 ## Tracking
 
-Event names come from `design_handoff_showup/tracking/events.json`. Use them exactly — do not invent names, and do not restate a payload the registry already defines. **Registry 1.4.39 / taxonomy 1.4.31** — three §11 rows **NEW**, no new events.
+Registry **1.4.49 → 1.4.50** (in the attachment, `tracking/`). No new events.
 
-| What | Event | Payload |
-|---|---|---|
-| A shown | `screen_viewed` | `screen_id: "date_partner_ended_no_show"`, `screen_name: "Date - Partner ended no-show"` (§11 — **NEW row**), `referrer_screen_id` |
-| B shown | `screen_viewed` | `screen_id: "date_partner_ended_uncomfortable"`, `screen_name: "Date - Partner ended uncomfortable"` (§11 — **NEW row**), `referrer_screen_id` |
-| C shown | `screen_viewed` | `screen_id: "date_partner_ended_met"`, `screen_name: "Date - Partner ended met"` (§11 — **NEW row**), `referrer_screen_id` |
+| Screen | `screen_viewed` `screen_id` |
+|---|---|
+| A | `date_partner_ended_no_show` (§11 respecified) |
+| B | `date_partner_ended_didnt_find` (§11 **NEW**) |
+| C | `date_partner_ended_met` (§11 respecified — one screen; the review route shows in flow 10's events) |
+| D | `date_partner_confirmed_you` (§11 **NEW**) |
+| E | `date_partner_ended_uncomfortable` (§11 respecified) |
 
-**Rules for this screen**
-
-- `screen_viewed` fires each time the screen is shown, including when B reopens the app before starting the review.
-- `referrer_screen_id` is the screen B was on when it appeared (e.g. `date_screen`, the chat); absent on a cold start.
-- `Proceed to review` fires nothing — flow 10's `screen_viewed` with `referrer_screen_id` set to the screen's id measures it.
-- **Must NOT fire from this ticket:** `date_ended` (Date 06, server, fires once for A's end) · `date_cancelled` (Date 07) · `date_ended_in_chat` (Date 02) · any flow 10 review event.
-- **Never in a payload:** the match's ID, check-in state, coordinates, free text.
+- `screen_viewed` fires once per arrival on the screen. The CTAs fire nothing — Search's or flow 10's `screen_viewed` with `referrer_screen_id` measures them.
+- **Never in a payload:** free text, place, {name}'s user ID.
 
 **Tracking acceptance criteria**
-
-- [ ] Each frame fires `screen_viewed` with its §11 `screen_id` and `screen_name`
-- [ ] Proceed to review fires no event of its own
-- [ ] No `date_ended` is emitted from B's client
-
-**Currently in the build: none of it.** Every row above is `Not built`.
+- [ ] Each screen fires its `screen_id` above; B and D never fire the A / C ids
 
 ## Out of scope
 
-Date 06's sheets, the end endpoint and `end_reason` (Date 06). Cancel this date and what the match sees there (Date 07). The chat and its End the date (Date 02). Flow 10, the claim headline and the automated no-show check. The Show-up Rate formula and its display. The parked *unsafe* route. Push, SMS, WhatsApp and email copy.
+The reviews (flow 10) · End date / Report (Date 06) · cancel (07) · call-off (11) · + 2 h close (09) · account gone (12) · push copy.
 
 ## Dependencies
 
-- **Date 06:** `end_reason` (§43), the end transaction (writes B's ended state), per-date serialisation
-- **Flow 10:** `ScreenRating` and its `claimedNoShow` headline. **If flow 10 isn't built when this ships, Date 06's end CTAs ship hidden** — an end with nowhere for B to land is a dead end.
-- **Shared:** `Atmosphere`, `StatusBar`, `HomeIndicator`, `Avatar`, `Button`, `Icon`
-- **Tracking registry 1.4.39 / taxonomy 1.4.31**
-
-## Open before the sprint
-
-1. **B's row 2 promises "tell us what happened from your point of view", but B goes to the normal review**, which has no field for that. Either flow 10's normal review gains a "your side" field when `end_reason` is `uncomfortable`, or the row is reworded. To decide in the flow 10 ticket. This ticket ships the copy above until then.
-2. **Push copy** for B — deferred: all push copy is written at the end of the project. Build the trigger now with a placeholder string.
-3. **Show-up Rate display format** — still open project-wide (`JIRA-HANDOFF.md` → *Open decisions every ticket must carry*). A names the rate with no value, so it is unaffected.
+- **Before:** Date 06 · Date 07 (`ProofOutcome`).
+- **After:** flow 10 opens the reviews named here.

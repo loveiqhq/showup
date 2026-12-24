@@ -1,12 +1,11 @@
 /*
  * PartnerEndedScreen.kt
- * ShowUp · Date 08, what the person who did NOT end the date sees: one full screen, four payloads (SHOWUP-199)
+ * ShowUp · Date 08, what the person who did NOT end the date sees: frames A to E on [ProofOutcome] (SHOWUP-217), and
+ * Date 09's timed-out screen on its own layout (SHOWUP-200)
  *
- * Why this is not `DateEndedScreen` (spec R4): the two differ in nearly every number (avatar 76 vs 72, badge 30 vs 28,
- * headline 27 vs 26, tile 36 / 12 vs 34 / 11, row text 13.5 / 1.45 vs 13 / 1.42, hero padding 30 24 vs 26 24 24) and in
- * the CTA, which here scrolls as the last item where Date 02 / 07's is pinned. Parametrising every number would be a
- * number with extra steps, and editing that screen puts Date 02 and 07 at risk. This one is built from the same
- * primitives instead. The reference is `screen-partner-end-reference.jsx`.
+ * One entry point for the route: [partnerFrame] picks A to E's content and [ProofOutcome], Date 07's shared screen, draws
+ * it (hero, rows, flexible space, one CTA; no back, no tab bar). Date 09 keeps the layout it was built with. The
+ * reference is `screen-partner-end-reference.jsx`.
  */
 package com.showup.date.partnerend
 
@@ -53,6 +52,8 @@ import com.showup.date.IconTile
 import com.showup.date.MatchPhoto
 import com.showup.date.PartnerScreen
 import com.showup.date.cancel.runsToText
+import com.showup.date.end.REVIEWS_SHIPPED
+import com.showup.date.proof.ProofOutcome
 import com.showup.designsystem.BlushWash
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
@@ -76,6 +77,7 @@ import com.showup.welcome.OrbPlacement
 import com.showup.welcome.WashHeadline
 import com.showup.welcome.WelcomeBackdrop
 
+/** Date 09's tags; frames A to E carry [com.showup.date.proof.PROOF_CTA_TAG] and its siblings. */
 const val PARTNER_ENDED_CTA_TAG = "partnerEnded:cta"
 const val PARTNER_ENDED_ROW_TAG = "partnerEnded:row"
 const val PARTNER_ENDED_HERO_TAG = "partnerEnded:hero"
@@ -87,10 +89,8 @@ private val SubText = TextStyle(fontFamily = Manrope, fontSize = 14.sp, lineHeig
 private val RowText = TextStyle(fontFamily = Manrope, fontSize = 13.5.sp, lineHeight = (13.5 * 1.45).sp, color = Fg)
 
 /**
- * The hero atmosphere (0.26 / 0.22, as Date 02's), column pad 8 20 0 under the system bars. One scroll whose content is
- * at least the viewport tall: hero, rows, a flexible space of at least 14, then the CTA (6 below). Measured with
- * `BoxWithConstraints` because `weight` does nothing under an unbounded scroll. A tall phone sees the CTA at the foot;
- * a short one, or the largest type, reaches it as the last item by scrolling.
+ * Frames A to E on [ProofOutcome], or Date 09's own layout for [PartnerScreen.DateTimedOut]. [reviews] is Date 06's
+ * [REVIEWS_SHIPPED] switch: false (the shipped variant) reads `Find your next date` on every CTA.
  */
 @Composable
 fun PartnerEndedScreen(
@@ -101,9 +101,28 @@ fun PartnerEndedScreen(
     meetTime: String? = null,
     /** Hoisted only so the evidence harness can drive the column to its end; the screen owns it otherwise. */
     scroll: ScrollState = rememberScrollState(),
+    reviews: Boolean = REVIEWS_SHIPPED,
     onProceed: () -> Unit,
 ) {
-    val payload = partnerEndedPayload(screen)
+    if (isOutcomeFrame(screen)) {
+        val f = partnerFrame(screen, name, reviews)
+        ProofOutcome(
+            name, photoUrl, f.tone, f.title, f.rows, f.cta, onProceed,
+            badge = f.badge, body = f.body, scroll = scroll, ctaIcon = f.ctaIcon, heroPadH = f.heroPadH,
+        )
+    } else {
+        TimedOutScreen(name, photoUrl, meetTime, scroll, onProceed)
+    }
+}
+
+/**
+ * Date 09. The hero atmosphere (0.26 / 0.22, as Date 02's), column pad 8 20 0 under the system bars. One scroll whose
+ * content is at least the viewport tall: hero, rows, a flexible space of at least 14, then the CTA (6 below). Measured with
+ * `BoxWithConstraints` because `weight` does nothing under an unbounded scroll.
+ */
+@Composable
+private fun TimedOutScreen(name: String, photoUrl: String?, meetTime: String?, scroll: ScrollState, onProceed: () -> Unit) {
+    val payload = TimedOutPayload
     Box(Modifier.fillMaxSize().background(Cream)) {
         WelcomeBackdrop(peachWash = false, placement = OrbPlacement.Atmosphere, orangeAlpha = 0.26f, violetAlpha = 0.22f)
         BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
@@ -116,7 +135,7 @@ fun PartnerEndedScreen(
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column {
-                    Hero(screen, payload, name, photoUrl, meetTime)
+                    Hero(payload, name, photoUrl, meetTime)
                     Spacer(Modifier.height(payload.rowsTop))
                     Rows(payload)
                     Spacer(Modifier.height(14.dp))
@@ -132,7 +151,7 @@ fun PartnerEndedScreen(
 }
 
 @Composable
-private fun Hero(screen: PartnerScreen, p: PartnerEndedPayload, name: String, photoUrl: String?, meetTime: String?) {
+private fun Hero(p: PartnerEndedPayload, name: String, photoUrl: String?, meetTime: String?) {
     val shape = RoundedCornerShape(PartnerEndedLayout.HeroRadius)
     Column(
         Modifier
@@ -143,19 +162,7 @@ private fun Hero(screen: PartnerScreen, p: PartnerEndedPayload, name: String, ph
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(PartnerEndedLayout.AvatarSize)) {
-            if (p.usesPhoto) {
-                MatchPhoto(name, photoUrl, PartnerEndedLayout.AvatarSize)
-            } else {
-                Box(
-                    Modifier
-                        .size(PartnerEndedLayout.AvatarSize)
-                        .pillShadows(SolidColor(Color.White.copy(alpha = 0.72f)), listOf(CssShadow(ShadowInk.copy(alpha = 0.08f), offsetY = 2.dp, blur = 10.dp)))
-                        .border(1.dp, Purple.copy(alpha = 0.16f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                    // The reference's `<Icon name="heart-filled" size={34}/>` passes no stroke, so the kit's `<svg>` strokes
-                    // the fill at its default 1.7: 2.4 dp wider than a plain fill.
-                ) { Icon(BrandIcon.HeartFilled, 34.dp, tint = Purple, fillAndStroke = true) }
-            }
+            MatchPhoto(name, photoUrl, PartnerEndedLayout.AvatarSize)
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
@@ -170,16 +177,7 @@ private fun Hero(screen: PartnerScreen, p: PartnerEndedPayload, name: String, ph
         }
         Spacer(Modifier.height(p.avatarGap))
         WashHeadline(
-            parts = when (screen) {
-                PartnerScreen.YouNoShowed -> listOf(PartnerEndedCopy.A_HEADLINE_LEAD.format(name) to false, PartnerEndedCopy.A_HEADLINE_ITALIC to true)
-                PartnerScreen.DateEndedDiscomfort -> listOf(
-                    PartnerEndedCopy.B_HEADLINE_LEAD.format(name) to false,
-                    PartnerEndedCopy.B_HEADLINE_ITALIC to true,
-                    PartnerEndedCopy.B_HEADLINE_REST to false,
-                )
-                PartnerScreen.DateClosedPositive -> listOf(PartnerEndedCopy.C_HEADLINE_LEAD.format(name) to false, PartnerEndedCopy.C_HEADLINE_ITALIC to true)
-                PartnerScreen.DateTimedOut -> listOf(PartnerEndedCopy.D_HEADLINE_LEAD to false, PartnerEndedCopy.D_HEADLINE_ITALIC to true)
-            },
+            parts = listOf(PartnerEndedCopy.D9_HEADLINE_LEAD to false, PartnerEndedCopy.D9_HEADLINE_ITALIC to true),
             fontSize = 27.sp,
             lineHeight = (27 * 1.15).sp,
             letterSpacing = (-0.01).em,
@@ -190,15 +188,9 @@ private fun Hero(screen: PartnerScreen, p: PartnerEndedPayload, name: String, ph
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(12.dp))
-        val sub = when (screen) {
-            PartnerScreen.YouNoShowed -> runsToText(PartnerEndedCopy.aSub(name))
-            PartnerScreen.DateEndedDiscomfort -> runsToText(listOf(com.showup.date.cancel.Run(PartnerEndedCopy.B_SUB)))
-            PartnerScreen.DateClosedPositive -> runsToText(listOf(com.showup.date.cancel.Run(PartnerEndedCopy.C_SUB)))
-            PartnerScreen.DateTimedOut ->
-                AnnotatedString(
-                    if (meetTime != null) PartnerEndedCopy.dSub(name, meetTime) else PartnerEndedCopy.D_SUB_NO_TIME.format(name),
-                )
-        }
+        val sub = AnnotatedString(
+            if (meetTime != null) PartnerEndedCopy.d9Sub(name, meetTime) else PartnerEndedCopy.D9_SUB_NO_TIME.format(name),
+        )
         Text(sub, modifier = Modifier.prettyWrap(sub, SubText, centered = true).cssLineBox(SubText.lineHeight), style = SubText)
     }
 }

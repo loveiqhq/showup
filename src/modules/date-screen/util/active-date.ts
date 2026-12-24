@@ -3,7 +3,7 @@ import { cancelLinkGoneCause } from '../../dates/util/cancel-link';
 import { changeAllowedOf } from '../../dates/util/change-rules';
 import { CancelEntry } from '../../dates/util/date-cancel';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
-import type { ImHereBlock } from '../../dates/util/im-here';
+import type { ImHereBlock, ImHereMethod } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
 import { chatOpensAt, ChatReason } from '../../dates/util/pre-date-chat';
 import { SearchProfileDto } from '../../search/dto/search.dto';
@@ -78,6 +78,12 @@ export interface EndedRow {
   cancelEntry?: CancelEntry | null;
   cancelMessage?: string | null;
   partnerCheckedIn?: boolean | null;
+  /** Date 08: the viewer's own I'm here method (null when none), read with the row. */
+  viewerImHereMethod?: ImHereMethod | null;
+  /** Date 06: the end inserted the match's I'm here. */
+  endConfirmedPartner?: boolean | null;
+  /** Date 06: the two met for a fact when the date ended. */
+  endMetConfirmed?: boolean | null;
   aEndSeenAt: Date | null;
   bEndSeenAt: Date | null;
 }
@@ -87,7 +93,7 @@ export interface EndedRow {
  * (R3). One shape for every reason: `chat` (Date 02: G for the one who ended it, H for the match), and
  * `met` / `partner_no_show` / `uncomfortable` (Date 06), and `cancelled` (Date 07: the canceller sees
  * `endedByYou`, the match sees H). The match of a Date 06 end also gets the Date 08
- * screen, from `end_reason` alone. `partnerName` is the other person's first name.
+ * screen, from both people's facts at the end. `partnerName` is the other person's first name.
  */
 export function endedOutcomeOf(
   row: EndedRow,
@@ -145,7 +151,15 @@ export function endedOutcomeOf(
     (row.status === DateStatus.Ended && !endedByYou) ||
     row.status === DateStatus.TimedOut
   ) {
-    out.partnerScreen = partnerScreenFor(row.endReason!);
+    out.partnerScreen = partnerScreenFor({
+      reason: row.endReason!,
+      viewerCheckedIn: row.partnerCheckedIn,
+      viewerMethod: row.viewerImHereMethod,
+      confirmedByThisEnd: row.endConfirmedPartner,
+    });
+    if (row.status === DateStatus.Ended) {
+      out.metConfirmed = row.endMetConfirmed === true;
+    }
   }
   return out;
 }

@@ -8,6 +8,7 @@ import {
   toActiveDate,
   unreadOf,
 } from './active-date';
+import { ImHereMethod } from '../../dates/util/im-here';
 import type { ImHereState, ImHereWindowState } from '../../dates/util/im-here';
 
 const VIEWER = 'viewer';
@@ -166,13 +167,38 @@ describe('endedOutcomeOf (Date 06, R3)', () => {
     }
   });
 
-  it('gives the match the Date 08 screen from end_reason alone', () => {
-    const screen = (reason: EndReason) =>
-      endedOutcomeOf({ ...ended, endReason: reason }, PARTNER, 'Max')
-        ?.partnerScreen;
-    expect(screen(EndReason.Met)).toBe('date_closed_positive');
-    expect(screen(EndReason.PartnerNoShow)).toBe('you_no_showed');
-    expect(screen(EndReason.Uncomfortable)).toBe('date_ended_discomfort');
+  it('gives the match the Date 08 screen from the facts at the end, with metConfirmed', () => {
+    const out = (patch: Partial<typeof ended> & Record<string, unknown>) =>
+      endedOutcomeOf({ ...ended, ...patch }, PARTNER, 'Max');
+    expect(
+      out({ endReason: EndReason.PartnerNoShow, partnerCheckedIn: false })
+        ?.partnerScreen,
+    ).toBe('ended_not_confirmed');
+    expect(
+      out({ endReason: EndReason.PartnerNoShow, partnerCheckedIn: true })
+        ?.partnerScreen,
+    ).toBe('ended_didnt_find');
+    expect(
+      out({
+        endReason: EndReason.Met,
+        partnerCheckedIn: true,
+        viewerImHereMethod: ImHereMethod.Partner,
+        endConfirmedPartner: false,
+        endMetConfirmed: true,
+      }),
+    ).toMatchObject({ partnerScreen: 'confirmed_you', metConfirmed: true });
+    expect(
+      out({
+        endReason: EndReason.Met,
+        partnerCheckedIn: false,
+        viewerImHereMethod: ImHereMethod.Partner,
+        endConfirmedPartner: true,
+        endMetConfirmed: false,
+      }),
+    ).toMatchObject({ partnerScreen: 'ended_met', metConfirmed: false });
+    expect(out({ endReason: EndReason.Uncomfortable })?.partnerScreen).toBe(
+      'ended_uncomfortable',
+    );
   });
 
   it('is reported until that person marks it seen, each side on its own', () => {

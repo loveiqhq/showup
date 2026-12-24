@@ -1372,30 +1372,28 @@ class EvidenceScreenshots {
     }
 
     /**
-     * SHOWUP-199's evidence: Date 08's three payloads at the three frames the ticket names -- 9 images -- and A and B,
-     * whose rows run past a 375 x 667 phone, again scrolled to the end, where the CTA is the last item (2 more). C is
-     * short enough that the CTA is on screen already.
+     * SHOWUP-217's evidence: Date 08's frames A to E at the three frames the ticket names -- 15 images -- in the variant that
+     * ships (flow 10 not built: `Find your next date`), and E again at 375 x 667 scrolled to the end: E is the only frame whose
+     * rows run past that phone (A to D need no scroll there), and its CTA stays pinned under them.
      */
     @Test
-    fun `SHOWUP-199 what the other side sees, A B and C`() {
-        val payloads = listOf(
-            Triple("A-no-show", com.showup.date.PartnerScreen.YouNoShowed, true),
-            Triple("B-uncomfortable", com.showup.date.PartnerScreen.DateEndedDiscomfort, true),
-            Triple("C-met", com.showup.date.PartnerScreen.DateClosedPositive, false),
+    fun `SHOWUP-217 what the other side sees, A to E`() {
+        val frames = listOf(
+            "A-not-confirmed" to com.showup.date.PartnerScreen.EndedNotConfirmed,
+            "B-didnt-find" to com.showup.date.PartnerScreen.EndedDidntFind,
+            "C-met" to com.showup.date.PartnerScreen.EndedMet,
+            "D-confirmed-you" to com.showup.date.PartnerScreen.ConfirmedYou,
+            "E-uncomfortable" to com.showup.date.PartnerScreen.EndedUncomfortable,
         )
         val tight = DEVICES.filter { it.width == 375 && it.height == 667 }
         val before = written.size
-        for ((name, screen, scrollsOnTight) in payloads) {
-            shoot("SHOWUP-199", name) { com.showup.date.partnerend.PartnerEndedSamples.frame(screen) }
-            if (scrollsOnTight) {
-                val end = ScrollState(0)
-                shoot("SHOWUP-199", "$name-scrolled-end", devices = tight, scrolled = end) {
-                    com.showup.date.partnerend.PartnerEndedSamples.frame(screen, scroll = end)
-                }
-            }
+        for ((name, screen) in frames) shoot("SHOWUP-217", name) { com.showup.date.partnerend.PartnerEndedSamples.frame(screen, reviews = false) }
+        val end = ScrollState(0)
+        shoot("SHOWUP-217", "E-uncomfortable-scrolled-end", devices = tight, scrolled = end) {
+            com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedUncomfortable, scroll = end, reviews = false)
         }
         val images = written.drop(before)
-        assertEquals("three payloads at the three sizes, two scrolled to the end", 11, images.size)
+        assertEquals("five frames at the three sizes, E once scrolled to the end", 16, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 

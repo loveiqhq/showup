@@ -1,134 +1,55 @@
 // ═════════════════════════════════════════════════════════════
-// Date 08 — What the other side sees · REFERENCE IMPLEMENTATION
-// Extracted from ui_kits/show-up/screens-extras.jsx (17 Nov 2026). The kit is
-// the source of truth; this file is regenerated from it, never edited by hand.
+// Date 08 — What the other side sees · REFERENCE IMPLEMENTATION · rebuild for the proof rework (14 Dec 2026)
+// Extracted from ui_kits/show-up/screens-date-proof.jsx and screens-extras.jsx, state of 14 Dec 2026.
+// The kit is the source of truth; re-extract, never edit here.
+// Rules: design_handoff_showup/showup-proof-rules.md §6, §8 · story: date/tickets/08-what-the-other-side-sees.md
 //
-// What this ticket builds (spec sheet frames A–C) — one full screen each,
-// shown to B the moment A's end is confirmed:
-//   A ScreenNoShowClosed        — end_reason partner_no_show (B checked in or not) · A's claim, not a verdict
-//   B ScreenDateEndedDiscomfort — end_reason uncomfortable (Head out now)
-//   C ScreenDateClosed          — end_reason met
+// FRAMES ON THE SPEC SHEET
+//   A  {name} ended with No — you never tapped I'm here      <ScreenNotConfirmedEnded/>
+//   B  {name} ended with No — you'd tapped I'm here too       <ScreenEndedDidntFind/>
+//   C  {name} ended with Yes, we met / after met for a fact   <ScreenConfirmedByPartner via="yes" met={metForAFact}/>
+//   D  {name} confirmed you ("{name} is here")                <ScreenConfirmedByPartner via="guard"/>
+//   E  {name} didn't feel comfortable                         <ScreenDateEndedDiscomfort/>
 //
-// Kit artboards: you-no-showed · date-ended-discomfort · date-closed-positive
-// Props: name = the match's (A's) first name. Defaults are mock data.
+// WHICH SCREEN (server decides from the stored end — see the ticket's table):
+//   end_reason partner_no_show → partner had own I'm here ? B : A
+//   end_reason met             → partner confirmed only by the ender's "{name} is here" ? D : C (met prop = met_confirmed)
+//   end_reason uncomfortable   → E (both confirmed, 14 Dec 2026)
 //
-// One exit on every screen: Proceed to review. No back, no close, no swipe.
-// Next screen (flow 10, not built here): A → rating with claimedNoShow · B, C → rating.
-//
-// Consumed, not built here:
-//   Atmosphere · StatusBar · HomeIndicator · Avatar · Button · Icon → design_handoff_showup/components/shared.jsx
-//   ScreenRating (+ claimedNoShow) → flow 10
-//
-// Read values from here, not from the PNG.
+// NOT IN THIS FILE — load first:
+//   screen-imhere-reference.jsx (Date 03) · screen-cancel-my-date-reference.jsx (Date 07): ProofOutcome, proofRow, PROOF_B
+//   Phone, StatusBar, HomeIndicator, Atmosphere, Avatar, Icon, Button → components/shared.jsx
+//   ScreenDateEndedDiscomfort uses its own layout (pre-dates ProofOutcome) — build it on ProofOutcome with the same content.
+// Order of authority: this file wins on numbers · the ticket wins on behaviour, scope and copy · the PNG wins on nothing.
 // ═════════════════════════════════════════════════════════════
 
-// ─────────────────────────────────────────────────────────────
-// You didn't show up — your date stopped waiting and closed it.
-//
-// Scenario: the USER (here "Leonie") was the one who didn't turn up, or
-// was very late without a word. Her date waited past the grace window,
-// tapped "I'm not waiting any longer" and ended the date. The date is
-// already over; this is what Leonie sees the next time she opens the app
-// (in-app only — push/SMS handled elsewhere).
-//
-// Tone: firm accountability, not cruel. Same blush "this one has a cost"
-// anatomy as ScreenLateCancelled, but pointed the other way — it names
-// the behaviour plainly (no-show / no notice = disrespect for each
-// other's time, not accepted here), states the penalty, and then asks
-// for information. The single forward CTA hands off into the 10 · Review
-// your Date flow, where the details are captured.
-//
-// 17 Nov 2026 (Date 08): this is A's CLAIM, not a verdict. Shown to B on
-// every no-show end — checked in or not. Rows 2–3 say so: B gives their
-// side in the review (rating-claimed-noshow), then an automated check
-// (check-ins, chat contact) decides. No rate change is stated here.
-// ─────────────────────────────────────────────────────────────
-function ScreenNoShowClosed({ name = 'Marco' }) {
-  const rows = [
-    {
-      i: 'user-x', accent: 'var(--liq-orange-500)', tint: 'rgba(254,104,57,0.12)',
-      t: <><strong style={{ color: 'var(--liq-fg)' }}>Not showing up</strong> to a date — or being <strong style={{ color: 'var(--liq-fg)' }}>very late</strong> without reaching out to your date — shows <strong style={{ color: 'var(--liq-fg)' }}>no respect for each other's time.</strong></>,
-    },
-    {
-      i: 'message-circle', accent: 'var(--liq-orange-500)', tint: 'rgba(254,104,57,0.12)',
-      t: <>To clear this up, <strong style={{ color: 'var(--liq-fg)' }}>proceed to the review</strong> and <strong style={{ color: 'var(--liq-fg)' }}>give us your side.</strong></>,
-    },
-    {
-      i: 'shield-check', accent: 'var(--liq-orange-500)', tint: 'rgba(254,104,57,0.12)',
-      t: <>Once you've completed the review, we run an <strong style={{ color: 'var(--liq-fg)' }}>automated check</strong>: did you both check in, and did you message each other? Your <strong style={{ color: 'var(--liq-fg)' }}>Show-up Rate only drops</strong> if the no-show is <strong style={{ color: 'var(--liq-fg)' }}>proven.</strong></>,
-    },
-  ];
+// G1 · they ended with "No", you never tapped. No review.
+function ScreenNotConfirmedEnded({ name = 'Leonie' }) {
+  return <ProofOutcome name={name} tone="blush" badge="clock" title={<>{name} <em>ended</em> the date</>} body={<>You didn't tap I'm here, so this date counts as not confirmed.</>}
+    rows={[proofRow.notConfirmed, proofRow.searchOpen]}/>;
+}
 
-  return (
-    <div className="su-app" style={{
-      width: 390, height: 844, position: 'relative', overflow: 'hidden',
-      background: 'var(--liq-bg)', display: 'flex', flexDirection: 'column',
-    }}>
-      <Atmosphere variant="hero"/>
+// G4 · they ended with "No", you had tapped I'm here too (Q4). ✓ kept, no review.
+function ScreenEndedDidntFind({ name = 'Leonie' }) {
+  return <ProofOutcome name={name} badge="users" title={<>{name} ended the date — you <em>didn't find each other</em></>} body={<>You were both at the meeting point.</>}
+    rows={[proofRow.confirmed, proofRow.searchOpen]}/>;
+}
 
-      <div style={{ position: 'relative', zIndex: 2 }}>
-        <StatusBar time="4:20"/>
-      </div>
-
-      <div className="su-noscroll" style={{
-        flex: 1, position: 'relative', zIndex: 1, overflow: 'hidden',
-        padding: '8px 20px 0', display: 'flex', flexDirection: 'column',
-      }}>
-        {/* Hero card — warm blush ("this one has a cost"). The date's
-            avatar with a cancel badge names who was left waiting. */}
-        <div style={{
-          padding: '30px 24px', borderRadius: 28,
-          background: 'var(--su-grad-blush)', textAlign: 'center',
-        }}>
-          <div style={{ position: 'relative', width: 76, height: 76, margin: '0 auto 18px' }}>
-            <Avatar name={name} size={76} photoIndex={2}/>
-            <div style={{
-              position: 'absolute', right: -3, bottom: -3,
-              width: 30, height: 30, borderRadius: 9999,
-              background: 'var(--liq-orange-500)', color: '#fff',
-              border: '3px solid #fff',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: 'var(--liq-shadow-md)',
-            }}><Icon name="clock" size={16} stroke={2.6}/></div>
-          </div>
-
-          <h2 className="su-underlined" style={{
-            fontFamily: 'var(--liq-font-serif)', fontWeight: 700, fontSize: 27,
-            color: 'var(--liq-fg)', margin: '0 0 12px', lineHeight: 1.15,
-            letterSpacing: '-0.01em', textWrap: 'balance',
-          }}>{name} ended the date, stating you <em>didn't show up.</em></h2>
-
-          <p style={{ fontSize: 14, color: 'var(--liq-fg-muted)', margin: 0, lineHeight: 1.55, textWrap: 'pretty' }}>
-            {name} <strong style={{ color: 'var(--liq-fg)' }}>ended the date</strong> after waiting for you.<br/>It's now closed.
-          </p>
-        </div>
-
-        <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {rows.map((row, i) => (
-            <div key={i} style={{
-              display: 'flex', gap: 12, padding: 14, borderRadius: 14,
-              background: '#fff', border: '1px solid var(--liq-border-soft)',
-            }}>
-              <div style={{
-                width: 36, height: 36, borderRadius: 12, flex: 'none',
-                background: row.tint, color: row.accent,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}><Icon name={row.i} size={18} stroke={2}/></div>
-              <div style={{ fontSize: 13.5, color: 'var(--liq-fg)', lineHeight: 1.45, alignSelf: 'center' }}>{row.t}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ flex: 1, minHeight: 14 }}/>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 6 }}>
-          <Button variant="sunset" size="lg" fullWidth>Proceed to review</Button>
-        </div>
-      </div>
-
-      <HomeIndicator/>
-    </div>
-  );
+// G3 variant · they ended with "Yes" and confirmed you (rule 5) → review.
+// via 'guard' (4 Dec 2026): {name} tapped "{name} is here" for you → met for a fact → the met review.
+// via 'yes' (7 Dec 2026, user): {name} ended with "Yes, we met", you never tapped I'm here →
+// her Yes confirms you (a positive statement only helps), but only she said it, so the review
+// asks "Did you meet {name}?" first — same as when you both tapped I'm here. Your ✓ stays either way.
+// met (14 Dec 2026): via 'yes' after met for a fact (scan or '{name} is here') — same screen, but the met review.
+function ScreenConfirmedByPartner({ name = 'Leonie', via = 'guard', met = false }) {
+  // via 'review' (7 Dec 2026): you never tapped, the date closed automatically, and {name} said in her review
+  // that you met → you're confirmed after all, then the same "Did you meet {name}?" review.
+  if (via === 'review') return <ProofOutcome name={name} badge="check" title={<>{name} confirmed <em>you met</em></>} body={<>{name} said in the review that you met. Your date now counts as confirmed — thank you for showing up.</>}
+    rows={[proofRow.review, proofRow.afterReview]} cta="Proceed to review" ctaIcon={null} to="rating/rating-ask-met"/>;
+  if (via === 'yes') return <ProofOutcome name={name} badge="check" title={<>{name} ended the date, stating <em>you both have met</em></>} body={<>Your date counts as confirmed — thank you for showing up.</>}
+    rows={[proofRow.review, proofRow.afterReview]} cta="Proceed to review" ctaIcon={null} to={met ? 'rating/rating-met' : 'rating/rating-ask-met'}/>;
+  return <ProofOutcome name={name} badge="check" title={<>{name} confirmed <em>you were there</em></>} body={<>{name} ended the date. Your date counts as confirmed — thank you for showing up.</>}
+    rows={[proofRow.review, proofRow.afterReview]} cta="Proceed to review" ctaIcon={null} to="rating/rating-met"/>; // 4 Dec 2026: confirmed = met → met review
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -146,10 +67,17 @@ function ScreenNoShowClosed({ name = 'Marco' }) {
 //
 // 17 Nov 2026 (Date 08): MVP has one exit reason — "I don't feel
 // comfortable". "Unsafe" is out of MVP. Headline is gender-neutral.
-// Proceed to review → the normal review (rating).
+// Proceed to review → rating-claimed-discomfort (18 Nov 2026).
 // ─────────────────────────────────────────────────────────────
-function ScreenDateEndedDiscomfort({ name = 'Marco' }) {
+// metConfirmed (4 Dec 2026): they met for a fact → the review is only 'your side'.
+// 14 Dec 2026 (user): "I don't feel comfortable" means they met — the date counts as confirmed for BOTH,
+// met for a fact or not. metConfirmed no longer changes this screen (kept as a prop for old callers).
+function ScreenDateEndedDiscomfort({ name = 'Leonie', metConfirmed = false }) {
   const rows = [
+    {
+      i: 'shield-check', accent: '#0A7A47', tint: 'rgba(0,171,85,0.12)',
+      t: <>Your I'm here stays — <strong style={{ color: 'var(--liq-fg)' }}>this date counts as confirmed for you.</strong></>,
+    },
     {
       i: 'hand', accent: 'var(--liq-orange-500)', tint: 'rgba(254,104,57,0.12)',
       t: <><strong style={{ color: 'var(--liq-fg)' }}>Respect is non-negotiable</strong> at Show Up. Behaviour that leaves someone feeling <strong style={{ color: 'var(--liq-fg)' }}>uncomfortable</strong> is not accepted here.</>,
@@ -202,10 +130,10 @@ function ScreenDateEndedDiscomfort({ name = 'Marco' }) {
             fontFamily: 'var(--liq-font-serif)', fontWeight: 700, fontSize: 27,
             color: 'var(--liq-fg)', margin: '0 0 12px', lineHeight: 1.15,
             letterSpacing: '-0.01em', textWrap: 'balance',
-          }}>{name} ended the date, saying they <em>didn't feel comfortable</em> in the situation.</h2>
+          }}>{name} <em>didn't feel comfortable</em> and ended the date.</h2>
 
           <p style={{ fontSize: 14, color: 'var(--liq-fg-muted)', margin: 0, lineHeight: 1.55, textWrap: 'pretty' }}>
-            The date is now closed.
+            The date is now closed. You and {name} won't match again.
           </p>
         </div>
 
@@ -228,7 +156,7 @@ function ScreenDateEndedDiscomfort({ name = 'Marco' }) {
         <div style={{ flex: 1, minHeight: 14 }}/>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingBottom: 6 }}>
-          <Button variant="sunset" size="lg" fullWidth>Proceed to review</Button>
+          <ReviewCTA to={metConfirmed ? "rating-met-discomfort" : "rating-claimed-discomfort"}/>
         </div>
       </div>
 
@@ -237,108 +165,4 @@ function ScreenDateEndedDiscomfort({ name = 'Marco' }) {
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// The date ended normally — the warm counterpart to the two
-// accountability screens above.
-//
-// Scenario: one of the two tapped "We met" (17 Nov 2026: ONLY this
-// case — a no-show end always shows you-no-showed instead). Nobody was late, nobody was left waiting, nobody felt
-// uncomfortable. Both people simply met, in real life, as promised.
-//
-// Shown ONLY to the person who did NOT end the date: it tells them
-// their date has already been closed and it's time for the review.
-// Lilac hero rather than blush: this one is a thank-you, not a
-// consequence. Single forward CTA into the review, which is also the
-// gate back into the date search.
-// ─────────────────────────────────────────────────────────────
-function ScreenDateClosed({ name = 'Leonie' }) {
-  const rows = [
-    {
-      i: 'heart', accent: 'var(--liq-primary-500)', tint: 'rgba(129,42,236,0.12)',
-      t: <>We hope it was a good one. <strong style={{ color: 'var(--liq-fg)' }}>Head into the review</strong> and tell us how it went — it takes a minute.</>,
-    },
-    {
-      i: 'search', accent: 'var(--liq-primary-500)', tint: 'rgba(129,42,236,0.12)',
-      t: <>Once the review is done, you're free to <strong style={{ color: 'var(--liq-fg)' }}>search for your next date.</strong></>,
-    },
-  ];
-
-  return (
-    <div className="su-app" style={{
-      width: 390, height: 844, position: 'relative', overflow: 'hidden',
-      background: 'var(--liq-bg)', display: 'flex', flexDirection: 'column',
-    }}>
-      <Atmosphere variant="hero"/>
-
-      <div style={{ position: 'relative', zIndex: 2 }}>
-        <StatusBar time="4:20"/>
-      </div>
-
-      <div className="su-noscroll" style={{
-        flex: 1, position: 'relative', zIndex: 1, overflow: 'hidden',
-        padding: '8px 20px 0', display: 'flex', flexDirection: 'column',
-      }}>
-        <div style={{
-          padding: '30px 24px', borderRadius: 28,
-          background: 'var(--su-grad-lilac, linear-gradient(180deg, #F3E8FF 0%, #E9D5FF 100%))',
-          textAlign: 'center',
-        }}>
-          <div style={{ position: 'relative', width: 76, height: 76, margin: '0 auto 18px' }}>
-            <div style={{
-              width: 76, height: 76, borderRadius: 9999,
-              background: 'rgba(255,255,255,0.72)',
-              border: '1px solid rgba(129,42,236,0.16)',
-              color: 'var(--liq-primary-500)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: '0 2px 10px rgba(46,1,71,0.08)',
-            }}><Icon name="heart-filled" size={34}/></div>
-            <div style={{
-              position: 'absolute', right: -3, bottom: -3,
-              width: 30, height: 30, borderRadius: 9999,
-              background: 'var(--liq-success-fg, #00AB55)', color: '#fff',
-              border: '3px solid #fff',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              boxShadow: 'var(--liq-shadow-md)',
-            }}><Icon name="check" size={15} stroke={3}/></div>
-          </div>
-
-          <h2 className="su-underlined" style={{
-            fontFamily: 'var(--liq-font-serif)', fontWeight: 700, fontSize: 27,
-            color: 'var(--liq-fg)', margin: '0 0 12px', lineHeight: 1.15,
-            letterSpacing: '-0.01em', textWrap: 'balance',
-          }}>{name} ended the date, stating you both have <em>met.</em></h2>
-
-          <p style={{ fontSize: 14, color: 'var(--liq-fg-muted)', margin: 0, lineHeight: 1.55, textWrap: 'pretty' }}>
-            Thank you for being real and showing up to your date.
-          </p>
-        </div>
-
-        <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {rows.map((row, i) => (
-            <div key={i} style={{
-              display: 'flex', gap: 12, padding: 14, borderRadius: 14,
-              background: '#fff', border: '1px solid var(--liq-border-soft)',
-            }}>
-              <div style={{
-                width: 36, height: 36, borderRadius: 12, flex: 'none',
-                background: row.tint, color: row.accent,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}><Icon name={row.i} size={18} stroke={2}/></div>
-              <div style={{ fontSize: 13.5, color: 'var(--liq-fg)', lineHeight: 1.45, alignSelf: 'center' }}>{row.t}</div>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ flex: 1, minHeight: 14 }}/>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingBottom: 6 }}>
-          <Button variant="sunset" size="lg" fullWidth>Proceed to review</Button>
-        </div>
-      </div>
-
-      <HomeIndicator/>
-    </div>
-  );
-}
-
-Object.assign(window, { ScreenNoShowClosed, ScreenDateEndedDiscomfort, ScreenDateClosed });
+Object.assign(window, { ScreenNotConfirmedEnded, ScreenEndedDidntFind, ScreenConfirmedByPartner, ScreenDateEndedDiscomfort });

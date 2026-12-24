@@ -94,7 +94,7 @@ sealed interface AppRoute {
     ) : AppRoute
 
     /**
-     * Date 08 (SHOWUP-199): what the person who did NOT end the date sees. Everything it draws rides in the route, so a
+     * Date 08 (SHOWUP-217): what the person who did NOT end the date sees. Everything it draws rides in the route, so a
      * process death on it restores the same screen; [screen] is the server's `partnerScreen` wire value. It has no
      * way out but its one button (the host consumes back).
      */
@@ -106,6 +106,8 @@ sealed interface AppRoute {
         val photoUrl: String?,
         /** Date 09's `{time}` as an ISO instant (SHOWUP-200); the server sends it on every outcome, but only Date 09 draws it; null from an older server. */
         val meetAt: String? = null,
+        /** Date 08: the two met for a fact when the date ended; flow 10 picks C's review by it. */
+        val metConfirmed: Boolean = false,
     ) : AppRoute
 
     /**

@@ -229,10 +229,12 @@ enum class ProfileScreen(val screenId: String, val screenName: String) {
     /** Date 07 F: what the canceller sees after the server confirmed (§11, SHOWUP-214). */
     DateCancelledByYou("date_cancelled_by_you", "Date - Cancelled by you"),
 
-    /** Date 08, what the match of a Date 06 end sees: one row per payload (SHOWUP-199, §11 rows added 22 Nov 2026). */
+    /** Date 08, what the match of a Date 06 end sees: one row per frame A to E (SHOWUP-217, registry 1.4.50, 14 Dec 2026). */
     DatePartnerEndedNoShow("date_partner_ended_no_show", "Date - Partner ended no-show"),
+    DatePartnerEndedDidntFind("date_partner_ended_didnt_find", "Date - Partner ended, didn't find each other"),
     DatePartnerEndedUncomfortable("date_partner_ended_uncomfortable", "Date - Partner ended uncomfortable"),
     DatePartnerEndedMet("date_partner_ended_met", "Date - Partner ended met"),
+    DatePartnerConfirmedYou("date_partner_confirmed_you", "Date - Partner confirmed you"),
     DateTimedOut("date_timed_out", "Date - Timed out"),
 }
 

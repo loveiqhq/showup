@@ -22,7 +22,8 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     func testDate06EndOnYouIsPartnerEndedForEachOfTheThreeReasons() {
         let cases: [(OutcomeReason, PartnerScreen)] = [
-            (.partnerNoShow, .youNoShowed), (.uncomfortable, .dateEndedDiscomfort), (.met, .dateClosedPositive),
+            (.partnerNoShow, .endedNotConfirmed), (.partnerNoShow, .endedDidntFind), (.uncomfortable, .endedUncomfortable),
+            (.met, .endedMet), (.met, .confirmedYou),
         ]
         for (reason, screen) in cases {
             XCTAssertEqual(endedRoute(ended(reason, byYou: false, screen: screen)), .partnerEnded(screen), reason.rawValue)
@@ -33,7 +34,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         for reason in [OutcomeReason.partnerNoShow, .uncomfortable, .met] {
             XCTAssertEqual(endedRoute(ended(reason, byYou: true)), .land, reason.rawValue)
             // Even if a server sent the match's screen to the person who ended it.
-            XCTAssertEqual(endedRoute(ended(reason, byYou: true, screen: .dateClosedPositive)), .land, reason.rawValue)
+            XCTAssertEqual(endedRoute(ended(reason, byYou: true, screen: .endedMet)), .land, reason.rawValue)
         }
     }
 
@@ -54,9 +55,13 @@ final class PartnerEndedRoutingTests: XCTestCase {
     // MARK: ids and the route
 
     func testPartnerEndedScreenIDMapsTheThreeScreensToTheirIdsAndNames() {
-        XCTAssertEqual(partnerEndedScreenID(.youNoShowed), .datePartnerEndedNoShow)
-        XCTAssertEqual(partnerEndedScreenID(.dateEndedDiscomfort), .datePartnerEndedUncomfortable)
-        XCTAssertEqual(partnerEndedScreenID(.dateClosedPositive), .datePartnerEndedMet)
+        XCTAssertEqual(partnerEndedScreenID(.endedNotConfirmed), .datePartnerEndedNoShow)
+        XCTAssertEqual(partnerEndedScreenID(.endedUncomfortable), .datePartnerEndedUncomfortable)
+        XCTAssertEqual(partnerEndedScreenID(.endedMet), .datePartnerEndedMet)
+        XCTAssertEqual(partnerEndedScreenID(.endedDidntFind), .datePartnerEndedDidntFind)
+        XCTAssertEqual(partnerEndedScreenID(.confirmedYou), .datePartnerConfirmedYou)
+        XCTAssertEqual(ProfileScreen.datePartnerEndedDidntFind.screenId, "date_partner_ended_didnt_find")
+        XCTAssertEqual(ProfileScreen.datePartnerConfirmedYou.screenId, "date_partner_confirmed_you")
         XCTAssertEqual(ProfileScreen.datePartnerEndedNoShow.screenId, "date_partner_ended_no_show")
         XCTAssertEqual(ProfileScreen.datePartnerEndedNoShow.screenName, "Date - Partner ended no-show")
         XCTAssertEqual(ProfileScreen.datePartnerEndedUncomfortable.screenId, "date_partner_ended_uncomfortable")
@@ -68,13 +73,18 @@ final class PartnerEndedRoutingTests: XCTestCase {
     func testTheRouteCarriesEverythingItDrawsTheOutcomesOwnPhotoFirst() throws {
         let own = try XCTUnwrap(URL(string: "https://x/own.jpg"))
         let held = try XCTUnwrap(URL(string: "https://x/held.jpg"))
-        var outcome = ended(.met, byYou: false, screen: .dateClosedPositive)
+        var outcome = ended(.met, byYou: false, screen: .endedMet)
         outcome.photoUrl = own
-        XCTAssertEqual(partnerEndedRoute(outcome, screen: .dateClosedPositive, photoURL: held),
-                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .dateClosedPositive, photoURL: own))
+        XCTAssertEqual(partnerEndedRoute(outcome, screen: .endedMet, photoURL: held),
+                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .endedMet, photoURL: own))
+        // metConfirmed rides the route for flow 10 (SHOWUP-217).
+        var confirmed = outcome
+        confirmed.metConfirmed = true
+        XCTAssertEqual(partnerEndedRoute(confirmed, screen: .endedMet, photoURL: held),
+                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .endedMet, photoURL: own, metConfirmed: true))
         outcome.photoUrl = nil
-        XCTAssertEqual(partnerEndedRoute(outcome, screen: .dateClosedPositive, photoURL: held),
-                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .dateClosedPositive, photoURL: held))
+        XCTAssertEqual(partnerEndedRoute(outcome, screen: .endedMet, photoURL: held),
+                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .endedMet, photoURL: held))
     }
 
     func testTwoReadsOfOneEndRouteOnce() {
@@ -88,11 +98,11 @@ final class PartnerEndedRoutingTests: XCTestCase {
     // (`onChange(initial: true)`); the later changes that see the same end route nothing more.
     func testAnEndAlreadyStoredOnAppearShowsOnceAndLaterCallsShowNothing() {
         var once = LandedOnce()
-        let stored = ended(.met, byYou: false, screen: .dateClosedPositive)
-        XCTAssertEqual(partnerEndedToShow(stored, once: &once), .dateClosedPositive) // on appear
+        let stored = ended(.met, byYou: false, screen: .endedMet)
+        XCTAssertEqual(partnerEndedToShow(stored, once: &once), .endedMet) // on appear
         XCTAssertNil(partnerEndedToShow(stored, once: &once))                         // the 15 s poll's same value
         XCTAssertNil(partnerEndedToShow(stored, once: &once))                         // the view appearing again
-        XCTAssertEqual(partnerEndedToShow(ended(.met, byYou: false, screen: .youNoShowed, id: "d2"), once: &once), .youNoShowed)
+        XCTAssertEqual(partnerEndedToShow(ended(.met, byYou: false, screen: .endedNotConfirmed, id: "d2"), once: &once), .endedNotConfirmed)
     }
 
     func testTheOnAppearGateLeavesGAndHAndTheLandingToTheirOwnGuards() {
@@ -101,7 +111,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertNil(partnerEndedToShow(ended(.cancelled, byYou: false), once: &once)) // H
         XCTAssertNil(partnerEndedToShow(ended(.met, byYou: true), once: &once))        // landing
         // ...and did not use up Date 08's slot for that date.
-        XCTAssertEqual(partnerEndedToShow(ended(.met, byYou: false, screen: .dateClosedPositive), once: &once), .dateClosedPositive)
+        XCTAssertEqual(partnerEndedToShow(ended(.met, byYou: false, screen: .endedMet), once: &once), .endedMet)
     }
 
     // MARK: tracking
@@ -141,7 +151,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     func testAColdStartShowsThePayloadsIdWithNoReferrer() {
         let analytics = RecordingAnalytics()
-        ChatHostEvents(analytics: analytics).partnerEndedShown(.youNoShowed, referrer: nil)
+        ChatHostEvents(analytics: analytics).partnerEndedShown(.endedNotConfirmed, referrer: nil)
         let views = analytics.of("screen_viewed")
         XCTAssertEqual(views.count, 1)
         XCTAssertEqual(views.first?.properties["screen_id"] as? String, "date_partner_ended_no_show")
@@ -151,7 +161,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     func testReachedFromTheChatCarriesTheChatsReferrer() {
         let analytics = RecordingAnalytics()
-        ChatHostEvents(analytics: analytics).partnerEndedShown(.dateEndedDiscomfort, referrer: .dateChat)
+        ChatHostEvents(analytics: analytics).partnerEndedShown(.endedUncomfortable, referrer: .dateChat)
         let views = analytics.of("screen_viewed")
         XCTAssertEqual(views.count, 1)
         XCTAssertEqual(views.first?.properties["screen_id"] as? String, "date_partner_ended_uncomfortable")
@@ -181,8 +191,8 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let events = ChatHostEvents(analytics: analytics)
         var proceeded = 0
         func route() -> PartnerEndedRoute {
-            PartnerEndedRoute(screen: .dateClosedPositive, name: "Leonie", photoURL: nil,
-                              onShown: { events.partnerEndedShown(.dateClosedPositive, referrer: .dateScreen) },
+            PartnerEndedRoute(screen: .endedMet, name: "Leonie", photoURL: nil,
+                              onShown: { events.partnerEndedShown(.endedMet, referrer: .dateScreen) },
                               onProceed: { proceeded += 1 })
         }
         let first = route()
@@ -200,7 +210,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
     // MARK: no exit
 
     func testSystemBackOnTheScreenDoesNothingTheRouteIsStillOnTop() {
-        let route = AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .youNoShowed, photoURL: nil)
+        let route = AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .endedNotConfirmed, photoURL: nil)
         XCTAssertFalse(canGoBack(from: route), "a back off Date 08 must be refused: the path stays")
         // The routes it replaces still go back as they did.
         XCTAssertTrue(canGoBack(from: .chat(.openChat)))
@@ -270,7 +280,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
     }
 
     func testPartnerEndedPopsTheDate05PickerTheChatAndTheDateScreenOffTheStack() {
-        let route = AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .youNoShowed, photoURL: nil)
+        let route = AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .endedNotConfirmed, photoURL: nil)
         // The Date screen is the stack's root, the flow: nothing is left over it but Date 08.
         XCTAssertEqual(pathAfterPartnerEnd([.chat(.openChat), .changePicker(kind: .time, entry: .chatChip)], showing: route),
                        [route])
@@ -338,7 +348,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     func testATimedOutDateIsPartnerEndedForBothPeopleWhateverPartnerScreenSaysAndNeverTheChatsG() {
         for byYou in [true, false] {
-            for screen in [nil, PartnerScreen.dateTimedOut, .youNoShowed] as [PartnerScreen?] {
+            for screen in [nil, PartnerScreen.dateTimedOut, .endedNotConfirmed] as [PartnerScreen?] {
                 XCTAssertEqual(endedRoute(ended(.timedOut, byYou: byYou, screen: screen)), .partnerEnded(.dateTimedOut),
                                "byYou=\(byYou) screen=\(String(describing: screen))")
             }
@@ -386,7 +396,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let held = date(checkedIn: true)
         let outcome = ended(.timedOut, byYou: false)
         func meetAt(_ route: AppRoute) -> String? {
-            if case .partnerEnded(_, _, _, _, let at) = route { return at }
+            if case .partnerEnded(_, _, _, _, let at, _) = route { return at }
             return "not a Date 08 route"
         }
         XCTAssertEqual(meetAt(partnerEndedRoute(outcome, screen: .dateTimedOut, photoURL: nil, heldDate: held)),
@@ -404,8 +414,8 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertNotEqual(timedOut, AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .dateTimedOut, photoURL: nil))
         XCTAssertEqual(Set([timedOut, timedOut]).count, 1)
         // Date 08's own route needs no meet time.
-        XCTAssertEqual(AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .youNoShowed, photoURL: nil),
-                       AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .youNoShowed, photoURL: nil, meetAt: nil))
+        XCTAssertEqual(AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .endedNotConfirmed, photoURL: nil),
+                       AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .endedNotConfirmed, photoURL: nil, meetAt: nil))
         XCTAssertFalse(canGoBack(from: timedOut), "Date 09 has no exit either")
     }
 

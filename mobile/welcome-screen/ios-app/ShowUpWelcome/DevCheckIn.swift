@@ -182,10 +182,12 @@ let devStates: [DevState] = [
     DevState(id: "214F", ticket: "SHOWUP-214 Cancel my date", label: "F · You cancelled"),
     DevState(id: "214G", ticket: "SHOWUP-214 Cancel my date", label: "G · What the other person sees"),
     DevState(id: "214H", ticket: "SHOWUP-214 Cancel my date", label: "H · …if the other person had tapped I'm here"),
-    DevState(id: "199A", ticket: "SHOWUP-199 What the other side sees", label: "A · You didn't show up"),
-    DevState(id: "199B", ticket: "SHOWUP-199 What the other side sees", label: "B · Uncomfortable"),
-    DevState(id: "199C", ticket: "SHOWUP-199 What the other side sees", label: "C · We met"),
-    DevState(id: "199A-chat", ticket: "SHOWUP-199 What the other side sees", label: "A · B in the chat when A ends"),
+    DevState(id: "217A", ticket: "SHOWUP-217 What the other side sees", label: "A · Ended, you never tapped I'm here"),
+    DevState(id: "217B", ticket: "SHOWUP-217 What the other side sees", label: "B · Ended, you didn't find each other"),
+    DevState(id: "217C", ticket: "SHOWUP-217 What the other side sees", label: "C · Ended, you both have met"),
+    DevState(id: "217D", ticket: "SHOWUP-217 What the other side sees", label: "D · Confirmed you were there"),
+    DevState(id: "217E", ticket: "SHOWUP-217 What the other side sees", label: "E · Didn't feel comfortable"),
+    DevState(id: "217C-chat", ticket: "SHOWUP-217 What the other side sees", label: "C · B in the chat when A ends"),
     DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended"),
     DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended", label: "200-chat · In the chat when the switch lands"),
     DevState(id: "201", ticket: "SHOWUP-201 Match Mate", label: "201 · Ice breakers on the Date screen"),
@@ -252,7 +254,7 @@ enum DevFrame: Equatable, CaseIterable {
     case changeA, changeB, changeC, changeD, changeE, changeF, changeG, changeH, changeI, changeJ, changeK, changeL, changeM, changeN
     case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ, endK, endL
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelG, cancelH
-    case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedAChat
+    case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedD, partnerEndedE, partnerEndedCChat
     case timedOut, timedOutChat
     case matchMate, matchMateLong, matchMateThree, matchMateNone
     case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
@@ -340,10 +342,12 @@ enum DevFrame: Equatable, CaseIterable {
         case "214F": return .cancelF
         case "214G": return .cancelG
         case "214H": return .cancelH
-        case "199A": return .partnerEndedA
-        case "199B": return .partnerEndedB
-        case "199C": return .partnerEndedC
-        case "199A-chat": return .partnerEndedAChat
+        case "217A": return .partnerEndedA
+        case "217B": return .partnerEndedB
+        case "217C": return .partnerEndedC
+        case "217D": return .partnerEndedD
+        case "217E": return .partnerEndedE
+        case "217C-chat": return .partnerEndedCChat
         case "200": return .timedOut
         case "200-chat": return .timedOutChat
         case "201": return .matchMate
@@ -479,10 +483,12 @@ struct CheckInGalleryFrame: View {
             DateEndSamples.frame(String(state.dropFirst(3)))
         case .cancelA?, .cancelB?, .cancelC?, .cancelD?, .cancelE?, .cancelF?, .cancelG?, .cancelH?:
             CancelSamples.frame(String(state.dropFirst(3)))
-        // 199's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
-        case .partnerEndedA?, .partnerEndedAChat?: PartnerEndedSamples.frame(.youNoShowed)
-        case .partnerEndedB?: PartnerEndedSamples.frame(.dateEndedDiscomfort)
-        case .partnerEndedC?: PartnerEndedSamples.frame(.dateClosedPositive)
+        // 217's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
+        case .partnerEndedA?: PartnerEndedSamples.frame(.endedNotConfirmed)
+        case .partnerEndedB?: PartnerEndedSamples.frame(.endedDidntFind)
+        case .partnerEndedC?, .partnerEndedCChat?: PartnerEndedSamples.frame(.endedMet)
+        case .partnerEndedD?: PartnerEndedSamples.frame(.confirmedYou)
+        case .partnerEndedE?: PartnerEndedSamples.frame(.endedUncomfortable)
         case .timedOut?, .timedOutChat?: PartnerEndedSamples.frame(.dateTimedOut)
         // 201's rows open live; the picture is the fallback: the card on the Date screen, the longest question for 201-long.
         case .matchMate?, .matchMateThree?: MatchMateSamples.dateFrame(question: MatchMateSamples.all[0].text)

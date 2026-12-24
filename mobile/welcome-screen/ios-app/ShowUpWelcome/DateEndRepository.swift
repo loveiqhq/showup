@@ -63,6 +63,7 @@ extension EndedOutcome {
                   photoUrl: dto.photoUrl.flatMap { api.absoluteURL($0) },
                   reason: OutcomeReason.fromWire(dto.reason.value1.rawValue),
                   partnerScreen: PartnerScreen.fromWire(dto.partnerScreen?.value1.rawValue),
+                  metConfirmed: dto.metConfirmed ?? false,
                   // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
                   meetAt: dto.meetAt.flatMap(parseMeetAt),
                   // Date 07 G / H, both optional on the wire: an older server sends neither.

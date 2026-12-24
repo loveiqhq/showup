@@ -86,6 +86,7 @@ internal fun EndedOutcomeDto.toOutcome(api: ShowUpApi) = EndedOutcome(
     photoUrl = photoUrl?.let(api::absoluteUrl),
     reason = OutcomeReason.fromWire(reason.value),
     partnerScreen = PartnerScreen.fromWire(partnerScreen?.value),
+    metConfirmed = metConfirmed == true,
     // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
     meetAt = meetAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
     // Date 07 G / H: the canceller's message and whether this person had their own I'm here, for the person cancelled on.

@@ -73,6 +73,7 @@ fun partnerEndedRoute(outcome: EndedOutcome, photoUrl: String?, heldDate: Active
         // The outcome's own photo first, as H does: at the next launch no date is held.
         outcome.photoUrl ?: photoUrl,
         (outcome.meetAt ?: heldDate?.meetAt)?.toString(),
+        outcome.metConfirmed,
     )
 }
 
