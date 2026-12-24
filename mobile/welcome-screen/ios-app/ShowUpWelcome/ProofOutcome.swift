@@ -7,8 +7,8 @@
 // migrate them. Date 08's frames A to E are on it (SHOWUP-217); Date 09's `PartnerEndedScreen` keeps its own layout. The
 // rows held are only the ones the shared frames use; Date 08's review rows live in its own copy.
 //
-// ONE scroll whose column is at least the viewport tall (as `PartnerEndedScreen`): a tall phone sees the CTA at the foot,
-// a short one reaches it as the last item by scrolling. No absolute Y; the viewport is read for its height alone.
+// The hero, the top slot and the rows scroll, and only when they overflow; the 14 floor and the CTA are pinned under them,
+// so a tall phone sees the CTA at the foot and a short one never loses it (SHOWUP-217). No absolute Y.
 // The words are `CancelCopy`'s: every literal of the flow lives in the one file the checker reads.
 
 import SwiftUI
@@ -64,7 +64,7 @@ extension EnvironmentValues {
 
 /// The hero atmosphere (0.26 / 0.22), column pad 8 20 0 inside the safe area. The hero card (padding 28 24, radius 28,
 /// centred): the avatar 76 with its badge, the title (Lora 700 27 / 1.15, -0.01em, balanced, the italic run washed) and
-/// the body (14 / 1.55 muted). Then `top` (16 below), the rows (16 below, gap 10), a flexible space of at least 14 and
+/// the body (14 / 1.55 muted). Then `top` (16 below), the rows (16 below, gap 10), and pinned under them a floor of 14 and
 /// the CTA, 6 above the foot.
 struct ProofOutcomeScreen: View {
     let name: String

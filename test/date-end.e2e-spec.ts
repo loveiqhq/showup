@@ -447,12 +447,22 @@ describe('Date 06 end and report (e2e)', () => {
   });
 
   describe('Date 08: which screen the match sees (all six rows)', () => {
-    /** The match's I'm here, as a tap, a scan, or the ender's "{name} is here", stored before the end. */
+    /**
+     * The match's I'm here, as a tap, a scan, or the ender's "{name} is here", stored before the end. A tap carries
+     * its location: `CHK_date_im_here_gps_location` refuses a gps row without one.
+     */
     const matchHere = (method: 'gps' | 'scan' | 'partner', met: boolean) =>
       db.query(
-        `INSERT INTO date_im_here (date_id, user_id, method, met, confirmed_by_id)
-         VALUES ($1, $2, $3, $4, $5)`,
-        [dateId, id.leonie, method, met, method === 'partner' ? id.you : null],
+        `INSERT INTO date_im_here (date_id, user_id, method, met, confirmed_by_id, location)
+         VALUES ($1, $2, $3, $4, $5, ST_GeogFromText($6))`,
+        [
+          dateId,
+          id.leonie,
+          method,
+          met,
+          method === 'partner' ? id.you : null,
+          method === 'gps' ? 'SRID=4326;POINT(13.42 52.5)' : null,
+        ],
       );
     const screenOf = async () => (await me('leonie')).body.ended;
 

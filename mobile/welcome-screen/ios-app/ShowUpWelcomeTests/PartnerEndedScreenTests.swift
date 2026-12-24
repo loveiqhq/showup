@@ -61,12 +61,6 @@ final class PartnerEndedScreenTests: XCTestCase {
             "We review every report and act on it where it's needed.",
         ])
 
-    private struct Expect9 {
-        let headline: String
-        let sub: String
-        let meetTime: String?
-    }
-
     private let rows9 = [
         "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
         "Once the review is done, you're free to search for your next date.",
@@ -219,7 +213,8 @@ final class PartnerEndedScreenTests: XCTestCase {
             let f = partnerFrame(screen, name: "Leonie", reviews: true)
             let joined = ([f.title.map(\.0).joined(), f.body] + f.rows.map { plain($0.runs) }).joined(separator: "\n")
             XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers)\\b", options: [.regularExpression, .caseInsensitive]), screen.rawValue)
-            XCTAssertNil(joined.range(of: "[0-9]", options: .regularExpression), screen.rawValue)
+            // A percentage, never a count: A's row "Counts as 1 of your last 5 dates" is the ticket's own copy.
+            XCTAssertNil(joined.range(of: "%|percent", options: [.regularExpression, .caseInsensitive]), screen.rawValue)
             XCTAssertNil(joined.range(of: "unsafe", options: .caseInsensitive), screen.rawValue)
             XCTAssertNil(joined.range(of: "Show-up Rate", options: .caseInsensitive), screen.rawValue)
         }
