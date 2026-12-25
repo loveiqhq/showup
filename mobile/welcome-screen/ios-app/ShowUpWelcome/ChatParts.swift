@@ -259,7 +259,8 @@ private struct ThreadMetricsKey: PreferenceKey {
 /// rule. Android's `ThreadScroll`, rule for rule:
 ///
 ///   · THE FOOT. The guide and its collapsed line sit at the foot of the thread -- `margin-top: auto`: under
-///     the messages when they overflow, at the bottom of the viewport when they do not.
+///     the messages when they overflow, at the bottom of the viewport when they do not. Date 11's call-off card
+///     takes the same foot when the guide is not up, so a short thread shows it right above the field.
 ///   · THE REVEAL RULE. When the foot changes (`footKey`) or a message arrives, the thread scrolls to the end
 ///     -- unless the foot is taller than the viewport, when it scrolls to the foot's top less 8.
 ///   · THE INDICATOR. Track `rgba(29,17,41,.06)`, thumb `.34`, 6 wide, 3 from the right, inset 8, the thumb at
@@ -268,10 +269,9 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
     let padding: EdgeInsets
     let messageCount: Int
     let footKey: String?
-    /// The call-off card's mode and its send state: when it changes the thread reveals the card's own top, not the foot.
-    let cardKey: String?
     @ViewBuilder let messages: (CGFloat) -> Messages
-    @ViewBuilder let foot: () -> Foot
+    /// Takes the thread's content width, as the messages do (the call-off card lays out its text to it).
+    @ViewBuilder let foot: (CGFloat) -> Foot
 
     @State private var metrics = ThreadMetrics()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -279,16 +279,17 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
     var body: some View {
         GeometryReader { g in
             let viewport = g.size.height
+            let width = g.size.width - padding.leading - padding.trailing
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        VStack(spacing: 12) { messages(g.size.width - padding.leading - padding.trailing) }
+                        VStack(spacing: 12) { messages(width) }
                             .frame(maxWidth: .infinity)
                         if footKey != nil {
                             Spacer(minLength: 0)
                             VStack(spacing: 0) {
                                 Color.clear.frame(height: 0).id("thread.foot")
-                                foot()
+                                foot(width)
                             }
                             .padding(.top, messageCount > 0 ? 12 : 0)
                             .background(GeometryReader { f in
@@ -311,9 +312,6 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
                 .onAppear { reveal(proxy, viewport: viewport, animated: false) }
                 .onChange(of: messageCount) { _, _ in reveal(proxy, viewport: viewport, animated: true) }
                 .onChange(of: footKey) { _, _ in reveal(proxy, viewport: viewport, animated: true) }
-                .onChange(of: cardKey) { _, new in
-                    if new != nil { revealCard(proxy, viewport: viewport) }
-                }
                 // The keyboard takes the thread's height from below, and with the scroll held from the top the
                 // newest messages slid out of sight -- Read & reply, a tap on the field, and the message being
                 // answered was gone (the SHOWUP-194 review). A thread at its end stays at its end; one the
@@ -324,15 +322,6 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
                 }
                 .overlay(alignment: .topTrailing) { indicator(viewport: viewport) }
             }
-        }
-    }
-
-    /// The card's own top, 8 below the thread's top (the scroll clamps where the thread is shorter).
-    private func revealCard(_ proxy: ScrollViewProxy, viewport: CGFloat) {
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 60_000_000)
-            let go = { proxy.scrollTo("thread.card", anchor: UnitPoint(x: 0.5, y: viewport > 0 ? 8 / viewport : 0)) }
-            if reduceMotion { go() } else { withAnimation(Motion.brand(Motion.screen)) { go() } }
         }
     }
 

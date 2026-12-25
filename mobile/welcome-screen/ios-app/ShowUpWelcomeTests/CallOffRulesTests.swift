@@ -106,18 +106,6 @@ final class CallOffRulesTests: XCTestCase {
         XCTAssertEqual(calledOffScreenID(outcome(.cancelled, entry: .calloffExpired)), .dateCalloffExpired)
     }
 
-    func testTheCardSitsAfterTheRequestersLastICantMakeItToday() {
-        let mine1 = msg("a"), theirs = msg("b", fromYou: false), failedOwn = msg("c", failed: true)
-        let items: [ThreadItem] = [.message(mine1), .message(theirs), .message(failedOwn), .message(msg("d", fromYou: false, reason: nil))]
-        let own = date(asked(byYou: true))
-        XCTAssertEqual(callOffCardAfter(items, mode: .waiting, date: own), 0, "yours, and a failed one does not count")
-        XCTAssertEqual(callOffCardAfter(items, mode: .request, date: date(asked(byYou: false))), 1, "the other person's for D")
-        XCTAssertEqual(callOffCardAfter([], mode: .offer, date: own), -1, "no message: after the whole thread")
-        XCTAssertEqual(callOffCardAfter(items, mode: nil, date: own), -1)
-        XCTAssertTrue(callOffRequesterIsYou(.declined, own))
-        XCTAssertFalse(callOffRequesterIsYou(.declined, date(asked(byYou: false))))
-    }
-
     func testAnExpiredRequestWithNoMeetTimeTakesDate07sCancelScreen() {
         let bare = outcome(.cancelled, entry: .calloffExpired, meetAt: nil)
         XCTAssertFalse(isCallOffExpired(bare))

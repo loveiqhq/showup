@@ -111,7 +111,7 @@ struct ChatScreen: View {
     /// The thread, pad 14 14 8 (6 14 6 while the guide waits, so it has the room on a short phone), gap 12:
     /// the messages oldest first, the avatar beside the last of each of the match's runs. While "I can't make
     /// it today" is selected the guide (or its collapsed line) sits at the foot; otherwise Date 11's one call-off card, in
-    /// whichever mode it is in, sits right after the requester's last "I can't make it today" message.
+    /// whichever mode it is in, takes the same foot: the last item, right above the field while the thread is short (Esma, 25 Dec 2026).
     private func thread(_ date: ActiveDate) -> some View {
         let guide = ui.selected == .cantMakeIt
         let waiting = guide && ui.guide == .locked
@@ -119,23 +119,13 @@ struct ChatScreen: View {
         let items = buildThread(messages: ui.messages, suggestions: ui.suggestions, zone: zone)
         // The mode is in the key: the card changes in place, and the thread reveals it when it does.
         let cardMode = guide ? nil : ui.cardMode
-        let footKey: String? = guide ? (ui.guide == .acked ? "guide-acked" : "guide-locked") : nil
-        let cardKey: String? = cardMode.map { "calloff-\($0.rawValue)-\(ui.callOffFailed)-\(ui.callOffSending)" }
-        let cardAfter = callOffCardAfter(items, mode: cardMode, date: date)
-        let card = { (mode: CardMode, width: CGFloat) in
-            CallOffCard(mode: mode, name: date.match.name, meet: meetTime(date.meetAt, zone: zone), width: width,
-                        sending: ui.callOffSending, failed: ui.callOffFailed,
-                        onRequest: onCallOffRequest, onAgree: onCallOffAgree,
-                        onKeep: mode == .declined ? onCallOffKeepDeclined : onCallOffKeepRequest,
-                        onCancelAlone: onCallOffCancelAlone, onRetry: onCallOffRetry)
-                .id("thread.card")
-        }
+        let footKey: String? = guide ? (ui.guide == .acked ? "guide-acked" : "guide-locked")
+            : cardMode.map { "calloff-\($0.rawValue)-\(ui.callOffFailed)-\(ui.callOffSending)" }
         return ThreadScroll(
             padding: waiting ? EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
                              : EdgeInsets(top: 14, leading: 14, bottom: 8, trailing: 14),
             messageCount: items.count,
             footKey: footKey,
-            cardKey: cardKey,
             messages: { width in
                 ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
                     switch item {
@@ -162,12 +152,18 @@ struct ChatScreen: View {
                     case .system(_, let text, let agreed, _):
                         SystemLine(text: text, icon: agreed ? .check : .clock, success: agreed, width: width)
                     }
-                    if let cardMode, i == cardAfter { card(cardMode, width) }
                 }
-                if let cardMode, cardAfter < 0 { card(cardMode, width) }
             },
-            foot: {
-                if guide { CancelGuide(name: date.match.name, acked: ui.guide == .acked, onAck: onAckGuide) }
+            foot: { width in
+                if guide {
+                    CancelGuide(name: date.match.name, acked: ui.guide == .acked, onAck: onAckGuide)
+                } else if let cardMode {
+                    CallOffCard(mode: cardMode, name: date.match.name, meet: meetTime(date.meetAt, zone: zone), width: width,
+                                sending: ui.callOffSending, failed: ui.callOffFailed,
+                                onRequest: onCallOffRequest, onAgree: onCallOffAgree,
+                                onKeep: cardMode == .declined ? onCallOffKeepDeclined : onCallOffKeepRequest,
+                                onCancelAlone: onCallOffCancelAlone, onRetry: onCallOffRetry)
+                }
             })
             .background(Color.liqElevated)
             .fitAnchor("chat:thread")

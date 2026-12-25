@@ -81,15 +81,6 @@ class CallOffRulesTest {
     }
 
     @Test
-    fun `the card follows the requester's message, yours for A, B and your own request, theirs for D`() {
-        assertTrue(CallOffRules.requesterIsYou(CardMode.Offer, base))
-        assertTrue(CallOffRules.requesterIsYou(CardMode.Waiting, base.copy(callOff = open(true))))
-        assertFalse(CallOffRules.requesterIsYou(CardMode.Request, base.copy(callOff = open(false))))
-        assertTrue(CallOffRules.requesterIsYou(CardMode.Declined, base.copy(callOff = kept(true))))
-        assertFalse(CallOffRules.requesterIsYou(CardMode.Kept, base.copy(callOff = kept(false))))
-    }
-
-    @Test
     fun `an unknown wire value of the answer or the entry is no value, not a wrong one`() {
         assertNull(com.showup.date.MatchAnswer.fromWire("maybe"))
         assertNull(CancelOrigin.fromWire("elsewhere"))

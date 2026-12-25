@@ -76,8 +76,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import com.showup.date.ActiveDate
@@ -244,8 +242,7 @@ private fun StartGrid(modifier: Modifier, reasons: List<ChatReason>, onPick: (Ch
  * The thread, pad 14 14 8 (6 14 6 while the guide waits, so it has the room on a short phone), gap 12:
  * the messages oldest first, the avatar beside the last of each of the match's runs. While "I can't make
  * it today" is selected the guide (or its collapsed line) sits at the foot of the thread -- the
- * reference's `margin-top: auto`. Otherwise, once such a message is in, the End date card follows the
- * messages as the thread's last item, as the reference and the spec sheet's E place it.
+ * reference's `margin-top: auto`. Otherwise Date 11's call-off card, in whichever mode it is in, takes the same foot.
  */
 @Composable
 private fun Thread(
@@ -264,26 +261,21 @@ private fun Thread(
     val items = remember(ui.messages, ui.suggestions, zone) { buildThread(ui.messages, ui.suggestions, zone) }
     val guide = ui.selected == ChatReason.CantMakeIt
     val waiting = guide && ui.guide == Guide.Locked
-    // Date 11: the card sits right after the "I can't make it today" message, and is scrolled into view whenever it changes.
+    // Date 11: the card is the thread's foot, as the guide is (the two never show together): the last item, at the bottom right
+    // above the field while the thread is short (Esma, 25 Dec 2026), and revealed whenever it changes.
     val mode = ui.callOffMode
-    // After the REQUESTER's last one: yours for the offer and the wait, the other person's for the request they sent.
-    val requesterIsYou = com.showup.date.calloff.CallOffRules.requesterIsYou(mode, date)
-    val cardAfter = if (mode == null) -1 else items.indexOfLast {
-        it is ThreadItem.Message && !it.message.failed && it.message.reason == ChatReason.CantMakeIt && it.message.fromYou == requesterIsYou
-    }
     val footKey: Any? = when {
         guide -> ui.guide
         mode != null -> Triple(mode, ui.callOffFailed, ui.callOffSending)
         else -> null
     }
-    val cardBox = remember { mutableStateOf<LayoutCoordinates?>(null) }
     val card: @Composable () -> Unit = {
         if (mode != null) {
             CallOffCard(
                 mode = mode,
                 name = date.match.name,
                 meet = changeClock(date.meetAt, zone),
-                modifier = Modifier.onGloballyPositioned { cardBox.value = it }.padding(vertical = 4.dp),
+                modifier = Modifier.padding(vertical = 4.dp),
                 sending = ui.callOffSending,
                 failed = ui.callOffFailed,
                 onRetry = callOff.onRetry,
@@ -299,12 +291,11 @@ private fun Thread(
         contentPadding = if (waiting) PaddingValues(horizontal = 14.dp, vertical = 6.dp) else PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 8.dp),
         messageCount = items.size,
         footKey = footKey,
-        revealBox = if (mode != null && !guide) cardBox else null,
         modifier = modifier.fillMaxWidth().background(Elevated).testTag(CHAT_THREAD_TAG),
-        foot = if (guide) {
-            { CancelGuide(date.match.name, acked = ui.guide == Guide.Acked, onAck = onAckGuide) }
-        } else {
-            null
+        foot = when {
+            guide -> { { CancelGuide(date.match.name, acked = ui.guide == Guide.Acked, onAck = onAckGuide) } }
+            mode != null -> card
+            else -> null
         },
     ) {
         items.forEachIndexed { i, item ->
@@ -339,9 +330,7 @@ private fun Thread(
                 )
                 is ThreadItem.System -> SystemLine(item.text, if (item.agreed) BrandIcon.Check else BrandIcon.Clock, success = item.agreed)
             }
-            if (i == cardAfter) card()
         }
-        if (mode != null && cardAfter < 0) card()
     }
 }
 

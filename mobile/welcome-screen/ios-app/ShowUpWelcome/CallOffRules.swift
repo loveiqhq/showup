@@ -43,29 +43,6 @@ func callOffMode(_ date: ActiveDate, now: Date, keptByYou: Bool, guideShown: Boo
     return callOffOfferShown(date, now: now) ? .offer : nil
 }
 
-/// Whose "I can't make it today" the card follows: the requester's. Yours for A, B and I (and F, which is the requester's own),
-/// the other person's for D. Android's `requesterIsYou`.
-func callOffRequesterIsYou(_ mode: CardMode?, _ date: ActiveDate) -> Bool {
-    switch mode {
-    case .request?: return false
-    case .declined?, .kept?: return date.callOff?.requestedByYou ?? true
-    case .offer?, .waiting?, nil: return true
-    }
-}
-
-/// Where the card sits in the thread: right after the requester's last "I can't make it today" that went through, or -1 when
-/// there is none (the card then follows the whole thread). -1 too when there is no card. Android's `cardAfter`.
-func callOffCardAfter(_ items: [ThreadItem], mode: CardMode?, date: ActiveDate) -> Int {
-    guard mode != nil else { return -1 }
-    let requesterIsYou = callOffRequesterIsYou(mode, date)
-    return items.lastIndex { item in
-        if case .message(let message) = item {
-            return !message.failed && message.reason == .cantMakeIt && message.fromYou == requesterIsYou
-        }
-        return false
-    } ?? -1
-}
-
 /// The message Date 07's cancel carries from G: the requester's own "I can't make it today" text, which the other person reads on
 /// "had to cancel". The server holds a cancel message to 20 to 300 UTF-16 units once trimmed, and a chat message may be shorter
 /// (the chip alone) or longer: a short one falls back to the chip's own words (21 units), a long one is cut where `cappedNote` cuts.

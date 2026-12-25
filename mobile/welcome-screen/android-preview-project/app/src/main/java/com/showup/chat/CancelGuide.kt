@@ -4,7 +4,7 @@
  * `screen-chat-reference.jsx`, with its numbers
  *
  * Not a message: the guide is local to this phone and never sent. (Date 11's call-off card, which
- * sits in the thread after the requester's message, is `date/calloff/CallOffCard`.) [ThreadScroll] places it at
+ * takes the same foot when the guide is not up, is `date/calloff/CallOffCard`.) [ThreadScroll] places it at
  * the foot and scrolls them into view.
  */
 package com.showup.chat

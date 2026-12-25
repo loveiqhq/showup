@@ -45,7 +45,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -409,7 +408,8 @@ internal fun SystemLine(text: String, icon: BrandIcon, success: Boolean) {
  * THE FOOT. The cancel guide and its collapsed line sit at the foot of the thread -- `margin-top: auto`
  * in the reference: under the messages when they overflow, at the bottom of the viewport when they do
  * not. Two groups spaced apart in a column at least the viewport tall do exactly that, with no absolute
- * position. (The End date card has no `margin-top: auto`: it is the messages' last item.)
+ * position. Date 11's call-off card takes the same foot when the guide is not up, so a short thread shows it
+ * right above the field (Esma, 25 Dec 2026).
  *
  * THE REVEAL RULE. When the foot changes ([footKey]) or a message arrives, the thread scrolls to the
  * end -- unless the foot is taller than the viewport (the guide on a short phone), when it scrolls to the
@@ -429,8 +429,6 @@ internal fun ThreadScroll(
     footKey: Any?,
     modifier: Modifier = Modifier,
     foot: (@Composable () -> Unit)? = null,
-    /** A card inside the messages: when [footKey] changes its top is brought into view (not the foot), so later messages do not hide it. */
-    revealBox: State<LayoutCoordinates?>? = null,
     messages: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -468,9 +466,6 @@ internal fun ThreadScroll(
             val holder = content
             val target = if (box != null && holder != null && box.size.height > viewportPx) {
                 val top = holder.localPositionOf(box, Offset.Zero).y
-                (top - with(density) { 8.dp.toPx() }).toInt().coerceIn(0, state.maxValue)
-            } else if (revealBox?.value?.isAttached == true && holder != null) {
-                val top = holder.localPositionOf(revealBox.value!!, Offset.Zero).y
                 (top - with(density) { 8.dp.toPx() }).toInt().coerceIn(0, state.maxValue)
             } else {
                 state.maxValue

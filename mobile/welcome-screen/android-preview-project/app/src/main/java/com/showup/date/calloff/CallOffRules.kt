@@ -45,13 +45,6 @@ object CallOffRules {
         return if (date.canCallOff && now.isBefore(date.meetAt)) CardMode.Offer else null
     }
 
-    /** Whose "I can't make it today" the card follows: the requester's. Yours for A and B, the other person's for D. */
-    fun requesterIsYou(mode: CardMode?, date: ActiveDate): Boolean = when (mode) {
-        CardMode.Request -> false
-        CardMode.Declined, CardMode.Kept -> date.callOff?.requestedByYou ?: true
-        else -> true
-    }
-
     /** J's row, or K's when the viewer's I'm here stands. */
     fun rows(youWereHere: Boolean): List<ProofRow> = listOf(
         if (youWereHere) com.showup.date.proof.ProofRows.confirmed else DOESNT_COUNT_EITHER,
