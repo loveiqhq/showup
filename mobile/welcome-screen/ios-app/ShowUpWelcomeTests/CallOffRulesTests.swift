@@ -34,6 +34,13 @@ final class CallOffRulesTests: XCTestCase {
                                  guideShown: false), "never before the chat opens")
     }
 
+    func testDeclinedReadsAsKeptOnceYourOwnImHereStands() {
+        var d = date(asked(byYou: true, kept: true))
+        XCTAssertEqual(callOffMode(d, now: now, keptByYou: false, guideShown: false), .declined)
+        d.imHere.state = .you
+        XCTAssertEqual(callOffMode(d, now: now, keptByYou: false, guideShown: false), .kept, "Cancel my date would be a 409")
+    }
+
     func testAnOpenRequestIsNotLiveAfterTheMeetTime() {
         for byYou in [true, false] {
             let d = date(asked(byYou: byYou))

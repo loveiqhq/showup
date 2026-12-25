@@ -35,7 +35,8 @@ func callOffMode(_ date: ActiveDate, now: Date, keptByYou: Bool, guideShown: Boo
         // Open requests end at the meet time: nothing is live after it (the server answers 409 `call_off_expired`).
         case (true, .open): return now < callOff.deadline ? .waiting : nil
         case (false, .open): return now < callOff.deadline ? .request : nil
-        case (true, .kept): return keptByYou ? .kept : .declined
+        // Your own I'm here stands: Cancel my date would be refused (409 `checked_in`), so F reads as I.
+        case (true, .kept): return keptByYou || date.youHere ? .kept : .declined
         case (false, .kept): return .kept
         }
     }

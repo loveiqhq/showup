@@ -382,7 +382,7 @@ struct CoordinateModule: View {
     var changePill = false
     /// The pill was tapped: Date 05's time picker opens (the host's route).
     var onChangeMeetTime: () -> Void = {}
-    /// The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. Nil keeps the pills
+    /// The call-off card's answers (Date 11, SHOWUP-215): the host's answers. Nil keeps the pills
     /// exactly as drawn but not enabled for VoiceOver, so no live button is announced that does nothing.
     var onKeepDate: (() -> Void)? = nil
     var onAgreeCallOff: (() -> Void)? = nil

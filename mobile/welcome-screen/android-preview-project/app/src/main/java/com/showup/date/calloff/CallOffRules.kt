@@ -36,7 +36,8 @@ object CallOffRules {
         if (c != null && c.status == CallOffStatus.Open && !now.isBefore(c.deadline)) return null
         if (c != null) return when {
             c.requestedByYou && c.status == CallOffStatus.Open -> CardMode.Waiting
-            c.requestedByYou -> if (keptLocally) CardMode.Kept else CardMode.Declined
+            // Your own I'm here is stored: the date goes ahead, and the server refuses a cancel (409 checked_in), so F reads as I.
+            c.requestedByYou -> if (keptLocally || date.youHere) CardMode.Kept else CardMode.Declined
             c.status == CallOffStatus.Open -> CardMode.Request
             else -> CardMode.Kept
         }

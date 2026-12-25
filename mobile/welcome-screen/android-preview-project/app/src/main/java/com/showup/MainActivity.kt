@@ -3506,7 +3506,10 @@ class MainActivity : ComponentActivity() {
                 enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
             ) { entry ->
                 val route = entry.toRoute<AppRoute.CallOffExpired>()
-                val meet = meetClockOf(route.meetAt, remember { ZoneId.systemDefault() }, android.text.format.DateFormat.is24HourFormat(context)).orEmpty()
+                // HH:mm as the card, E, F and I draw it (changeClock), not the phone's 12/24 h setting.
+                val meet = remember(route.meetAt) {
+                    runCatching { com.showup.change.changeClock(java.time.Instant.parse(route.meetAt), ZoneId.systemDefault()) }.getOrDefault("")
+                }
                 CallOffExpiredRoute(
                     name = route.name,
                     photoUrl = route.photoUrl,

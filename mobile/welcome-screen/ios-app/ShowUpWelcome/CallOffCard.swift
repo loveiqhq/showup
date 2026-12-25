@@ -31,12 +31,16 @@ struct CallOffCard: View {
     private let tone = ReasonTone.darkRed
 
     var body: some View {
-        if mode == .kept {
-            SystemLine(text: CallOffCopy.kept(meet: meet), icon: .check, success: true, width: width)
-                .fitAnchor(FitAnchorID.callOffCard)
-        } else {
-            card
+        Group {
+            if mode == .kept {
+                SystemLine(text: CallOffCopy.kept(meet: meet), icon: .check, success: true, width: width)
+                    .fitAnchor(FitAnchorID.callOffCard)
+            } else {
+                card
+            }
         }
+        // The card changes in place: VoiceOver hears the new title, as a polite live region does on Android.
+        .onChange(of: mode) { _, _ in AccessibilityNotification.Announcement(head).post() }
     }
 
     private var received: Bool { mode == .request }
@@ -120,7 +124,7 @@ struct CallOffCard: View {
 }
 
 /// One of the card's pills: at least 44 tall, 14 / 700, padding 0 12, filled in the tone with white words or white with the
-/// tone's words and a 1.5 border. Inert (and at .6) while an answer is on its way.
+/// tone's words and a 1.5 border. Inert (disabled, no fade) while an answer is on its way.
 private struct CallOffPill: View {
     let label: String
     let filled: Bool
@@ -137,7 +141,6 @@ private struct CallOffPill: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .background(Capsule().fill(filled ? tone.fg : Color.liqElevated))
                 .overlay { if !filled { Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5) } }
-                .opacity(inert ? 0.6 : 1)
         }
         .buttonStyle(PressScale())
         .fitTapArea()

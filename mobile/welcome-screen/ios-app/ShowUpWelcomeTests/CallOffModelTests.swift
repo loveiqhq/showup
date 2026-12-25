@@ -179,6 +179,20 @@ final class CallOffModelTests: XCTestCase {
         XCTAssertEqual(calls, ["answer:keep"])
     }
 
+    func testARedLineGoesWhenAReadMovesTheCardToAnotherMode() async {
+        let store = FakeCallOffStore(requested: asked(byYou: true), answered: .failed(.server))
+        await store.set(request: .failed(.network))
+        let dates = FakeDateStore()
+        let m = await chat(date(canCallOff: true), thread: [mine], callOffs: store, dates: dates)
+        m.requestCallOff()
+        await settle()
+        XCTAssertTrue(m.ui.callOffFailed)
+        await dates.setRead(.success(.active(date(asked(byYou: true)))))
+        await settle(0.3)
+        XCTAssertEqual(m.ui.cardMode, .waiting, "the server had stored it after all")
+        XCTAssertFalse(m.ui.callOffFailed, "no stale red line under B")
+    }
+
     func testARefusedAnswerReadsTheDateAgainAndShowsWhatTheServerSaysNow() async {
         let store = FakeCallOffStore(requested: asked(byYou: true), answered: .refused(code: "call_off_expired"))
         let dates = FakeDateStore()

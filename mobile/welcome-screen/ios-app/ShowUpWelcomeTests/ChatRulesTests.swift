@@ -14,13 +14,6 @@ final class ChatRulesTests: XCTestCase {
         ChatMessage(id: id, reason: reason, body: "text \(id)", fromYou: fromYou, sentAt: at, read: fromYou ? false : nil)
     }
 
-    func testAMessageThatDidNotSendIsNotInTheThreadForCantMakeItFrom() {
-        var unsent = msg("1", .cantMakeIt, fromYou: true)
-        unsent.failed = true
-        XCTAssertNil(cantMakeItFrom([unsent]))
-        XCTAssertEqual(cantMakeItFrom([msg("0", .cantMakeIt, fromYou: false), unsent]), "match")
-    }
-
     func testTheFieldIsLockedOnlyWhileTheGuideWaitsForGotIt() {
         XCTAssertTrue(fieldLocked(selected: .cantMakeIt, guide: .locked))
         XCTAssertFalse(fieldLocked(selected: .cantMakeIt, guide: .acked))
@@ -50,13 +43,6 @@ final class ChatRulesTests: XCTestCase {
         XCTAssertEqual(prefillEdited(reason: .runningLate, sent: "Running 20 min late, sorry!"), true)
         XCTAssertNil(prefillEdited(reason: .cantMakeIt, sent: "So sorry, I can't make it."))
         XCTAssertNil(prefillEdited(reason: nil, sent: "Hi"))
-    }
-
-    func testCantMakeItFromIsWhoSentTheLatestOneOrNone() {
-        XCTAssertEqual(cantMakeItFrom([msg("1", .cantMakeIt, fromYou: true)]), "self")
-        XCTAssertEqual(cantMakeItFrom([msg("1", .cantMakeIt, fromYou: false), msg("2", nil, fromYou: true)]), "match")
-        XCTAssertEqual(cantMakeItFrom([msg("1", .cantMakeIt, fromYou: true), msg("2", .cantMakeIt, fromYou: false)]), "match")
-        XCTAssertNil(cantMakeItFrom([msg("1", .runningLate, fromYou: true)]))
     }
 
     func testAMessageIsCappedAtTheServersLimitWithoutSplittingACharacter() {

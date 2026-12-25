@@ -114,7 +114,7 @@ func demoDeck(frame: String, dateId: String) -> Deck? {
 }
 
 /// SHOWUP-212's frames (Date 01 update), live like 196's. A the locked chat at 15:55, B the window open at 18:56, G your own
-/// I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons are inert until SHOWUP-215), H your own
+/// I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons answer live since SHOWUP-215), H your own
 /// pending 19:30 and I your "I can't make it today" sent, D (`212D-end`) A scrolled to the end. The server's rules for the
 /// link and the pill are mirrored in the demo itself, so suggesting a time from A takes the link away as the server would.
 /// Android's `DATE_UPDATE_FRAMES`.

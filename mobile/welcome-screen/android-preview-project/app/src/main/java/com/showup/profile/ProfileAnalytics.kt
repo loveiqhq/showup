@@ -220,8 +220,6 @@ enum class ProfileScreen(val screenId: String, val screenName: String) {
     /** The coordinate chat: ONE screen id for the start grid (B) and the thread (C to E). */
     DateChat("date_chat", "Date - Coordinate chat"),
 
-    /** G and H, after a date ended in the chat: one screen id for both. */
-
     /** Date 07 G and H: what the person cancelled on sees, two variants (§11, SHOWUP-214). */
     DatePartnerCancelled("date_partner_cancelled", "Date - Partner cancelled"),
 

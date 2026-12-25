@@ -98,6 +98,15 @@ class CallOffRulesTest {
     }
 
     @Test
+    fun `F reads as I once your own I'm here is stored, so Cancel my date is never offered into a 409`() {
+        val here = base.copy(callOff = kept(true), imHere = base.imHere.copy(state = com.showup.imhere.ImHereState.You))
+        assertEquals(CardMode.Kept, CallOffRules.mode(here, meet.minusSeconds(60), false))
+        assertEquals(CardMode.Declined, CallOffRules.mode(base.copy(callOff = kept(true)), meet.minusSeconds(60), false))
+        // The other person's kept request is I either way.
+        assertEquals(CardMode.Kept, CallOffRules.mode(here.copy(callOff = kept(false)), meet.minusSeconds(60), false))
+    }
+
+    @Test
     fun `B and D show no card from the deadline on, F and I are unaffected`() {
         val d = base.copy(callOff = open(true))
         assertEquals(CardMode.Waiting, CallOffRules.mode(d, meet.minusSeconds(1), false))

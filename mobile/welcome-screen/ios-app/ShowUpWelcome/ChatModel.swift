@@ -358,6 +358,12 @@ final class ChatModel {
     /// The card's failure line, or a tap on it: the same action again.
     func retryCallOff() {
         guard let last = lastCallOff, ui.callOffFailed else { return }
+        // The action no longer fits the card (the date moved on under it): the stale line goes instead of a refused repeat.
+        let fits = (last == .request && ui.cardMode == .offer) || (last != .request && ui.cardMode == .request)
+        guard fits, ui.date != nil, callOffs != nil else {
+            ui.callOffFailed = false
+            return
+        }
         runCallOff(last)
     }
 
@@ -532,8 +538,11 @@ final class ChatModel {
             switch found {
             case .active(let date):
                 if date.id == id {
+                    let before = ui.cardMode
                     ui.date = date
                     ui.now = clock()
+                    // A red line belongs to the card it was shown under: a new mode starts clean.
+                    if ui.cardMode != before { ui.callOffFailed = false }
                 } else {
                     leave()
                 }

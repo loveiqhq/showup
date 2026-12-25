@@ -6,8 +6,7 @@
  * and values are the registry's, never typed at a call site. Every payload carries `date_id`; none
  * carries the text of a message, a draft, the guide or the place -- lengths and the chip only.
  *
- * NOT FROM HERE: `screen_viewed` (the host's, as every screen's), `date_ended_in_chat` (the server's),
- * and the events this ticket retires -- `coordinate_viewed`, `date_status_sent`, `date_status_undone`.
+ * NOT FROM HERE: `screen_viewed` (the host's, as every screen's), and the events this ticket retires -- `coordinate_viewed`, `date_status_sent`, `date_status_undone`.
  */
 package com.showup.chat
 

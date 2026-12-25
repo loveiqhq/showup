@@ -434,7 +434,7 @@ class ChatViewModel(
         val date = ui.date ?: return
         if (ui.callOffMode != com.showup.date.calloff.CardMode.Declined || ui.cancelSheet) return
         _ui.update { it.copy(cancelSheet = true, cancelFailed = false) }
-        val minutes = Duration.between(clock(), date.meetAt).toMinutes().toInt()
+        val minutes = com.showup.date.minutesBeforeStart(date.meetAt, clock())
         analytics?.report(CallOffAnalytics.cancelConfirmShown(date.id, minutes))
     }
 

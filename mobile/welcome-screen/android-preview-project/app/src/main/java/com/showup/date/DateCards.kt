@@ -470,7 +470,7 @@ internal fun CoordinateModule(
     changePill: Boolean = false,
     /** The pill was tapped: Date 05's time picker opens (the host's route). */
     onChangeMeetTime: () -> Unit = {},
-    /** The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. */
+    /** The call-off card's answers (Date 11, SHOWUP-215): the host passes null while an answer is sending, and both buttons are then disabled. */
     onKeepDate: (() -> Unit)? = null,
     onAgreeCallOff: (() -> Unit)? = null,
     /** The last answer got no server OK: the chat's send error under the buttons, and the tap that sends the answer again. */
@@ -997,7 +997,7 @@ const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
  * hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
  * the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
  * deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
- * fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215: the host passes null and they are drawn as they are, disabled for a screen reader.
+ * fill, `check` 17 / 2.6, `--liq-shadow-cta`). The host's answers; null while one is sending, and they are drawn as they are, disabled for a screen reader.
  */
 @Composable
 private fun CallOffCoordinate(

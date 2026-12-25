@@ -176,7 +176,7 @@ struct DateScreen: View {
     /// The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by
     /// `changePillShown`, evaluated with `DateUi.now` so it hides in place at the cutoff.
     var onChangeMeetTime: () -> Void = {}
-    /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships.
+    /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): the host's answers; nil keeps the pills drawn but not enabled.
     var onKeepDate: (() -> Void)? = nil
     var onAgreeCallOff: (() -> Void)? = nil
     var onRetryCallOff: () -> Void = {}

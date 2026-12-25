@@ -30,8 +30,8 @@ class MatchAgainModel(
     initial: MatchAnswer?,
     private val store: CallOffStore,
     private val scope: CoroutineScope,
-    /** Called with every tap, so a holder can keep the shown answer across a recreation. */
-    private val onTap: (MatchAnswer) -> Unit = {},
+    /** Called with each answer the SERVER now holds (not a tap still on its way, not a failed one), for a holder to keep across a recreation. */
+    private val onStored: (MatchAnswer) -> Unit = {},
 ) {
     /** What the card shows: the person's own answer, from the outcome and then each tap. */
     var answer: MatchAnswer? by mutableStateOf(initial)
@@ -46,11 +46,10 @@ class MatchAgainModel(
     fun tap(choice: MatchAnswer) {
         val mine = ++latest
         answer = choice
-        onTap(choice)
         last = scope.launch {
             // The mutex is fair: taps are sent in the order they were made.
             val saved = order.withLock { store.matchAgain(dateId, choice) }
-            if (saved) stored = choice else if (mine == latest) answer = stored
+            if (saved) { stored = choice; onStored(choice) } else if (mine == latest) answer = stored
         }
     }
 
@@ -61,11 +60,11 @@ class MatchAgainModel(
 }
 
 /**
- * The model for one outcome screen. The shown answer is saved per date (seeded from the route once, then every tap), so a
+ * The model for one outcome screen. The saved answer is the one the server holds (seeded from the route once, then every tap that landed; a failed tap is never saved), so a
  * recreation (font scale, dark mode, locale, process death) rebuilds the model with the person's last tap, not the route's.
  */
 @Composable
 fun rememberMatchAgain(dateId: String, routeAnswer: String?, store: CallOffStore, scope: CoroutineScope): MatchAgainModel {
     var saved by rememberSaveable(dateId) { mutableStateOf(routeAnswer) }
-    return remember(dateId) { MatchAgainModel(dateId, MatchAnswer.fromWire(saved), store, scope, onTap = { saved = it.wire }) }
+    return remember(dateId) { MatchAgainModel(dateId, MatchAnswer.fromWire(saved), store, scope, onStored = { saved = it.wire }) }
 }

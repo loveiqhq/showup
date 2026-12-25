@@ -155,9 +155,6 @@ enum ProfileScreen: String {
     case dateChatTutorial = "date_chat_tutorial"
     /// The coordinate chat: ONE screen id for the start grid (B) and the thread (C to E).
     case dateChat = "date_chat"
-    /// G and H, after a date ended in the chat. RETIRED with End the date in the chat (SHOWUP-215, 29 Nov 2026): the row stays
-    /// in the registry for old data, and nothing emits it any more.
-    case dateEndedInChat = "date_ended_in_chat"
     /// Date 07 G / H: what the person cancelled on sees, with the message (§11, respecified 10 Dec 2026, registry 1.4.47).
     case datePartnerCancelled = "date_partner_cancelled"
     /// Date 07 F: what the canceller sees after Cancel my date (§11 row NEW, registry 1.4.47).
@@ -220,7 +217,6 @@ enum ProfileScreen: String {
         case .dateScreen: return "Date - Date screen"
         case .dateChatTutorial: return "Date - Chat tutorial"
         case .dateChat: return "Date - Coordinate chat"
-        case .dateEndedInChat: return "Date - Ended in chat"
         case .datePartnerCancelled: return "Date - Partner cancelled"
         case .dateCancelledByYou: return "Date - Cancelled by you"
         case .datePartnerEndedNoShow: return "Date - Partner ended no-show"
