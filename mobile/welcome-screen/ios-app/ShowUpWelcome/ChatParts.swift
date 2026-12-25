@@ -268,6 +268,8 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
     let padding: EdgeInsets
     let messageCount: Int
     let footKey: String?
+    /// The call-off card's mode and its send state: when it changes the thread reveals the card's own top, not the foot.
+    let cardKey: String?
     @ViewBuilder let messages: (CGFloat) -> Messages
     @ViewBuilder let foot: () -> Foot
 
@@ -309,6 +311,9 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
                 .onAppear { reveal(proxy, viewport: viewport, animated: false) }
                 .onChange(of: messageCount) { _, _ in reveal(proxy, viewport: viewport, animated: true) }
                 .onChange(of: footKey) { _, _ in reveal(proxy, viewport: viewport, animated: true) }
+                .onChange(of: cardKey) { _, new in
+                    if new != nil { revealCard(proxy, viewport: viewport) }
+                }
                 // The keyboard takes the thread's height from below, and with the scroll held from the top the
                 // newest messages slid out of sight -- Read & reply, a tap on the field, and the message being
                 // answered was gone (the SHOWUP-194 review). A thread at its end stays at its end; one the
@@ -319,6 +324,15 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
                 }
                 .overlay(alignment: .topTrailing) { indicator(viewport: viewport) }
             }
+        }
+    }
+
+    /// The card's own top, 8 below the thread's top (the scroll clamps where the thread is shorter).
+    private func revealCard(_ proxy: ScrollViewProxy, viewport: CGFloat) {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            let go = { proxy.scrollTo("thread.card", anchor: UnitPoint(x: 0.5, y: viewport > 0 ? 8 / viewport : 0)) }
+            if reduceMotion { go() } else { withAnimation(Motion.brand(Motion.screen)) { go() } }
         }
     }
 

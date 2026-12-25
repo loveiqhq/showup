@@ -1336,8 +1336,10 @@ export class SearchService {
 
   /**
    * Filter 10's people: anyone the viewer had a date with whose time has passed (a cancelled one, or
-   * one ended in the chat, was never a date). Only both answering `would_meet_again: true` would
-   * bring them back, and nothing stores that answer yet.
+   * one ended in the chat, was never a date), and anyone the viewer CALLED A DATE OFF with, whatever
+   * its meet time (Date 11). Only both answering Match again with Yes brings a called-off partner
+   * back: that is `would_meet_again`, read from `date_call_offs`. A past date's `would_meet_again`
+   * has no stored answer yet.
    */
   private async pastDatePartners(
     viewerId: string,
@@ -1350,7 +1352,15 @@ export class SearchService {
          FROM "dates"
         WHERE ("user_a_id" = $1 AND "user_b_id" = ANY($2::uuid[])
             OR "user_b_id" = $1 AND "user_a_id" = ANY($2::uuid[]))
-          AND "scheduled_at" < $3 AND "status"::text <> ALL($4::text[])`,
+          AND (
+            ("scheduled_at" < $3 AND "status"::text <> ALL($4::text[]))
+            -- Date 11: a called-off date hides the pair whatever its meet time, unless BOTH answered
+            -- Match again with Yes (Yes + No, No + No and no answer all keep them apart).
+            OR ("status" = 'called_off' AND NOT EXISTS (
+                  SELECT 1 FROM "date_call_offs" c
+                   WHERE c."date_id" = "dates"."id"
+                     AND c."requester_match_again" = 'yes' AND c."partner_match_again" = 'yes'))
+          )`,
       [viewerId, ids, now, NEVER_HAPPENED],
     );
     return new Set(rows.map((r) => r.user_id));
@@ -1369,7 +1379,7 @@ export class SearchService {
   }
 
   /**
-   * Reliability's inputs per person: dates booked whose time has passed (not cancelled or ended in
+   * Reliability's inputs per person: dates booked whose time has passed (not cancelled, called off or ended in
    * the chat -- cancellations and no-shows are not inputs yet, and ending in the chat costs nobody)
    * and dates both people confirmed happened.
    */

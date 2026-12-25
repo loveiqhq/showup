@@ -76,6 +76,9 @@ struct ProofOutcomeScreen: View {
     /// The slot under the hero: G and H's quote card.
     var top: AnyView? = nil
     let rows: [ProofRow]
+    /// The slot between the rows and the CTA (the reference's `extra`): Date 11's Match again card, which draws its own 10 above.
+    /// Nil leaves Date 07 and Date 08 exactly as they were.
+    var extra: AnyView? = nil
     var cta: String = CancelCopy.cta
     var onCta: () -> Void = {}
     /// The badge glyph on the avatar: `x` by default.
@@ -108,7 +111,8 @@ struct ProofOutcomeScreen: View {
                             }
                             rowsColumn.padding(.top, 16)
                                 .fitAnchor(FitAnchorID.proofRows)
-                                .id(proofEnd)
+                            if let extra { extra }
+                            Color.clear.frame(height: 0).id(proofEnd)
                         }
                         .padding(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
                         .frame(maxWidth: .infinity, alignment: .top)

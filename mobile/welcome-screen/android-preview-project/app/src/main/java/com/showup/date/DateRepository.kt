@@ -19,6 +19,7 @@ import com.showup.api.outcome
 import com.showup.change.ChangeKind
 import com.showup.change.toChange
 import com.showup.change.toSuggestion
+import com.showup.date.calloff.toCallOff
 import com.showup.chat.ChatReason
 import com.showup.designsystem.ShowUpRecord
 import com.showup.imhere.ImHere
@@ -47,12 +48,6 @@ interface DateStore {
 
     /** Debug only: ends the viewer's date, the escape from a screen whose exits are later tickets. */
     suspend fun endTestDate(): Result<Boolean>
-
-    /**
-     * Debug only: the test match ends the date in the chat (SHOWUP-194), through the real path -- so it
-     * needs her "I can't make it today" message in the thread, and the viewer lands on H.
-     */
-    suspend fun matchEndsInChat(): Result<Boolean>
 
     /**
      * The viewer opened the chat from the other person's "{name} is here" card (Date 03 N): the chat-read stamp, the
@@ -93,6 +88,15 @@ interface DateStore {
      * close (`POST /dev/date/time-out`). The default refuses, for the fakes that carry no dev calls.
      */
     suspend fun timesOut(): Result<Boolean> = Result.failure(UnsupportedOperationException("timesOut"))
+
+    /** Debug only (Date 11): the test match asks to call the date off together (`POST /dev/date/partner-calls-off`). */
+    suspend fun partnerCallsOff(): Result<Boolean> = Result.failure(UnsupportedOperationException("partnerCallsOff"))
+
+    /** Debug only (Date 11): the test match answers the viewer's open request, `agree` or `keep`. */
+    suspend fun partnerAnswersCallOff(agree: Boolean): Result<Boolean> = Result.failure(UnsupportedOperationException("partnerAnswersCallOff"))
+
+    /** Debug only (Date 11): the open request is past its deadline and the expiry runs once (`POST /dev/date/call-off/expire`). */
+    suspend fun expireCallOff(): Result<Boolean> = Result.failure(UnsupportedOperationException("expireCallOff"))
 }
 
 class DateRepository(private val api: ShowUpApi) : DateStore {
@@ -123,10 +127,6 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
 
     override suspend fun endTestDate(): Result<Boolean> = callCatching {
         api.dev.endDevDate().isSuccessful
-    }
-
-    override suspend fun matchEndsInChat(): Result<Boolean> = callCatching {
-        api.dev.endDevDateInChat().isSuccessful
     }
 
     override suspend fun markArrivalSeen(dateId: String) {
@@ -165,6 +165,20 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         api.dev.timeOutDevDate().isSuccessful
     }
 
+    override suspend fun partnerCallsOff(): Result<Boolean> = callCatching {
+        api.dev.callOffDevDateAsPartner().isSuccessful
+    }
+
+    override suspend fun partnerAnswersCallOff(agree: Boolean): Result<Boolean> = callCatching {
+        // By wire value, not constant name, as every dev call here.
+        val wire = com.showup.api.generated.model.CallOffAnswer.entries.first { it.value == if (agree) "agree" else "keep" }
+        api.dev.answerDevDateCallOffAsPartner(com.showup.api.generated.model.DevCallOffAnswerDto(answer = wire)).isSuccessful
+    }
+
+    override suspend fun expireCallOff(): Result<Boolean> = callCatching {
+        api.dev.expireDevDateCallOff().isSuccessful
+    }
+
     private fun ActiveDateDto.toActiveDate(): ActiveDate = toActiveDate(imHere.toImHere())
 
     /** [here] is the payload's `imHere` block, mapped once: every reader of the viewer's and the other's I'm here uses it. */
@@ -196,7 +210,9 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         imHere = here,
         changeAllowed = changeAllowed,
         cancelLinkGone = linkGone(cancelLinkGone, cancelLinkGoneCause?.value),
-        callOff = callOff?.let { CallOff(it.sentAt.toInstant(), it.deadline.toInstant()) },
+        callOff = callOff?.toCallOff(),
+        // Absent from a server before SHOWUP-215 is false.
+        canCallOff = canCallOff == true,
     )
 }
 

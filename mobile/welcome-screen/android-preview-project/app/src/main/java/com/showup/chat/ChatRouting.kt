@@ -47,13 +47,7 @@ fun openChatFromArrivalCard(date: ActiveDate, arrival: Instant?, arrivalSeen: ()
     open(route)
 }
 
-/** Date 02's G or H, with everything they draw. */
-fun outcomeRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.DateEnded =
-    // The outcome's own photo first: at the next launch no date is held, and [photoUrl] -- the held
-    // date's -- is null, so H drew an initial (the SHOWUP-194 review).
-    AppRoute.DateEnded(outcome.dateId, outcome.name, outcome.endedByYou, outcome.photoUrl ?: photoUrl)
-
-/** Date 07's F, G or H, with everything they draw: the outcome's own photo first, as [outcomeRoute] does. */
+/** Date 07's F, G or H, with everything they draw: the outcome's own photo first. */
 fun cancelledRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.DateCancelled =
     AppRoute.DateCancelled(
         outcome.dateId, outcome.name, byYou = cancelledByYou(outcome), photoUrl = outcome.photoUrl ?: photoUrl,
@@ -89,7 +83,7 @@ fun partnerEndedReferrer(heldDate: ActiveDate?, from: ProfileScreen?): ProfileSc
 
 /**
  * The events the host reports for the chat's destinations: `screen_viewed` for the tutorial, the chat
- * (B and C to E are one screen, one view per open) and the outcome (G and H are one); the tutorial's
+ * (B and C to E are one screen, one view per open); the tutorial's
  * `chat_tutorial_shown` and `chat_tutorial_acknowledged`, the second carrying how long it was read.
  */
 class ChatHostEvents(
@@ -117,9 +111,10 @@ class ChatHostEvents(
         analytics?.report(ProfileAnalytics.screenViewed(ProfileScreen.DateChat, referrer))
     }
 
-    /** Date 02's G or H is shown, from the chat or the Date screen. */
-    fun outcomeShown(referrer: ProfileScreen) {
-        analytics?.report(ProfileAnalytics.screenViewed(ProfileScreen.DateEndedInChat, referrer))
+    /** Date 11's J / K (`date_called_off`) or L (`date_calloff_expired`) is shown, one view per showing. */
+    fun calledOffShown(expired: Boolean, referrer: ProfileScreen?) {
+        val screen = if (expired) ProfileScreen.DateCalloffExpired else ProfileScreen.DateCalledOff
+        analytics?.report(ProfileAnalytics.screenViewed(screen, referrer))
     }
 
     /** Date 07's F (`date_cancelled_by_you`) or G / H (`date_partner_cancelled`) is shown. */
@@ -135,4 +130,17 @@ class ChatHostEvents(
     fun partnerEndedShown(screen: PartnerScreen, referrer: ProfileScreen?) {
         analytics?.report(ProfileAnalytics.screenViewed(partnerEndedScreenId(screen), referrer))
     }
+}
+
+/** Date 11's J or K, with everything it draws: the outcome's own photo first, as [cancelledRoute] does. */
+fun calledOffRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.CalledOff =
+    AppRoute.CalledOff(outcome.dateId, outcome.name, outcome.photoUrl ?: photoUrl, outcome.youWereHere, outcome.matchAgain?.wire)
+
+/**
+ * Date 11's L; [heldDate] gives the meet time when the outcome carries none. Null when there is no meet time at all (`meetAt` is
+ * optional on an ended outcome): L's body would read "by , so", so the host shows Date 07's cancel, which it counts as anyway.
+ */
+fun callOffExpiredRoute(outcome: EndedOutcome, photoUrl: String?, heldDate: ActiveDate? = null): AppRoute.CallOffExpired? {
+    val meet = outcome.meetAt ?: heldDate?.meetAt ?: return null
+    return AppRoute.CallOffExpired(outcome.dateId, outcome.name, outcome.photoUrl ?: photoUrl, meet.toString())
 }

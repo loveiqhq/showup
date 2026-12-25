@@ -168,7 +168,7 @@ struct ChangeRepository: ChangeStoring {
                 placeId: request.placeId,
                 time: request.time,
                 tz: request.tz)
-            // The contract documents only 201, so a 409 arrives as `.undocumented` (as `endInChat`'s does).
+            // The contract documents only 201, so a 409 arrives as `.undocumented`.
             switch try await api.client.suggestDateChange(path: .init(id: dateId), body: .json(dto)) {
             case .created(let created):
                 guard let suggestion = ChangeSuggestion(try created.body.json) else { return .failed(.server) }

@@ -386,6 +386,11 @@ struct CoordinateModule: View {
     /// exactly as drawn but not enabled for VoiceOver, so no live button is announced that does nothing.
     var onKeepDate: (() -> Void)? = nil
     var onAgreeCallOff: (() -> Void)? = nil
+    /// Date 11 E: the last answer got no server OK: the send error shows under the buttons, and a tap on it sends it again.
+    var callOffFailed = false
+    /// The answer is on its way: Keep the date and Agree are inert (and not enabled for VoiceOver) until the server has answered.
+    var callOffSending = false
+    var onRetryCallOff: () -> Void = {}
     /// Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does.
     var agreeing = false
     var agreeFailed = false
@@ -409,9 +414,10 @@ struct CoordinateModule: View {
             ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere,
                              closed: hereClosed(date: date, now: now), scanShown: !dateOver(date.meetAt, now: now),
                              onImHere: onImHere, onScan: onScan, onOpenChat: onOpenChat)
-        } else if callOffShown(date, arrival: arrival), let callOff = date.callOff {
+        } else if callOffShown(date, arrival: arrival), let callOff = date.callOffForYou {
             // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
             CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
+                              failed: callOffFailed, sending: callOffSending, onRetry: onRetryCallOff,
                               onKeep: onKeepDate, onAgree: onAgreeCallOff)
         } else if requestShown(date, arrival: arrival), let request = date.changeRequest {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -877,12 +883,15 @@ private struct ChangePill: View {
 /// hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
 /// the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
 /// deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
-/// fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215. Android's `CallOffCoordinate`.
+/// fill, `check` 17 / 2.6, `--liq-shadow-cta`). Both answer since SHOWUP-215 (entry `date_screen`). Android's `CallOffCoordinate`.
 private struct CallOffCoordinate: View {
     let match: DateMatch
     let callOff: CallOff
     let now: Date
     let zone: TimeZone
+    var failed = false
+    var sending = false
+    var onRetry: () -> Void = {}
     let onKeep: (() -> Void)?
     let onAgree: (() -> Void)?
 
@@ -893,7 +902,8 @@ private struct CallOffCoordinate: View {
                           footer: {
             VStack(alignment: .leading, spacing: 0) {
                 CallOffDeadline(name: match.name, deadline: changeClock(callOff.deadline, zone: zone)).padding(.top, 10)
-                CallOffButtons(tone: tone, onKeep: onKeep, onAgree: onAgree).padding(.top, 14)
+                CallOffButtons(tone: tone, onKeep: sending ? nil : onKeep, onAgree: sending ? nil : onAgree).padding(.top, 14)
+                if failed { ChangeRetryLine(message: ChatCopy.sendFailed, onRetry: onRetry).padding(.top, 10) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }) {

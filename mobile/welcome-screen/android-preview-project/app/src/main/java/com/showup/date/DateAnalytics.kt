@@ -41,7 +41,7 @@ object DateAnalytics {
         put("state", if (state == DateState.Locked) "locked" else "available")
         // True while the change request card shows too (Date 05: the ticket's tracking rule), and while the other person's
         // call-off request is present: the reference sends it as an unread (`coordUnread`), though no request card shows then.
-        put("has_unread", state == DateState.Unread || requestShown(date, arrival) || date.callOff != null)
+        put("has_unread", state == DateState.Unread || requestShown(date, arrival) || date.callOffRequest != null)
         put("checked_in", date.youHere)
         put("minutes_before_start", minutesBeforeStart(date.meetAt, now))
         putAll(Stamp.of(0))

@@ -86,6 +86,7 @@ const val PROOF_TOP_TAG = "proof:top"
 const val PROOF_ROWS_TAG = "proof:rows"
 const val PROOF_ROW_TAG = "proof:row"
 const val PROOF_TILE_TAG = "proof:tile"
+const val PROOF_EXTRA_TAG = "proof:extra"
 const val PROOF_CTA_TAG = "proof:cta"
 
 /** `lilac`: not on you / a thank-you. `blush`: counts as not confirmed. */
@@ -129,6 +130,8 @@ fun ProofOutcome(
     ctaIcon: BrandIcon? = BrandIcon.Search,
     /** The hero's side padding: 24, and 22 on Date 08's E (the reference's own number for it). */
     heroPadH: Dp = 24.dp,
+    /** Date 11 J / K: the Match again card, in the scrolling region 10 under the rows (the reference's `extra`). Null changes nothing. */
+    extra: (@Composable () -> Unit)? = null,
 ) {
     val accent = if (tone == ProofTone.Blush) Orange else Purple
     Box(modifier.fillMaxSize().background(Cream)) {
@@ -151,6 +154,10 @@ fun ProofOutcome(
                 }
                 Spacer(Modifier.height(16.dp))
                 Rows(rows, accent)
+                if (extra != null) {
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.testTag(PROOF_EXTRA_TAG)) { extra() }
+                }
             }
             // The flexible space's floor: 14 between the last row and the CTA.
             Spacer(Modifier.height(14.dp))

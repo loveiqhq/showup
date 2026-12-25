@@ -32,6 +32,10 @@ struct DateUi: Equatable, Sendable {
     var agreeing = false
     /// The last `I agree` on the card got no server OK: the red line shows, and nothing else has changed.
     var agreeFailed = false
+    /// Date 11 E: `Keep the date` or `Agree` on Leonie's call-off request is on its way (both inert), or got no server OK (the
+    /// chat's send error shows, and a tap on it sends the same answer again).
+    var callOffSending = false
+    var callOffFailed = false
     /// Date 03 N: the other person's I'm here this phone cleared (`Open chat` on the card), for `date`; nil is none.
     var arrivalSeenAt: Date? = nil
 
@@ -59,6 +63,9 @@ final class DateModel {
 
     /// A visit waiting for its first read, and where it came from.
     private var pendingVisit: Visit?
+    private let callOffs: (any CallOffStoring)?
+    /// What a failed Date 11 answer tries again.
+    @ObservationIgnored private var lastCallOff: CallOffChoice?
     /// The screen this one opened over itself -- the match's profile, the chat -- for the next arrival.
     private var opened: ProfileScreen?
     private var copiedTask: Task<Void, Never>?
@@ -81,9 +88,11 @@ final class DateModel {
         zone: @escaping () -> TimeZone = { TimeZone.current },
         copiedFor: TimeInterval = Motion.copied,
         pollEvery: TimeInterval = datePollSeconds,
-        changes: (any ChangeStoring)? = nil
+        changes: (any ChangeStoring)? = nil,
+        callOffs: (any CallOffStoring)? = nil
     ) {
         self.changes = changes
+        self.callOffs = callOffs
         self.store = store
         self.analytics = analytics
         self.clock = clock
@@ -239,6 +248,38 @@ final class DateModel {
             }
             self.state.agreeing = false
         }
+    }
+
+    /// Date 11 E: `Keep the date` or `Agree` on the request card, entry `date_screen`. Agree lands on J or K through the end
+    /// (`state.ended`); Keep turns the card to I. A 409 means the server holds a different state: the date is read again and the
+    /// card shows what it says. No response or 5xx: the send error, retried by a tap on it. Inert while on its way.
+    func answerCallOff(_ choice: CallOffChoice) {
+        guard let callOffs, let date = state.date, date.callOffForYou?.awaitsYou == true, !state.callOffSending else { return }
+        state.callOffSending = true
+        state.callOffFailed = false
+        lastCallOff = choice
+        let dateId = date.id
+        Task { [weak self] in
+            let result = await callOffs.answer(dateId: dateId, choice: choice, entry: .dateScreen)
+            guard let self else { return }
+            switch result {
+            case .kept(let callOff):
+                self.state.date?.callOff = callOff
+            case .agreed(let outcome):
+                self.state.ended = outcome
+            case .refused:
+                await self.readNow(self.nextRead())
+            case .failed:
+                self.state.callOffFailed = true
+            }
+            self.state.callOffSending = false
+        }
+    }
+
+    /// The send error's tap: the same answer again.
+    func retryCallOff() {
+        guard state.callOffFailed, let last = lastCallOff else { return }
+        answerCallOff(last)
     }
 
     private func nextRead() -> Int {

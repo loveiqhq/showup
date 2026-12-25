@@ -16,9 +16,13 @@ enum EndEntry: String, CaseIterable, Sendable {
     case endDateBar = "end_date_bar", report
 }
 
-/// Where the cancel started (registry section 55). The raw value is the wire value. Date 11 adds `calloff_card` and
-/// `calloff_expired`; the server accepts only `cancel_link` from a client until it does.
-enum CancelEntry: String, CaseIterable, Sendable { case cancelLink = "cancel_link" }
+/// Where the cancel started (registry section 55). The raw value is the wire value. A client sends `cancel_link` or
+/// `calloff_card` (the declined call-off card, Date 11); `calloff_expired` is the server's alone and only ever read.
+enum CancelEntry: String, CaseIterable, Hashable, Sendable {
+    case cancelLink = "cancel_link", calloffCard = "calloff_card", calloffExpired = "calloff_expired"
+
+    static func fromWire(_ wire: String?) -> CancelEntry? { wire.flatMap(CancelEntry.init(rawValue:)) }
+}
 
 /// The code of a refusal that is a 404: the server has the end and cancel routes switched off.
 let refusedNotFound = "not_found"
@@ -54,6 +58,15 @@ protocol DateEndStoring: Sendable {
 /// the server trims it and holds it to 20 to 300 UTF-16 units. It is never logged and never an analytics property.
 protocol CancelStoring: Sendable {
     func cancel(dateId: String, message: String) async -> CancelResult
+    /// The same cancel with where it started: `cancel_link` from the red link, `calloff_card` from the declined call-off card
+    /// (Date 11). The default forwards to the red link's call, so a store that only knows that one still compiles.
+    func cancel(dateId: String, message: String, entry: CancelEntry) async -> CancelResult
+}
+
+extension CancelStoring {
+    func cancel(dateId: String, message: String, entry: CancelEntry) async -> CancelResult {
+        await cancel(dateId: dateId, message: message)
+    }
 }
 
 extension EndedOutcome {
@@ -68,7 +81,10 @@ extension EndedOutcome {
                   meetAt: dto.meetAt.flatMap(parseMeetAt),
                   // Date 07 G / H, both optional on the wire: an older server sends neither.
                   cancelMessage: dto.cancelMessage,
-                  youWereHere: dto.youWereHere ?? false)
+                  youWereHere: dto.youWereHere ?? false,
+                  // Date 11, both optional on the wire. By wire value, not case name; a value this build cannot name is none.
+                  matchAgain: MatchAgainAnswer.fromWire(dto.matchAgain?.value1.rawValue),
+                  cancelEntry: CancelEntry.fromWire(dto.cancelEntry?.value1.rawValue))
     }
 }
 
@@ -117,8 +133,13 @@ struct CancelRepository: CancelStoring {
     let api: ShowUpAPI
 
     func cancel(dateId: String, message: String) async -> CancelResult {
-        // By wire value, not case name: a regenerated enum case must not change what is sent.
-        guard let wireEntry = Components.Schemas.CancelEntry(rawValue: CancelEntry.cancelLink.rawValue) else {
+        await cancel(dateId: dateId, message: message, entry: .cancelLink)
+    }
+
+    func cancel(dateId: String, message: String, entry: CancelEntry) async -> CancelResult {
+        // By wire value, not case name: a regenerated enum case must not change what is sent. `calloff_expired` is the
+        // server's alone: a client never sends it.
+        guard entry != .calloffExpired, let wireEntry = Components.Schemas.CancelEntry(rawValue: entry.rawValue) else {
             return .failed(.server)
         }
         let dto = Components.Schemas.CancelDateDto(entry: .init(value1: wireEntry), message: message)

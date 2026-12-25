@@ -10,10 +10,12 @@ import { SearchProfileDto } from '../../search/dto/search.dto';
 import { roundedDistanceKm } from '../../search/util/search';
 import {
   ActiveDateDto,
+  DateCallOffDto,
   DateMatchDto,
   DateUnreadDto,
   EndedOutcomeDto,
 } from '../dto/active-date.dto';
+import type { MatchAgainAnswer } from '../../dates/util/call-off';
 
 /** One chat message, as far as "is it unread" needs it. */
 export interface DateMessageRow {
@@ -56,6 +58,9 @@ export interface ActiveDateSource {
   suggestedTime: boolean;
   /** The viewer sent an "I can't make it today" message on this date (R7). */
   cantMakeIt: boolean;
+  /** Date 11: the request as the viewer reads it (`callOffViewOf`), and whether they may ask now. */
+  callOff?: DateCallOffDto | null;
+  canCallOff?: boolean;
   now: Date;
 }
 
@@ -86,11 +91,19 @@ export interface EndedRow {
   endMetConfirmed?: boolean | null;
   aEndSeenAt: Date | null;
   bEndSeenAt: Date | null;
+  /** Date 11: the request of a `called_off` date, with both I'm heres at the Agree and the Match again answers. */
+  callOff?: {
+    requesterId: string;
+    requesterCheckedIn: boolean | null;
+    partnerCheckedIn: boolean | null;
+    requesterMatchAgain: MatchAgainAnswer | null;
+    partnerMatchAgain: MatchAgainAnswer | null;
+  } | null;
 }
 
 /**
  * The outcome `viewerId` is still to see, or null once they have seen it or when the date did not end
- * (R3). One shape for every reason: `chat` (Date 02: G for the one who ended it, H for the match), and
+ * (R3). One shape for every reason: `chat` (Date 02, old rows only: G for the one who ended it, H for the match), `called_off` (Date 11: J or K for both), and
  * `met` / `partner_no_show` / `uncomfortable` (Date 06), and `cancelled` (Date 07: the canceller sees
  * `endedByYou`, the match sees H). The match of a Date 06 end also gets the Date 08
  * screen, from both people's facts at the end. `partnerName` is the other person's first name.
@@ -113,6 +126,7 @@ export function endedOutcomeOf(
       endedByYou,
       reason: 'cancelled',
       meetAt: row.scheduledAt.toISOString(),
+      cancelEntry: row.cancelEntry,
     };
     // The message is the canceller's, for the person cancelled on only: the canceller never gets it
     // back. `partnerCheckedIn` is the other person's I'm here from the canceller's side, so for the
@@ -122,6 +136,26 @@ export function endedOutcomeOf(
       out.youWereHere = row.partnerCheckedIn === true;
     }
     return out;
+  }
+  if (row.status === DateStatus.CalledOff) {
+    // Date 11: both people land on J (K for whoever had an I'm here at the Agree). Nobody ended it.
+    const call = row.callOff;
+    if (!call) return null;
+    const viewerSeen =
+      row.userAId === viewerId ? row.aEndSeenAt : row.bEndSeenAt;
+    if (viewerSeen) return null;
+    const requester = call.requesterId === viewerId;
+    const own = requester ? call.requesterMatchAgain : call.partnerMatchAgain;
+    return {
+      dateId: row.id,
+      name: partnerName,
+      endedByYou: false,
+      reason: 'called_off',
+      meetAt: row.scheduledAt.toISOString(),
+      youWereHere:
+        (requester ? call.requesterCheckedIn : call.partnerCheckedIn) === true,
+      ...(own ? { matchAgain: own } : {}),
+    };
   }
   if (
     row.status !== DateStatus.EndedInChat &&
@@ -258,6 +292,8 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     ),
     cancelLinkGone: goneCause !== null,
     cancelLinkGoneCause: goneCause,
+    canCallOff: src.canCallOff === true,
+    ...(src.callOff !== undefined ? { callOff: src.callOff } : {}),
     ...(src.change ? { change: src.change } : {}),
     ...(src.changeRequest !== undefined
       ? { changeRequest: src.changeRequest }

@@ -16,27 +16,6 @@ class ChatRulesTest {
         ChatMessage(id, reason, "text $id", fromYou, at, if (fromYou) false else null)
 
     @Test
-    fun `the end card waits for an I can't make it today message, from either side`() {
-        assertFalse(endCardVisible(emptyList(), selected = null))
-        assertFalse(endCardVisible(listOf(msg("1", ChatReason.RunningLate, true), msg("2", null, false)), null))
-        assertTrue(endCardVisible(listOf(msg("1", ChatReason.CantMakeIt, true)), null))
-        assertTrue(endCardVisible(listOf(msg("1", ChatReason.CantMakeIt, false)), ChatReason.OnMyWay))
-    }
-
-    @Test
-    fun `a message that did not send is not in the thread for the end card or cant_make_it_from (J)`() {
-        val unsent = msg("1", ChatReason.CantMakeIt, true).copy(failed = true)
-        assertFalse(endCardVisible(listOf(unsent), null))
-        assertNull(cantMakeItFrom(listOf(unsent)))
-        assertEquals("match", cantMakeItFrom(listOf(msg("0", ChatReason.CantMakeIt, false), unsent)))
-    }
-
-    @Test
-    fun `the end card steps aside while I can't make it today is the selected chip`() {
-        assertFalse(endCardVisible(listOf(msg("1", ChatReason.CantMakeIt, false)), ChatReason.CantMakeIt))
-    }
-
-    @Test
     fun `the field is locked only while the cancel guide waits for Got it`() {
         assertTrue(fieldLocked(ChatReason.CantMakeIt, Guide.Locked))
         assertFalse(fieldLocked(ChatReason.CantMakeIt, Guide.Acked))
@@ -69,16 +48,5 @@ class ChatRulesTest {
         assertEquals(true, prefillEdited(ChatReason.RunningLate, "Running 20 min late, sorry!"))
         assertNull(prefillEdited(ChatReason.CantMakeIt, "So sorry, I can't make it."))
         assertNull(prefillEdited(null, "Hi"))
-    }
-
-    @Test
-    fun `cant_make_it_from is who sent the latest I can't make it today message, or none`() {
-        assertEquals("self", cantMakeItFrom(listOf(msg("1", ChatReason.CantMakeIt, true))))
-        assertEquals("match", cantMakeItFrom(listOf(msg("1", ChatReason.CantMakeIt, false), msg("2", null, true))))
-        assertEquals(
-            "match",
-            cantMakeItFrom(listOf(msg("1", ChatReason.CantMakeIt, true), msg("2", ChatReason.CantMakeIt, false))),
-        )
-        assertNull(cantMakeItFrom(listOf(msg("1", ChatReason.RunningLate, true))))
     }
 }

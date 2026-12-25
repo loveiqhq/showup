@@ -45,6 +45,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -124,15 +125,10 @@ import kotlin.math.max
 
 const val CHAT_FIELD_TAG = "chat-field"
 const val CHAT_SEND_TAG = "chat-send"
-const val CHAT_END_CARD_BUTTON_TAG = "chat-end-card-button"
-const val END_SHEET_KEEP_TAG = "end-sheet-keep"
-const val END_SHEET_END_TAG = "end-sheet-end"
 const val CHAT_THREAD_TAG = "chat:thread"
 const val CHAT_DOCK_TAG = "chat:dock"
 const val CHAT_GUIDE_TAG = "chat:guide"
 const val CHAT_GOT_IT_TAG = "chat:got-it"
-const val CHAT_END_CARD_TAG = "chat:end-card"
-const val CHAT_SHEET_TAG = "chat:sheet"
 const val CHAT_CTA_TAG = "chat:cta"
 
 /** One chip on one surface: the start grid's tile and the dock's compact chip are different nodes. */
@@ -433,6 +429,8 @@ internal fun ThreadScroll(
     footKey: Any?,
     modifier: Modifier = Modifier,
     foot: (@Composable () -> Unit)? = null,
+    /** A card inside the messages: when [footKey] changes its top is brought into view (not the foot), so later messages do not hide it. */
+    revealBox: State<LayoutCoordinates?>? = null,
     messages: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -470,6 +468,9 @@ internal fun ThreadScroll(
             val holder = content
             val target = if (box != null && holder != null && box.size.height > viewportPx) {
                 val top = holder.localPositionOf(box, Offset.Zero).y
+                (top - with(density) { 8.dp.toPx() }).toInt().coerceIn(0, state.maxValue)
+            } else if (revealBox?.value?.isAttached == true && holder != null) {
+                val top = holder.localPositionOf(revealBox.value!!, Offset.Zero).y
                 (top - with(density) { 8.dp.toPx() }).toInt().coerceIn(0, state.maxValue)
             } else {
                 state.maxValue

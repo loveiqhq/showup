@@ -14,23 +14,11 @@ final class ChatRulesTests: XCTestCase {
         ChatMessage(id: id, reason: reason, body: "text \(id)", fromYou: fromYou, sentAt: at, read: fromYou ? false : nil)
     }
 
-    func testTheEndCardWaitsForAnICantMakeItTodayMessageFromEitherSide() {
-        XCTAssertFalse(endCardVisible(messages: [], selected: nil))
-        XCTAssertFalse(endCardVisible(messages: [msg("1", .runningLate, fromYou: true), msg("2", nil, fromYou: false)], selected: nil))
-        XCTAssertTrue(endCardVisible(messages: [msg("1", .cantMakeIt, fromYou: true)], selected: nil))
-        XCTAssertTrue(endCardVisible(messages: [msg("1", .cantMakeIt, fromYou: false)], selected: .onMyWay))
-    }
-
-    func testAMessageThatDidNotSendIsNotInTheThreadForTheEndCardOrCantMakeItFrom() {
+    func testAMessageThatDidNotSendIsNotInTheThreadForCantMakeItFrom() {
         var unsent = msg("1", .cantMakeIt, fromYou: true)
         unsent.failed = true
-        XCTAssertFalse(endCardVisible(messages: [unsent], selected: nil))
         XCTAssertNil(cantMakeItFrom([unsent]))
         XCTAssertEqual(cantMakeItFrom([msg("0", .cantMakeIt, fromYou: false), unsent]), "match")
-    }
-
-    func testTheEndCardStepsAsideWhileICantMakeItTodayIsSelected() {
-        XCTAssertFalse(endCardVisible(messages: [msg("1", .cantMakeIt, fromYou: false)], selected: .cantMakeIt))
     }
 
     func testTheFieldIsLockedOnlyWhileTheGuideWaitsForGotIt() {
@@ -121,11 +109,12 @@ final class ChatRulesTests: XCTestCase {
         let events = ChatHostEvents(analytics: analytics)
         events.chatShown(referrer: .dateChatTutorial)
         events.chatShown(referrer: .dateScreen)
-        events.outcomeShown(referrer: .dateChat, outcome: EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false))
+        events.outcomeShown(referrer: .dateChat, outcome: EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false,
+                                                                        reason: .cancelled))
         events.outcomeShown(referrer: .dateScreen, outcome: EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: true,
                                                                          reason: .cancelled))
         XCTAssertEqual(analytics.entries.map { $0.properties["screen_id"] as? String },
-                       ["date_chat", "date_chat", "date_ended_in_chat", "date_cancelled_by_you"])
+                       ["date_chat", "date_chat", "date_partner_cancelled", "date_cancelled_by_you"])
         XCTAssertEqual(analytics.entries.map { $0.properties["referrer_screen_id"] as? String },
                        ["date_chat_tutorial", "date_screen", "date_chat", "date_screen"])
     }

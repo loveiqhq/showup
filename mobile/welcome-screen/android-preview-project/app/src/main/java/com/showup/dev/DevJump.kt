@@ -255,13 +255,8 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("194B", "SHOWUP-194 Coordinate chat", "B · Start, no message yet"),
     DevState("194C", "SHOWUP-194 Coordinate chat", "C · Thread, a chip picked"),
     DevState("194D", "SHOWUP-194 Coordinate chat", "D · I can't make it today, guide waiting"),
-    DevState("194E", "SHOWUP-194 Coordinate chat", "E · End date card"),
-    DevState("194F", "SHOWUP-194 Coordinate chat", "F · End the date sheet"),
-    DevState("194G", "SHOWUP-194 Coordinate chat", "G · You ended the date"),
-    DevState("194H", "SHOWUP-194 Coordinate chat", "H · The match ended the date"),
     DevState("194I", "SHOWUP-194 Coordinate chat", "I · Chat couldn't load"),
     DevState("194J", "SHOWUP-194 Coordinate chat", "J · Message didn't send"),
-    DevState("194K", "SHOWUP-194 Coordinate chat", "K · End date didn't go through"),
     DevState("196A", "SHOWUP-196 Change time and place", "A · Time picker"),
     DevState("196B", "SHOWUP-196 Change time and place", "B · Place picker"),
     DevState("196C", "SHOWUP-196 Change time and place", "C · Sent, waiting"),
@@ -340,6 +335,20 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("212D-end", "SHOWUP-212 Date screen update", "D · Scrolled to the end"),
     // Date 03 addendum 1 (SHOWUP-216): A to B live on the demo date (A with the approx sheet already up, because the OS's
     // Precise switch is the one thing never faked), C the real location step, still (it is sign-up's and Search's).
+    DevState("215A", "SHOWUP-215 Call it off together", "A · Offer, only for the sender"),
+    DevState("215B", "SHOWUP-215 Call it off together", "B · Waiting for the answer"),
+    DevState("215C", "SHOWUP-215 Call it off together", "C · The other chat, message only"),
+    DevState("215D", "SHOWUP-215 Call it off together", "D · Request in the chat"),
+    DevState("215E", "SHOWUP-215 Call it off together", "E · Request on the Date screen"),
+    DevState("215F", "SHOWUP-215 Call it off together", "F · Declined, keep the date"),
+    DevState("215G", "SHOWUP-215 Call it off together", "G · Cancel my date, confirm"),
+    DevState("215H", "SHOWUP-215 Call it off together", "H · Cancel failed"),
+    DevState("215I", "SHOWUP-215 Call it off together", "I · You kept the date"),
+    DevState("215J", "SHOWUP-215 Call it off together", "J · Called off together"),
+    DevState("215K", "SHOWUP-215 Call it off together", "K · Called off, your I'm here stays"),
+    DevState("215L", "SHOWUP-215 Call it off together", "L · No answer by the meet time"),
+    DevState("215-agree", "SHOWUP-215 Call it off together", "Walk: you ask, {name} agrees five seconds in"),
+    DevState("215-expire", "SHOWUP-215 Call it off together", "Walk: you ask, no answer, L five seconds in"),
     DevState("216A", "SHOWUP-216 I'm here addendum", "A · Precise location is off"),
     DevState("216A-partner", "SHOWUP-216 I'm here addendum", "A · Precise location is off, {name} already here"),
     DevState("216B", "SHOWUP-216 I'm here addendum", "B · After meet + 30, {name} is here"),
@@ -356,11 +365,8 @@ sealed interface DevDateAction {
     /** Leonie's running-late message: C, once the chat is open. */
     data object Message : DevDateAction
 
-    /** Leonie's "I can't make it today" message: the End date card, for both (SHOWUP-194 E). */
+    /** Leonie's "I can't make it today" message: her message only, no request (SHOWUP-215 C). */
     data object MatchCantMakeIt : DevDateAction
-
-    /** Leonie ends the date in the chat, after her can't-make-it message: this phone lands on H. */
-    data object MatchEndsInChat : DevDateAction
 
     /** Leonie taps I'm here at the meeting point (SHOWUP-211 N): her "Leonie is here" card shows under the hero. */
     data object PartnerChecksIn : DevDateAction
@@ -385,6 +391,15 @@ sealed interface DevDateAction {
 
     /** The +2 h switch closes the date (SHOWUP-200, Date 09): both people land on it. Any non-production server (the route is refused in production). */
     data object TimesOut : DevDateAction
+
+    /** Leonie asks to call the date off together (SHOWUP-215 D / E): needs the chat open and this phone's date. */
+    data object PartnerCallsOff : DevDateAction
+
+    /** Leonie answers this phone's open call-off request: [agree] ends the date (J), else she keeps it (F). */
+    data class PartnerAnswersCallOff(val agree: Boolean) : DevDateAction
+
+    /** The open call-off request is past its deadline: the expiry runs now (SHOWUP-215 L). */
+    data object ExpireCallOff : DevDateAction
 
     /** Ends the test date: the screen leaves for the normal resume. */
     data object End : DevDateAction
@@ -413,5 +428,7 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("212") -> state.id.takeIf { it in DATE_UPDATE_FRAMES }
     // 216's frames are live too, but C: it is the location step, a screen of sign-up and Search, drawn still.
     state.id.startsWith("216") -> state.id.takeIf { it in ADDENDUM_FRAMES }
+    // 215's frames are the real screens in their states, live on the demo date; Match again, Agree, Keep and Cancel all answer.
+    state.id.startsWith("215") -> state.id.takeIf { it in CALL_OFF_FRAMES }
     else -> null
 }

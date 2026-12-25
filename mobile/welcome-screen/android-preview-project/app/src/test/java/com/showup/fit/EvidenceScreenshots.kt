@@ -1234,6 +1234,12 @@ class EvidenceScreenshots {
         shoot("SHOWUP-193", "I-widest", devices = widest) { com.showup.date.DateScreen(a, zone) }
     }
 
+    /** SHOWUP-215's evidence: Date 11's frames A to L at the three sizes the criteria name -- 36 images. */
+    @Test
+    fun `SHOWUP-215 call it off together, A to L`() {
+        for (id in 'A'..'L') shoot("SHOWUP-215", "$id") { com.showup.date.calloff.CallOffSamples.frame(id.toString()) }
+    }
+
     /**
      * SHOWUP-194's evidence: A to H at the three frames the acceptance criteria name -- 24 images. The
      * frames are the spec sheet's (`ScreenChatOpen` with its seeds, [com.showup.chat.ChatSamples]). And,
@@ -1252,19 +1258,15 @@ class EvidenceScreenshots {
         assertEquals("the 390 x 844 and 375 x 667 frames", listOf(1, 1), listOf(mid.size, small.size))
         shoot("SHOWUP-194", "I-load-failed", devices = mid) { chat(samples.I) }
         shoot("SHOWUP-194", "J-send-failed", devices = mid) { chat(samples.J) }
-        shoot("SHOWUP-194", "K-end-failed", devices = mid) { chat(samples.K) }
         shoot("SHOWUP-194", "D-cancel-guide-largest", fontScale = 2f, devices = small) { chat(samples.D) }
         shoot("SHOWUP-194", "A-tutorial") { com.showup.chat.ChatTutorialScreen("Leonie", onOpen = {}, onBack = {}) }
         shoot("SHOWUP-194", "B-start") { chat(samples.B) }
         shoot("SHOWUP-194", "C-thread") { chat(samples.C) }
         shoot("SHOWUP-194", "D-cancel-guide") { chat(samples.D) }
-        shoot("SHOWUP-194", "E-end-card") { chat(samples.E) }
-        shoot("SHOWUP-194", "F-end-sheet") { chat(samples.F) }
-        shoot("SHOWUP-194", "G-you-ended") { com.showup.chat.DateEndedScreen(samples.G, photoUrl = null, onFindNext = {}) }
-        shoot("SHOWUP-194", "H-match-ended") { com.showup.chat.DateEndedScreen(samples.H, photoUrl = null, onFindNext = {}) }
+        shoot("SHOWUP-194", "E-thread") { chat(samples.E) }
         // C to E with the bottom taken by a keyboard-sized stand-in: the harness has no IME, and only the
         // evidence simulates one -- the thread absorbs the height, the dock sits on the keys.
-        for ((name, ui) in listOf("C-thread" to samples.C, "D-cancel-guide" to samples.D, "E-end-card" to samples.E)) {
+        for ((name, ui) in listOf("C-thread" to samples.C, "D-cancel-guide" to samples.D, "E-thread" to samples.E)) {
             shoot("SHOWUP-194", "$name-keyboard") {
                 androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) { chat(ui) }

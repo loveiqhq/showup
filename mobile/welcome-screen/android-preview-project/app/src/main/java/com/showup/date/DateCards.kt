@@ -473,6 +473,9 @@ internal fun CoordinateModule(
     /** The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. */
     onKeepDate: (() -> Unit)? = null,
     onAgreeCallOff: (() -> Unit)? = null,
+    /** The last answer got no server OK: the chat's send error under the buttons, and the tap that sends the answer again. */
+    callOffFailed: Boolean = false,
+    onRetryCallOff: () -> Unit = {},
     /** Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does. */
     agreeing: Boolean = false,
     agreeFailed: Boolean = false,
@@ -502,8 +505,8 @@ internal fun CoordinateModule(
     }
     // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
     // The branch is chosen by the rule functions, not a second copy of the order here, so DateRulesTest guards the screen.
-    date.callOff?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
-        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, modifier)
+    date.callOffRequest?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
+        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, callOffFailed, onRetryCallOff, modifier)
         return
     }
     // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -985,6 +988,7 @@ private fun ChangePill(onTap: () -> Unit) {
 
 const val DATE_CALLOFF_KEEP_TAG = "date:calloff-keep"
 const val DATE_CALLOFF_AGREE_TAG = "date:calloff-agree"
+const val DATE_CALLOFF_RETRY_TAG = "date:calloff-retry"
 const val DATE_CALLOFF_PANEL_TAG = "date:calloff-panel"
 const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
 
@@ -1003,6 +1007,8 @@ private fun CallOffCoordinate(
     zone: ZoneId,
     onKeep: (() -> Unit)?,
     onAgree: (() -> Unit)?,
+    failed: Boolean,
+    onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
@@ -1015,6 +1021,10 @@ private fun CallOffCoordinate(
             CallOffDeadline(match.name, changeClock(callOff.deadline, zone))
             Spacer(Modifier.height(14.dp))
             CallOffButtons(tone, onKeep, onAgree)
+            if (failed) {
+                Spacer(Modifier.height(8.dp))
+                com.showup.change.ChangeRetryLine(com.showup.chat.ChatCopy.SEND_FAILED, onRetry, DATE_CALLOFF_RETRY_TAG)
+            }
         },
         panelTag = DATE_CALLOFF_PANEL_TAG,
     ) {

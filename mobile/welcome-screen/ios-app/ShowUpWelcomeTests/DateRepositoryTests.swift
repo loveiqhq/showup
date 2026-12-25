@@ -202,7 +202,7 @@ final class DateRepositoryTests: XCTestCase {
         let body = full
             .replacingOccurrences(of: #""changeAllowed":false"#, with: #""changeAllowed":true"#)
             .replacingOccurrences(of: #""cancelLinkGone":false,"cancelLinkGoneCause":null"#,
-                                  with: #""cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"sentAt":"2026-11-03T16:39:00Z","deadline":"2026-11-03T18:00:00Z"}"#)
+                                  with: #""cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"requestedByYou":false,"status":"open","sentAt":"2026-11-03T16:39:00Z","deadline":"2026-11-03T18:00:00Z"}"#)
         guard case .success(.active(let date)) = await repo(status: 200, body: body).active(zone: "Europe/Berlin") else {
             return XCTFail("expected an active date")
         }

@@ -22,9 +22,9 @@
  * [CHAT_POLL_MS], and at once on showing, after a send and on retry. A read that brings the match's
  * messages marks the thread read; so does opening the chat.
  *
- * AN END FROM ANYWHERE SHOWS THE OUTCOME. This person's End date, the other person's (found by a poll),
- * or a second tap answered 409: the sheet closes, the draft goes, the poll stops and [ChatUi.outcome]
- * carries G or H. A date gone some other way sets [ChatUi.left].
+ * AN END FROM ANYWHERE SHOWS THE OUTCOME. Agree on the call-off card, Cancel my date on G, the other
+ * person's end (found by a poll) or a 409: the sheet closes, the draft goes, the poll stops and
+ * [ChatUi.outcome] carries it. A date gone some other way sets [ChatUi.left]. There is no End the date here (SHOWUP-215).
  *
  * NO TEXT IN ANY EVENT. Payloads carry lengths, the chip and whether its draft was edited -- never the
  * text, the draft or the guide.
@@ -46,6 +46,15 @@ import com.showup.date.ActiveDate
 import com.showup.date.DateRead
 import com.showup.date.DateStore
 import com.showup.date.EndedOutcome
+import com.showup.date.CancelResult
+import com.showup.date.CancelStore
+import com.showup.date.calloff.AnswerEntry
+import com.showup.date.calloff.CallOffAnalytics
+import com.showup.date.calloff.CallOffAnswerKind
+import com.showup.date.calloff.CallOffLedger
+import com.showup.date.calloff.CallOffResult
+import com.showup.date.calloff.CallOffStore
+import com.showup.date.calloff.InMemoryCallOffLedger
 import com.showup.profile.report
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -79,13 +88,19 @@ data class ChatUi(
     val sending: Boolean = false,
     /** The failed messages being resent, by [ChatMessage.clientId]: their line waits. */
     val resending: Set<String> = emptySet(),
-    /** The End the date sheet (F) is open. */
-    val endSheet: Boolean = false,
-    /** End date was tapped and has not answered. */
-    val ending: Boolean = false,
-    /** Why the last End date did not land; the sheet stays open. */
-    val endFailed: CallFailure? = null,
-    /** The date ended in the chat: G when [EndedOutcome.endedByYou], H otherwise. The host shows it. */
+    /** Date 11: a call-off request or answer is on its way; the card's buttons are inert. */
+    val callOffSending: Boolean = false,
+    /** Date 11: the last send did not land; the card shows the chat's send error and retries. */
+    val callOffFailed: Boolean = false,
+    /** Date 11: the requester moved F to I (Keep the date, Keep my date or the scrim). */
+    val callOffKept: Boolean = false,
+    /** Date 11 G is open. */
+    val cancelSheet: Boolean = false,
+    /** G's Cancel my date is on its way. */
+    val cancelling: Boolean = false,
+    /** H: the last cancel did not land. */
+    val cancelFailed: Boolean = false,
+    /** The date ended (called off, cancelled from G, or found over): the host routes it. */
     val outcome: EndedOutcome? = null,
     /** The date is gone some other way: the host goes back to the Date screen. */
     val left: Boolean = false,
@@ -101,7 +116,14 @@ data class ChatUi(
 ) {
     val locked: Boolean get() = fieldLocked(selected, guide)
     val canSend: Boolean get() = !sending && com.showup.chat.canSend(draft, locked)
-    val endCard: Boolean get() = endCardVisible(messages, selected)
+
+    /**
+     * The card the thread draws, or null: the offer only to the sender once she has sent the message (the server's `canCallOff`).
+     * None while the "I can't make it today" guide is up or that chip is picked: the guide owns the foot of the thread then.
+     */
+    val callOffMode: com.showup.date.calloff.CardMode?
+        get() = if (guide != Guide.None || selected == ChatReason.CantMakeIt) null
+        else date?.let { com.showup.date.calloff.CallOffRules.mode(it, now, callOffKept) }
 
     /** B, the start grid: no message yet and nothing picked or typed. A chip tap moves to the thread. */
     val start: Boolean get() = messages.isEmpty() && suggestions.isEmpty() && selected == null && draft.isEmpty() && guide == Guide.None
@@ -118,6 +140,10 @@ class ChatViewModel(
     private val received: ReceivedLedger = InMemoryReceivedLedger(),
     /** Date 05's calls; null where the host has none (the suggestions then stay empty). */
     private val changes: ChangeStore? = null,
+    /** Date 11's calls and ledger; null where the host has none (no card then answers anything). */
+    private val callOffs: CallOffStore? = null,
+    private val cancels: CancelStore? = null,
+    private val callOffLedger: CallOffLedger = InMemoryCallOffLedger(),
 ) : ViewModel() {
 
     private val _ui = MutableStateFlow(ChatUi(now = clock()))
@@ -162,7 +188,7 @@ class ChatViewModel(
     fun open(date: ActiveDate, entry: ChatEntry) {
         if (_ui.value.date?.id.let { it != null && it != date.id }) reset()
         val now = clock()
-        _ui.update { it.copy(date = date, now = now, left = false) }
+        _ui.update { it.copy(date = date, now = now, left = false, callOffKept = callOffLedger.kept(date.id)) }
         visit = Visit(now, entry)
         // A thread already on screen from an earlier visit is loaded; otherwise the first read reports it.
         if (!_ui.value.loading && _ui.value.failed == null) reportOpened()
@@ -334,36 +360,110 @@ class ChatViewModel(
         }
     }
 
-    /** `End date` on the card: the sheet opens. Only with the card, so only after a cant_make_it message. */
-    fun openEndSheet() {
+    // ── Date 11, Call it off together (SHOWUP-215) ───────────────────────────────────────────────
+
+    /** `Call it off together` on the offer: the request is stored; the card turns to B. Inert while sending. */
+    fun requestCallOff() {
         val ui = _ui.value
         val date = ui.date ?: return
-        if (!ui.endCard || ui.outcome != null) return
-        val from = cantMakeItFrom(ui.messages) ?: return
-        _ui.update { it.copy(endSheet = true, endFailed = null) }
-        analytics?.report(ChatAnalytics.endDateSheetOpened(date, from, clock()))
+        val store = callOffs ?: return
+        if (ui.callOffSending || ui.callOffMode != com.showup.date.calloff.CardMode.Offer) return
+        _ui.update { it.copy(callOffSending = true, callOffFailed = false) }
+        lastCallOff = ::requestCallOff
+        viewModelScope.launch { settle(date.id, store.request(date.id)) }
     }
 
-    /**
-     * `Keep the date` or the scrim: the sheet closes and nothing changes. No event. Not while the end is
-     * on its way: the sheet closed, the end landed anyway and the outcome replaced the chat.
-     */
-    fun keepDate() = _ui.update { if (it.ending) it else it.copy(endSheet = false, endFailed = null) }
-
-    /** `End date` on the sheet: ends the date for both. */
-    fun endDate() {
+    /** `Agree` or `Keep the date` on the received card (D): the server decides, and both places read it. */
+    fun answerCallOff(answer: CallOffAnswerKind) {
         val ui = _ui.value
         val date = ui.date ?: return
-        if (!ui.endSheet || ui.ending) return
-        _ui.update { it.copy(ending = true, endFailed = null) }
+        val store = callOffs ?: return
+        if (ui.callOffSending || ui.callOffMode != com.showup.date.calloff.CardMode.Request) return
+        _ui.update { it.copy(callOffSending = true, callOffFailed = false) }
+        lastCallOff = { answerCallOff(answer) }
+        viewModelScope.launch { settle(date.id, store.answer(date.id, answer, AnswerEntry.Chat)) }
+    }
+
+    /** The last request or answer, for the red line's tap to send again. */
+    private var lastCallOff: (() -> Unit)? = null
+
+    private suspend fun settle(id: String, result: CallOffResult) {
+        when (result) {
+            is CallOffResult.Ended -> {
+                _ui.update { it.copy(callOffSending = false) }
+                ended(result.outcome)
+            }
+            // The server holds a state: ours is stale (a 409). Show what it says now, with no error.
+            // A stored request is applied at once -- no stale offer with live buttons -- and the sending flag stays up until the
+            // read has settled.
+            is CallOffResult.Request -> {
+                _ui.update { it.copy(date = it.date?.copy(callOff = result.callOff, canCallOff = false)) }
+                refresh(id)
+                _ui.update { it.copy(callOffSending = false) }
+            }
+            is CallOffResult.Refused -> {
+                refresh(id)
+                _ui.update { it.copy(callOffSending = false) }
+            }
+            is CallOffResult.Failed -> _ui.update { it.copy(callOffSending = false, callOffFailed = true) }
+        }
+    }
+
+    /** The card's red line: sends the last request or answer again. */
+    fun retryCallOff() {
+        if (!_ui.value.callOffFailed) return
+        val again = lastCallOff
+        if (again == null) { dismissCallOffFailure(); return }
+        again()
+        // The guarded action declined to run (the mode moved on): the line has nothing to retry.
+        if (!_ui.value.callOffSending) dismissCallOffFailure()
+    }
+
+    fun dismissCallOffFailure() = _ui.update { it.copy(callOffFailed = false) }
+
+    /** `Keep the date` on F: the card moves to I; the date goes ahead and the offer never returns. */
+    fun keepAfterDecline() {
+        val date = _ui.value.date ?: return
+        callOffLedger.markKept(date.id)
+        _ui.update { it.copy(callOffKept = true, cancelSheet = false, cancelFailed = false) }
+    }
+
+    /** `Cancel my date` on F: G opens. */
+    fun openCancelSheet() {
+        val ui = _ui.value
+        val date = ui.date ?: return
+        if (ui.callOffMode != com.showup.date.calloff.CardMode.Declined || ui.cancelSheet) return
+        _ui.update { it.copy(cancelSheet = true, cancelFailed = false) }
+        val minutes = Duration.between(clock(), date.meetAt).toMinutes().toInt()
+        analytics?.report(CallOffAnalytics.cancelConfirmShown(date.id, minutes))
+    }
+
+    /** `Keep my date`, the scrim or back on G: closes it and the requester has kept the date (I). Not while a cancel runs. */
+    fun keepFromSheet() {
+        if (_ui.value.cancelling) return
+        keepAfterDecline()
+    }
+
+    /** `Cancel my date` on G: Date 07's cancel with `calloff_card` and the requester's own message. Inert while it runs. */
+    fun confirmCancel() {
+        val ui = _ui.value
+        val date = ui.date ?: return
+        val store = cancels ?: return
+        if (!ui.cancelSheet || ui.cancelling) return
+        val message = com.showup.date.calloff.CallOffRules.cancelMessage(ui.messages)
+        _ui.update { it.copy(cancelling = true, cancelFailed = false) }
         viewModelScope.launch {
-            when (val result = store.endInChat(date.id)) {
-                is EndResult.Ended -> ended(result.outcome)
-                // Already over: the other person ended it, or a second tap did. The date read says which.
-                EndResult.AlreadyEnded -> if (readDate(date.id)) {
-                    _ui.update { it.copy(ending = false, endFailed = CallFailure.Server) }
+            when (val result = store.cancelFromCallOff(date.id, message)) {
+                is CancelResult.Cancelled -> {
+                    _ui.update { it.copy(cancelling = false, cancelSheet = false) }
+                    ended(result.outcome)
                 }
-                is EndResult.Failed -> _ui.update { it.copy(ending = false, endFailed = result.why) }
+                // A refusal: the server holds another state (the other person agreed, or the time passed). Close G, show it.
+                is CancelResult.Refused -> {
+                    _ui.update { it.copy(cancelling = false, cancelSheet = false) }
+                    refresh(date.id)
+                }
+                is CancelResult.Failed -> _ui.update { it.copy(cancelling = false, cancelFailed = true) }
             }
         }
     }
@@ -415,7 +515,11 @@ class ChatViewModel(
         if (read is Outcome.Ok) {
             when (val found = read.value) {
                 is DateRead.Active -> if (found.date.id == id) {
-                    _ui.update { it.copy(date = found.date, now = clock()) }
+                    _ui.update {
+                        val next = it.copy(date = found.date, now = clock(), callOffKept = callOffLedger.kept(found.date.id))
+                        // A failure belongs to the mode it happened in: the server moved the card on, so the red line goes.
+                        if (next.callOffMode != it.callOffMode) next.copy(callOffFailed = false) else next
+                    }
                 } else {
                     leave()
                 }
@@ -431,7 +535,7 @@ class ChatViewModel(
         poll = null
         _ui.update {
             it.copy(
-                outcome = outcome, endSheet = false, ending = false, endFailed = null,
+                outcome = outcome, cancelSheet = false, cancelling = false, callOffSending = false,
                 draft = "", selected = null, guide = Guide.None, sending = false,
             )
         }
@@ -444,7 +548,7 @@ class ChatViewModel(
     fun discardForPartnerEnd() {
         _ui.update {
             it.copy(
-                endSheet = false, ending = false, endFailed = null,
+                cancelSheet = false, cancelling = false, callOffSending = false,
                 draft = "", selected = null, guide = Guide.None, sending = false,
             )
         }
@@ -453,7 +557,7 @@ class ChatViewModel(
     private fun leave() {
         poll?.cancel()
         poll = null
-        _ui.update { it.copy(left = true, endSheet = false, ending = false, sending = false) }
+        _ui.update { it.copy(left = true, cancelSheet = false, cancelling = false, sending = false) }
     }
 
     /** What the thread shows: the last read, what was sent since, then the failed sends. */

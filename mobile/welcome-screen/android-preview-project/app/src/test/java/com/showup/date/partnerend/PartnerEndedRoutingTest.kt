@@ -132,9 +132,9 @@ class PartnerEndedRoutingTest {
     }
 
     @Test
-    fun `chat end is DateEnded either way`() {
-        assertEquals(EndedRoute.DateEnded, endedRoute(ended(OutcomeReason.Chat, byYou = true)))
-        assertEquals(EndedRoute.DateEnded, endedRoute(ended(OutcomeReason.Chat, byYou = false)))
+    fun `a retired chat end lands either way`() {
+        assertEquals(EndedRoute.Land, endedRoute(ended(OutcomeReason.Chat, byYou = true)))
+        assertEquals(EndedRoute.Land, endedRoute(ended(OutcomeReason.Chat, byYou = false)))
     }
 
     @Test
@@ -415,7 +415,8 @@ class PartnerEndedRoutingTest {
     @Test
     fun `every other reason keeps its route`() {
         val table = mapOf(
-            OutcomeReason.Chat to (EndedRoute.DateEnded to EndedRoute.DateEnded),
+            OutcomeReason.Chat to (EndedRoute.Land to EndedRoute.Land),
+            OutcomeReason.CalledOff to (EndedRoute.CalledOff to EndedRoute.CalledOff),
             OutcomeReason.Cancelled to (EndedRoute.PartnerCancelled to EndedRoute.CancelledByYou),
             OutcomeReason.Met to (EndedRoute.Land to EndedRoute.Land),
             OutcomeReason.PartnerNoShow to (EndedRoute.Land to EndedRoute.Land),

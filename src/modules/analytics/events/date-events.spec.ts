@@ -1,3 +1,4 @@
+import * as DateEvents from './date-events';
 import {
   CHANGE_AGREED,
   CHANGE_EXPIRED,
@@ -11,12 +12,14 @@ import {
   DATE_CANCELLED,
   DATE_COMPLETED,
   DATE_CONFIRMED,
-  DATE_ENDED_IN_CHAT,
   coordinateUnlockedEvent,
   dateCancelledEvent,
   dateCompletedEvent,
   dateConfirmedEvent,
-  dateEndedInChatEvent,
+  calloffAnsweredEvent,
+  calloffRequestedEvent,
+  dateCalledOffEvent,
+  matchAgainAnsweredEvent,
   DATE_ENDED,
   PROBLEM_STAY_FLAGGED,
   dateEndedEvent,
@@ -78,16 +81,53 @@ describe('date analytics events', () => {
     expect(COORDINATE_UNLOCKED).toBe('coordinate_unlocked');
   });
 
-  it('date_ended_in_chat carries date_id, cant_make_it_from and minutes_before_start, nothing else (Date 02, registry 1.4.33)', () => {
-    expect(dateEndedInChatEvent('d6', 'match', 42)).toEqual({
-      eventName: DATE_ENDED_IN_CHAT,
+  it('the four Date 11 events carry exactly their registry payloads, never text, a place or the other person (SHOWUP-215)', () => {
+    expect(calloffRequestedEvent('d6', 42)).toEqual({
+      eventName: 'calloff_requested',
+      properties: { date_id: 'd6', minutes_before_start: 42 },
+    });
+    expect(
+      calloffAnsweredEvent({
+        dateId: 'd6',
+        answer: 'keep',
+        entry: 'date_screen',
+        minutesToDeadline: 30,
+      }),
+    ).toEqual({
+      eventName: 'calloff_answered',
       properties: {
         date_id: 'd6',
-        cant_make_it_from: 'match',
-        minutes_before_start: 42,
+        answer: 'keep',
+        entry: 'date_screen',
+        minutes_to_deadline: 30,
       },
     });
-    expect(DATE_ENDED_IN_CHAT).toBe('date_ended_in_chat');
+    expect(
+      dateCalledOffEvent({
+        dateId: 'd6',
+        requesterCheckedIn: false,
+        partnerCheckedIn: true,
+        minutesBeforeStart: 12,
+      }),
+    ).toEqual({
+      eventName: 'date_called_off',
+      properties: {
+        date_id: 'd6',
+        requester_checked_in: false,
+        partner_checked_in: true,
+        minutes_before_start: 12,
+      },
+    });
+    expect(matchAgainAnsweredEvent('d6', 'yes')).toEqual({
+      eventName: 'match_again_answered',
+      properties: { date_id: 'd6', answer: 'yes' },
+    });
+  });
+
+  it('date_ended_in_chat is retired: no builder is exported (Date 11)', () => {
+    const mod = DateEvents;
+    expect(Object.keys(mod)).not.toContain('dateEndedInChatEvent');
+    expect(Object.keys(mod)).not.toContain('DATE_ENDED_IN_CHAT');
   });
 
   it('arrival_confirmed carries exactly its 1.4.38 properties, in the registry order (Date 03, I’m here)', () => {

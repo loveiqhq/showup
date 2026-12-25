@@ -17,9 +17,6 @@ actor FakeChatStore: ChatStoring {
     /// How long a send takes to answer: the message on its way.
     private(set) var sendDelay: Double = 0
     private(set) var clientIds: [String] = []
-    private(set) var end: EndResult = .ended(EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: true))
-    /// How long End date takes to answer: the end on its way.
-    private(set) var endDelay: Double = 0
     private(set) var calls: [String] = []
     private(set) var sent: [String] = []
     private var next = 0
@@ -28,8 +25,6 @@ actor FakeChatStore: ChatStoring {
     func setSendFails(_ value: CallFailure?) { sendFails = value }
     func setLandsThenFails(_ value: Bool) { landsThenFails = value }
     func setSendDelay(_ value: Double) { sendDelay = value }
-    func setEnd(_ value: EndResult) { end = value }
-    func setEndDelay(_ value: Double) { endDelay = value }
 
     func thread(dateId: String) async -> Result<[ChatMessage], CallFailure> {
         calls.append("thread")
@@ -56,11 +51,6 @@ actor FakeChatStore: ChatStoring {
 
     func markRead(dateId: String) async { calls.append("read") }
     func markTutorialSeen(dateId: String) async { calls.append("tutorial") }
-    func endInChat(dateId: String) async -> EndResult {
-        calls.append("end")
-        if endDelay > 0 { try? await Task.sleep(nanoseconds: UInt64(endDelay * 1_000_000_000)) }
-        return end
-    }
     func markEndSeen(dateId: String) async { calls.append("end-seen") }
 }
 
@@ -154,23 +144,6 @@ final class ChatModelTests: XCTestCase {
         XCTAssertEqual(model.ui.outcome, ended)
     }
 
-    func testKeepTheDateAndTheScrimDoNothingWhileTheEndIsOnItsWay() async {
-        let store = FakeChatStore()
-        let dates = FakeDateStore()
-        await store.setThread(.success([theirs("t1", .cantMakeIt)]))
-        await store.setEndDelay(0.3)
-        let model = await opened(store, dates, RecordingAnalytics())
-        model.openEndSheet()
-        model.endDate()
-        await settle(0.05)
-        XCTAssertTrue(model.ui.ending)
-        model.keepDate()
-        XCTAssertTrue(model.ui.endSheet, "the sheet stays while the end is on its way")
-        await settle(0.4)
-        XCTAssertEqual(model.ui.outcome, EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: true))
-        model.onScreen(false)
-    }
-
     func testTheHeaderFollowsTheLatestAgreedTimeFromTheDateRead() async {
         let store = FakeChatStore()
         let dates = FakeDateStore()
@@ -199,18 +172,6 @@ final class ChatModelTests: XCTestCase {
         await settle(0.15)
         XCTAssertNil(model.ui.failed)
         XCTAssertEqual(model.ui.messages.count, 1)
-        model.onScreen(false)
-    }
-
-    func testNoEndSheetWithoutAnICantMakeItTodayMessage() async {
-        let store = FakeChatStore()
-        let dates = FakeDateStore()
-        let analytics = RecordingAnalytics()
-        await store.setThread(.success([theirs("t1", .runningLate)]))
-        let model = await opened(store, dates, analytics)
-        model.openEndSheet()
-        XCTAssertFalse(model.ui.endSheet)
-        XCTAssertTrue(analytics.entries.filter { $0.event == "end_date_sheet_opened" }.isEmpty)
         model.onScreen(false)
     }
 
@@ -430,22 +391,6 @@ final class ChatModelTests: XCTestCase {
         m.onScreen(false)
     }
 
-    func testAFailedICantMakeItTodayMessageBringsNoEndCardAndNoEndSheet() async {
-        let store = FakeChatStore()
-        let m = await opened(store, FakeDateStore(), RecordingAnalytics())
-        await store.setSendFails(.network)
-        m.pick(.cantMakeIt, surface: .dock)
-        m.ackGuide()
-        m.edit("So sorry Leonie")
-        m.send()
-        await settle()
-        XCTAssertTrue(m.ui.messages[0].failed)
-        XCTAssertFalse(m.ui.endCardShown, "nothing reaches the match until it sends")
-        m.openEndSheet()
-        XCTAssertFalse(m.ui.endSheet)
-        m.onScreen(false)
-    }
-
     // MARK: polling
 
     func testAPollNeverTouchesTheDock() async {
@@ -509,76 +454,18 @@ final class ChatModelTests: XCTestCase {
 
     // MARK: ending the date
 
-    func testTheEndCardWaitsWhileICantMakeItTodayIsSelected() async {
-        let store = FakeChatStore()
-        await store.setThread(.success([theirs("t1", .cantMakeIt)]))
-        let m = await opened(store, FakeDateStore(), RecordingAnalytics())
-        XCTAssertTrue(m.ui.endCardShown)
-        m.pick(.cantMakeIt, surface: .dock)
-        XCTAssertFalse(m.ui.endCardShown)
-        m.pick(.onMyWay, surface: .dock)
-        XCTAssertTrue(m.ui.endCardShown)
-    }
-
-    func testEndDateOpensTheSheetWithCantMakeItFromAndTheEnderGetsTheOutcome() async {
-        let store = FakeChatStore()
-        let analytics = RecordingAnalytics()
-        await store.setThread(.success([mine("m1", .cantMakeIt)]))
-        let m = await opened(store, FakeDateStore(), analytics)
-        m.openEndSheet()
-        XCTAssertTrue(m.ui.endSheet)
-        let opened = analytics.entries.first { $0.event == "end_date_sheet_opened" }!.properties
-        XCTAssertEqual(opened["cant_make_it_from"] as? String, "self")
-        XCTAssertEqual(opened["minutes_before_start"] as? Int, 78)
-        m.keepDate()
-        XCTAssertFalse(m.ui.endSheet)
-        m.openEndSheet()
-        m.endDate()
-        await settle()
-        XCTAssertEqual(m.ui.outcome, EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: true))
-        XCTAssertFalse(m.ui.endSheet)
-    }
-
     func testAPollThatFindsTheDateEndedShowsTheOutcomeClosingTheSheetAndDroppingTheDraft() async {
         let store = FakeChatStore()
         let dates = FakeDateStore()
         await store.setThread(.success([theirs("t1", .cantMakeIt)]))
         let m = await opened(store, dates, RecordingAnalytics())
         m.pick(.onMyWay, surface: .dock)
-        m.openEndSheet()
         await dates.setRead(.success(.ended(EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false))))
         await settle(0.15)
         XCTAssertEqual(m.ui.outcome, EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false))
-        XCTAssertFalse(m.ui.endSheet)
+        XCTAssertFalse(m.ui.cancelSheet)
         XCTAssertEqual(m.ui.draft, "")
         XCTAssertNil(m.ui.selected)
-    }
-
-    func testA409OnEndDateShowsTheOutcomeTheNextDateReadBrings() async {
-        let store = FakeChatStore()
-        let dates = FakeDateStore()
-        await store.setThread(.success([theirs("t1", .cantMakeIt)]))
-        await store.setEnd(.alreadyEnded)
-        let m = await opened(store, dates, RecordingAnalytics())
-        m.openEndSheet()
-        await dates.setRead(.success(.ended(EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false))))
-        m.endDate()
-        await settle()
-        XCTAssertEqual(m.ui.outcome, EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false))
-    }
-
-    func testAFailedEndDateKeepsTheSheetOpenAndSaysWhy() async {
-        let store = FakeChatStore()
-        await store.setThread(.success([theirs("t1", .cantMakeIt)]))
-        await store.setEnd(.failed(.network))
-        let m = await opened(store, FakeDateStore(), RecordingAnalytics())
-        m.openEndSheet()
-        m.endDate()
-        await settle()
-        XCTAssertNil(m.ui.outcome)
-        XCTAssertTrue(m.ui.endSheet)
-        XCTAssertFalse(m.ui.ending)
-        XCTAssertEqual(m.ui.endFailed, .network)
     }
 
     // MARK: the rest of family L

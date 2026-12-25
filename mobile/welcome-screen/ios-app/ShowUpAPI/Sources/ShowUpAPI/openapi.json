@@ -9,9 +9,13 @@
                 "$ref": "#/components/schemas/DateCallOffDto"
               }
             ],
-            "description": "The other person asked to call the date off together. Date 11 fills it; no server sends it before SHOWUP-215.",
+            "description": "Date 11: the call-off request of this date, from either side, while it is `open` or `kept`. Null or absent when there is none.",
             "nullable": true,
             "type": "object"
+          },
+          "canCallOff": {
+            "description": "Date 11: the viewer may ask to call the date off together now -- they sent \"I can't make it today\" on this date, it is before the meet time, no request exists and the date is confirmed. Absent from servers before SHOWUP-215 (read as false).",
+            "type": "boolean"
           },
           "cancelLinkGone": {
             "description": "Date 01 update: the viewer suggested another time or told the other person they cannot make it, so Cancel my date is gone for good (read on every open)",
@@ -352,6 +356,64 @@
         ],
         "type": "object"
       },
+      "CallOffAnswer": {
+        "enum": [
+          "agree",
+          "keep"
+        ],
+        "type": "string"
+      },
+      "CallOffAnswerDto": {
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallOffAnswer"
+              }
+            ]
+          },
+          "entry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallOffAnswerEntry"
+              }
+            ],
+            "description": "Where it was answered (registry §57): the chat card or the Date screen"
+          }
+        },
+        "required": [
+          "answer",
+          "entry"
+        ],
+        "type": "object"
+      },
+      "CallOffAnswerEntry": {
+        "description": "Where it was answered (registry §57): the chat card or the Date screen",
+        "enum": [
+          "chat",
+          "date_screen"
+        ],
+        "type": "string"
+      },
+      "CallOffAnswerResultDto": {
+        "properties": {
+          "callOff": {
+            "$ref": "#/components/schemas/DateCallOffDto"
+          },
+          "ended": {
+            "$ref": "#/components/schemas/EndedOutcomeDto"
+          }
+        },
+        "type": "object"
+      },
+      "CallOffStatus": {
+        "description": "`open` waits for an answer; `kept` means the other person answered Keep the date",
+        "enum": [
+          "open",
+          "kept"
+        ],
+        "type": "string"
+      },
       "CancelDateDto": {
         "properties": {
           "entry": {
@@ -361,10 +423,10 @@
               }
             ],
             "default": "cancel_link",
-            "description": "Where the cancel started (registry §55). Only `cancel_link` is accepted until Date 11 defines the call-off paths."
+            "description": "Where the cancel started (registry §55). A client may send `cancel_link` or `calloff_card` (the declined call-off card, Date 11); `calloff_expired` is the server's alone."
           },
           "message": {
-            "description": "Why, for the other person to read. Trimmed by the server, then 20 to 300 characters (UTF-16 code units).",
+            "description": "Why, for the other person to read. Trimmed by the server, then 20 to 300 characters (UTF-16 code units). With entry `calloff_card` it is not checked or used: the server sends the requester's own \"I can't make it today\" message.",
             "maxLength": 300,
             "minLength": 20,
             "type": "string"
@@ -376,9 +438,10 @@
         "type": "object"
       },
       "CancelEntry": {
-        "description": "Where the cancel started (registry §55). Only `cancel_link` is accepted until Date 11 defines the call-off paths.",
+        "description": "Where the cancel started (registry §55). A client may send `cancel_link` or `calloff_card` (the declined call-off card, Date 11); `calloff_expired` is the server's alone.",
         "enum": [
-          "cancel_link"
+          "cancel_link",
+          "calloff_card"
         ],
         "type": "string"
       },
@@ -387,6 +450,15 @@
         "enum": [
           "suggested_time",
           "cant_make_it"
+        ],
+        "type": "string"
+      },
+      "CancelOutcomeEntry": {
+        "description": "Date 11, reason `cancelled`: where the cancel started. `calloff_expired` with `endedByYou` is frame L; `cancel_link` and `calloff_card` are Date 07 outcomes.",
+        "enum": [
+          "cancel_link",
+          "calloff_card",
+          "calloff_expired"
         ],
         "type": "string"
       },
@@ -1225,17 +1297,36 @@
       },
       "DateCallOffDto": {
         "properties": {
-          "deadline": {
-            "description": "No answer by then counts as the sender’s cancel",
+          "answeredAt": {
+            "description": "When the other person answered Keep the date; set with `kept`",
             "format": "date-time",
             "type": "string"
+          },
+          "deadline": {
+            "description": "The agreed meet time at the request. No answer by then counts as the requester’s cancel",
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedByYou": {
+            "description": "The viewer sent the request (A/B/F/I) rather than received it (D/E)",
+            "type": "boolean"
           },
           "sentAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallOffStatus"
+              }
+            ],
+            "description": "`open` waits for an answer; `kept` means the other person answered Keep the date"
           }
         },
         "required": [
+          "requestedByYou",
+          "status",
           "sentAt",
           "deadline"
         ],
@@ -1267,7 +1358,8 @@
               "disputed",
               "ended_in_chat",
               "ended",
-              "timed_out"
+              "timed_out",
+              "called_off"
             ],
             "type": "string"
           },
@@ -1433,6 +1525,21 @@
         },
         "required": [
           "token"
+        ],
+        "type": "object"
+      },
+      "DevCallOffAnswerDto": {
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CallOffAnswer"
+              }
+            ]
+          }
+        },
+        "required": [
+          "answer"
         ],
         "type": "object"
       },
@@ -1602,6 +1709,14 @@
       },
       "EndedOutcomeDto": {
         "properties": {
+          "cancelEntry": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CancelOutcomeEntry"
+              }
+            ],
+            "description": "Date 11, reason `cancelled`: where the cancel started. `calloff_expired` with `endedByYou` is frame L; `cancel_link` and `calloff_card` are Date 07 outcomes."
+          },
           "cancelMessage": {
             "description": "Date 07, reason `cancelled` with `endedByYou` false only: the canceller's message, trimmed. Never set for the canceller. Absent when none is stored (a cancel from before the message, or the canceller deleted the account).",
             "type": "string"
@@ -1611,6 +1726,14 @@
           },
           "endedByYou": {
             "type": "boolean"
+          },
+          "matchAgain": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MatchAgainAnswer"
+              }
+            ],
+            "description": "Open to matching again (Date 11). On a `called_off` outcome it is the viewer's own stored answer, so the toggle survives process death; never the other person's."
           },
           "meetAt": {
             "description": "ISO 8601: the latest agreed meet time of the date that ended. Set on every outcome the read returns.",
@@ -1644,7 +1767,7 @@
             ]
           },
           "youWereHere": {
-            "description": "Date 07, reason `cancelled` with `endedByYou` false only: the viewer had a stored I'm here when the date was cancelled. Picks H over G.",
+            "description": "Date 07, reason `cancelled` with `endedByYou` false only: the viewer had a stored I'm here when the date was cancelled. Picks H over G. Date 11, reason `called_off` (both people): the viewer had a stored I'm here at the Agree (K over J).",
             "type": "boolean"
           }
         },
@@ -1660,6 +1783,7 @@
         "enum": [
           "chat",
           "cancelled",
+          "called_off",
           "met",
           "partner_no_show",
           "uncomfortable",
@@ -2152,6 +2276,29 @@
         },
         "required": [
           "refreshToken"
+        ],
+        "type": "object"
+      },
+      "MatchAgainAnswer": {
+        "description": "Open to matching again (Date 11). On a `called_off` outcome it is the viewer's own stored answer, so the toggle survives process death; never the other person's.",
+        "enum": [
+          "yes",
+          "no"
+        ],
+        "type": "string"
+      },
+      "MatchAgainDto": {
+        "properties": {
+          "answer": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MatchAgainAnswer"
+              }
+            ]
+          }
+        },
+        "required": [
+          "answer"
         ],
         "type": "object"
       },
@@ -5624,6 +5771,154 @@
         ]
       }
     },
+    "/dates/{id}/call-off": {
+      "post": {
+        "operationId": "requestDateCallOff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateCallOffDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "409": {
+            "description": "Body `code`: `call_off_not_sender` | `call_off_exists` | `call_off_closed` | `date_not_active`"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/call-off/answer": {
+      "post": {
+        "operationId": "answerDateCallOff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CallOffAnswerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CallOffAnswerResultDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "409": {
+            "description": "Body `code`: `call_off_not_found` | `call_off_answered` | `call_off_expired` | `call_off_requester` | `date_not_active`"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
     "/dates/{id}/cancel": {
       "post": {
         "operationId": "cancelDate",
@@ -6248,72 +6543,6 @@
         ]
       }
     },
-    "/dates/{id}/end-in-chat": {
-      "post": {
-        "operationId": "endDateInChat",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EndedOutcomeDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Request validation failed."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Missing, malformed or expired bearer token."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Unexpected server error."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "dates"
-        ]
-      }
-    },
     "/dates/{id}/ended/seen": {
       "post": {
         "operationId": "markDateEndSeen",
@@ -6634,6 +6863,78 @@
               }
             },
             "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
+    "/dates/{id}/match-again": {
+      "post": {
+        "operationId": "answerMatchAgain",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchAgainDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "409": {
+            "description": "Body `code`: `match_again_closed` | `date_not_called_off`"
           },
           "500": {
             "content": {
@@ -7010,6 +7311,46 @@
         ]
       }
     },
+    "/dev/date/call-off/expire": {
+      "post": {
+        "operationId": "expireDevDateCallOff",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
     "/dev/date/change": {
       "post": {
         "operationId": "createDevDateChange",
@@ -7190,46 +7531,6 @@
         ]
       }
     },
-    "/dev/date/end-in-chat": {
-      "post": {
-        "operationId": "endDevDateInChat",
-        "parameters": [],
-        "responses": {
-          "204": {
-            "description": ""
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Missing, malformed or expired bearer token."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Unexpected server error."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "dev"
-        ]
-      }
-    },
     "/dev/date/im-here": {
       "post": {
         "operationId": "devPartnerImHere",
@@ -7297,6 +7598,106 @@
               }
             },
             "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
+    "/dev/date/partner-answers-call-off": {
+      "post": {
+        "operationId": "answerDevDateCallOffAsPartner",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevCallOffAnswerDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
+    "/dev/date/partner-calls-off": {
+      "post": {
+        "operationId": "callOffDevDateAsPartner",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
           },
           "401": {
             "content": {

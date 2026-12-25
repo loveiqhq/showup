@@ -130,7 +130,7 @@ const val CANCEL_WARNING_TAG = "cancel:warning"
  * The reference's own red (`#dc2626`) for the link and the warning line. It is not `--liq-danger` (`#FB323B`): the sheet
  * draws a deeper one on purpose, and no token holds it. 4.7:1 on the canvas, so it keeps the reference's value (R12).
  */
-private val CancelRed = Color(0xFFDC2626)
+internal val CancelRed = Color(0xFFDC2626)
 
 /** Every tap the sheet can send. The host binds them to the model; a test records them. */
 data class CancelActions(

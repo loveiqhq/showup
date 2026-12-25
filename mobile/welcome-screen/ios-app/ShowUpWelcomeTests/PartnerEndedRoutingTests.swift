@@ -42,9 +42,9 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertEqual(endedRoute(ended(.met, byYou: false)), .land)
     }
 
-    func testChatEndIsDateEndedEitherWay() {
-        XCTAssertEqual(endedRoute(ended(.chat, byYou: true)), .dateEnded)
-        XCTAssertEqual(endedRoute(ended(.chat, byYou: false)), .dateEnded)
+    func testAChatEndLandsEitherWayNowThatEndInTheChatIsRetired() {
+        XCTAssertEqual(endedRoute(ended(.chat, byYou: true)), .land)
+        XCTAssertEqual(endedRoute(ended(.chat, byYou: false)), .land)
     }
 
     func testCancelOnYouIsPartnerCancelledYourOwnCancelLands() {
@@ -358,7 +358,8 @@ final class PartnerEndedRoutingTests: XCTestCase {
     func testEveryOtherReasonKeepsItsRoute() {
         // Left: ended by the other person; right: ended by you. Date 06's reasons need a partnerScreen to reach Date 08.
         let table: [(OutcomeReason, EndedRoute, EndedRoute)] = [
-            (.chat, .dateEnded, .dateEnded),
+            (.chat, .land, .land),
+            (.calledOff, .calledOff, .calledOff),
             (.cancelled, .partnerCancelled, .cancelledByYou),
             (.met, .land, .land),
             (.partnerNoShow, .land, .land),

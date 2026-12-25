@@ -311,8 +311,21 @@ private struct TutorialFlow: View {
         #endif
         return apiDateStore
     }
+    // Date 11's calls (SHOWUP-215): the call-off request, its answer and Match again, and the requester's own F-to-I flag.
+    private let apiCallOffStore = CallOffRepository(api: APIAccess.client)
+    private var callOffStore: any CallOffStoring {
+        #if DEBUG
+        if let devDate { return devDate }
+        #endif
+        return apiCallOffStore
+    }
+    /// One Match again model per date: a rebuilt J / K shows the latest tap, and the CTA waits for the taps in flight.
+    @State private var matchAgainModels = MatchAgainModels()
+    /// Set from `Find your next date` on J, K and L until it has finished, so a second tap does nothing.
+    @State private var leavingCallOff = false
     @State private var dateModel = DateModel(store: DateRepository(api: APIAccess.client), analytics: AppAnalytics.shared,
-                                      changes: ChangeRepository(api: APIAccess.client))
+                                      changes: ChangeRepository(api: APIAccess.client),
+                                      callOffs: CallOffRepository(api: APIAccess.client))
     @State private var dateProfileModel = DateProfileModel(store: DateRepository(api: APIAccess.client),
                                                            analytics: AppAnalytics.shared, players: sharedMediaPlayer)
     /// The read-only profile as it last was, drawn while it slides away.
@@ -1433,8 +1446,9 @@ private struct TutorialFlow: View {
                 dateModel.changeTile(.changeTime)
                 if let route = changePickerRoute(.changeTime, surface: .coordinateCard) { openChangePicker(route) }
             },
-            // The call-off card's `Keep the date` / `Agree` are drawn but not enabled until Date 11 (SHOWUP-215).
-            onKeepDate: nil, onAgreeCallOff: nil,
+            // Date 11's request card (E): `Keep the date` and `Agree`, entry `date_screen`.
+            onKeepDate: { dateModel.answerCallOff(.keep) }, onAgreeCallOff: { dateModel.answerCallOff(.agree) },
+            onRetryCallOff: { dateModel.retryCallOff() },
             onAgree: { dateModel.agreeRequest() },
             // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
             onSuggestAnother: { kind in openChangePicker(counterCardRoute(kind)) },
@@ -1557,7 +1571,7 @@ private struct TutorialFlow: View {
     /// referrer is `partnerEndedReferrer`: none only when no date was held, the launch.
     private func routeEnded(_ ended: EndedOutcome, from: ProfileScreen?) {
         switch endedRoute(ended) {
-        case .dateEnded, .cancelledByYou, .partnerCancelled: showOutcome(ended, from: from ?? .dateScreen)
+        case .cancelledByYou, .partnerCancelled, .calledOff, .callOffExpired: showOutcome(ended, from: from ?? .dateScreen)
         case .partnerEnded:
             // Once per ended date: the chat's poll and the Date screen's read can both see one end.
             guard let screen = partnerEndedToShow(ended, once: &partnerEndedOnce) else { return }
@@ -1630,7 +1644,8 @@ private struct TutorialFlow: View {
         if chatModel == nil || chatDateId != date.id {
             // `message_received` once per message across launches: what was reported is kept on the phone.
             chatModel = ChatModel(store: chatStore, dates: dateStore, analytics: AppAnalytics.shared,
-                                  received: UserDefaultsReceivedLedger(), changes: changeStore)
+                                  received: UserDefaultsReceivedLedger(), changes: changeStore,
+                                  callOffs: callOffStore, cancels: cancelStore, ledger: UserDefaultsCallOffLedger())
             chatDateId = date.id
         }
         chatPath = [chatRoute(date, entry: chatEntryFor(date, arrival: arrival))]
@@ -1638,6 +1653,8 @@ private struct TutorialFlow: View {
 
     /// G or H over whatever is up: back from it never reopens the chat.
     private func showOutcome(_ outcome: EndedOutcome, from: ProfileScreen) {
+        // A later read of the same unseen end (Match again's answer changed it) never rebuilds the route or fires a second view.
+        guard !outcomeShowing(chatPath, dateId: outcome.dateId) else { return }
         outcomeFrom = from
         chatPath = [outcomeRoute(outcome, photoURL: dateModel.state.date?.match.photoUrl)]
     }
@@ -1659,8 +1676,9 @@ private struct TutorialFlow: View {
         case .chat?:
             chatModel?.close()
             chatPath = []
-        case .dateEnded?:
-            findNextDate()
+        case .dateEnded(let outcome, _)?:
+            // J, K and L finalise Match again however they are left; the others only land.
+            if calledOffScreenID(outcome) != nil { leaveCallOffOutcome(outcome) } else { findNextDate() }
         case .partnerEnded?:
             // Never left by a back (R6): only Proceed to review moves on.
             return
@@ -1792,9 +1810,14 @@ private struct TutorialFlow: View {
                 onEdit: { model.edit($0) },
                 onAckGuide: { model.ackGuide() },
                 onSend: { model.send() },
-                onEndCard: { model.openEndSheet() },
-                onKeep: { model.keepDate() },
-                onEnd: { model.endDate() },
+                onCallOffRequest: { model.requestCallOff() },
+                onCallOffAgree: { model.agreeCallOff() },
+                onCallOffKeepRequest: { model.keepFromRequest() },
+                onCallOffKeepDeclined: { model.keepDeclined() },
+                onCallOffCancelAlone: { model.openCancelSheet() },
+                onCallOffRetry: { model.retryCallOff() },
+                onCancelSheetKeep: { model.keepFromSheet() },
+                onCancelSheetConfirm: { model.confirmCancel() },
                 onRetry: { model.retry() },
                 onResend: { model.resend($0) },
                 onAgree: { model.agree($0) },
@@ -1836,28 +1859,55 @@ private struct TutorialFlow: View {
         }
     }
 
-    /// Which outcome screen a cancelled or chat-ended date shows: Date 07's F for the canceller, its G / H for the person
-    /// cancelled on (both `ProofOutcome`), Date 02's G / H for an end in the chat. `Find your next date` opens Search.
+    /// Which outcome screen a cancelled or called-off date shows: Date 11's J / K (both people) or L (the requester's expired
+    /// request), Date 07's F for the canceller, its G / H for the person cancelled on (all `ProofOutcome`). `Find your next
+    /// date` opens Search; on J / K and L it marks the outcome seen first (which locks Match again), so it is the only way on.
     @ViewBuilder
     private func outcomeScreenView(_ outcome: EndedOutcome, photoURL: URL?) -> some View {
-        if outcome.reason == .cancelled {
+        if outcome.reason == .calledOff {
+            CalledOffTogetherHost(outcome: outcome, photoURL: photoURL, onFindNext: { leaveCallOffOutcome(outcome) },
+                                  model: matchAgainModels.model(for: outcome, store: callOffStore))
+        } else if isCallOffExpired(outcome), let meetAt = outcome.meetAt {
+            CallOffExpiredScreen(outcome: outcome,
+                                 meet: meetTime(meetAt, zone: .current),
+                                 photoURL: photoURL, onFindNext: { leaveCallOffOutcome(outcome) })
+        } else if outcome.reason == .cancelled {
             if outcome.endedByYou {
                 CancelledByYouScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
             } else {
                 PartnerCancelledScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
             }
         } else {
-            DateEndedScreen(outcome: outcome, photoURL: photoURL, onFindNext: { findNextDate() })
+            // An outcome with no screen of its own (an end in the chat, retired): it only lands.
+            Color.clear.onFirstAppear { landAfterEnd(outcome) }
         }
     }
 
-    /// F, G or H, or Date 02's G / H. Seen once it has shown: a crash before this frame shows it again next launch.
+    /// `Find your next date` on J, K and L: the end is marked seen (which closes Match again for good), then Search opens.
+    private func leaveCallOffOutcome(_ outcome: EndedOutcome) {
+        guard !leavingCallOff else { return }
+        leavingCallOff = true
+        let store = chatStore
+        let id = outcome.dateId
+        let model = matchAgainModels.model(for: outcome, store: callOffStore)
+        Task {
+            // The last tap reaches the server before the end is marked seen, which is what locks the answer.
+            await model.settle()
+            await store.markEndSeen(dateId: id)
+            leavingCallOff = false
+            findNextDate()
+        }
+    }
+
+    /// F, G, H, J, K or L. F, G and H are seen once they have shown (a crash before this frame shows it again next launch); J, K and
+    /// L are seen only when `Find your next date` is tapped, because that tap is what locks Match again.
     private func dateEndedView(_ outcome: EndedOutcome, photoURL: URL?) -> some View {
         outcomeScreenView(outcome, photoURL: photoURL)
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
             .onFirstAppear {
                 chatEvents.outcomeShown(referrer: outcomeFrom, outcome: outcome)
+                guard calledOffScreenID(outcome) == nil else { return }
                 let store = chatStore
                 let id = outcome.dateId
                 Task { await store.markEndSeen(dateId: id) }
@@ -2434,7 +2484,7 @@ private struct TutorialFlow: View {
         matchMateModel?.dateGone()
         matchMateModel = nil
         matchMateDateId = nil
-        dateModel = DateModel(store: demo, analytics: AppAnalytics.shared, changes: demo)
+        dateModel = DateModel(store: demo, analytics: AppAnalytics.shared, changes: demo, callOffs: demo)
         dateProfileModel = DateProfileModel(store: demo, analytics: AppAnalytics.shared, players: sharedMediaPlayer)
         // I'm here's model is made on the demo's first read (`syncImHere`), on the demo's server.
         dropImHere()
@@ -2490,6 +2540,8 @@ private struct TutorialFlow: View {
                 case .openCancel: dateCancel.open()
                 case .typeNote: dateCancel.setNote(demoTypedNote)
                 case .confirmCancel: dateCancel.cancel()
+                // SHOWUP-215's G and H are on the chat's own sheet: run once the chat is up (below).
+                case .openCallOffCancel, .confirmCallOffCancel: break
                 }
             }
         }
@@ -2503,7 +2555,17 @@ private struct TutorialFlow: View {
         }
         switch demoLanding(frame) {
         case .dateScreen: return
-        case .chat: openChat()
+        case .chat:
+            openChat()
+            // SHOWUP-215 G and H: the declined card's Cancel my date, then the sheet's, by the calls the same taps make.
+            let steps = demoSteps(frame)
+            if steps.contains(.openCallOffCancel) {
+                for _ in 0..<50 where chatModel?.ui.cardMode != .declined {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                chatModel?.openCancelSheet()
+                if steps.contains(.confirmCallOffCancel) { chatModel?.confirmCancel() }
+            }
         case .timePicker:
             openChat()
             openChangePicker(.changePicker(kind: .time, entry: .chatChip))
@@ -2560,7 +2622,10 @@ private struct TutorialFlow: View {
                         case .createIn60: _ = await store.createTestDate(minutes: 60)
                         case .message: _ = await store.messageFromMatch(reason: .runningLate, body: DateSamples.unread.body ?? "")
                         case .matchCantMakeIt: _ = await store.messageFromMatch(reason: .cantMakeIt, body: ChatSamples.matchCantMakeIt)
-                        case .matchEndsInChat: _ = await store.matchEndsInChat()
+                        case .matchCallsOff: _ = await store.partnerCallsOff()
+                        case .matchAgreesCallOff: _ = await store.partnerAnswersCallOff(.agree)
+                        case .matchKeepsCallOff: _ = await store.partnerAnswersCallOff(.keep)
+                        case .expireCallOff: _ = await store.expireCallOff()
                         case .partnerChecksIn: _ = await store.partnerChecksIn()
                         case .matchSuggestsTime: _ = await store.matchSuggests(kind: .time)
                         case .matchSuggestsPlace: _ = await store.matchSuggests(kind: .place)
@@ -2574,7 +2639,7 @@ private struct TutorialFlow: View {
                         case .end: _ = await store.endTestDate()
                         }
                         // The Date screen's own read shows the result: a new date or message lands in place,
-                        // an ended one leaves, and one ended in the chat shows H.
+                        // an ended one leaves, and a called-off one shows J.
                         dateModel.foreground()
                         if action != .end { toDate() }
                     }

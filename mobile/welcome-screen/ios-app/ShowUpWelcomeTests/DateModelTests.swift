@@ -41,7 +41,6 @@ actor FakeDateStore: DateStoring {
     func createTestDate(minutes: Int) async -> Bool { true }
     func messageFromMatch(reason: ChatReason?, body: String) async -> Bool { true }
     func endTestDate() async -> Bool { true }
-    func matchEndsInChat() async -> Bool { true }
     func markArrivalSeen(dateId: String) async { seen.append(dateId) }
     func partnerChecksIn() async -> Bool {
         partnerCheckIns += 1

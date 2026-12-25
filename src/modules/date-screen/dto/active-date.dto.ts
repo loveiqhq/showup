@@ -2,13 +2,21 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { ImHereDto } from '../../dates/dto/im-here.dto';
+import {
+  CALL_OFF_STATUSES,
+  type CallOffStatus,
+  MATCH_AGAIN_ANSWERS,
+  type MatchAgainAnswer,
+} from '../../dates/util/call-off';
 import { CancelLinkGoneCause } from '../../dates/util/cancel-link';
+import { CancelEntry } from '../../dates/util/date-cancel';
 import { ChatReason } from '../../dates/util/pre-date-chat';
 
-/** Why a date is over, as the viewer's ended outcome reports it (R3). `cancelled` is Date 07's. */
+/** Why a date is over, as the viewer's ended outcome reports it (R3). `cancelled` is Date 07's; `called_off` is Date 11's. */
 export const ENDED_REASONS = [
   'chat',
   'cancelled',
+  'called_off',
   'met',
   'partner_no_show',
   'uncomfortable',
@@ -92,16 +100,42 @@ export class DateMatchDto {
   showUp: ShowUpRecordDto;
 }
 
-/** The call-off request the other person sent from the chat (Date 11). */
+/**
+ * The call-off request of this date (Date 11): one per date, ever. An agreed request is no longer
+ * an active date (it is a `called_off` outcome) and an expired one is a cancel outcome, so only
+ * `open` and `kept` are read here.
+ */
 export class DateCallOffDto {
+  @ApiProperty({
+    description:
+      'The viewer sent the request (A/B/F/I) rather than received it (D/E)',
+  })
+  requestedByYou: boolean;
+
+  @ApiProperty({
+    enum: CALL_OFF_STATUSES,
+    enumName: 'CallOffStatus',
+    description:
+      '`open` waits for an answer; `kept` means the other person answered Keep the date',
+  })
+  status: CallOffStatus;
+
   @ApiProperty({ format: 'date-time' })
   sentAt: string;
 
   @ApiProperty({
     format: 'date-time',
-    description: 'No answer by then counts as the sender’s cancel',
+    description:
+      'The agreed meet time at the request. No answer by then counts as the requester’s cancel',
   })
   deadline: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'When the other person answered Keep the date; set with `kept`',
+  })
+  answeredAt?: string;
 }
 
 /** Both §30 motivations. The app shows the intent line only when they are equal. */
@@ -239,9 +273,15 @@ export class ActiveDateDto {
     type: DateCallOffDto,
     nullable: true,
     description:
-      'The other person asked to call the date off together. Date 11 fills it; no server sends it before SHOWUP-215.',
+      'Date 11: the call-off request of this date, from either side, while it is `open` or `kept`. Null or absent when there is none.',
   })
   callOff?: DateCallOffDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Date 11: the viewer may ask to call the date off together now -- they sent "I can\'t make it today" on this date, it is before the meet time, no request exists and the date is confirmed. Absent from servers before SHOWUP-215 (read as false).',
+  })
+  canCallOff?: boolean;
 
   @ApiPropertyOptional({
     type: ChangePendingDto,
@@ -305,9 +345,27 @@ export class EndedOutcomeDto {
 
   @ApiPropertyOptional({
     description:
-      "Date 07, reason `cancelled` with `endedByYou` false only: the viewer had a stored I'm here when the date was cancelled. Picks H over G.",
+      "Date 07, reason `cancelled` with `endedByYou` false only: the viewer had a stored I'm here when the date was cancelled. Picks H over G. Date 11, reason `called_off` (both people): the viewer had a stored I'm here at the Agree (K over J).",
   })
   youWereHere?: boolean;
+
+  @ApiPropertyOptional({
+    enum: MATCH_AGAIN_ANSWERS,
+    enumName: 'MatchAgainAnswer',
+    description:
+      "Open to matching again (Date 11). On a `called_off` outcome it is the viewer's own stored answer, so the toggle survives process death; never the other person's.",
+  })
+  matchAgain?: MatchAgainAnswer;
+
+  @ApiPropertyOptional({
+    enum: CancelEntry,
+    // Its own name: `CancelEntry` is the cancel body's, which lists only what a client may send, and the
+    // two share one schema when named alike -- `calloff_expired` would then fail to decode in both apps.
+    enumName: 'CancelOutcomeEntry',
+    description:
+      'Date 11, reason `cancelled`: where the cancel started. `calloff_expired` with `endedByYou` is frame L; `cancel_link` and `calloff_card` are Date 07 outcomes.',
+  })
+  cancelEntry?: CancelEntry;
 }
 
 /**

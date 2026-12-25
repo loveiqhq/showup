@@ -18,12 +18,6 @@ let chatPollSeconds: TimeInterval = 5
 /// The cancel guide: not shown, shown with the field locked, or acknowledged and collapsed to one line.
 enum Guide: Equatable, Sendable { case none, locked, acked }
 
-/// The End date card: only once an "I can't make it today" message is in the thread, from either person,
-/// and not while that chip is selected -- the guide takes its place at the foot of the thread.
-func endCardVisible(messages: [ChatMessage], selected: ChatReason?) -> Bool {
-    selected != .cantMakeIt && cantMakeItFrom(messages) != nil
-}
-
 /// The field and Send wait for `Got it` after "I can't make it today" is picked, and only then.
 func fieldLocked(selected: ChatReason?, guide: Guide) -> Bool {
     selected == .cantMakeIt && guide == .locked
