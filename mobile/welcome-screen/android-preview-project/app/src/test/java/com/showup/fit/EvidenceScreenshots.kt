@@ -1237,13 +1237,18 @@ class EvidenceScreenshots {
     /** SHOWUP-215's evidence: Date 11's frames A to L at the three sizes the criteria name -- 36 images. */
     @Test
     fun `SHOWUP-215 call it off together, A to L`() {
+        val before = written.size
         for (id in 'A'..'L') shoot("SHOWUP-215", "$id") { com.showup.date.calloff.CallOffSamples.frame(id.toString()) }
+        val images = written.drop(before)
+        assertEquals("A to L at the three frames", 36, images.size)
+        images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 
     /**
-     * SHOWUP-194's evidence: A to H at the three frames the acceptance criteria name -- 24 images. The
-     * frames are the spec sheet's (`ScreenChatOpen` with its seeds, [com.showup.chat.ChatSamples]). And,
-     * added 9 Nov 2026: I, J and K at 390 x 844, and D at 375 x 667 at the largest text size.
+     * SHOWUP-194's evidence: A to E at the three frames the acceptance criteria name. The frames are the
+     * spec sheet's (`ScreenChatOpen` with its seeds, [com.showup.chat.ChatSamples]); F to H and K went with
+     * End the date (Date 11). And, added 9 Nov 2026: I and J at 390 x 844, and D at 375 x 667 at the
+     * largest text size.
      */
     @Test
     fun `SHOWUP-194 the coordinate chat, A to H`() {
@@ -1278,7 +1283,7 @@ class EvidenceScreenshots {
             }
         }
         val images = written.drop(before)
-        assertEquals("I to K, D at the largest type, A to H at the three frames, and C to E over a keyboard", 37, images.size)
+        assertEquals("I and J, D at the largest type, A to E at the three frames, and C to E over a keyboard", 27, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 
