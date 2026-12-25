@@ -126,7 +126,7 @@ export class DateCallOffDto {
   @ApiProperty({
     format: 'date-time',
     description:
-      'The agreed meet time at the request. No answer by then counts as the requester’s cancel',
+      'The live agreed meet time: it moves with an agreed time change. No answer by then counts as the requester’s cancel',
   })
   deadline: string;
 

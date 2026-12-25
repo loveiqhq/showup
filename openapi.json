@@ -1303,7 +1303,7 @@
             "type": "string"
           },
           "deadline": {
-            "description": "The agreed meet time at the request. No answer by then counts as the requester’s cancel",
+            "description": "The live agreed meet time: it moves with an agreed time change. No answer by then counts as the requester’s cancel",
             "format": "date-time",
             "type": "string"
           },

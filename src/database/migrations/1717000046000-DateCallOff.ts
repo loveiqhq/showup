@@ -8,7 +8,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
  * migrations do, turning any `called_off` row into `cancelled` first.
  *
  * `date_call_offs` holds the request, ONE ROW PER DATE EVER (unique `date_id`): who asked, when, the
- * deadline (the agreed meet time at the request), the answer (`agree` | `keep`) with where it was
+ * deadline (the agreed meet time at the request, a record: the expiry reads the live meet time), the answer (`agree` | `keep`) with where it was
  * given, and on an Agree both people's I'm here at that moment (a stored `date_im_here` row). It also
  * holds each person's private Match again answer, `requester_*` / `partner_*`, with the time it was
  * locked (when that person marked the outcome seen). The answers are internal: no response ever
@@ -45,17 +45,16 @@ export class DateCallOff1717000046000 implements MigrationInterface {
     await queryRunner.query(
       `CREATE UNIQUE INDEX "UQ_date_call_offs_date" ON "date_call_offs" ("date_id");`,
     );
-    // The expiry sweep reads the requests nobody answered.
+    // The expiry sweep starts from the requests nobody answered and joins their dates (it reads the
+    // date's live meet time, not `deadline`, so a changed time moves the expiry).
     await queryRunner.query(`
-      CREATE INDEX "idx_date_call_offs_open_deadline"
-        ON "date_call_offs" ("deadline") WHERE "answer" IS NULL;
+      CREATE INDEX "idx_date_call_offs_open"
+        ON "date_call_offs" ("date_id") WHERE "answer" IS NULL;
     `);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `DROP INDEX IF EXISTS "idx_date_call_offs_open_deadline";`,
-    );
+    await queryRunner.query(`DROP INDEX IF EXISTS "idx_date_call_offs_open";`);
     await queryRunner.query(`DROP INDEX IF EXISTS "UQ_date_call_offs_date";`);
     await queryRunner.query(`DROP TABLE "date_call_offs";`);
     await queryRunner.query(

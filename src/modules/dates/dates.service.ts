@@ -393,13 +393,16 @@ export class DatesService {
     now: Date = new Date(),
   ): Promise<void> {
     const date = await this.participantDate(dateId, userId);
+    // Lock Match again BEFORE marking seen: if the lock fails, the outcome is still unseen, so the
+    // next open shows J / K again and the lock (idempotent) runs again. The other order could leave an
+    // answer unlocked for good, with no `match_again_answered`.
+    if (date.status === DateStatus.CalledOff) {
+      await this.callOffs.lockMatchAgain(date.id, userId, now);
+    }
     await this.dates.update(
       { id: date.id },
       date.userAId === userId ? { aEndSeenAt: now } : { bEndSeenAt: now },
     );
-    if (date.status === DateStatus.CalledOff) {
-      await this.callOffs.lockMatchAgain(date.id, userId, now);
-    }
   }
 
   /** Load a date and confirm the caller is one of its two participants. */

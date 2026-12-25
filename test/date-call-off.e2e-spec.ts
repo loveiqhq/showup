@@ -908,6 +908,20 @@ describe('Date 11 call it off together (e2e)', () => {
       expect(await queueNames('leonie')).toContain('Max');
     });
 
+    it('a mutual Yes also lifts the like that made the match', async () => {
+      await calledOff(null, null);
+      // The like a real match leaves behind: matched, never reopened.
+      await db.query(
+        `INSERT INTO "likes" ("sender_id", "receiver_id", "status") VALUES ($1, $2, 'matched')`,
+        [id.max, id.leonie],
+      );
+      await matchAgain('max', 'yes').expect(204);
+      expect(await queueNames('max')).not.toContain('Leonie');
+      await matchAgain('leonie', 'yes').expect(204);
+      expect(await queueNames('max')).toContain('Leonie');
+      expect(await queueNames('leonie')).toContain('Max');
+    });
+
     it('opens Search for both at once: the match ended with the date, so neither is held by it', async () => {
       await calledOff(null, null);
       expect(await matchStatus()).toBe('cancelled');
