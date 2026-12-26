@@ -106,22 +106,24 @@ fun demoSteps(frame: String): List<DemoStep> = when (frame) {
 }
 
 /**
- * SHOWUP-199's frames (Date 08): the demo date is opened, then Leonie ends it with the frame's reason, so the screen
- * is reached by the app's own routing -- the same call as the developer menu's. `199A-chat` waits in the chat and
- * lets her end it three seconds later: the poll finds it, as it would for a real match.
+ * SHOWUP-217's frames (Date 08, A to E): the demo date is opened with this phone's I'm here as the frame needs it, then
+ * Leonie ends it with the frame's reason, so the screen is reached by the app's own routing -- the same call as the
+ * developer menu's. `217C-chat` waits in the chat and lets her end it three seconds later: the poll finds it and the
+ * screen switches live, as it would for a real match.
  */
 class DemoPartnerEnd(val reason: EndReason?, val afterMs: Long) {
     /** No reason: nobody ends it, the +2 h switch does (SHOWUP-200, Date 09). */
     val timesOut: Boolean get() = reason == null
 }
 
-val PARTNER_END_FRAMES: Set<String> = setOf("199A", "199B", "199C", "199A-chat", "200", "200-chat")
+val PARTNER_END_FRAMES: Set<String> = setOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat")
 
 fun demoPartnerEnd(frame: String): DemoPartnerEnd? = when (frame) {
-    "199A" -> DemoPartnerEnd(EndReason.PartnerNoShow, 0)
-    "199B" -> DemoPartnerEnd(EndReason.Uncomfortable, 0)
-    "199C" -> DemoPartnerEnd(EndReason.Met, 0)
-    "199A-chat" -> DemoPartnerEnd(EndReason.PartnerNoShow, 3_000)
+    // A: you never tapped. B: you had tapped. C: Yes, we met. D: Leonie confirmed you ("Leonie is here"), then ended it. E: uncomfortable.
+    "217A", "217B" -> DemoPartnerEnd(EndReason.PartnerNoShow, 0)
+    "217C", "217D" -> DemoPartnerEnd(EndReason.Met, 0)
+    "217E" -> DemoPartnerEnd(EndReason.Uncomfortable, 0)
+    "217C-chat" -> DemoPartnerEnd(EndReason.Met, 3_000)
     // SHOWUP-200: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
     "200" -> DemoPartnerEnd(null, 0)
     "200-chat" -> DemoPartnerEnd(null, 3_000)
@@ -191,7 +193,7 @@ fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
 fun demoLanding(frame: String): DemoLanding = when (frame) {
     "A", "K" -> DemoLanding.TimePicker
     "B", "M", "N" -> DemoLanding.PlacePicker
-    "C", "F", "H", "199A-chat", "200-chat" -> DemoLanding.Chat
+    "C", "F", "H", "217C-chat", "200-chat" -> DemoLanding.Chat
     else -> DemoLanding.DateScreen
 }
 
@@ -268,11 +270,13 @@ class DevDateDemo(
     private var tutorialSeen = true
     /** Date 06's frames except K and Date 07's F are drawn after this person's own I'm here (SHOWUP-211). */
     private var myHereAt: Instant? =
-        if (frame.startsWith("213") && frame != "213K" || frame in setOf("211K", "211L", "211Q", "212G")) start else null
+        if (frame.startsWith("213") && frame != "213K" || frame in setOf("211K", "211L", "211Q", "212G", "217B", "217D", "217C-chat")) start else null
+    /** 217D: the tap on this phone is Leonie's "Leonie is here" (method `partner`), so a Yes from her draws D, not C. */
+    private val myHereByPartner = frame == "217D"
     private var partnerArrivedAt: Instant? = when (frame) {
         "211M" -> start
         // SHOWUP-213 D and J: they met for a fact (a scan), so both are here.
-        "213D", "213J" -> start
+        "213D", "213J", "217C-chat" -> start
         // 216: Leonie's I'm here was stored at 18:52 (A-partner, as the 211 sheet's N) or 18:58 (B).
         "216A-partner" -> kit(KIT_MEET.minusSeconds(8 * 60))
         "216B" -> kit(KIT_MEET.minusSeconds(2 * 60))
@@ -288,7 +292,7 @@ class DevDateDemo(
         else -> null
     }
     /** A scan or "Yes, {name} is here": they met for a fact. */
-    private var met = frame == "213D" || frame == "213J"
+    private var met = frame == "213D" || frame == "213J" || frame == "217D" || frame == "217C-chat"
     /** 214G and 214H: the match cancelled on this person, so the first read is the outcome, with her message; H had tapped I'm here. */
     private var ended: EndedOutcome? =
         if (frame == "214G" || frame == "214H") {
@@ -559,11 +563,13 @@ class DevDateDemo(
                     EndReason.Uncomfortable -> OutcomeReason.Uncomfortable
                 },
                 // What the real server sends the match of a Date 06 end, so the app's routing reaches Date 08.
+                // The server's table (Date 08): from the facts, this phone's I'm here and how it came.
                 partnerScreen = when (reason) {
-                    EndReason.Met -> PartnerScreen.DateClosedPositive
-                    EndReason.PartnerNoShow -> PartnerScreen.YouNoShowed
-                    EndReason.Uncomfortable -> PartnerScreen.DateEndedDiscomfort
+                    EndReason.Met -> if (myHereAt != null && myHereByPartner) PartnerScreen.ConfirmedYou else PartnerScreen.EndedMet
+                    EndReason.PartnerNoShow -> if (myHereAt != null) PartnerScreen.EndedDidntFind else PartnerScreen.EndedNotConfirmed
+                    EndReason.Uncomfortable -> PartnerScreen.EndedUncomfortable
                 },
+                metConfirmed = met,
             )
             endSeen = false
             true

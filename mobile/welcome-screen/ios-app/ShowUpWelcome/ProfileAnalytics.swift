@@ -161,11 +161,12 @@ enum ProfileScreen: String {
     case datePartnerCancelled = "date_partner_cancelled"
     /// Date 07 F: what the canceller sees after Cancel my date (§11 row NEW, registry 1.4.47).
     case dateCancelledByYou = "date_cancelled_by_you"
-    /// Date 08, what the match of a Date 06 end sees: one row per payload (SHOWUP-199, §11 rows added 17 Nov 2026,
-    /// registry 1.4.39).
+    /// Date 08, what the match of a Date 06 end sees: one row per frame A to E (SHOWUP-217, registry 1.4.50, 14 Dec 2026).
     case datePartnerEndedNoShow = "date_partner_ended_no_show"
+    case datePartnerEndedDidntFind = "date_partner_ended_didnt_find"
     case datePartnerEndedUncomfortable = "date_partner_ended_uncomfortable"
     case datePartnerEndedMet = "date_partner_ended_met"
+    case datePartnerConfirmedYou = "date_partner_confirmed_you"
     /// Date 09, "Your date has ended": the +2 h switch closed the date for both people (SHOWUP-200, §11 row added
     /// 28 Nov 2026, registry 1.4.40).
     case dateTimedOut = "date_timed_out"
@@ -218,6 +219,8 @@ enum ProfileScreen: String {
         case .datePartnerCancelled: return "Date - Partner cancelled"
         case .dateCancelledByYou: return "Date - Cancelled by you"
         case .datePartnerEndedNoShow: return "Date - Partner ended no-show"
+        case .datePartnerEndedDidntFind: return "Date - Partner ended, didn't find each other"
+        case .datePartnerConfirmedYou: return "Date - Partner confirmed you"
         case .datePartnerEndedUncomfortable: return "Date - Partner ended uncomfortable"
         case .datePartnerEndedMet: return "Date - Partner ended met"
         case .dateTimedOut: return "Date - Timed out"

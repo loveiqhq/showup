@@ -113,6 +113,8 @@ data class EndedOutcome(
     val photoUrl: String? = null,
     val reason: OutcomeReason = OutcomeReason.Chat,
     val partnerScreen: PartnerScreen? = null,
+    /** Date 08: the two met for a fact when a Date 06 end landed. Flow 10 picks frame C's review by it. */
+    val metConfirmed: Boolean = false,
     /** The latest agreed meet time, for Date 09's `{time}`; null from a server that does not send it. */
     val meetAt: Instant? = null,
     /**
@@ -141,11 +143,25 @@ enum class OutcomeReason(val wire: String) {
     }
 }
 
-/** Which screen the MATCH of a Date 06 end sees (Date 08), as the server picked it. */
+/**
+ * Which screen the MATCH of a Date 06 end sees (Date 08, frames A to E), as the server picked it from both people's
+ * facts at the end, or Date 09's for both people of a timed-out date.
+ */
 enum class PartnerScreen(val wire: String) {
-    DateClosedPositive("date_closed_positive"),
-    YouNoShowed("you_no_showed"),
-    DateEndedDiscomfort("date_ended_discomfort"),
+    /** A: the other person ended with No and you never tapped I'm here. */
+    EndedNotConfirmed("ended_not_confirmed"),
+
+    /** B: the same end, and you had tapped I'm here. */
+    EndedDidntFind("ended_didnt_find"),
+
+    /** C: the other person ended with Yes, we met, or after you had met for a fact. */
+    EndedMet("ended_met"),
+
+    /** D: the other person confirmed you with "{name} is here", then ended the date. */
+    ConfirmedYou("confirmed_you"),
+
+    /** E: the other person did not feel comfortable. */
+    EndedUncomfortable("ended_uncomfortable"),
     DateTimedOut("date_timed_out");
 
     companion object {

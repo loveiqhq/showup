@@ -1541,7 +1541,7 @@ class MainActivity : ComponentActivity() {
                 screen = FlowScreen.Date
                 date.foreground()
                 snapshotFlow { dateState.date }.first { it != null }
-                // SHOWUP-199: Leonie ends the demo date and the app's own routing shows the screen. The chat frame goes
+                // SHOWUP-217: Leonie ends the demo date and the app's own routing shows the screen. The chat frame goes
                 // into the chat first and lets her end it a moment later, so its poll finds the end.
                 demoPartnerEnd(frame)?.let { end ->
                     if (demoLanding(frame) == DemoLanding.Chat) openChat()
@@ -1649,7 +1649,7 @@ class MainActivity : ComponentActivity() {
              * `Proceed to review` on Date 08: the FLOW 10 SLOT (R1). Flow 10 is not built, so this does what
              * [landAfterEnd] does -- the end is marked seen and Search opens -- once per date. Until it is tapped the end
              * stays unseen, so every read and every launch returns to Date 08. When flow 10 exists this opens its
-             * `ScreenRating` (`claimedNoShow` for [PartnerScreen.YouNoShowed]) and the mark-seen moves to the review's
+             * `ScreenRating` (the review [com.showup.date.partnerend.partnerReviewRoute] names) and the mark-seen moves to the review's
              * send. Nothing else changes.
              */
             val reviewStarted = remember { LandedOnce() }
@@ -3470,7 +3470,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // DATE 08 (SHOWUP-199): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to
+            // DATE 08 (SHOWUP-217): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to
             // review` is the only way on, and until it is tapped every launch returns here.
             composable<AppRoute.PartnerEnded>(
                 enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
@@ -3485,7 +3485,11 @@ class MainActivity : ComponentActivity() {
                         route.meetAt, ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(LocalContext.current),
                     ),
                     onShown = { chatEvents.partnerEndedShown(screen, partnerEndedFrom) },
-                    onProceed = { startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen)) },
+                    // The CTA leads where [partnerReviewRoute] says: Search until flow 10 ships (R1). FLOW 10 PLUGS IN
+                    // HERE with `partnerReviewRoute(screen, route.metConfirmed)`; metConfirmed rides the route for it.
+                    onProceed = {
+                        startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen, metConfirmed = route.metConfirmed))
+                    },
                 )
             }
 

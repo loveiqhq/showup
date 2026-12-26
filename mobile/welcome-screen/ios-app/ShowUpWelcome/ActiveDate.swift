@@ -120,6 +120,8 @@ struct EndedOutcome: Hashable, Sendable {
     var photoUrl: URL? = nil
     var reason: OutcomeReason = .chat
     var partnerScreen: PartnerScreen? = nil
+    /// Date 08: the two met for a fact when a Date 06 end landed. Flow 10 picks frame C's review by it.
+    var metConfirmed: Bool = false
     /// The latest agreed meet time, for Date 09's `{time}`; nil from a server that does not send it.
     var meetAt: Date? = nil
     /// Date 07 G / H: the other person's message, as the server stored it (trimmed). Set only for the person cancelled
@@ -139,11 +141,19 @@ enum OutcomeReason: String, CaseIterable, Hashable, Sendable {
     static func fromWire(_ wire: String?) -> OutcomeReason { wire.flatMap(OutcomeReason.init(rawValue:)) ?? .chat }
 }
 
-/// Which screen the MATCH of a Date 06 end sees (Date 08), as the server picked it.
+/// Which screen the MATCH of a Date 06 end sees (Date 08, frames A to E), as the server picked it from both people's
+/// facts at the end, or Date 09's for both people of a timed-out date. Android's `PartnerScreen`.
 enum PartnerScreen: String, CaseIterable, Hashable, Sendable {
-    case dateClosedPositive = "date_closed_positive"
-    case youNoShowed = "you_no_showed"
-    case dateEndedDiscomfort = "date_ended_discomfort"
+    /// A: the other person ended with No and you never tapped I'm here.
+    case endedNotConfirmed = "ended_not_confirmed"
+    /// B: the same end, and you had tapped I'm here.
+    case endedDidntFind = "ended_didnt_find"
+    /// C: the other person ended with Yes, we met, or after you had met for a fact.
+    case endedMet = "ended_met"
+    /// D: the other person confirmed you with "{name} is here", then ended the date.
+    case confirmedYou = "confirmed_you"
+    /// E: the other person did not feel comfortable.
+    case endedUncomfortable = "ended_uncomfortable"
     case dateTimedOut = "date_timed_out"
 
     static func fromWire(_ wire: String?) -> PartnerScreen? { wire.flatMap(PartnerScreen.init(rawValue:)) }

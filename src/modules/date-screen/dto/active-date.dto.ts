@@ -16,11 +16,13 @@ export const ENDED_REASONS = [
 ] as const;
 export type EndedReason = (typeof ENDED_REASONS)[number];
 
-/** The Date 08 screen the match of a Date 06 end lands on (from `end_reason` alone). */
+/** The Date 08 screen (A to E) the match of a Date 06 end lands on, or Date 09's `date_timed_out`. */
 export const PARTNER_SCREENS = [
-  'date_closed_positive',
-  'you_no_showed',
-  'date_ended_discomfort',
+  'ended_not_confirmed',
+  'ended_didnt_find',
+  'ended_met',
+  'confirmed_you',
+  'ended_uncomfortable',
   'date_timed_out',
 ] as const;
 export type PartnerScreenName = (typeof PARTNER_SCREENS)[number];
@@ -273,9 +275,15 @@ export class EndedOutcomeDto {
     enum: PARTNER_SCREENS,
     enumName: 'PartnerScreen',
     description:
-      "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from `end_reason` alone",
+      "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from both people's facts at the moment of the end (end_reason, and whether and how the viewer had tapped I'm here), not from `end_reason` alone",
   })
   partnerScreen?: PartnerScreenName;
+
+  @ApiPropertyOptional({
+    description:
+      "Set with `partnerScreen` for a Date 06 end: the two met for a fact when the date ended (`end_met_confirmed`). Flow 10 uses it to pick frame C's review.",
+  })
+  metConfirmed?: boolean;
 
   @ApiPropertyOptional({
     description:

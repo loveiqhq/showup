@@ -9,6 +9,8 @@ import { ShowUpRecordService } from '../dates/show-up-record.service';
 import { sentCantMakeIt } from '../dates/util/cancel-link';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
 import { DateEntity } from '../dates/entities/date.entity';
+import { DateImHere } from '../dates/entities/date-im-here.entity';
+import type { ImHereMethod } from '../dates/util/im-here';
 import { DateStatus } from '../dates/util/date-lifecycle';
 import { dateLocksUser } from '../dates/util/date-lock';
 import { dateTimeoutEnabled, timeoutDue } from '../dates/util/date-timeout';
@@ -181,13 +183,25 @@ export class DateScreenService {
    * has still to see -- how the match lands on H or Date 08, and how the ender still sees G after a crash.
    */
   async endedOutcome(viewerId: string): Promise<EndedOutcomeDto | null> {
-    const rows = await this.db.getRepository(DateEntity).find({
-      where: [
-        { userAId: viewerId, status: In(ENDED_STATUSES) },
-        { userBId: viewerId, status: In(ENDED_STATUSES) },
-      ],
-      order: { endedAt: 'DESC' },
-    });
+    // The viewer's own I'm here method rides the same read (Date 08: it picks D over C).
+    const { entities, raw } = await this.db
+      .getRepository(DateEntity)
+      .createQueryBuilder('d')
+      .leftJoin(
+        DateImHere,
+        'ih',
+        'ih.date_id = d.id AND ih.user_id = :viewerId',
+        { viewerId },
+      )
+      .addSelect('ih.method', 'ih_method')
+      .where('(d.user_a_id = :viewerId OR d.user_b_id = :viewerId)')
+      .andWhere('d.status IN (:...statuses)', { statuses: ENDED_STATUSES })
+      .orderBy('d.ended_at', 'DESC')
+      .getRawAndEntities<{ d_id: string; ih_method: ImHereMethod | null }>();
+    const methods = new Map(raw.map((r) => [r.d_id, r.ih_method]));
+    const rows = entities.map((d) =>
+      Object.assign(d, { viewerImHereMethod: methods.get(d.id) ?? null }),
+    );
     // A cancel stores `cancelled_at`, not `ended_at`, so the newest is read from whichever is set.
     const at = (d: DateEntity) => (d.endedAt ?? d.cancelledAt)?.getTime() ?? 0;
     rows.sort((x, y) => at(y) - at(x));

@@ -3,13 +3,13 @@
  * ShowUp · the ONE outcome screen of the proof rework: hero, optional top slot, rows, flexible space, one CTA (SHOWUP-214)
  *
  * Built here for Date 07's F, G and H from `ProofOutcome` and `proofRow` in `screen-cancel-my-date-reference.jsx`, and
- * reused by Dates 06, 08, 09, 11 and 12 once their own update stories move onto it. Those are NOT migrated here:
- * Date 08's `PartnerEndedScreen` has the same anatomy and stays as it is until its story. [ProofRows] holds only the rows
- * these frames use; flow 10's `review` and `afterReview` are added when something draws them.
+ * reused by Dates 06, 08, 09, 11 and 12 once their own update stories move onto it. Date 08's frames A to E are on it
+ * (SHOWUP-217); Date 09's `PartnerEndedScreen` keeps its own layout until its story. [ProofRows] holds only the rows
+ * the shared frames use; Date 08's review rows live in its own copy object.
  *
- * LAYOUT. One column under the system bars, at least the viewport tall: hero, the top slot, the rows, a flexible space
- * of at least 14, then the CTA (6 below). No absolute Y. A tall phone sees the CTA at the foot; on a short one, or at
- * the largest type, the column scrolls and the CTA is its last item -- it scrolls only when it truly cannot fit.
+ * LAYOUT. One column under the system bars: hero, the top slot and the rows in a region that takes the free height,
+ * then a 14 floor and the CTA (6 below), pinned. No absolute Y. A tall phone sees the rows top-anchored and the CTA at the
+ * foot; on a short one, or at the largest type, only the region above scrolls, so the CTA is never off screen.
  */
 package com.showup.date.proof
 
@@ -18,7 +18,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -126,38 +125,42 @@ fun ProofOutcome(
     body: AnnotatedString? = null,
     top: (@Composable () -> Unit)? = null,
     scroll: ScrollState = rememberScrollState(),
+    /** The reference's `ctaIcon`: the search glyph by default, null for a CTA that is text only (Date 08's review CTAs). */
+    ctaIcon: BrandIcon? = BrandIcon.Search,
+    /** The hero's side padding: 24, and 22 on Date 08's E (the reference's own number for it). */
+    heroPadH: Dp = 24.dp,
 ) {
     val accent = if (tone == ProofTone.Blush) Orange else Purple
     Box(modifier.fillMaxSize().background(Cream)) {
         WelcomeBackdrop(peachWash = false, placement = OrbPlacement.Atmosphere, orangeAlpha = 0.26f, violetAlpha = 0.22f)
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scroll)
-                    .heightIn(min = maxHeight)
-                    // Content padding 8 20 0.
-                    .padding(start = 20.dp, end = 20.dp, top = 8.dp),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column {
-                    Hero(name, photoUrl, tone, accent, badge, title, body)
-                    if (top != null) {
-                        Spacer(Modifier.height(16.dp))
-                        Box(Modifier.testTag(PROOF_TOP_TAG)) { top() }
-                    }
+        // Content padding 8 20 0. The hero, the optional card and the rows are the one region that scrolls, and only when it
+        // overflows; the 14 floor and the CTA are pinned under it, so the primary action is reachable on every phone
+        // (SHOWUP-217: E's four rows overflow 375 x 667). When everything fits the region fills the space and the CTA
+        // sits at the bottom, as before.
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars)
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp),
+        ) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)) {
+                Hero(name, photoUrl, tone, accent, badge, title, body, heroPadH)
+                if (top != null) {
                     Spacer(Modifier.height(16.dp))
-                    Rows(rows, accent)
-                    // The flexible space's floor: 14 between the last row and the CTA.
-                    Spacer(Modifier.height(14.dp))
+                    Box(Modifier.testTag(PROOF_TOP_TAG)) { top() }
                 }
-                PrimaryButton(
-                    cta,
-                    onCta,
-                    modifier = Modifier.padding(bottom = 6.dp).testTag(PROOF_CTA_TAG),
-                    leading = { Icon(BrandIcon.Search, 18.dp, tint = Color.White, strokeWidth = 2.4f) },
-                )
+                Spacer(Modifier.height(16.dp))
+                Rows(rows, accent)
             }
+            // The flexible space's floor: 14 between the last row and the CTA.
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton(
+                cta,
+                onCta,
+                modifier = Modifier.padding(bottom = 6.dp).testTag(PROOF_CTA_TAG),
+                cssGradient = true, // the reference's 135deg runs corner to corner of a square only (PIXEL-201, PIXEL-217)
+                leading = ctaIcon?.let { glyph -> { Icon(glyph, 18.dp, tint = Color.White, strokeWidth = 2.4f) } },
+            )
         }
     }
 }
@@ -171,13 +174,14 @@ private fun Hero(
     badge: BrandIcon,
     title: List<Pair<String, Boolean>>,
     body: AnnotatedString?,
+    padH: Dp,
 ) {
     Column(
         Modifier
             .fillMaxWidth()
             .testTag(PROOF_HERO_TAG)
             .background(if (tone == ProofTone.Blush) BlushWash else LilacWash, RoundedCornerShape(28.dp))
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(horizontal = padH, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(76.dp)) {

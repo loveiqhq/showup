@@ -23,14 +23,15 @@ func demoLanding(_ frame: String) -> DemoLanding {
     switch frame {
     case "A", "K": return .timePicker
     case "B", "M", "N": return .placePicker
-    case "C", "F", "H", "199A-chat", "200-chat": return .chat
+    case "C", "F", "H", "217C-chat", "200-chat": return .chat
     default: return .dateScreen
     }
 }
 
-/// SHOWUP-199's frames (Date 08): the demo date is opened, then Leonie ends it with the frame's reason, so the screen is
-/// reached by the app's own routing -- the same call as the developer menu's. `199A-chat` waits in the chat and lets her
-/// end it three seconds later: the chat's poll finds it, as it would for a real match. Android's `DemoPartnerEnd`.
+/// SHOWUP-217's frames (Date 08, A to E): the demo date is opened with this phone's I'm here as the frame needs it, then
+/// Leonie ends it with the frame's reason, so the screen is reached by the app's own routing -- the same call as the
+/// developer menu's. `217C-chat` waits in the chat and lets her end it three seconds later: the chat's poll finds it and
+/// the screen switches live, as it would for a real match. Android's `DemoPartnerEnd`.
 struct DemoPartnerEnd: Equatable, Sendable {
     /// Nil: nobody ends it, the +2 h switch does (SHOWUP-200, Date 09).
     let reason: EndReason?
@@ -39,14 +40,16 @@ struct DemoPartnerEnd: Equatable, Sendable {
     var timesOut: Bool { reason == nil }
 }
 
-let partnerEndFrames: Set<String> = ["199A", "199B", "199C", "199A-chat", "200", "200-chat"]
+let partnerEndFrames: Set<String> = ["217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat"]
 
 func demoPartnerEnd(_ frame: String) -> DemoPartnerEnd? {
     switch frame {
-    case "199A": return DemoPartnerEnd(reason: .partnerNoShow, afterMs: 0)
-    case "199B": return DemoPartnerEnd(reason: .uncomfortable, afterMs: 0)
-    case "199C": return DemoPartnerEnd(reason: .met, afterMs: 0)
-    case "199A-chat": return DemoPartnerEnd(reason: .partnerNoShow, afterMs: 3_000)
+    // A: you never tapped. B: you had tapped. C: Yes, we met. D: Leonie confirmed you ("Leonie is here"), then ended it.
+    // E: uncomfortable.
+    case "217A", "217B": return DemoPartnerEnd(reason: .partnerNoShow, afterMs: 0)
+    case "217C", "217D": return DemoPartnerEnd(reason: .met, afterMs: 0)
+    case "217E": return DemoPartnerEnd(reason: .uncomfortable, afterMs: 0)
+    case "217C-chat": return DemoPartnerEnd(reason: .met, afterMs: 3_000)
     // SHOWUP-200: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
     case "200": return DemoPartnerEnd(reason: nil, afterMs: 0)
     case "200-chat": return DemoPartnerEnd(reason: nil, afterMs: 3_000)
@@ -136,9 +139,9 @@ func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
 /// stay pictures. 196's frames are named by their letter alone; 213's and 214's keep the ticket number, which says which
 /// is which. Android's `devLiveFrame`.
 func devLiveFrame(_ state: DevState) -> String? {
-    // 199's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the
+    // 217's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the
     // screen.
-    if state.id.hasPrefix("199") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
+    if state.id.hasPrefix("217") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
     // 201's frames are live too: the card's Next card works on the demo date.
     if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
     // 212's frames are live too: the pill, the call-off card and the link's quiet lines all answer on the demo date.
@@ -193,6 +196,8 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     private var partnerArrivedAt: Date?
     /// A scan or "Yes, {name} is here": they met for a fact.
     private var met = false
+    /// 217D: the tap on this phone is Leonie's "Leonie is here" (method `partner`), so a Yes from her draws D, not C.
+    private var myHereByPartner = false
     private var ended: EndedOutcome?
     private var endSeen = false
     private var gone = false
@@ -253,9 +258,16 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         failPlaces = frame == "M"
         failEnd = frame == "213H"
         failCancel = frame == "214E"
-        if (frame.hasPrefix("213") && frame != "213K") || frame == "212G" || frame == "214H" { myHereAt = start }
+        if (frame.hasPrefix("213") && frame != "213K") || frame == "212G" || frame == "214H" || frame == "217B" || frame == "217D" || frame == "217C-chat" {
+            myHereAt = start
+        }
+        if frame == "217D" {
+            myHereByPartner = true
+            met = true
+        }
         // 213 D and J: they met for a fact (a scan), so both are here.
-        if frame == "213D" || frame == "213J" {
+        // 217C-chat: the ticket's recording scenario, both at the cafe, scan, the other ends: met for a fact, metConfirmed true.
+        if frame == "213D" || frame == "213J" || frame == "217C-chat" {
             partnerArrivedAt = start
             met = true
         }
@@ -481,6 +493,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         myHereAt = nil
         partnerArrivedAt = nil
         met = false
+        myHereByPartner = false
         unlockStamped = false
         ended = nil
         endSeen = false
@@ -526,15 +539,16 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         case .partnerNoShow: outcome = .partnerNoShow
         case .uncomfortable: outcome = .uncomfortable
         }
-        // What the real server sends the match of a Date 06 end, so the app's routing reaches Date 08.
+        // What the real server sends the match of a Date 06 end, so the app's routing reaches Date 08: the server's table,
+        // from this phone's I'm here and how it came.
         let screen: PartnerScreen
         switch reason {
-        case .met: screen = .dateClosedPositive
-        case .partnerNoShow: screen = .youNoShowed
-        case .uncomfortable: screen = .dateEndedDiscomfort
+        case .met: screen = myHereAt != nil && myHereByPartner ? .confirmedYou : .endedMet
+        case .partnerNoShow: screen = myHereAt != nil ? .endedDidntFind : .endedNotConfirmed
+        case .uncomfortable: screen = .endedUncomfortable
         }
         ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false, reason: outcome,
-                             partnerScreen: screen)
+                             partnerScreen: screen, metConfirmed: met)
         endSeen = false
         return true
     }

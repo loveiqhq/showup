@@ -389,16 +389,16 @@ final class EvidenceShots: XCTestCase {
         }
     }
 
-    /// SHOWUP-199's evidence: Date 08's three payloads at the three frames the ticket names -- 9 images -- and A and B
-    /// again at 375 x 667 scrolled to the end, where the CTA is the last item (2 more): the ticket asks that the 375 x 667
-    /// shot show the CTA reached by scrolling. Whether it needs the scroll there is `PartnerEndedFitTests`' measurement.
-    /// Android's `SHOWUP-199` block, shot for shot.
+    /// SHOWUP-217's evidence: Date 08's frames A to E at the three frames the ticket names -- 15 images -- and E again at
+    /// 375 x 667 scrolled to the end (1 more): E is the only frame whose rows run past that phone (A to D need no scroll there,
+    /// `PartnerEndedFitTests` asserts it), and its CTA stays pinned under them. Android's `SHOWUP-217` block, shot for shot.
     func testPartnerEndedEvidence() throws {
-        let dir = try folder("199-partner-ended")
+        let dir = try folder("217-partner-ended")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
         let payloads: [(String, PartnerScreen, Bool)] = [
-            ("A-no-show", .youNoShowed, true), ("B-uncomfortable", .dateEndedDiscomfort, true),
-            ("C-met", .dateClosedPositive, false),
+            ("A-not-confirmed", .endedNotConfirmed, false), ("B-didnt-find", .endedDidntFind, false),
+            ("C-met", .endedMet, false), ("D-confirmed-you", .confirmedYou, false),
+            ("E-uncomfortable", .endedUncomfortable, true),
         ]
         for device in frames {
             for (name, screen, _) in payloads {

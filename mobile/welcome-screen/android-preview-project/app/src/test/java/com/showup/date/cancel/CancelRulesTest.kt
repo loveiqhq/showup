@@ -238,7 +238,7 @@ class CancelRulesTest {
     fun `a Date 06 end still lands for the one who ended it and goes to Date 08 for the match`() {
         for (r in listOf(OutcomeReason.Met, OutcomeReason.PartnerNoShow, OutcomeReason.Uncomfortable)) {
             assertEquals(EndedRoute.Land, endedRoute(o(r, byYou = true)))
-            assertEquals(EndedRoute.PartnerEnded, endedRoute(o(r, byYou = false, screen = PartnerScreen.DateClosedPositive)))
+            assertEquals(EndedRoute.PartnerEnded, endedRoute(o(r, byYou = false, screen = PartnerScreen.EndedMet)))
         }
     }
 

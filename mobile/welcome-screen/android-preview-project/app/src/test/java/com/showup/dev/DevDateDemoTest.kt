@@ -76,7 +76,7 @@ class DevDateDemoTest {
             ChangeSamples.LETTERS.map { "196$it" to it } +
                 DateEndSamples.LETTERS.map { "213$it" to "213$it" } +
                 CancelSamples.LETTERS.map { "214$it" to "214$it" } +
-                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
+                listOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
                 ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it } +
                 listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it } +
                 listOf("216A", "216A-partner", "216B").map { it to it },
@@ -486,20 +486,22 @@ class DevDateDemoTest {
         for (f in listOf("214E", "214F")) assertEquals(f, listOf(DemoStep.OpenCancel, DemoStep.TypeNote, DemoStep.ConfirmCancel), demoSteps(f))
         for (f in listOf("213A", "214G", "214H")) assertEquals(f, emptyList<DemoStep>(), demoSteps(f))
         for (f in DEV_LIVE_FRAMES.filter { it.startsWith("214") }) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
-        // 199's frames do no sheet step: Leonie's end is the step, and the chat frame waits in the chat for it.
+        // 217's frames do no sheet step: Leonie's end is the step, and the chat frame waits in the chat for it.
         for (f in PARTNER_END_FRAMES) assertEquals(f, emptyList<DemoStep>(), demoSteps(f))
-        for (f in listOf("199A", "199B", "199C")) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
-        assertEquals(DemoLanding.Chat, demoLanding("199A-chat"))
+        for (f in listOf("217A", "217B", "217C", "217D", "217E")) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
+        assertEquals(DemoLanding.Chat, demoLanding("217C-chat"))
     }
 
     @Test
-    fun `199 frames have Leonie end the date with their reason, the chat frame three seconds in`() {
-        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("199A")!!.reason)
-        assertEquals(EndReason.Uncomfortable, demoPartnerEnd("199B")!!.reason)
-        assertEquals(EndReason.Met, demoPartnerEnd("199C")!!.reason)
-        assertEquals(0L, demoPartnerEnd("199A")!!.afterMs)
-        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("199A-chat")!!.reason)
-        assertEquals(3_000L, demoPartnerEnd("199A-chat")!!.afterMs)
+    fun `217 frames have Leonie end the date with their reason, the chat frame three seconds in`() {
+        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("217A")!!.reason)
+        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("217B")!!.reason)
+        assertEquals(EndReason.Met, demoPartnerEnd("217C")!!.reason)
+        assertEquals(EndReason.Met, demoPartnerEnd("217D")!!.reason)
+        assertEquals(EndReason.Uncomfortable, demoPartnerEnd("217E")!!.reason)
+        assertEquals(0L, demoPartnerEnd("217A")!!.afterMs)
+        assertEquals(EndReason.Met, demoPartnerEnd("217C-chat")!!.reason)
+        assertEquals(3_000L, demoPartnerEnd("217C-chat")!!.afterMs)
         assertNull(demoPartnerEnd("213A"))
     }
 
@@ -510,7 +512,7 @@ class DevDateDemoTest {
         assertEquals(0L, demoPartnerEnd("200")!!.afterMs)
         assertTrue(demoPartnerEnd("200-chat")!!.timesOut)
         assertEquals(3_000L, demoPartnerEnd("200-chat")!!.afterMs)
-        assertFalse(demoPartnerEnd("199A")!!.timesOut)
+        assertFalse(demoPartnerEnd("217A")!!.timesOut)
         assertEquals(DemoLanding.DateScreen, demoLanding("200"))
         assertEquals(DemoLanding.Chat, demoLanding("200-chat"))
         assertEquals(emptyList<DemoStep>(), demoSteps("200"))
@@ -572,17 +574,32 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `the demo's Date 06 end carries the screen the real server sends the match`() = runTest {
-        for ((reason, screen) in listOf(
-            EndReason.Met to PartnerScreen.DateClosedPositive,
-            EndReason.PartnerNoShow to PartnerScreen.YouNoShowed,
-            EndReason.Uncomfortable to PartnerScreen.DateEndedDiscomfort,
-        )) {
-            val d = demo("199C")
-            d.partnerEnds(reason)
+    fun `each 217 frame reaches its screen by the server's table, from this phone's I'm here and how it came`() = runTest {
+        val expected = mapOf(
+            "217A" to (PartnerScreen.EndedNotConfirmed to false),
+            "217B" to (PartnerScreen.EndedDidntFind to false),
+            "217C" to (PartnerScreen.EndedMet to false),
+            "217C-chat" to (PartnerScreen.EndedMet to true),
+            "217D" to (PartnerScreen.ConfirmedYou to true),
+            "217E" to (PartnerScreen.EndedUncomfortable to false),
+        )
+        for ((frame, want) in expected) {
+            val d = demo(frame)
+            d.partnerEnds(demoPartnerEnd(frame)!!.reason!!)
             val o = ((d.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
-            assertEquals(screen, o.partnerScreen)
+            assertEquals(frame, want.first, o.partnerScreen)
+            assertEquals(frame, want.second, o.metConfirmed)
         }
+    }
+
+    @Test
+    fun `a Yes from Leonie after this phone tapped on its own is C, and her no-show end on a fresh date is A`() = runTest {
+        val tapped = demo("217B")
+        tapped.partnerEnds(EndReason.Met)
+        assertEquals(PartnerScreen.EndedMet, ((tapped.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome.partnerScreen)
+        val fresh = demo("217A")
+        fresh.partnerEnds(EndReason.PartnerNoShow)
+        assertEquals(PartnerScreen.EndedNotConfirmed, ((fresh.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome.partnerScreen)
     }
 
     @Test

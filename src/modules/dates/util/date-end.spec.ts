@@ -9,6 +9,7 @@ import {
   minutesVsStart,
   partnerScreenFor,
 } from './date-end';
+import { ImHereMethod } from './im-here';
 
 describe('dateEndsEnabled (R1)', () => {
   it('lets true and false win, whatever the environment', () => {
@@ -30,19 +31,85 @@ describe('dateEndsEnabled (R1)', () => {
   });
 });
 
-describe('partnerScreenFor (end_reason alone, 17 Nov)', () => {
-  it('maps each reason to the match screen', () => {
-    expect(partnerScreenFor(EndReason.Met)).toBe('date_closed_positive');
-    expect(partnerScreenFor(EndReason.PartnerNoShow)).toBe('you_no_showed');
-    expect(partnerScreenFor(EndReason.Uncomfortable)).toBe(
-      'date_ended_discomfort',
+describe('partnerScreenFor (the facts at the end, 14 Dec)', () => {
+  const none = {
+    viewerCheckedIn: false,
+    viewerMethod: null,
+    confirmedByThisEnd: false,
+  };
+  const own = (viewerMethod: ImHereMethod) => ({
+    viewerCheckedIn: true,
+    viewerMethod,
+    confirmedByThisEnd: false,
+  });
+
+  it('partner_no_show: A when the viewer never tapped, B when they had', () => {
+    const reason = EndReason.PartnerNoShow;
+    expect(partnerScreenFor({ reason, ...none })).toBe('ended_not_confirmed');
+    expect(
+      partnerScreenFor({
+        reason,
+        viewerCheckedIn: null,
+        viewerMethod: null,
+        confirmedByThisEnd: null,
+      }),
+    ).toBe('ended_not_confirmed');
+    expect(partnerScreenFor({ reason, ...own(ImHereMethod.Gps) })).toBe(
+      'ended_didnt_find',
+    );
+    expect(partnerScreenFor({ reason, ...own(ImHereMethod.Scan) })).toBe(
+      'ended_didnt_find',
+    );
+  });
+
+  it('met: D only when the ender confirmed the viewer before the end', () => {
+    const reason = EndReason.Met;
+    expect(partnerScreenFor({ reason, ...own(ImHereMethod.Partner) })).toBe(
+      'confirmed_you',
+    );
+  });
+
+  it('met: C for every other case', () => {
+    const reason = EndReason.Met;
+    expect(partnerScreenFor({ reason, ...none })).toBe('ended_met');
+    expect(partnerScreenFor({ reason, ...own(ImHereMethod.Gps) })).toBe(
+      'ended_met',
+    );
+    expect(partnerScreenFor({ reason, ...own(ImHereMethod.Scan) })).toBe(
+      'ended_met',
+    );
+  });
+
+  it('met: a partner-method row inserted by this very end is C, not D', () => {
+    expect(
+      partnerScreenFor({
+        reason: EndReason.Met,
+        viewerCheckedIn: false,
+        viewerMethod: ImHereMethod.Partner,
+        confirmedByThisEnd: true,
+      }),
+    ).toBe('ended_met');
+  });
+
+  it('uncomfortable: E whatever the facts', () => {
+    const reason = EndReason.Uncomfortable;
+    expect(partnerScreenFor({ reason, ...none })).toBe('ended_uncomfortable');
+    expect(partnerScreenFor({ reason, ...own(ImHereMethod.Partner) })).toBe(
+      'ended_uncomfortable',
     );
   });
 });
 
 describe('Date 09 (timed out)', () => {
   it('maps a timed-out end to the Date 09 screen', () => {
-    expect(partnerScreenFor(EndReason.TimedOut)).toBe('date_timed_out');
+    expect(
+      partnerScreenFor({
+        reason: EndReason.TimedOut,
+        viewerCheckedIn: null,
+        viewerMethod: null,
+        confirmedByThisEnd: null,
+      }),
+    ).toBe('date_timed_out');
     expect(EndReason.TimedOut).toBe('timed_out');
     expect(EndEntry.AutoSwitch).toBe('auto_switch');
   });

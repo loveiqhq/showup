@@ -1,17 +1,15 @@
 // PartnerEndedScreen.swift
-// ShowUp · Date 08, what the person who did NOT end the date sees: one full screen, four payloads (SHOWUP-199, SHOWUP-200).
-// Android's `PartnerEndedScreen.kt`.
+// ShowUp · Date 08, what the person who did NOT end the date sees: frames A to E on `ProofOutcomeScreen` (SHOWUP-217), and
+// Date 09's timed-out screen on its own layout (SHOWUP-200). Android's `PartnerEndedScreen.kt`.
 //
-// Why this is not `DateEndedScreen` (spec R4): the two differ in nearly every number (avatar 76 vs 72, badge 30 vs 28,
-// headline 27 vs 26, tile 36 / 12 vs 34 / 11, row text 13.5 / 1.45 vs 13 / 1.42, hero padding 30 24 vs 26 24 24) and in
-// the CTA, which here scrolls as the last item where Date 02 / 07's is pinned. Parametrising every number would be a
-// number with extra steps, and editing that screen puts Date 02 and 07 at risk. This one is built from the same
-// primitives instead (`WelcomeBackdrop`, `MatchPhoto`, `ShadowedShape`, `IconTile`, `WashHeadline`, `PrettyText`,
+// One entry point for the route: `partnerFrame` picks A to E's content and `ProofOutcomeScreen`, Date 07's shared screen,
+// draws it (hero, rows, flexible space, one CTA; no back, no tab bar). Date 09 keeps the layout it was built with, from the
+// same primitives (`WelcomeBackdrop`, `MatchPhoto`, `ShadowedShape`, `IconTile`, `WashHeadline`, `PrettyText`,
 // `PrimaryButton`). The reference is `screen-partner-end-reference.jsx`.
 
 import SwiftUI
 
-/// The ids the tests read, one place.
+/// Date 09's ids the tests read, one place; frames A to E carry `FitAnchorID.proofCta` and its siblings.
 extension FitAnchorID {
     static let partnerEndedCta = "partnerEnded:cta"
     static let partnerEndedHero = "partnerEnded:hero"
@@ -41,23 +39,43 @@ extension EnvironmentValues {
     }
 }
 
-/// The hero atmosphere (0.26 / 0.22, as Date 02's), column pad 8 20 0 inside the safe area. ONE scroll whose column is
-/// at least the viewport tall: hero, rows, a flexible space of at least 14, then the CTA (6 below). The viewport is read
-/// with `GeometryReader` for its height alone (ios-app/CLAUDE.md), because a `Spacer` alone does nothing under a scroll's
-/// unbounded height. A tall phone sees the CTA at the foot; a short one, or the largest type, reaches it as the last item
-/// by scrolling, never under or over the rows. No absolute Y.
+/// Frames A to E on `ProofOutcomeScreen`, or Date 09's own layout for `.dateTimedOut`. `reviews` is Date 06's
+/// `DateEndRules.reviewsShipped` switch: false (the shipped variant) reads `Find your next date` on every CTA.
 struct PartnerEndedScreen: View {
     let screen: PartnerScreen
     let name: String
     let photoURL: URL?
     /// Date 09's `{time}`, already in the device's clock; nil drops it from the sub (an older server sent none).
     var meetTime: String? = nil
+    var reviews: Bool = DateEndRules.reviewsShipped
     var onProceed: () -> Void = {}
+
+    var body: some View {
+        if isOutcomeFrame(screen) {
+            let f = partnerFrame(screen, name: name, reviews: reviews)
+            ProofOutcomeScreen(name: name, photoURL: photoURL, tone: f.tone, title: f.title, bodyText: f.body, rows: f.rows,
+                               cta: f.cta, onCta: onProceed, badgeIcon: f.badge, ctaIcon: f.ctaIcon, heroPadH: f.heroPadH)
+        } else {
+            TimedOutScreen(name: name, photoURL: photoURL, meetTime: meetTime, onProceed: onProceed)
+        }
+    }
+}
+
+/// Date 09. The hero atmosphere (0.26 / 0.22, as Date 02's), column pad 8 20 0 inside the safe area. ONE scroll whose column is
+/// at least the viewport tall: hero, rows, a flexible space of at least 14, then the CTA (6 below). The viewport is read
+/// with `GeometryReader` for its height alone (ios-app/CLAUDE.md), because a `Spacer` alone does nothing under a scroll's
+/// unbounded height. A tall phone sees the CTA at the foot; a short one, or the largest type, reaches it as the last item
+/// by scrolling, never under or over the rows. No absolute Y.
+private struct TimedOutScreen: View {
+    let name: String
+    let photoURL: URL?
+    let meetTime: String?
+    let onProceed: () -> Void
 
     @Environment(\.partnerEndedScrollsToEnd) private var scrollsToEnd
 
     var body: some View {
-        let payload = partnerEndedPayload(screen)
+        let payload = timedOutPayload
         ZStack {
             Color.liqCream.ignoresSafeArea()
             WelcomeBackdrop(peachWash: false, placement: .atmosphere, orangeAlpha: 0.26, violetAlpha: 0.22)
@@ -105,12 +123,12 @@ struct PartnerEndedScreen: View {
             avatar(p)
                 .overlay(alignment: .bottomTrailing) { badge(p) }
             WashHeadline(
-                parts: partnerEndedHeadline(screen, name: name),
+                parts: timedOutHeadline(),
                 fontSize: 27, lineHeightMultiple: 1.15, trackingEm: -0.01, balance: true, centered: true,
                 cssLineBox: true, heading: true)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, p.avatarGap)
-            PrettyText(runs: boldPairs(partnerEndedSub(screen, name: name, meetTime: meetTime)),
+            PrettyText(runs: boldPairs(timedOutSub(name: name, meetTime: meetTime)),
                        font: chatFont(PS.manropeRegular, 14, .regular), lineHeight: 14 * 1.55, color: .liqMuted,
                        emphasisFont: chatFont(PS.manropeBold, 14, .bold), emphasisColor: .liqFg, centered: true)
                 .padding(.top, 12)
@@ -126,29 +144,13 @@ struct PartnerEndedScreen: View {
         LinearGradient(colors: tone == .lilac ? Color.suGradLilac : Color.suGradBlush, startPoint: .top, endPoint: .bottom)
     }
 
-    /// The match's photo (A, B, D) through `MatchPhoto` (initials when there is none), as H draws it (R8). C has no photo: the white 72 %
-    /// disc, 1 px violet at .16, `0 2 10` of the shadow ink at .08, with the violet `heart-filled` 34.
-    @ViewBuilder
+    /// The match's photo through `MatchPhoto` (initials when there is none), as H draws it (R8).
     private func avatar(_ p: PartnerEndedPayload) -> some View {
-        let size = PartnerEndedLayout.avatarSize
-        if p.usesPhoto {
-            MatchPhoto(name: name, photoURL: photoURL, size: size)
-        } else {
-            // The reference's `<Icon name="heart-filled" size={34}/>` passes no stroke, so the kit's `<svg>` strokes the
-            // fill at its default 1.7 grid units: 2.4 pt wider than a plain fill. `BrandIconView` strokes in points, not
-            // grid units, hence the scale.
-            BrandIconView(icon: .heartFilled, size: 34, stroke: 1.7 * 34 / 24, tint: .liqPurple, fillAndStroke: true)
-                .frame(width: size, height: size)
-                .background(ShadowedShape(shape: Circle(), fill: Color.white.opacity(0.72),
-                                          shadows: [ShadowLayer(color: Color.liqShadowInk.opacity(0.08), y: 2, blur: 10)]))
-                .overlay(Circle().strokeBorder(Color.liqPurple.opacity(0.16), lineWidth: 1))
-                .accessibilityHidden(true)
-        }
+        MatchPhoto(name: name, photoURL: photoURL, size: PartnerEndedLayout.avatarSize)
     }
 
     /// The badge 30 at right -3 / bottom -3: the reference's 3 px white border sits inside its 30 box, so the coloured
-    /// disc is 24 in a 3 white ring under `--liq-shadow-md`. Orange 500, violet 500 on D, or `--liq-success-fg` on C (#0A7A47; the
-    /// reference's #00AB55 is a CSS fallback that never renders).
+    /// disc is 24 in a 3 white ring under `--liq-shadow-md`. violet 500 on Date 09.
     private func badge(_ p: PartnerEndedPayload) -> some View {
         BrandIconView(icon: p.badgeIcon, size: p.badgeIconSize, stroke: p.badgeStroke, tint: .white)
             .frame(width: PartnerEndedLayout.badgeSize - 6, height: PartnerEndedLayout.badgeSize - 6)

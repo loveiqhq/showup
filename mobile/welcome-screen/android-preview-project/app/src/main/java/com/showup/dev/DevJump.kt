@@ -296,10 +296,12 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("214F", "SHOWUP-214 Cancel my date", "F · You cancelled"),
     DevState("214G", "SHOWUP-214 Cancel my date", "G · What the other person sees"),
     DevState("214H", "SHOWUP-214 Cancel my date", "H · …when they had tapped I'm here"),
-    DevState("199A", "SHOWUP-199 What the other side sees", "A · You didn't show up"),
-    DevState("199B", "SHOWUP-199 What the other side sees", "B · Uncomfortable"),
-    DevState("199C", "SHOWUP-199 What the other side sees", "C · We met"),
-    DevState("199A-chat", "SHOWUP-199 What the other side sees", "A · B in the chat when A ends"),
+    DevState("217A", "SHOWUP-217 What the other side sees", "A · Ended the date — not confirmed"),
+    DevState("217B", "SHOWUP-217 What the other side sees", "B · You didn't find each other"),
+    DevState("217C", "SHOWUP-217 What the other side sees", "C · Stating you both have met"),
+    DevState("217D", "SHOWUP-217 What the other side sees", "D · Confirmed you were there"),
+    DevState("217E", "SHOWUP-217 What the other side sees", "E · Didn't feel comfortable"),
+    DevState("217C-chat", "SHOWUP-217 What the other side sees", "C · In the chat when the end lands"),
     DevState("200", "SHOWUP-200 Your date has ended", "200 · Your date has ended"),
     DevState("200-chat", "SHOWUP-200 Your date has ended", "200-chat · In the chat when the switch lands"),
     DevState("201", "SHOWUP-201 Match Mate", "201 · Ice breakers on the Date screen"),
@@ -378,7 +380,7 @@ sealed interface DevDateAction {
     /** Leonie cancels this date from the red link, with a message (SHOWUP-214 G, or H once this phone tapped I'm here): this phone lands on the cancelled outcome. */
     data object PartnerCancels : DevDateAction
 
-    /** Leonie ends the date with [reason] (SHOWUP-197, whose match sees Date 08, SHOWUP-199): the date is over for this phone. */
+    /** Leonie ends the date with [reason] (SHOWUP-197, whose match sees Date 08, SHOWUP-217): the date is over for this phone. */
     data class PartnerEnds(val reason: com.showup.date.EndReason) : DevDateAction
 
     /** The +2 h switch closes the date (SHOWUP-200, Date 09): both people land on it. Any non-production server (the route is refused in production). */
@@ -401,8 +403,8 @@ fun devLiveFrame(state: DevState): String? = when {
     state.id.startsWith("196") -> state.id.removePrefix("196").takeIf { it in ChangeSamples.LETTERS }
     state.id.startsWith("213") -> state.id.takeIf { it.removePrefix("213") in DateEndSamples.LETTERS }
     state.id.startsWith("214") -> state.id.takeIf { it.removePrefix("214") in CancelSamples.LETTERS }
-    // 199's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the screen.
-    state.id.startsWith("199") || state.id.startsWith("200") -> state.id.takeIf { it in PARTNER_END_FRAMES }
+    // 217's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the screen.
+    state.id.startsWith("217") || state.id.startsWith("200") -> state.id.takeIf { it in PARTNER_END_FRAMES }
     // 201's frames are live too: the card's Next card works on the demo date.
     state.id.startsWith("201") -> state.id.takeIf { it in MATCH_MATE_FRAMES }
     // 211's frames, the letters but D, are live too: every button walks to the next screen.
