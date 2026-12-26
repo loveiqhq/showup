@@ -25,14 +25,6 @@ struct ChatMessage: Equatable, Sendable, Identifiable {
     var failed = false
 }
 
-/// What `End date` came back with.
-enum EndResult: Equatable, Sendable {
-    case ended(EndedOutcome)
-    /// 409: the date had already ended -- the other person did it, or a second tap. The next date read says how.
-    case alreadyEnded
-    case failed(CallFailure)
-}
-
 /// The chat's calls, behind a protocol so the model is tested with no network.
 protocol ChatStoring: Sendable {
     /// The thread, oldest first.
@@ -44,8 +36,6 @@ protocol ChatStoring: Sendable {
     func markRead(dateId: String) async
     /// `Open the chat` on the tutorial: it does not show again for this date. A stamp, as `markRead`.
     func markTutorialSeen(dateId: String) async
-    /// Ends the date for both, from the chat.
-    func endInChat(dateId: String) async -> EndResult
     /// The viewer's outcome screen, G or H, has shown. A stamp, as `markRead`.
     func markEndSeen(dateId: String) async
 }
@@ -89,25 +79,6 @@ struct ChatRepository: ChatStoring {
 
     func markTutorialSeen(dateId: String) async {
         _ = try? await api.client.markChatTutorialSeen(path: .init(id: dateId))
-    }
-
-    /// `failure`'s line between "no response" and "a response that is not a success", plus the one answer
-    /// that is neither: 409, the date already over, which the caller resolves with a date read.
-    func endInChat(dateId: String) async -> EndResult {
-        do {
-            let response = try await api.client.endDateInChat(path: .init(id: dateId))
-            switch response {
-            case .ok(let ok):
-                let dto = try ok.body.json
-                return .ended(EndedOutcome(dateId: dto.dateId, name: dto.name, endedByYou: dto.endedByYou))
-            case let .undocumented(statusCode, _) where statusCode == 409:
-                return .alreadyEnded
-            default:
-                return .failed(.server)
-            }
-        } catch {
-            return .failed(Self.failure(error))
-        }
     }
 
     func markEndSeen(dateId: String) async {

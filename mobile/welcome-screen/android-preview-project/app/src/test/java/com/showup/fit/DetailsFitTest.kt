@@ -369,13 +369,14 @@ class DetailsFitTest {
     }
 
     /**
-     * Esma, 20 December 2026: the rows are laid out as frame C of the 13 Dec sheet draws them (the reference's
-     * `alignItems: center`): each 40 pip is centred on its row's whole text block, title plus sub-line, and a row
-     * is the taller of the pip and the text. Held on every phone at every type size, with one common gap
-     * between rows (which the order of sacrifice may tighten, but never unevenly).
+     * Esma, 23 December 2026 (replacing her 20 December frame-C centring): the title starts level with the pip. The
+     * 40 pip sits at the row's top; a text block shorter than it (a one-line row) is centred on it, a taller one (title
+     * plus sub-line, or a two-line title) starts on the pip's top line. A row is the taller of the pip and the text.
+     * Held on every phone at every type size, with one common gap between rows (which the order of sacrifice may
+     * tighten, but never unevenly).
      */
     @Test
-    fun `location's pips are centred on their text blocks, and the rows are evenly spaced`() {
+    fun `location's titles start level with their pips, and the rows are evenly spaced`() {
         val failures = mutableListOf<String>()
         for (d in DEVICES) for (scale in SCALES) {
             val s = shoot(d.width, d.safeHeight, scale) { ProfileLocationScreen(LocationState.Ask) }
@@ -384,8 +385,12 @@ class DetailsFitTest {
             val subs = (0..3).map { s.tags[locationRowTag(it, "sub")] }
             val texts = (0..3).map { i -> subs[i]?.let { sub -> Box(titles[i].top, sub.bottom) } ?: Box(titles[i].top, titles[i].bottom) }
             for (i in 0..3) {
-                val off = abs((pips[i].top + pips[i].bottom) / 2 - (texts[i].top + texts[i].bottom) / 2)
-                if (off > 0.5f) failures += "$d @$scale  row ${i + 1}: pip centre is $off off its text block's"
+                val pipHeight = pips[i].bottom - pips[i].top
+                val textHeight = texts[i].bottom - texts[i].top
+                val expectedTop = pips[i].top + maxOf(0f, (pipHeight - textHeight) / 2)
+                val off = abs(texts[i].top - expectedTop)
+                if (off > 0.5f) failures += "$d @$scale  row ${i + 1}: text starts $off off the pip's line (pip ${pips[i].top}, text ${texts[i].top})"
+                if (pips[i].top - minOf(pips[i].top, texts[i].top) > 0.5f) failures += "$d @$scale  row ${i + 1}: pip is below the row's top"
             }
             // The row is the taller of the pip and the text: its edges are the outer ones of the two.
             val tops = (0..3).map { minOf(pips[it].top, texts[it].top) }
@@ -399,7 +404,7 @@ class DetailsFitTest {
                 }
             }
         }
-        println(if (failures.isEmpty()) "OK   location: pips centred on their text blocks, rows evenly spaced" else failures.joinToString("\n"))
+        println(if (failures.isEmpty()) "OK   location: titles level with their pips, rows evenly spaced" else failures.joinToString("\n"))
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 

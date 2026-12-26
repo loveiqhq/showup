@@ -1,6 +1,6 @@
 // PartnerEndedSamples.swift
-// ShowUp · Date 08's four payloads drawn still, with nothing wired -- one copy for the previews
-// (`PartnerEndedPreviews`), the debug States page's fallback picture and the evidence harness (SHOWUP-199). Android's
+// ShowUp · Date 08's frames A to E (and Date 09's) drawn still, with nothing wired -- one copy for the previews
+// (`PartnerEndedPreviews`), the debug States page's fallback picture and the evidence harness (SHOWUP-217). Android's
 // `PartnerEndedSamples.kt`. The name is the kit's: Leonie.
 
 import SwiftUI
@@ -11,8 +11,10 @@ enum PartnerEndedSamples {
     private static let sampleTime = "19:00"
 
     /// `scrollToEnd` is the evidence harness's: the column comes to rest at its end, where the CTA is the last item.
-    static func frame(_ screen: PartnerScreen, scrollToEnd: Bool = false) -> some View {
-        PartnerEndedScreen(screen: screen, name: name, photoURL: nil, meetTime: sampleTime)
+    static func frame(_ screen: PartnerScreen, scrollToEnd: Bool = false,
+                      reviews: Bool = DateEndRules.reviewsShipped) -> some View {
+        PartnerEndedScreen(screen: screen, name: name, photoURL: nil, meetTime: sampleTime, reviews: reviews)
             .environment(\.partnerEndedScrollsToEnd, scrollToEnd)
+            .environment(\.proofOutcomeScrollsToEnd, scrollToEnd)
     }
 }

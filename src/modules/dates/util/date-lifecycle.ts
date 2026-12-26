@@ -17,15 +17,19 @@ export enum DateStatus {
   Ended = 'ended',
   /** Nobody ended it: the +2 h switch closed a confirmed date two hours after its meet time (Date 09). */
   TimedOut = 'timed_out',
+  /** Both agreed to call it off together (Date 11): counts for neither, the chat is closed. */
+  CalledOff = 'called_off',
 }
 
 /**
- * A date that never happened: cancelled, or ended from the chat before anyone met (Date 02). Search
- * reads neither as a past date -- it hides no pair from each other and books nobody a date.
+ * A date that never happened: cancelled, ended from the chat before anyone met (Date 02), or called
+ * off together (Date 11). Search reads none as a past date -- it books nobody a date and Reliability
+ * ignores it. A called-off pair is hidden from each other by its own rule (Match again), not this one.
  */
 export const NEVER_HAPPENED: readonly DateStatus[] = [
   DateStatus.Cancelled,
   DateStatus.EndedInChat,
+  DateStatus.CalledOff,
 ];
 
 /** For each stage, the stages it is allowed to move to. Empty = terminal. */
@@ -37,6 +41,7 @@ const ALLOWED_TRANSITIONS: Record<DateStatus, DateStatus[]> = {
     DateStatus.EndedInChat,
     DateStatus.Ended,
     DateStatus.TimedOut,
+    DateStatus.CalledOff,
   ],
   [DateStatus.NoShowReported]: [DateStatus.Disputed, DateStatus.Completed],
   [DateStatus.Disputed]: [DateStatus.Completed, DateStatus.Cancelled],
@@ -45,6 +50,7 @@ const ALLOWED_TRANSITIONS: Record<DateStatus, DateStatus[]> = {
   [DateStatus.EndedInChat]: [],
   [DateStatus.Ended]: [],
   [DateStatus.TimedOut]: [],
+  [DateStatus.CalledOff]: [],
 };
 
 /** Whether a date may move from `from` to `to`. */

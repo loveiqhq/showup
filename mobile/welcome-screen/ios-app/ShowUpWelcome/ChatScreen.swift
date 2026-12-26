@@ -1,7 +1,7 @@
 // ChatScreen.swift
-// ShowUp · the coordinate chat (SHOWUP-194): B, the start grid, and C to E, the thread with its dock; F, the
-// End the date sheet, over it. One screen, one screen id, from `screen-chat-reference.jsx`. Android's
-// `ChatScreen.kt`.
+// ShowUp · the coordinate chat (SHOWUP-194): B, the start grid, and C to E, the thread with its dock. Date 11 (SHOWUP-215) puts
+// its one `CallOffCard` at the thread's foot and its confirm sheet (G / H) over the chat; End the date left the chat with it.
+// One screen, one screen id, from `screen-chat-reference.jsx`. Android's `ChatScreen.kt`.
 //
 // ONE COLUMN, ONE FLEXIBLE ELEMENT. Header, then the thread (the only scroll), then the dock (the field,
 // then the chips), then the keyboard -- the system's, never a height in code: SwiftUI's keyboard avoidance
@@ -20,9 +20,17 @@ struct ChatScreen: View {
     var onEdit: (String) -> Void = { _ in }
     var onAckGuide: () -> Void = {}
     var onSend: () -> Void = {}
-    var onEndCard: () -> Void = {}
-    var onKeep: () -> Void = {}
-    var onEnd: () -> Void = {}
+    /// Date 11, the card: `Call it off together` (A), `Keep the date` / `Agree` on the request (D), `Keep the date` /
+    /// `Cancel my date` on the declined card (F), and the send error's retry.
+    var onCallOffRequest: () -> Void = {}
+    var onCallOffAgree: () -> Void = {}
+    var onCallOffKeepRequest: () -> Void = {}
+    var onCallOffKeepDeclined: () -> Void = {}
+    var onCallOffCancelAlone: () -> Void = {}
+    var onCallOffRetry: () -> Void = {}
+    /// Date 11, the confirm sheet (G / H): `Keep my date` or the scrim, and `Cancel my date`.
+    var onCancelSheetKeep: () -> Void = {}
+    var onCancelSheetConfirm: () -> Void = {}
     var onRetry: () -> Void = {}
     /// J: the line under a failed message, by its `clientId`.
     var onResend: (String) -> Void = { _ in }
@@ -60,10 +68,10 @@ struct ChatScreen: View {
                     }
                 }
                 // `ModalShell`'s backdrop blur, arriving with the sheet.
-                .modalShellBackdrop(ui.endSheet)
-                if ui.endSheet {
-                    EndDateSheet(name: date.match.name, ending: ui.ending, failed: ui.endFailed != nil,
-                                 onKeep: onKeep, onEnd: onEnd)
+                .modalShellBackdrop(ui.cancelSheet)
+                if ui.cancelSheet {
+                    CallOffCancelSheet(name: date.match.name, cancelling: ui.cancelling, failed: ui.cancelFailed,
+                                       onKeep: onCancelSheetKeep, onConfirm: onCancelSheetConfirm)
                 }
             }
         }
@@ -102,14 +110,17 @@ struct ChatScreen: View {
 
     /// The thread, pad 14 14 8 (6 14 6 while the guide waits, so it has the room on a short phone), gap 12:
     /// the messages oldest first, the avatar beside the last of each of the match's runs. While "I can't make
-    /// it today" is selected the guide (or its collapsed line) sits at the foot; otherwise, once such a
-    /// message is in, the End date card follows the messages as the thread's last item.
+    /// it today" is selected the guide (or its collapsed line) sits at the foot; otherwise Date 11's one call-off card, in
+    /// whichever mode it is in, takes the same foot: the last item, right above the field while the thread is short (Esma, 25 Dec 2026).
     private func thread(_ date: ActiveDate) -> some View {
         let guide = ui.selected == .cantMakeIt
         let waiting = guide && ui.guide == .locked
         // Messages, suggestion cards and system lines in one time order (a suggestion is not a message).
         let items = buildThread(messages: ui.messages, suggestions: ui.suggestions, zone: zone)
-        let footKey: String? = guide ? (ui.guide == .acked ? "guide-acked" : "guide-locked") : (ui.endCardShown ? "end-card" : nil)
+        // The mode is in the key: the card changes in place, and the thread reveals it when it does.
+        let cardMode = guide ? nil : ui.cardMode
+        let footKey: String? = guide ? (ui.guide == .acked ? "guide-acked" : "guide-locked")
+            : cardMode.map { "calloff-\($0.rawValue)-\(ui.callOffFailed)-\(ui.callOffSending)" }
         return ThreadScroll(
             padding: waiting ? EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 14)
                              : EdgeInsets(top: 14, leading: 14, bottom: 8, trailing: 14),
@@ -142,10 +153,17 @@ struct ChatScreen: View {
                         SystemLine(text: text, icon: agreed ? .check : .clock, success: agreed, width: width)
                     }
                 }
-                if !guide && ui.endCardShown { EndDateCard(onEnd: onEndCard) }
             },
-            foot: {
-                if guide { CancelGuide(name: date.match.name, acked: ui.guide == .acked, onAck: onAckGuide) }
+            foot: { width in
+                if guide {
+                    CancelGuide(name: date.match.name, acked: ui.guide == .acked, onAck: onAckGuide)
+                } else if let cardMode {
+                    CallOffCard(mode: cardMode, name: date.match.name, meet: meetTime(date.meetAt, zone: zone), width: width,
+                                sending: ui.callOffSending, failed: ui.callOffFailed,
+                                onRequest: onCallOffRequest, onAgree: onCallOffAgree,
+                                onKeep: cardMode == .declined ? onCallOffKeepDeclined : onCallOffKeepRequest,
+                                onCancelAlone: onCallOffCancelAlone, onRetry: onCallOffRetry)
+                }
             })
             .background(Color.liqElevated)
             .fitAnchor("chat:thread")

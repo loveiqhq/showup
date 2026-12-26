@@ -165,10 +165,10 @@ struct BindingNote: View {
                        emphasisFont: chatFont(PS.manropeBold, size, .bold), emphasisColor: Self.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        // Pad 12 14 (compact 9 11) plus the 1 pt border.
+        // No frame, like every other amber box (Esma, 23 Dec 2026; the reference draws a 1 pt one). The padding keeps
+        // the reference's 12 14 (compact 9 11) plus that 1 pt, so the text does not move.
         .padding(EdgeInsets(top: compact ? 10 : 13, leading: compact ? 12 : 15, bottom: compact ? 10 : 13, trailing: compact ? 12 : 15))
         .background(shape.fill(Color.liqAmberWash))
-        .overlay(shape.strokeBorder(Color.liqAmberBorder.opacity(0.28), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }

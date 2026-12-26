@@ -159,6 +159,8 @@ struct ImHereBar: View {
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
             }
+            // No side inset, unlike the sheet and card buttons: on the narrowest phone at the largest type this label must
+            // keep its one line, or the bar grows off the TabBar (Android's fit sweep caught it).
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(Capsule().fill(Color.white.opacity(0.12)))
             // CSS draws the 1 px border inside the 46.

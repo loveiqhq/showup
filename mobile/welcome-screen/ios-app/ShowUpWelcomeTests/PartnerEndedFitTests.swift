@@ -1,21 +1,24 @@
 // PartnerEndedFitTests.swift
-// ShowUp · Date 08's four payloads on every phone at every Dynamic Type size (SHOWUP-199, SHOWUP-200). Android's
-// `PartnerEndedFitTest.kt`, payload for payload.
+// ShowUp · Date 08's frames A to E and Date 09 on every phone at every Dynamic Type size (SHOWUP-217, SHOWUP-200).
+// Android's `PartnerEndedFitTest.kt`, frame for frame. A to E are `ProofOutcomeScreen`'s anchors (`proof...`), Date 09's
+// its own (`partnerEnded...`).
 //
 // Each payload on every phone of `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes, xSmall to AX5,
 // under the shared checks (every touch area 44 both ways, and here exactly one: the CTA) and this ticket's own (R5,
 // ruling R-b):
 //
-//  - the CTA is drawn, inside the screen's width;
-//  - the CTA lies below the last row with the flexible space's 14 between them, never over it;
-//  - the CTA is the column's last item, 6 above its end, so scrolling to the end reaches it;
-//  - the column is at least the viewport tall and starts at its top, so on a phone where it fits the CTA sits at the foot.
+//  - A to E (on `ProofOutcomeScreen`, whose CTA is PINNED under the scrolling hero and rows): the CTA is drawn, inside the
+//    screen's width, wholly inside the safe area with 6 above the foot, 14 below the scroll region, and so tappable without a
+//    scroll; where the content fits, the CTA sits at the foot;
+//  - Date 09 (its own layout): the CTA lies below the last row with 14 between them and is the column's last item, 6 above its
+//    end, so scrolling to the end reaches it;
+//  - on 375 x 667 at the default size A, B, C, D and Date 09 need no scroll; only E may (`testOnlyEScrollsOn375x667`).
 //
-// Whether the CTA NEEDS a scroll on 375 x 667 is measured and attached to the run (`XCTAttachment`), not asserted: it is
-// a fact about the copy's length.
+// What E measures there is attached to the run (`XCTAttachment`).
 //
-// THE RUNNER CUTS A TEST OFF AT TEN MINUTES (the 8 Nov 2026 CI runs), so the sweep is 24 tests: the four payloads times
-// six pairs of two Dynamic Type sizes, every layout inside an `autoreleasepool`.
+// THE RUNNER CUTS A TEST OFF AT TEN MINUTES (the 8 Nov 2026 CI runs), so the sweep is cut small: each screen and variant
+// (shipped; with flow 10 for C, D and E) times six pairs of two Dynamic Type sizes, every layout inside an
+// `autoreleasepool`. That is 54 tests, none longer than the old 36 were.
 
 import XCTest
 import SwiftUI
@@ -85,8 +88,24 @@ final class PartnerEndedFitTests: XCTestCase {
     /// The longer of the two clocks the sub can carry (Android's `MEET`).
     private let meet = "7:00 PM"
 
-    private func screen(_ payload: PartnerScreen) -> some View {
-        PartnerEndedScreen(screen: payload, name: "Leonie", photoURL: nil, meetTime: meet)
+    /// The shipped variant (`reviews: false`) and the one flow 10 turns on are both swept: `reviews` is the second sweep.
+    private func screen(_ payload: PartnerScreen, reviews: Bool = false) -> some View {
+        PartnerEndedScreen(screen: payload, name: "Leonie", photoURL: nil, meetTime: meet, reviews: reviews)
+    }
+
+    private struct Ids {
+        let cta: String
+        let rows: String
+        let column: String
+        let viewport: String
+    }
+
+    private func ids(_ payload: PartnerScreen) -> Ids {
+        isOutcomeFrame(payload)
+            ? Ids(cta: FitAnchorID.proofCta, rows: FitAnchorID.proofRows, column: FitAnchorID.proofColumn,
+                  viewport: FitAnchorID.proofViewport)
+            : Ids(cta: FitAnchorID.partnerEndedCta, rows: FitAnchorID.partnerEndedRows, column: FitAnchorID.partnerEndedColumn,
+                  viewport: FitAnchorID.partnerEndedViewport)
     }
 
     // MARK: the rules
@@ -104,14 +123,31 @@ final class PartnerEndedFitTests: XCTestCase {
 
     private func failures(_ shot: Shot, _ payload: PartnerScreen, on device: FitDevice, type: DynamicTypeSize) -> [String] {
         let f = shot.frames
+        let id = ids(payload)
         let tag = "\(payload.rawValue) \(device.described) @\(type)"
         var found = tapFailures(shot, tag)
-        guard let cta = f[FitAnchorID.partnerEndedCta], let rows = f[FitAnchorID.partnerEndedRows],
-              let column = f[FitAnchorID.partnerEndedColumn], let viewport = f[FitAnchorID.partnerEndedViewport] else {
+        guard let cta = f[id.cta], let rows = f[id.rows], let column = f[id.column], let viewport = f[id.viewport] else {
             return found + ["\(tag): the CTA, the rows, the column or the viewport is NOT DRAWN"]
         }
         if cta.minX < -0.5 || cta.maxX > device.width + 0.5 {
             found.append("\(tag): the CTA is off the side (\(cta.minX)...\(cta.maxX))")
+        }
+        if abs(column.minY - viewport.minY) > 0.75 {
+            found.append("\(tag): the column does NOT START AT THE TOP (column \(column.minY), viewport \(viewport.minY))")
+        }
+        if isOutcomeFrame(payload) {
+            // Pinned CTA: wholly inside the safe area, 6 above its foot, 14 under the scroll region.
+            let foot = CGFloat(device.height) - CGFloat(device.bottom)
+            if cta.minY < -0.75 || cta.maxY + 6 > foot + 0.75 {
+                found.append("\(tag): the CTA is NOT FULLY VISIBLE (CTA \(cta.minY)...\(cta.maxY), the safe area ends \(foot) less 6)")
+            }
+            if cta.minY < viewport.maxY + 14 - 0.75 {
+                found.append("\(tag): the CTA is OVER THE SCROLL REGION (region ends \(viewport.maxY), CTA starts \(cta.minY))")
+            }
+            if column.height <= viewport.height + 0.75, abs(foot - 6 - cta.maxY) > 0.75 {
+                found.append("\(tag): the CTA is NOT AT THE FOOT where the content fits (CTA ends \(cta.maxY), foot \(foot))")
+            }
+            return found
         }
         if cta.minY < rows.maxY + 14 - 0.75 {
             found.append("\(tag): the CTA is OVER THE ROWS (rows end \(rows.maxY), CTA starts \(cta.minY))")
@@ -121,9 +157,6 @@ final class PartnerEndedFitTests: XCTestCase {
         }
         if column.height < viewport.height - 0.75 {
             found.append("\(tag): the column is SHORTER THAN THE VIEWPORT (\(column.height) of \(viewport.height))")
-        }
-        if abs(column.minY - viewport.minY) > 0.75 {
-            found.append("\(tag): the column does NOT START AT THE TOP (column \(column.minY), viewport \(viewport.minY))")
         }
         if column.height <= viewport.height + 0.75, abs(viewport.maxY - 6 - cta.maxY) > 0.75 {
             found.append("\(tag): the CTA is NOT AT THE FOOT where the column fits (CTA ends \(cta.maxY), viewport ends \(viewport.maxY))")
@@ -149,55 +182,107 @@ final class PartnerEndedFitTests: XCTestCase {
             .joined(separator: " · ")
     }
 
-    private func sweep(_ payload: PartnerScreen, _ types: [DynamicTypeSize]) {
+    private func sweep(_ payload: PartnerScreen, _ types: [DynamicTypeSize], reviews: Bool = false) {
         var found: [String] = []
         for type in types {
             for device in phones {
-                found += failures(layout(screen(payload), on: device, type: type), payload, on: device, type: type)
+                found += failures(layout(screen(payload, reviews: reviews), on: device, type: type), payload,
+                                  on: device, type: type)
             }
         }
-        XCTAssertTrue(found.isEmpty, "Date 08 / 09 \(payload.rawValue): \(found.count) problems: " + summary(found))
+        XCTAssertTrue(found.isEmpty, "Date 08 / 09 \(payload.rawValue) (reviews \(reviews)): \(found.count) problems: " + summary(found))
     }
 
-    // MARK: the sweeps -- 24 tests, the four payloads times six pairs of sizes
+    // MARK: the sweeps -- every screen and variant times six pairs of sizes
 
-    func testAIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.youNoShowed, Self.pairs[0]) }
-    func testAIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.youNoShowed, Self.pairs[1]) }
-    func testAIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.youNoShowed, Self.pairs[2]) }
-    func testAIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.youNoShowed, Self.pairs[3]) }
-    func testAIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.youNoShowed, Self.pairs[4]) }
-    func testAIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.youNoShowed, Self.pairs[5]) }
+    func testAIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.endedNotConfirmed, Self.pairs[0]) }
+    func testAIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.endedNotConfirmed, Self.pairs[1]) }
+    func testAIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.endedNotConfirmed, Self.pairs[2]) }
+    func testAIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.endedNotConfirmed, Self.pairs[3]) }
+    func testAIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.endedNotConfirmed, Self.pairs[4]) }
+    func testAIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.endedNotConfirmed, Self.pairs[5]) }
 
-    func testBIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.dateEndedDiscomfort, Self.pairs[0]) }
-    func testBIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.dateEndedDiscomfort, Self.pairs[1]) }
-    func testBIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.dateEndedDiscomfort, Self.pairs[2]) }
-    func testBIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.dateEndedDiscomfort, Self.pairs[3]) }
-    func testBIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.dateEndedDiscomfort, Self.pairs[4]) }
-    func testBIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.dateEndedDiscomfort, Self.pairs[5]) }
+    func testBIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.endedDidntFind, Self.pairs[0]) }
+    func testBIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.endedDidntFind, Self.pairs[1]) }
+    func testBIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.endedDidntFind, Self.pairs[2]) }
+    func testBIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.endedDidntFind, Self.pairs[3]) }
+    func testBIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.endedDidntFind, Self.pairs[4]) }
+    func testBIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.endedDidntFind, Self.pairs[5]) }
 
-    func testCIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.dateClosedPositive, Self.pairs[0]) }
-    func testCIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.dateClosedPositive, Self.pairs[1]) }
-    func testCIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.dateClosedPositive, Self.pairs[2]) }
-    func testCIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.dateClosedPositive, Self.pairs[3]) }
-    func testCIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.dateClosedPositive, Self.pairs[4]) }
-    func testCIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.dateClosedPositive, Self.pairs[5]) }
+    func testCIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.endedMet, Self.pairs[0]) }
+    func testCIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.endedMet, Self.pairs[1]) }
+    func testCIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.endedMet, Self.pairs[2]) }
+    func testCIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.endedMet, Self.pairs[3]) }
+    func testCIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.endedMet, Self.pairs[4]) }
+    func testCIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.endedMet, Self.pairs[5]) }
+    func testCWithFlow10IsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.endedMet, Self.pairs[0], reviews: true) }
+    func testCWithFlow10IsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.endedMet, Self.pairs[1], reviews: true) }
+    func testCWithFlow10IsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.endedMet, Self.pairs[2], reviews: true) }
+    func testCWithFlow10IsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.endedMet, Self.pairs[3], reviews: true) }
+    func testCWithFlow10IsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.endedMet, Self.pairs[4], reviews: true) }
+    func testCWithFlow10IsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.endedMet, Self.pairs[5], reviews: true) }
 
-    func testDIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.dateTimedOut, Self.pairs[0]) }
-    func testDIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.dateTimedOut, Self.pairs[1]) }
-    func testDIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.dateTimedOut, Self.pairs[2]) }
-    func testDIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.dateTimedOut, Self.pairs[3]) }
-    func testDIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.dateTimedOut, Self.pairs[4]) }
-    func testDIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.dateTimedOut, Self.pairs[5]) }
+    func testDIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.confirmedYou, Self.pairs[0]) }
+    func testDIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.confirmedYou, Self.pairs[1]) }
+    func testDIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.confirmedYou, Self.pairs[2]) }
+    func testDIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.confirmedYou, Self.pairs[3]) }
+    func testDIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.confirmedYou, Self.pairs[4]) }
+    func testDIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.confirmedYou, Self.pairs[5]) }
+    func testDWithFlow10IsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.confirmedYou, Self.pairs[0], reviews: true) }
+    func testDWithFlow10IsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.confirmedYou, Self.pairs[1], reviews: true) }
+    func testDWithFlow10IsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.confirmedYou, Self.pairs[2], reviews: true) }
+    func testDWithFlow10IsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.confirmedYou, Self.pairs[3], reviews: true) }
+    func testDWithFlow10IsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.confirmedYou, Self.pairs[4], reviews: true) }
+    func testDWithFlow10IsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.confirmedYou, Self.pairs[5], reviews: true) }
 
-    /// Measured, not asserted (ruling R-b): the column's height against the 375 x 667 safe area at the default size.
+    func testEIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.endedUncomfortable, Self.pairs[0]) }
+    func testEIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.endedUncomfortable, Self.pairs[1]) }
+    func testEIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.endedUncomfortable, Self.pairs[2]) }
+    func testEIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.endedUncomfortable, Self.pairs[3]) }
+    func testEIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.endedUncomfortable, Self.pairs[4]) }
+    func testEIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.endedUncomfortable, Self.pairs[5]) }
+    func testEWithFlow10IsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.endedUncomfortable, Self.pairs[0], reviews: true) }
+    func testEWithFlow10IsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.endedUncomfortable, Self.pairs[1], reviews: true) }
+    func testEWithFlow10IsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.endedUncomfortable, Self.pairs[2], reviews: true) }
+    func testEWithFlow10IsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.endedUncomfortable, Self.pairs[3], reviews: true) }
+    func testEWithFlow10IsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.endedUncomfortable, Self.pairs[4], reviews: true) }
+    func testEWithFlow10IsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.endedUncomfortable, Self.pairs[5], reviews: true) }
+
+    func testNineIsCleanOnEveryPhoneAtXSmallAndSmall() { sweep(.dateTimedOut, Self.pairs[0]) }
+    func testNineIsCleanOnEveryPhoneAtMediumAndTheDefault() { sweep(.dateTimedOut, Self.pairs[1]) }
+    func testNineIsCleanOnEveryPhoneAtXLargeAndXXLarge() { sweep(.dateTimedOut, Self.pairs[2]) }
+    func testNineIsCleanOnEveryPhoneAtXXXLargeAndAX1() { sweep(.dateTimedOut, Self.pairs[3]) }
+    func testNineIsCleanOnEveryPhoneAtAX2AndAX3() { sweep(.dateTimedOut, Self.pairs[4]) }
+    func testNineIsCleanOnEveryPhoneAtAX4AndAX5() { sweep(.dateTimedOut, Self.pairs[5]) }
+
+    /// A, B, C, D and Date 09 need no scroll on 375 x 667 at the default size, in both variants; only E may.
+    func testOnlyEScrollsOn375x667() throws {
+        let phone = try XCTUnwrap(fitDevices.first { $0.width == 375 && $0.height == 667 })
+        var scrolling: [String] = []
+        for payload in PartnerScreen.allCases where payload != .endedUncomfortable {
+            for reviews in [false, true] {
+                let f = layout(screen(payload, reviews: reviews), on: phone, type: .large).frames
+                guard let column = f[ids(payload).column], let viewport = f[ids(payload).viewport] else {
+                    scrolling.append("\(payload.rawValue): not drawn")
+                    continue
+                }
+                if column.height > viewport.height + 0.75 {
+                    scrolling.append("\(payload.rawValue)/\(reviews): content \(column.height) in a region \(viewport.height)")
+                }
+            }
+        }
+        XCTAssertTrue(scrolling.isEmpty, "these need a scroll on 375 x 667: \(scrolling)")
+    }
+
+    /// What E measures on 375 x 667 at the default size, attached to the run.
     func testReportWhetherTheCtaNeedsAScrollOn375x667() throws {
         let phone = try XCTUnwrap(fitDevices.first { $0.width == 375 && $0.height == 667 })
-        let lines = [PartnerScreen.youNoShowed, .dateEndedDiscomfort, .dateClosedPositive, .dateTimedOut].map { payload -> String in
+        let lines = PartnerScreen.allCases.map { payload -> String in
             let f = layout(screen(payload), on: phone, type: .large).frames
-            guard let cta = f[FitAnchorID.partnerEndedCta], let viewport = f[FitAnchorID.partnerEndedViewport] else {
+            guard let cta = f[ids(payload).cta], let column = f[ids(payload).column], let viewport = f[ids(payload).viewport] else {
                 return "\(payload.rawValue): not drawn"
             }
-            return "\(payload.rawValue): CTA bottom \(cta.maxY) of \(viewport.maxY) usable, scroll needed: \(cta.maxY > viewport.maxY + 0.75)"
+            return "\(payload.rawValue): CTA bottom \(cta.maxY), content \(column.height) in a region \(viewport.height), scroll needed: \(column.height > viewport.height + 0.75)"
         }
         let attachment = XCTAttachment(string: lines.joined(separator: "\n"))
         attachment.name = "partner-ended-scroll"

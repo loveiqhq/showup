@@ -67,15 +67,26 @@ sealed interface AppRoute {
     data class Chat(val entry: String) : AppRoute
 
     /**
-     * G or H (SHOWUP-194), after a date ended in the chat. The outcome rides in the route itself, so
-     * a process death on it restores the same screen; [photoUrl] is the match's, for the avatar.
+     * J or K (SHOWUP-215), after the two called the date off together. Everything it draws rides in the route, so a process
+     * death on it restores the same screen: [youWereHere] picks K over J, [matchAgain] is the viewer's own stored answer
+     * (`yes`, `no` or null) as the screen was left.
      */
     @Serializable
-    data class DateEnded(
+    data class CalledOff(
         val dateId: String,
         val name: String,
-        val endedByYou: Boolean,
         val photoUrl: String?,
+        val youWereHere: Boolean = false,
+        val matchAgain: String? = null,
+    ) : AppRoute
+
+    /** L (SHOWUP-215): the requester's call-off got no answer by the meet time. [meetAt] is an ISO instant; null drops nothing it can't. */
+    @Serializable
+    data class CallOffExpired(
+        val dateId: String,
+        val name: String,
+        val photoUrl: String?,
+        val meetAt: String? = null,
     ) : AppRoute
 
     /**
@@ -94,7 +105,7 @@ sealed interface AppRoute {
     ) : AppRoute
 
     /**
-     * Date 08 (SHOWUP-199): what the person who did NOT end the date sees. Everything it draws rides in the route, so a
+     * Date 08 (SHOWUP-217): what the person who did NOT end the date sees. Everything it draws rides in the route, so a
      * process death on it restores the same screen; [screen] is the server's `partnerScreen` wire value. It has no
      * way out but its one button (the host consumes back).
      */
@@ -106,6 +117,8 @@ sealed interface AppRoute {
         val photoUrl: String?,
         /** Date 09's `{time}` as an ISO instant (SHOWUP-200); the server sends it on every outcome, but only Date 09 draws it; null from an older server. */
         val meetAt: String? = null,
+        /** Date 08: the two met for a fact when the date ended; flow 10 picks C's review by it. */
+        val metConfirmed: Boolean = false,
     ) : AppRoute
 
     /**

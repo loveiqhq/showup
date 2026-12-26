@@ -64,7 +64,7 @@ def joined_literals(source):
 
 kt_files = sorted(glob.glob(os.path.join(KT, "*.kt")))
 sw_names = ["ChatCopy.swift", "ChatReasons.swift", "ChatRules.swift", "ChatParts.swift", "ChatScreen.swift",
-            "ChatTutorialScreen.swift", "CancelGuide.swift", "EndDateSheet.swift", "DateEndedScreen.swift"]
+            "ChatTutorialScreen.swift", "CancelGuide.swift"]
 sw_files = [os.path.join(SW, n) for n in sw_names if os.path.exists(os.path.join(SW, n))]
 check("the Android chat package was found", len(kt_files) >= 10)
 check("the iOS chat files were found", len(sw_files) == len(sw_names))
@@ -77,8 +77,14 @@ section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
 quoted = [norm(q) for q in re.findall(r"`([^`]+)`", section)]
 # Not copy: the reference's component names the copy section mentions.
 NOT_COPY = {"CHAT_REASONS"}
-strings = [q for q in quoted if q not in NOT_COPY]
-check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 40)
+# Retired by SHOWUP-215 (Date 11): the chat's End the date card, sheet and outcome screens (frames E to H and K of this ticket)
+# are gone on both platforms; the card that replaces them is checked by verify-call-off.py. Their strings are checked ABSENT below.
+RETIRED = [q for q in quoted if any(k in q for k in (
+    "Not meeting today?", "one of you ends the date", "End date", "End the date with", "The date won't happen",
+    "found another day to meet", "Show-up Rate stays untouched", "Find your next date", "had to cancel the date",
+    "Couldn't end the date"))]
+strings = [q for q in quoted if q not in NOT_COPY and q not in RETIRED]
+check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 25)
 
 
 def runs(s):
@@ -177,6 +183,16 @@ sw_all = "\n".join(read(p) for p in glob.glob(os.path.join(SW, "*.swift")))
 for event in ("coordinate_viewed", "date_status_sent", "date_status_undone"):
     check("Android never sends %s" % event, '"%s"' % event not in kt_all)
     check("iOS never sends %s" % event, '"%s"' % event not in sw_all)
+
+# ── End the date is GONE on both platforms (SHOWUP-215) ─────────────────────────────────────────
+sw_dir_files = glob.glob(os.path.join(SW, "*.swift"))
+for name in ("EndDateSheet", "DateEndedScreen"):
+    check("Android has no %s file" % name, not glob.glob(os.path.join(KT_ROOT, "**", name + ".kt"), recursive=True))
+    check("iOS has no %s file" % name, not any(os.path.basename(f) == name + ".swift" for f in sw_dir_files))
+check("Android never calls end-in-chat", "endInChat" not in kt_all and "end-in-chat" not in kt_all)
+check("iOS never calls end-in-chat", not re.search(r"func endInChat|\.endInChat\(", sw_all) and "end-in-chat" not in sw_all)
+check("Android's chat draws no End date button", '"End date"' not in kt)
+check("iOS's chat draws no End date button", '"End date"' not in sw)
 
 print("chat conformance: %d checks" % count)
 if failures:

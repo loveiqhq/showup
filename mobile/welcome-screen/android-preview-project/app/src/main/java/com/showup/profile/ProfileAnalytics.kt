@@ -220,20 +220,25 @@ enum class ProfileScreen(val screenId: String, val screenName: String) {
     /** The coordinate chat: ONE screen id for the start grid (B) and the thread (C to E). */
     DateChat("date_chat", "Date - Coordinate chat"),
 
-    /** G and H, after a date ended in the chat: one screen id for both. */
-    DateEndedInChat("date_ended_in_chat", "Date - Ended in chat"),
-
     /** Date 07 G and H: what the person cancelled on sees, two variants (§11, SHOWUP-214). */
     DatePartnerCancelled("date_partner_cancelled", "Date - Partner cancelled"),
 
     /** Date 07 F: what the canceller sees after the server confirmed (§11, SHOWUP-214). */
     DateCancelledByYou("date_cancelled_by_you", "Date - Cancelled by you"),
 
-    /** Date 08, what the match of a Date 06 end sees: one row per payload (SHOWUP-199, §11 rows added 22 Nov 2026). */
+    /** Date 08, what the match of a Date 06 end sees: one row per frame A to E (SHOWUP-217, registry 1.4.50, 14 Dec 2026). */
     DatePartnerEndedNoShow("date_partner_ended_no_show", "Date - Partner ended no-show"),
+    DatePartnerEndedDidntFind("date_partner_ended_didnt_find", "Date - Partner ended, didn't find each other"),
     DatePartnerEndedUncomfortable("date_partner_ended_uncomfortable", "Date - Partner ended uncomfortable"),
     DatePartnerEndedMet("date_partner_ended_met", "Date - Partner ended met"),
+    DatePartnerConfirmedYou("date_partner_confirmed_you", "Date - Partner confirmed you"),
     DateTimedOut("date_timed_out", "Date - Timed out"),
+
+    /** Date 11 J and K, shown to both people after Agree (registry 1.4.48, SHOWUP-215). */
+    DateCalledOff("date_called_off", "Date - Called off together"),
+
+    /** Date 11 L, shown to the requester when the call-off got no answer by the meet time. */
+    DateCalloffExpired("date_calloff_expired", "Date - Call-off not answered"),
 }
 
 /**

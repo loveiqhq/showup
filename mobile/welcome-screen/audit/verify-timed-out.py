@@ -239,7 +239,7 @@ def spec_pins_off(src):
 kt_copy_src = read(os.path.join(KT_DIR, "PartnerEndedCopy.kt"))
 sw_copy_src = read(os.path.join(SW, "PartnerEndedCopy.swift"))
 kt_d = group_of(kt_copy_src, "// D ·", None)
-sw_d = group_of(sw_copy_src, "// D ·", "// CTA")
+sw_d = group_of(sw_copy_src, "// D ·", None)
 kt_d_copy = literal_stream(kt_d)
 sw_d_copy = literal_stream(sw_d)
 check("both D sections were read (%d / %d literal characters)" % (len(kt_d_copy), len(sw_d_copy)),

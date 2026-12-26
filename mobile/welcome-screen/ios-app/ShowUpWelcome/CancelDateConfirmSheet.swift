@@ -67,7 +67,8 @@ private func cancelPara(_ text: String, size: CGFloat, lineHeight: CGFloat, colo
 
 /// A to E while the model's sheet is open, nothing otherwise. The scrim and a swipe close it (the model's `dismiss`);
 /// nothing is stored and the message is discarded. `endOnKeyboard`: with the keys up, the sheet comes to its end, so the
-/// field, the counter and the buttons show together.
+/// field, the counter and the buttons show together; `endAgain` brings it back there when E's box appears (Android
+/// re-pins on the grown scroll range).
 struct CancelDateSheetHost: View {
     let ui: CancelUi
     var zone: TimeZone = .current
@@ -76,7 +77,7 @@ struct CancelDateSheetHost: View {
     var body: some View {
         if ui.open, let date = ui.date {
             ModalShell(label: CancelCopy.titleLead + CancelCopy.titleItalic, onDismiss: { _ in actions.onDismiss() },
-                       endOnKeyboard: true, contentPadding: EdgeInsets()) {
+                       endOnKeyboard: true, endAgain: ui.failed, contentPadding: EdgeInsets()) {
                 CancelDateConfirmSheet(ui: ui, name: date.match.name, pill: guardPill(date, zone: zone),
                                        photoUrl: date.match.photoUrl, actions: actions)
             }
@@ -124,12 +125,11 @@ private struct CancelPortrait: View {
         let ramp = LinearGradient(stops: [.init(color: Color.liqFg.opacity(0), location: 0.38),
                                           .init(color: Color.liqFg.opacity(0.78), location: 1)],
                                   startPoint: .top, endPoint: .bottom)
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: 244)
-            .overlay { PhotoBackdrop(url: photoUrl, index: 0, focusTop22: true) }
-            .overlay { ramp }
-            .overlay(alignment: .bottomLeading) { caption }
+        // 244 is a floor: at the largest type the caption sets the height instead of being cut at the top.
+        caption
+            .frame(maxWidth: .infinity, minHeight: 244, alignment: .bottomLeading)
+            .background { ramp }
+            .background { PhotoBackdrop(url: photoUrl, index: 0, focusTop22: true) }
             .clipShape(RoundedRectangle(cornerRadius: 24))
             // The anchor is the portrait itself, inside its 6 / 20 margin.
             .fitAnchor(FitAnchorID.cancelPortrait)
@@ -285,6 +285,7 @@ private struct CancelTimeTile: View {
             .frame(maxWidth: .infinity)
             .background(shape.fill(Color.liqElevated))
             .overlay(shape.strokeBorder(Color.liqBorderSoft, lineWidth: 1))
+            .opacity(inert ? 0.6 : 1)
         }
         .buttonStyle(PressScale())
         .fitTapArea()
@@ -370,6 +371,9 @@ private struct CancelNoteBlock: View {
     private let editorInsetY: CGFloat = 8
     private let size: CGFloat = 14.5
     private let multiple: CGFloat = 1.45
+    /// `F.manrope` grows with Dynamic Type (relative to body), so the three rows and their pitch grow with it: a fixed
+    /// 3 x 14.5 x 1.45 showed about one line at the accessibility sizes. Android's `minLines = 3` does this by itself.
+    @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
 
     var body: some View {
         let count = cancelNoteCount(ui.note)
@@ -386,8 +390,9 @@ private struct CancelNoteBlock: View {
                 Spacer(minLength: 0)
                 Text(CancelCopy.counter(count)).font(F.manrope(12, .semibold)).monospacedDigit()
                     .foregroundColor(cancelCounterDanger(ui.note) ? .liqDangerFg : .liqSubtle)
-                    // The ticket's polite live region: VoiceOver reads the new count as it changes.
-                    .accessibilityAddTraits(.updatesFrequently)
+                    // The field's label already says "{n} of 300 characters" (as Android's state description), so the
+                    // counter is not read a second time.
+                    .accessibilityHidden(true)
                     .fitAnchor(FitAnchorID.cancelNoteCount)
             }
         }
@@ -397,14 +402,14 @@ private struct CancelNoteBlock: View {
     private func field(count: Int) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16)
         // Three lines of 14.5 x 1.45, then the editor's own 8 above and below.
-        let editorHeight = 3 * size * multiple + 2 * editorInsetY
+        let editorHeight = 3 * size * typeScale * multiple + 2 * editorInsetY
         return ZStack(alignment: .topLeading) {
             if typed.isEmpty {
                 // Muted, as Android: the spec sheet draws the placeholder at muted's lightness (117 vs muted 115; subtle is 151).
                 Text(CancelCopy.notePlaceholder(name))
                     .font(F.manrope(size, .regular))
                     .foregroundColor(.liqMuted)
-                    .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: size, multiple: multiple))
+                    .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: size * typeScale, multiple: multiple))
                     .padding(.horizontal, editorInsetX)
                     .padding(.vertical, editorInsetY)
                     .allowsHitTesting(false)
@@ -413,7 +418,7 @@ private struct CancelNoteBlock: View {
             TextEditor(text: $typed)
                 .font(F.manrope(size, .regular))
                 .foregroundColor(.liqFg)
-                .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: size, multiple: multiple))
+                .lineSpacing(TypeMetrics.lineSpacing(PS.manropeRegular, size: size * typeScale, multiple: multiple))
                 .scrollContentBackground(.hidden)
                 .textInputAutocapitalization(.sentences)
                 .tint(.liqPurple)
@@ -421,6 +426,12 @@ private struct CancelNoteBlock: View {
                 // The label carries the counter's state, so the field says how much is left to type.
                 .accessibilityLabel(Text(cancelNoteAccessibilityLabel(name: name, count: count)))
                 .onChange(of: typed) { _, raw in
+                    // Read-only while the cancel is in flight (Android's `readOnly`), without dropping the keyboard as
+                    // `.disabled` would: a keystroke is put back.
+                    if ui.cancelling {
+                        if raw != ui.note { typed = ui.note }
+                        return
+                    }
                     let capped = cappedNote(raw)
                     if capped != raw { typed = capped }
                     actions.onNote(capped)

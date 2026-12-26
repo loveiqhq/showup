@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Renders [content] in a [widthDp] x [heightDp] frame at [fontScale], scrolls to each of [tags] and returns what is
- * wrong: a tag that is not drawn, or whose box is not wholly inside the frame once scrolled to.
+ * wrong: a tag that is not drawn, or whose box is not wholly inside the frame once scrolled to (or as drawn, for a pinned one).
  */
 @OptIn(ExperimentalTestApi::class)
 internal fun unreachableByScroll(
@@ -64,7 +64,13 @@ internal fun unreachableByScroll(
                 problems += "$tag is not drawn at ${widthDp}x$heightDp @$fontScale"
                 return@runComposeUiTest
             }
-            node.performScrollTo()
+            // A control PINNED outside any scroll region (ProofOutcome's CTA, SHOWUP-217) has nothing to scroll: it is read where
+            // it is, and must be inside the frame as it stands.
+            try {
+                node.performScrollTo()
+            } catch (e: AssertionError) {
+                if (e.message?.contains("no parent layout with a Scroll") != true) throw e
+            }
             waitForIdle()
             val root = onNodeWithTag(FIT_ROOT, useUnmergedTree = true).fetchSemanticsNode()
             val n = node.fetchSemanticsNode()

@@ -172,18 +172,23 @@ struct TimePlaceCard: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.bottom, 13)
+            let timeTag = changeTagFor(date, kind: .time, now: now, zone: zone)
             HStack(alignment: .top, spacing: 12) {
                 IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .clock, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                 VStack(alignment: .leading, spacing: 0) {
                     BaselineWrap(label: DateCopy.meetingTime, value: meetTime(date.meetAt, zone: zone))
-                    if let tag = changeTagFor(date, kind: .time, now: now, zone: zone) {
+                    if let tag = timeTag, !tag.isWaiting {
                         ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:time-change-tag")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            if let tag = timeTag, tag.isWaiting {
+                ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:time-change-tag")
+            }
             if let place = date.place {
                 Rectangle().fill(Color.liqFg.opacity(0.10)).frame(height: 1).padding(.vertical, 10)
+                let placeTag = changeTagFor(date, kind: .place, now: now, zone: zone)
                 HStack(alignment: .top, spacing: 12) {
                     IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .mapPin, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                     VStack(alignment: .leading, spacing: 0) {
@@ -208,11 +213,14 @@ struct TimePlaceCard: View {
                             }
                         }
                         .padding(.top, 3)
-                        if let tag = changeTagFor(date, kind: .place, now: now, zone: zone) {
+                        if let tag = placeTag, !tag.isWaiting {
                             ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let tag = placeTag, tag.isWaiting {
+                    ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
                 }
             }
             // ONE compact note while the viewer has any own suggestion waiting, with the CURRENT binding values.
@@ -225,11 +233,16 @@ struct TimePlaceCard: View {
     }
 }
 
+private extension ChangeTagText {
+    var isWaiting: Bool { if case .waiting = self { return true } else { return false } }
+}
+
 /// The line under the time or place value while a change is live (`ChangeTag`). Waiting: the amber box (pad 9 11,
-/// radius 12, `clock` 15 / 2.4, gap 9, 8 above), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
+/// radius 12, `clock` 15 / 2.4, gap 9), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
 /// 12.5 / 500 with the value bold. Changed: `refresh` 12 / 2.4, gap 6, 4 above, 12.5 muted, `Changed` bold in ink and
-/// `was {original}` struck. Both are the full width of the row, so they sit under the value, never beside it.
-/// Android's `ChangeTag`.
+/// `was {original}` struck. Changed sits under the value, in the text column. Waiting is the card's full width under
+/// the row, 12 below it, so it lines up with the icon and the binding note (Esma, 23 Dec 2026; the reference indents
+/// it to the text column). Android's `ChangeTag`.
 private struct ChangeTag: View {
     let tag: ChangeTagText
     let name: String
@@ -247,7 +260,7 @@ private struct ChangeTag: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(.top, 8)
+            .padding(.top, 12)
         case .changed(let was):
             HStack(spacing: 6) {
                 BrandIconView(icon: .refresh, size: 12, stroke: 2.4, tint: .liqMuted)
@@ -317,7 +330,8 @@ struct CopyAddress: View {
 
 // MARK: - ⑥ ⑦ ⑧ Coordinate
 
-/// A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`.
+/// A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`. 48 is a floor, not a height: at the
+/// largest text a label that wraps grows the pill instead of being clipped (the change pill does the same).
 private struct CoordinateCta: View {
     let label: String
     let fill: Color
@@ -329,9 +343,13 @@ private struct CoordinateCta: View {
             HStack(spacing: 8) {
                 BrandIconView(icon: .messageCircle, size: 18, stroke: 2.2, tint: .liqElevated)
                 Text(label).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            // A label that wraps keeps clear of the rounded ends; one line never reaches them.
+            .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
             .frame(maxWidth: .infinity)
-            .frame(height: 48)
+            .frame(minHeight: 48)
             .background(ShadowedPill(fill: fill, shadows: shadows))
             .fitTapArea()
         }
@@ -382,10 +400,15 @@ struct CoordinateModule: View {
     var changePill = false
     /// The pill was tapped: Date 05's time picker opens (the host's route).
     var onChangeMeetTime: () -> Void = {}
-    /// The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. Nil keeps the pills
+    /// The call-off card's answers (Date 11, SHOWUP-215): the host's answers. Nil keeps the pills
     /// exactly as drawn but not enabled for VoiceOver, so no live button is announced that does nothing.
     var onKeepDate: (() -> Void)? = nil
     var onAgreeCallOff: (() -> Void)? = nil
+    /// Date 11 E: the last answer got no server OK: the send error shows under the buttons, and a tap on it sends it again.
+    var callOffFailed = false
+    /// The answer is on its way: Keep the date and Agree are inert (and not enabled for VoiceOver) until the server has answered.
+    var callOffSending = false
+    var onRetryCallOff: () -> Void = {}
     /// Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does.
     var agreeing = false
     var agreeFailed = false
@@ -409,9 +432,10 @@ struct CoordinateModule: View {
             ImHereCoordinate(match: date.match, at: arrival, now: now, zone: zone, youHere: youHere,
                              closed: hereClosed(date: date, now: now), scanShown: !dateOver(date.meetAt, now: now),
                              onImHere: onImHere, onScan: onScan, onOpenChat: onOpenChat)
-        } else if callOffShown(date, arrival: arrival), let callOff = date.callOff {
+        } else if callOffShown(date, arrival: arrival), let callOff = date.callOffForYou {
             // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
             CallOffCoordinate(match: date.match, callOff: callOff, now: now, zone: zone,
+                              failed: callOffFailed, sending: callOffSending, onRetry: onRetryCallOff,
                               onKeep: onKeepDate, onAgree: onAgreeCallOff)
         } else if requestShown(date, arrival: arrival), let request = date.changeRequest {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -779,6 +803,7 @@ private struct ImHereCoordinate: View {
                                 .font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                                 .multilineTextAlignment(.center)
                         }
+                        .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                         .frame(maxWidth: .infinity, minHeight: ComponentSizes.controlHeightMedium)
                         .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
                         .fitTapArea()
@@ -796,6 +821,7 @@ private struct ImHereCoordinate: View {
                         Text(ImHereCopy.openChat).font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
@@ -817,6 +843,7 @@ private struct ImHereCoordinate: View {
                         Text(ImHereCopy.imHere).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
                     .fitTapArea()
@@ -831,6 +858,7 @@ private struct ImHereCoordinate: View {
                             .font(F.manrope(14.5, .bold)).foregroundColor(tone.fg)
                             .multilineTextAlignment(.center)
                     }
+                    .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                     .frame(maxWidth: .infinity, minHeight: 46)
                     .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
@@ -877,12 +905,15 @@ private struct ChangePill: View {
 /// hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
 /// the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
 /// deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
-/// fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215. Android's `CallOffCoordinate`.
+/// fill, `check` 17 / 2.6, `--liq-shadow-cta`). Both answer since SHOWUP-215 (entry `date_screen`). Android's `CallOffCoordinate`.
 private struct CallOffCoordinate: View {
     let match: DateMatch
     let callOff: CallOff
     let now: Date
     let zone: TimeZone
+    var failed = false
+    var sending = false
+    var onRetry: () -> Void = {}
     let onKeep: (() -> Void)?
     let onAgree: (() -> Void)?
 
@@ -893,7 +924,8 @@ private struct CallOffCoordinate: View {
                           footer: {
             VStack(alignment: .leading, spacing: 0) {
                 CallOffDeadline(name: match.name, deadline: changeClock(callOff.deadline, zone: zone)).padding(.top, 10)
-                CallOffButtons(tone: tone, onKeep: onKeep, onAgree: onAgree).padding(.top, 14)
+                CallOffButtons(tone: tone, onKeep: sending ? nil : onKeep, onAgree: sending ? nil : onAgree).padding(.top, 14)
+                if failed { ChangeRetryLine(message: ChatCopy.sendFailed, onRetry: onRetry).padding(.top, 10) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }) {

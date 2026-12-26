@@ -75,36 +75,6 @@ enum ChatCopy {
     static let guideAcked = "Explain why, say sorry — in your own words."
     static func placeholderSorry(_ name: String) -> String { "Explain why and say sorry to \(name)…" }
 
-    // MARK: E · Card
-    static let cardLead = "Not meeting today?"
-    static let cardBody = "Once you've talked it through, one of you ends the date so you can both search again."
-    static let endDate = "End date"
-
-    // MARK: F · Sheet
-    static func sheetTitle(_ name: String) -> String { "End the date with \(name)?" }
-    static let sheetBody = "The date won't happen, so there's no review. You can both search again straight away."
-    static let keepTheDate = "Keep the date"
-
-    // MARK: G · You ended it
-    static let gHeadlineLead = "You "
-    static let gHeadlineItalic = "ended"
-    static let gHeadlineRest = " the date"
-    static func gBody(_ name: String) -> String {
-        "We hope you and \(name) found another day to meet. Search is open again — go and find your next date."
-    }
-    static func gRow(_ name: String) -> String {
-        "You told \(name) yourself, so your Show-up Rate stays untouched. There's no review, as the date didn't happen."
-    }
-    static let findNext = "Find your next date"
-
-    // MARK: H · The match
-    static func hHeadlineLead(_ name: String) -> String { "\(name) had to " }
-    static let hHeadlineItalic = "cancel"
-    static let hHeadlineRest = " the date"
-    static let hBody = "We hope you two found another day to meet. Search is open again — go and find your next date."
-    static let hRow = "Your Show-up Rate stays untouched. There's no review, as the date didn't happen."
-    static let outcomeBold = ["Search is open again", "Show-up Rate stays untouched."]
-
     // MARK: the reference's, not the ticket's copy section
     //
     // The read receipt under my bubbles (`ChatBubble`: "Read" / "Delivered").
@@ -120,5 +90,4 @@ enum ChatCopy {
     // Search's `Try again` beside the first.
     static let loadFailed = "Couldn't load your chat. Check your connection and try again."
     static let sendFailed = "Couldn't send. Check your connection and try again."
-    static let endFailed = "Couldn't end the date. Check your connection and try again."
 }

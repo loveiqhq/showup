@@ -413,6 +413,8 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     );
 
     it('closes it with an open discomfort flag too', async () => {
+      // Stay for now needs your own I’m here (L is only reached after it).
+      await imHere('you');
       await discomfort('you').expect(204);
       await expect(sweep(due())).resolves.toBe(1);
       expect((await dateRow()).status).toBe(DateStatus.TimedOut);

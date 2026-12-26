@@ -59,7 +59,6 @@ import com.showup.profile.LocationState
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
 import com.showup.chat.ChatUi
-import com.showup.chat.DateEndedScreen
 
 class CheckInGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,13 +152,10 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "194B" -> ChatFrame(ChatSamples.B, leave)
         "194C" -> ChatFrame(ChatSamples.C, leave)
         "194D" -> ChatFrame(ChatSamples.D, leave)
-        "194E" -> ChatFrame(ChatSamples.E, leave)
-        "194F" -> ChatFrame(ChatSamples.F, leave)
-        "194G" -> DateEndedScreen(ChatSamples.G, photoUrl = null, onFindNext = leave)
-        "194H" -> DateEndedScreen(ChatSamples.H, photoUrl = null, onFindNext = leave)
         "194I" -> ChatFrame(ChatSamples.I, leave)
         "194J" -> ChatFrame(ChatSamples.J, leave)
-        "194K" -> ChatFrame(ChatSamples.K, leave)
+        "215-agree", "215-expire" -> com.showup.date.calloff.CallOffSamples.frame("A")
+        in DEV_STATES.filter { it.id.startsWith("215") && it.id.length == 4 }.map { it.id } -> com.showup.date.calloff.CallOffSamples.frame(state.removePrefix("215"))
         "196A" -> ChangeSamples.frame("A")
         "196B" -> ChangeSamples.frame("B")
         "196C" -> ChangeSamples.frame("C")
@@ -194,10 +190,12 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "214F" -> CancelSamples.frame("F")
         "214G" -> CancelSamples.frame("G")
         "214H" -> CancelSamples.frame("H")
-        // 199's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
-        "199A", "199A-chat" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.YouNoShowed)
-        "199B" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateEndedDiscomfort)
-        "199C" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateClosedPositive)
+        // 217's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
+        "217A" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedNotConfirmed)
+        "217B" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedDidntFind)
+        "217C", "217C-chat" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedMet)
+        "217D" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.ConfirmedYou)
+        "217E" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedUncomfortable)
         "200", "200-chat" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateTimedOut)
         // 201's rows open live; the picture is the fallback: the card on the Date screen, the longest question for 201-long.
         "201", "201-three" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.ALL.first().text)

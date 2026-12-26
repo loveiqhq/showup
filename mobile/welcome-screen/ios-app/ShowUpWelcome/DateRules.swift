@@ -29,11 +29,11 @@ func hoisted(_ state: DateState, _ arrival: Date?, _ request: ChangeSuggestion? 
 }
 
 /// The call-off card shows: the server sent one and N, which outranks it, is not in the slot.
-func callOffShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.callOff != nil }
+func callOffShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.callOffForYou != nil }
 
 /// The request card shows: the server sent one and neither N nor a call-off, which outrank it, is in the slot.
 func requestShown(_ date: ActiveDate, arrival: Date?) -> Bool {
-    arrival == nil && date.callOff == nil && date.changeRequest != nil
+    arrival == nil && date.callOffForYou == nil && date.changeRequest != nil
 }
 
 /// Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). Android's
@@ -45,14 +45,15 @@ let changePillClosesMin = 45
 /// device clock is before meet - 0:45, so it hides in place as the clock passes. In B and C the chat's chip does the job.
 func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
     state == .locked
-        && date.changeRequest == nil && date.callOff == nil
+        && date.changeRequest == nil && date.callOffForYou == nil
         && timeChangePossible(date, now: now)
 }
 
 /// A later time can still be asked for: the server's three conditions (`changeAllowed`: nobody has a stored I'm here, a
 /// later slot exists) and the clock before meet - 0:45. ONE check for the Date screen's pill and Date 07's `Change meet
-/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's
-/// `timeChangePossible`.
+/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's tile reads
+/// Date 05's `changeKindAvailable` instead; the server builds `changeAllowed` and `change` from the same facts (no I'm
+/// here, a later slot, before meet - 0:45), so the two agree.
 func timeChangePossible(_ date: ActiveDate, now: Date) -> Bool {
     date.changeAllowed && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
 }

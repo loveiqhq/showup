@@ -226,13 +226,10 @@ final class CancelDateConfirmSheetTests: XCTestCase {
                                 height: 844)[FitAnchorID.proofRow(2)])
     }
 
-    func testTheChatsOwnGAndHAreUnchangedOneRowAndFindYourNextDate() {
+    func testAnOldEndInTheChatIsNotACancelAndTheCtaStaysTheSameWords() {
         let chat = EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: false, reason: .chat)
         XCTAssertFalse(cancelledOnYou(chat))
-        let f = anchors(DateEndedScreen(outcome: chat, photoURL: nil), height: 844)
-        XCTAssertNotNil(f["outcome:row:0"])
-        XCTAssertNil(f["outcome:row:1"])
-        XCTAssertEqual(ChatCopy.findNext, "Find your next date")
+        XCTAssertEqual(CancelCopy.cta, "Find your next date")
     }
 
     // MARK: the host

@@ -24,10 +24,12 @@ at the meeting point`, `Keep Precise on — you'll need it to tap I'm here at yo
 
 ## Design ruling and colour token
 
-1. **Pip vertical position (row 4): none now.** Until 20 Dec 2026 this was an approved -18.97 dp (Philipp, 8 Oct 2026: the pip
-   centred on the title, taking no height). Esma chose the sheet's layout instead: the pip is centred on the row's whole text
-   block and the row is the taller of the two, the reference's own `alignItems: center`. `compare.py` `APPROVED_BOX` is empty and
-   the pip's y is gated at 1 dp like every other box.
+1. **Pip vertical position (row 4): approved on y, -10.47 dp (Esma, 23 Dec 2026).** From her screenshot of rows 2 and 4, whose
+   titles started under their pips: each title now starts level with its pip (pip and title top at 44.50). A text block shorter
+   than the pip (row 3, title only) stays centred on it, and the row is still the taller of the two. This replaces her 20 Dec
+   choice of the sheet's layout, where the pip was centred on the whole text block (`alignItems: center`). Before that, until
+   20 Dec, the approval was -18.97 dp under Philipp's 8 Oct 2026 rule (pip centred on the title, taking no height).
+   `compare.py` `APPROVED_BOX` approves the y only; x, w and h are still gated at 1 dp.
 2. **Sub-line ink.** The reference sets `rgba(0,0,0,0.62)`, pure black at 62 %, which CLAUDE.md forbids (no pure black, no
    neutral grey); the app uses warm ink `Muted` (`0x9E1D1129`), as row 2 has since 8 Oct. The gate expects the token composite on cream,
    (115, 106, 119), within 4 (not 2): Skia's text contrast darkens a full-coverage stem by up to 3-4 (measured 112, 102, 119).

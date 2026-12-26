@@ -312,16 +312,19 @@ internal fun TimePlaceCard(
                 style = SerifBold.copy(fontSize = 20.sp, lineHeight = (20 * 1.15).sp),
             )
         }
+        val timeTag = changeTagFor(date, ChangeKind.Time, now, zone)
         Row(verticalAlignment = Alignment.Top) {
             IconTile(40.dp, 13.dp, SolidColor(Elevated), BrandIcon.Clock, 19.dp, Purple, 2.2f)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 BaselineWrap({ MeetLabel(DateCopy.MEETING_TIME) }, { MeetValue(com.showup.search.meetTime(date.meetAt, zone)) })
-                changeTagFor(date, ChangeKind.Time, now, zone)?.let { ChangeTag(it, date.match.name, DATE_TIME_TAG) }
+                if (timeTag is ChangeTagText.Changed) ChangeTag(timeTag, date.match.name, DATE_TIME_TAG)
             }
         }
+        if (timeTag is ChangeTagText.Waiting) ChangeTag(timeTag, date.match.name, DATE_TIME_TAG)
         date.place?.let { place ->
             Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(1.dp).background(Fg.copy(alpha = 0.10f)))
+            val placeTag = changeTagFor(date, ChangeKind.Place, now, zone)
             Row(verticalAlignment = Alignment.Top) {
                 IconTile(40.dp, 13.dp, SolidColor(Elevated), BrandIcon.MapPin, 19.dp, Purple, 2.2f)
                 Spacer(Modifier.width(12.dp))
@@ -333,9 +336,10 @@ internal fun TimePlaceCard(
                     } else {
                         Box(Modifier.padding(top = 3.dp)) { CopyAddress(copied, onCopy) }
                     }
-                    changeTagFor(date, ChangeKind.Place, now, zone)?.let { ChangeTag(it, date.match.name, DATE_PLACE_TAG) }
+                    if (placeTag is ChangeTagText.Changed) ChangeTag(placeTag, date.match.name, DATE_PLACE_TAG)
                 }
             }
+            if (placeTag is ChangeTagText.Waiting) ChangeTag(placeTag, date.match.name, DATE_PLACE_TAG)
         }
         // ONE compact note while the viewer has any own suggestion waiting, with the CURRENT binding values.
         bindingNoteFor(date, zone)?.let {
@@ -353,9 +357,11 @@ const val DATE_BINDING_NOTE_TAG = "date:binding-note"
 
 /**
  * The line under the time or place value while a change is live (`ChangeTag`). Waiting: the amber box (pad 9 11,
- * radius 12, `clock` 15 / 2.4, gap 9, 8 above), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
+ * radius 12, `clock` 15 / 2.4, gap 9), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
  * 12.5 / 500 with the value bold. Changed: `refresh` 12 / 2.4, gap 6, 4 above, 12.5 muted, `Changed` bold in ink and
- * `was {original}` struck. Both are the full width of the row, so they sit under the value, never beside it.
+ * `was {original}` struck. Changed sits under the value, in the text column. Waiting is the card's full width under
+ * the row, 12 below it, so it lines up with the icon and the binding note (Esma, 23 Dec 2026; the reference
+ * indents it to the text column).
  *
  * The amber is the kit's pending tone (the deadline box's), which no colour token holds: Date 05's alone, as there.
  */
@@ -368,7 +374,7 @@ private fun ChangeTag(tag: ChangeTagText, name: String, testTag: String) {
                 append(" ")
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = AmberInk)) { append(tag.value) }
             }
-            AmberNote(text, Modifier.padding(top = 8.dp).testTag(testTag), title = ChangeCopy.WAITING_TO_AGREE.format(name))
+            AmberNote(text, Modifier.padding(top = 12.dp).testTag(testTag), title = ChangeCopy.WAITING_TO_AGREE.format(name))
         }
         is ChangeTagText.Changed -> Row(
             Modifier.padding(top = 4.dp).fillMaxWidth().testTag(testTag),
@@ -422,21 +428,26 @@ internal fun CopyAddress(copied: Boolean, onCopy: () -> Unit) {
 
 // ── ⑥ ⑦ ⑧ Coordinate ────────────────────────────────────────────────────────
 
-/** A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`. */
+/**
+ * A 48-tall pill CTA with a message icon -- `Open chat` and `Read & reply`. 48 is a floor, not a height: at the
+ * largest text a label that wraps grows the pill instead of being clipped (the change pill does the same).
+ */
 @Composable
 private fun CoordinateCta(label: String, fill: Color, shadows: List<com.showup.designsystem.CssShadow>, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(48.dp)
+            .heightIn(min = 48.dp)
             .pressable(Role.Button, onClick = onClick)
-            .pillShadows(SolidColor(fill), shadows),
+            .pillShadows(SolidColor(fill), shadows)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(BrandIcon.MessageCircle, 18.dp, tint = Elevated, strokeWidth = 2.2f)
         Spacer(Modifier.width(8.dp))
-        Text(label, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(label, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -470,9 +481,12 @@ internal fun CoordinateModule(
     changePill: Boolean = false,
     /** The pill was tapped: Date 05's time picker opens (the host's route). */
     onChangeMeetTime: () -> Unit = {},
-    /** The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. */
+    /** The call-off card's answers (Date 11, SHOWUP-215): the host passes null while an answer is sending, and both buttons are then disabled. */
     onKeepDate: (() -> Unit)? = null,
     onAgreeCallOff: (() -> Unit)? = null,
+    /** The last answer got no server OK: the chat's send error under the buttons, and the tap that sends the answer again. */
+    callOffFailed: Boolean = false,
+    onRetryCallOff: () -> Unit = {},
     /** Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does. */
     agreeing: Boolean = false,
     agreeFailed: Boolean = false,
@@ -502,8 +516,8 @@ internal fun CoordinateModule(
     }
     // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
     // The branch is chosen by the rule functions, not a second copy of the order here, so DateRulesTest guards the screen.
-    date.callOff?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
-        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, modifier)
+    date.callOffRequest?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
+        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, callOffFailed, onRetryCallOff, modifier)
         return
     }
     // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -913,7 +927,9 @@ private fun ImHereFilledButton(icon: BrandIcon, label: String, tone: ReasonTone,
             .heightIn(min = ComponentSizes.controlHeightMedium)
             .testTag(tag)
             .pressable(Role.Button, onClick = onClick)
-            .pillShadows(SolidColor(tone.fg), ShadowCta),
+            .pillShadows(SolidColor(tone.fg), ShadowCta)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -935,7 +951,9 @@ private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone
             .testTag(tag)
             .pressable(Role.Button, onClick = onClick)
             .background(Elevated, pill)
-            .border(1.5.dp, tone.chipBorder, pill),
+            .border(1.5.dp, tone.chipBorder, pill)
+            // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+            .padding(horizontal = Spacing.xxl, vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -947,8 +965,8 @@ private fun ImHereOutlineButton(icon: BrandIcon, label: String, tone: ReasonTone
 
 /**
  * N's two buttons, the main action on top, their labels in Blink's line box (the pixel audit's). Each grows with its
- * label at the largest type, never cut. No padding of their own: the reference gives these buttons only a min-height, centring and the gap (Chrome's default 1 x 6 button
- * padding is not reproduced, as on every button ported from the kit).
+ * label at the largest type, never cut. The reference gives them only a min-height, centring and the gap; the 16 / 4
+ * inset (23 Dec 2026) changes nothing at one line and keeps a wrapped label clear of the pill's rounded ends.
  */
 @Composable
 private fun ImHereCardButtons(name: String, tone: ReasonTone, onImHere: () -> Unit, onScan: () -> Unit) {
@@ -985,6 +1003,7 @@ private fun ChangePill(onTap: () -> Unit) {
 
 const val DATE_CALLOFF_KEEP_TAG = "date:calloff-keep"
 const val DATE_CALLOFF_AGREE_TAG = "date:calloff-agree"
+const val DATE_CALLOFF_RETRY_TAG = "date:calloff-retry"
 const val DATE_CALLOFF_PANEL_TAG = "date:calloff-panel"
 const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
 
@@ -993,7 +1012,7 @@ const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
  * hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
  * the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
  * deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
- * fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215: the host passes null and they are drawn as they are, disabled for a screen reader.
+ * fill, `check` 17 / 2.6, `--liq-shadow-cta`). The host's answers; null while one is sending, and they are drawn as they are, disabled for a screen reader.
  */
 @Composable
 private fun CallOffCoordinate(
@@ -1003,6 +1022,8 @@ private fun CallOffCoordinate(
     zone: ZoneId,
     onKeep: (() -> Unit)?,
     onAgree: (() -> Unit)?,
+    failed: Boolean,
+    onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
@@ -1015,6 +1036,10 @@ private fun CallOffCoordinate(
             CallOffDeadline(match.name, changeClock(callOff.deadline, zone))
             Spacer(Modifier.height(14.dp))
             CallOffButtons(tone, onKeep, onAgree)
+            if (failed) {
+                Spacer(Modifier.height(8.dp))
+                com.showup.change.ChangeRetryLine(com.showup.chat.ChatCopy.SEND_FAILED, onRetry, DATE_CALLOFF_RETRY_TAG)
+            }
         },
         panelTag = DATE_CALLOFF_PANEL_TAG,
     ) {

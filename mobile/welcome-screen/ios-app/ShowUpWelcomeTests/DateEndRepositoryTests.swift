@@ -88,11 +88,12 @@ final class DateEndRepositoryTests: XCTestCase {
     }
 
     func testAnEndReadsTheOutcomeWithItsReasonAndTheMatchsScreen() async {
-        let result = await ends(200, outcome("partner_no_show", screen: "you_no_showed"))
+        let result = await ends(200, outcome("partner_no_show", screen: "ended_not_confirmed"))
             .end(dateId: "d1", reason: .partnerNoShow, entry: .report)
         guard case .ended(let ended) = result else { return XCTFail("expected an outcome, got \(result)") }
         XCTAssertEqual(ended.reason, .partnerNoShow)
-        XCTAssertEqual(ended.partnerScreen, .youNoShowed)
+        XCTAssertEqual(ended.partnerScreen, .endedNotConfirmed)
+        XCTAssertFalse(ended.metConfirmed, "an older server sends no flag")
         XCTAssertEqual(ended.name, "Leonie")
         XCTAssertTrue(ended.endedByYou)
     }
@@ -173,8 +174,8 @@ final class DateEndRepositoryTests: XCTestCase {
     }
 
     func testTheEndedObjectMapsEveryReasonAndTheMatchsScreen() async {
-        let screens = ["met": "date_closed_positive", "partner_no_show": "you_no_showed",
-                       "uncomfortable": "date_ended_discomfort"]
+        let screens = ["met": "ended_met", "partner_no_show": "ended_didnt_find",
+                       "uncomfortable": "ended_uncomfortable"]
         let expected: [(String, OutcomeReason)] = [("chat", .chat), ("cancelled", .cancelled), ("met", .met),
                                                    ("partner_no_show", .partnerNoShow), ("uncomfortable", .uncomfortable)]
         for (wire, reason) in expected {
@@ -185,6 +186,31 @@ final class DateEndRepositoryTests: XCTestCase {
             XCTAssertEqual(ended.reason, reason, wire)
             XCTAssertEqual(ended.partnerScreen, PartnerScreen.fromWire(screens[wire]), wire)
         }
+    }
+
+    func testTheSixPartnerScreensAndTheMetFlagReadOffTheWire() async {
+        let wires: [(String, PartnerScreen)] = [
+            ("ended_not_confirmed", .endedNotConfirmed), ("ended_didnt_find", .endedDidntFind), ("ended_met", .endedMet),
+            ("confirmed_you", .confirmedYou), ("ended_uncomfortable", .endedUncomfortable), ("date_timed_out", .dateTimedOut),
+        ]
+        XCTAssertEqual(PartnerScreen.allCases.count, wires.count)
+        for (wire, screen) in wires {
+            XCTAssertEqual(PartnerScreen.fromWire(wire), screen, wire)
+            // ... and through the generated DTO, as the server sends it.
+            let wireBody = "{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,"
+                + "\"reason\":\"met\",\"partnerScreen\":\"\(wire)\"}}"
+            let wireRead = await DateRepository(api: api(status: 200, body: wireBody)).active(zone: "Europe/Berlin")
+            guard case .success(.ended(let decoded)) = wireRead else { return XCTFail("expected an ended outcome for \(wire)") }
+            XCTAssertEqual(decoded.partnerScreen, screen, wire)
+            XCTAssertFalse(decoded.metConfirmed, "no flag from an older server is false")
+        }
+        let body = "{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,"
+            + "\"reason\":\"met\",\"partnerScreen\":\"ended_met\",\"metConfirmed\":true}}"
+        let read = await DateRepository(api: api(status: 200, body: body)).active(zone: "Europe/Berlin")
+        guard case .success(.ended(let ended)) = read else { return XCTFail("expected an ended outcome, got \(read)") }
+        XCTAssertTrue(ended.metConfirmed)
+        XCTAssertEqual(partnerEndedRoute(ended, screen: .endedMet, photoURL: nil),
+                       .partnerEnded(dateId: "d1", name: "Leonie", screen: .endedMet, photoURL: nil, metConfirmed: true), "the route carries it")
     }
 
     func testATimedOutDateOnTheWireReadsAsDate09ForBothPeopleWithItsMeetTime() async {

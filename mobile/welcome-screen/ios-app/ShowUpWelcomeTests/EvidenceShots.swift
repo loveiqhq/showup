@@ -184,16 +184,13 @@ final class EvidenceShots: XCTestCase {
         let dir = try folder("194-coordinate-chat")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
         let chats: [(String, ChatUi)] = [("B-start", ChatSamples.b), ("C-thread", ChatSamples.c),
-                                         ("D-cancel-guide", ChatSamples.d), ("E-end-card", ChatSamples.e),
-                                         ("F-end-sheet", ChatSamples.f)]
+                                         ("D-cancel-guide", ChatSamples.d)]
         for device in frames {
             try shoot(ChatTutorialScreen(name: "Leonie"), "A-tutorial", on: device, into: dir)
             for (name, ui) in chats {
                 try shoot(ChatScreen(ui: ui, zone: DateSamples.zone), name, on: device, into: dir)
             }
-            try shoot(DateEndedScreen(outcome: ChatSamples.g), "G-you-ended", on: device, into: dir)
-            try shoot(DateEndedScreen(outcome: ChatSamples.h), "H-match-ended", on: device, into: dir)
-            for (name, ui) in chats where ["C-thread", "D-cancel-guide", "E-end-card"].contains(name) {
+            for (name, ui) in chats where ["C-thread", "D-cancel-guide"].contains(name) {
                 try shoot(ChatScreen(ui: ui, zone: DateSamples.zone).safeAreaInset(edge: .bottom, spacing: 0) {
                     Color(white: 0.82).frame(height: 291)
                 }, name + "-keyboard", on: device, into: dir)
@@ -204,7 +201,7 @@ final class EvidenceShots: XCTestCase {
         let small = frames.filter { $0.width == 375 && $0.height == 667 }
         XCTAssertEqual([mid.count, small.count], [1, 1], "the 390 x 844 and 375 x 667 frames")
         for device in mid {
-            for (name, ui) in [("I-load-failed", ChatSamples.i), ("J-send-failed", ChatSamples.j), ("K-end-failed", ChatSamples.k)] {
+            for (name, ui) in [("I-load-failed", ChatSamples.i), ("J-send-failed", ChatSamples.j)] {
                 try shoot(ChatScreen(ui: ui, zone: DateSamples.zone), name, on: device, into: dir)
             }
         }
@@ -389,16 +386,16 @@ final class EvidenceShots: XCTestCase {
         }
     }
 
-    /// SHOWUP-199's evidence: Date 08's three payloads at the three frames the ticket names -- 9 images -- and A and B
-    /// again at 375 x 667 scrolled to the end, where the CTA is the last item (2 more): the ticket asks that the 375 x 667
-    /// shot show the CTA reached by scrolling. Whether it needs the scroll there is `PartnerEndedFitTests`' measurement.
-    /// Android's `SHOWUP-199` block, shot for shot.
+    /// SHOWUP-217's evidence: Date 08's frames A to E at the three frames the ticket names -- 15 images -- and E again at
+    /// 375 x 667 scrolled to the end (1 more): E is the only frame whose rows run past that phone (A to D need no scroll there,
+    /// `PartnerEndedFitTests` asserts it), and its CTA stays pinned under them. Android's `SHOWUP-217` block, shot for shot.
     func testPartnerEndedEvidence() throws {
-        let dir = try folder("199-partner-ended")
+        let dir = try folder("217-partner-ended")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
         let payloads: [(String, PartnerScreen, Bool)] = [
-            ("A-no-show", .youNoShowed, true), ("B-uncomfortable", .dateEndedDiscomfort, true),
-            ("C-met", .dateClosedPositive, false),
+            ("A-not-confirmed", .endedNotConfirmed, false), ("B-didnt-find", .endedDidntFind, false),
+            ("C-met", .endedMet, false), ("D-confirmed-you", .confirmedYou, false),
+            ("E-uncomfortable", .endedUncomfortable, true),
         ]
         for device in frames {
             for (name, screen, _) in payloads {
@@ -541,5 +538,22 @@ final class EvidenceShots: XCTestCase {
                   exactInsets: true, checkSheet: true)
         let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
         XCTAssertEqual(written.count, 7, "A at two frames, A-partner at one, B and C at two each")
+    }
+
+    /// SHOWUP-215's evidence: Date 11's frames A to L at the three frames the ticket names -- 36 images. A to D and F to I are the
+    /// chat (G and H with their sheet), E the Date screen, J to L the outcomes scrolled to rest so the pinned CTA is seen. The
+    /// frames are the States page's pictures (`CallOffSamples.frame`); every letter is also a live row on the demo date.
+    func testCallOffEvidence() throws {
+        let dir = try folder("215-call-off")
+        XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        for device in frames {
+            for letter in CallOffFrames.letters {
+                let sheet = letter == "G" || letter == "H"
+                try shoot(CallOffSamples.frame(letter, scrollToEnd: CallOffFrames.outcomeLetters.contains(letter)),
+                          "ios-\(letter)", on: device, into: dir, exactInsets: true, checkSheet: sheet)
+            }
+        }
+        let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
+        XCTAssertEqual(written.count, 36, "twelve frames at three sizes")
     }
 }

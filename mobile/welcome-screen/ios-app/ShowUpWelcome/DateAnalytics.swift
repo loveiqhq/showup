@@ -37,7 +37,7 @@ enum DateAnalytics {
             "state": state == .locked ? "locked" : "available",
             // True while the change request card shows too (Date 05: the ticket's tracking rule), and while a call-off request is
             // present: the reference counts it as `coordUnread`, though the call-off card outranks the request card.
-            "has_unread": state == .unread || requestShown(date, arrival: arrival) || date.callOff != nil,
+            "has_unread": state == .unread || requestShown(date, arrival: arrival) || date.callOffForYou != nil,
             "checked_in": date.youHere,
             "minutes_before_start": minutesBeforeStart(meetAt: date.meetAt, now: now),
         ].merging(Stamp.of(0)) { a, _ in a })

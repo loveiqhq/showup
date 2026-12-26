@@ -130,4 +130,24 @@ describe('the backend registry copy matches the design handoff registry (drift g
     // `wrapup` is retired (1.4.44): no emitter may send it.
     expect(carried.arrival_entry).not.toContain('wrapup');
   });
+
+  it('carries the Date 11 sets as the handoff lists them: §55, §56, §57 and the two call-off screen rows (SHOWUP-215)', () => {
+    const values = (id: string) =>
+      (
+        handoff.sets.find((s) => s.id === id) as unknown as {
+          values: string[];
+        }
+      ).values;
+    const carried = local as unknown as Record<string, string[]>;
+    expect(carried.cancel_entry).toEqual(values('e55'));
+    expect(carried.calloff_answer).toEqual(values('e56'));
+    expect(carried.calloff_answer_entry).toEqual(values('e57'));
+    expect(carried.screen_id_date).toEqual(
+      expect.arrayContaining(['date_called_off', 'date_calloff_expired']),
+    );
+    expect(rows('e11').map((r) => r.screen_id)).toEqual(
+      expect.arrayContaining(['date_called_off', 'date_calloff_expired']),
+    );
+    expect(carried.match_again_answer).toEqual(['yes', 'no']);
+  });
 });

@@ -66,7 +66,7 @@ class ChangeThreadScreenTest {
     @Composable
     private fun Screen(ui: ChatUi) = ChatScreen(
         ui = ui, zone = ZoneId.of("Europe/Berlin"),
-        onBack = {}, onPick = { _, _ -> }, onEdit = {}, onAckGuide = {}, onSend = {}, onEndCard = {}, onKeep = {}, onEnd = {}, onRetry = {},
+        onBack = {}, onPick = { _, _ -> }, onEdit = {}, onAckGuide = {}, onSend = {}, onRetry = {},
         onAgree = { agrees += it }, onCounter = { counters += it },
     )
 

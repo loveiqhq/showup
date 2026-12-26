@@ -104,19 +104,6 @@ class ChatRepositoryTest {
     }
 
     @Test
-    fun `End date reads the outcome, a 409 is AlreadyEnded and anything else a failure`() = runTest {
-        json("""{"dateId":"d1","name":"Leonie","endedByYou":true,"reason":"chat"}""")
-        assertEquals(EndResult.Ended(EndedOutcome("d1", "Leonie", endedByYou = true)), store.endInChat("d1"))
-        assertEquals("/dates/d1/end-in-chat", server.takeRequest().path)
-        json("""{"statusCode":409,"message":"This date has already ended"}""", 409)
-        assertEquals(EndResult.AlreadyEnded, store.endInChat("d1"))
-        json("""{"statusCode":500}""", 500)
-        assertEquals(EndResult.Failed(CallFailure.Server), store.endInChat("d1"))
-        server.shutdown()
-        assertEquals(EndResult.Failed(CallFailure.Network), store.endInChat("d1"))
-    }
-
-    @Test
     fun `the read, tutorial and seen stamps post to their routes`() = runTest {
         empty()
         empty()

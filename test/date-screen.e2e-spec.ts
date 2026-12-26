@@ -487,7 +487,7 @@ describe('The Date screen (e2e)', () => {
       .send({ body: 'Not from Leonie' })
       .expect(404);
     await request(server)
-      .post('/dev/date/end-in-chat')
+      .post('/dev/date/partner-calls-off')
       .set('Authorization', as('you'))
       .expect(404);
     await request(server)

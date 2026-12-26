@@ -3,17 +3,19 @@ import { cancelLinkGoneCause } from '../../dates/util/cancel-link';
 import { changeAllowedOf } from '../../dates/util/change-rules';
 import { CancelEntry } from '../../dates/util/date-cancel';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
-import type { ImHereBlock } from '../../dates/util/im-here';
+import type { ImHereBlock, ImHereMethod } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
 import { chatOpensAt, ChatReason } from '../../dates/util/pre-date-chat';
 import { SearchProfileDto } from '../../search/dto/search.dto';
 import { roundedDistanceKm } from '../../search/util/search';
 import {
   ActiveDateDto,
+  DateCallOffDto,
   DateMatchDto,
   DateUnreadDto,
   EndedOutcomeDto,
 } from '../dto/active-date.dto';
+import type { MatchAgainAnswer } from '../../dates/util/call-off';
 
 /** One chat message, as far as "is it unread" needs it. */
 export interface DateMessageRow {
@@ -56,6 +58,9 @@ export interface ActiveDateSource {
   suggestedTime: boolean;
   /** The viewer sent an "I can't make it today" message on this date (R7). */
   cantMakeIt: boolean;
+  /** Date 11: the request as the viewer reads it (`callOffViewOf`), and whether they may ask now. */
+  callOff?: DateCallOffDto | null;
+  canCallOff?: boolean;
   now: Date;
 }
 
@@ -78,16 +83,30 @@ export interface EndedRow {
   cancelEntry?: CancelEntry | null;
   cancelMessage?: string | null;
   partnerCheckedIn?: boolean | null;
+  /** Date 08: the viewer's own I'm here method (null when none), read with the row. */
+  viewerImHereMethod?: ImHereMethod | null;
+  /** Date 06: the end inserted the match's I'm here. */
+  endConfirmedPartner?: boolean | null;
+  /** Date 06: the two met for a fact when the date ended. */
+  endMetConfirmed?: boolean | null;
   aEndSeenAt: Date | null;
   bEndSeenAt: Date | null;
+  /** Date 11: the request of a `called_off` date, with both I'm heres at the Agree and the Match again answers. */
+  callOff?: {
+    requesterId: string;
+    requesterCheckedIn: boolean | null;
+    partnerCheckedIn: boolean | null;
+    requesterMatchAgain: MatchAgainAnswer | null;
+    partnerMatchAgain: MatchAgainAnswer | null;
+  } | null;
 }
 
 /**
  * The outcome `viewerId` is still to see, or null once they have seen it or when the date did not end
- * (R3). One shape for every reason: `chat` (Date 02: G for the one who ended it, H for the match), and
+ * (R3). One shape for every reason: `chat` (Date 02, old rows only: G for the one who ended it, H for the match), `called_off` (Date 11: J or K for both), and
  * `met` / `partner_no_show` / `uncomfortable` (Date 06), and `cancelled` (Date 07: the canceller sees
  * `endedByYou`, the match sees H). The match of a Date 06 end also gets the Date 08
- * screen, from `end_reason` alone. `partnerName` is the other person's first name.
+ * screen, from both people's facts at the end. `partnerName` is the other person's first name.
  */
 export function endedOutcomeOf(
   row: EndedRow,
@@ -107,6 +126,7 @@ export function endedOutcomeOf(
       endedByYou,
       reason: 'cancelled',
       meetAt: row.scheduledAt.toISOString(),
+      cancelEntry: row.cancelEntry,
     };
     // The message is the canceller's, for the person cancelled on only: the canceller never gets it
     // back. `partnerCheckedIn` is the other person's I'm here from the canceller's side, so for the
@@ -116,6 +136,26 @@ export function endedOutcomeOf(
       out.youWereHere = row.partnerCheckedIn === true;
     }
     return out;
+  }
+  if (row.status === DateStatus.CalledOff) {
+    // Date 11: both people land on J (K for whoever had an I'm here at the Agree). Nobody ended it.
+    const call = row.callOff;
+    if (!call) return null;
+    const viewerSeen =
+      row.userAId === viewerId ? row.aEndSeenAt : row.bEndSeenAt;
+    if (viewerSeen) return null;
+    const requester = call.requesterId === viewerId;
+    const own = requester ? call.requesterMatchAgain : call.partnerMatchAgain;
+    return {
+      dateId: row.id,
+      name: partnerName,
+      endedByYou: false,
+      reason: 'called_off',
+      meetAt: row.scheduledAt.toISOString(),
+      youWereHere:
+        (requester ? call.requesterCheckedIn : call.partnerCheckedIn) === true,
+      ...(own ? { matchAgain: own } : {}),
+    };
   }
   if (
     row.status !== DateStatus.EndedInChat &&
@@ -145,7 +185,15 @@ export function endedOutcomeOf(
     (row.status === DateStatus.Ended && !endedByYou) ||
     row.status === DateStatus.TimedOut
   ) {
-    out.partnerScreen = partnerScreenFor(row.endReason!);
+    out.partnerScreen = partnerScreenFor({
+      reason: row.endReason!,
+      viewerCheckedIn: row.partnerCheckedIn,
+      viewerMethod: row.viewerImHereMethod,
+      confirmedByThisEnd: row.endConfirmedPartner,
+    });
+    if (row.status === DateStatus.Ended) {
+      out.metConfirmed = row.endMetConfirmed === true;
+    }
   }
   return out;
 }
@@ -244,6 +292,8 @@ export function toActiveDate(src: ActiveDateSource): ActiveDateDto {
     ),
     cancelLinkGone: goneCause !== null,
     cancelLinkGoneCause: goneCause,
+    canCallOff: src.canCallOff === true,
+    ...(src.callOff !== undefined ? { callOff: src.callOff } : {}),
     ...(src.change ? { change: src.change } : {}),
     ...(src.changeRequest !== undefined
       ? { changeRequest: src.changeRequest }

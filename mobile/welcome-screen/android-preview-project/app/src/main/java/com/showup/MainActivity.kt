@@ -151,12 +151,21 @@ import com.showup.change.ChangeSheetContext
 import com.showup.change.changePickerRoute
 import com.showup.change.counterThreadRoute
 import com.showup.chat.SharedPrefsReceivedLedger
-import com.showup.chat.DateEndedScreen
 import com.showup.chat.chatEntryFor
 import com.showup.chat.openChatFromArrivalCard
 import com.showup.chat.chatRoute
 import com.showup.chat.cancelledRoute
-import com.showup.chat.outcomeRoute
+import com.showup.chat.calledOffRoute
+import com.showup.chat.callOffExpiredRoute
+import com.showup.date.calloff.CalledOffRoute
+import com.showup.date.calloff.CallOffAnswerKind
+import com.showup.date.calloff.CallOffExpiredRoute
+import com.showup.date.calloff.ApiCallOffStore
+import com.showup.date.calloff.CallOffStore
+import com.showup.date.calloff.SharedPrefsCallOffLedger
+import com.showup.date.calloff.showCalledOff
+import com.showup.date.calloff.showCallOffExpired
+import com.showup.date.partnerend.meetClockOf
 import com.showup.chat.partnerEndedReferrer
 import com.showup.chat.partnerEndedRoute
 import androidx.navigation.toRoute
@@ -957,9 +966,10 @@ class MainActivity : ComponentActivity() {
             // every other. The real server, except a States frame opened live (the demo above).
             val dateStore: DateStore = remember(api, dateDemo) { dateDemo ?: DateRepository(api) }
             val changeStore: ChangeStore = remember(api, dateDemo) { dateDemo ?: ApiChangeStore(api) }
+            val callOffStore: CallOffStore = remember(api, dateDemo) { dateDemo ?: ApiCallOffStore(api) }
             val date: DateViewModel = viewModel(
                 key = "date-$account",
-                factory = viewModelFactory { initializer { DateViewModel(dateStore, analytics = AppAnalytics, changes = changeStore) } },
+                factory = viewModelFactory { initializer { DateViewModel(dateStore, analytics = AppAnalytics, changes = changeStore, callOffs = callOffStore) } },
             )
             val dateState by date.state.collectAsStateWithLifecycle()
             val dateProfile: DateProfileViewModel = viewModel(
@@ -979,11 +989,13 @@ class MainActivity : ComponentActivity() {
             val chatEvents = remember { ChatHostEvents(analytics = AppAnalytics) }
             // `message_received` once per message across launches: what was reported is kept on the phone.
             val receivedLedger = remember { SharedPrefsReceivedLedger(applicationContext) }
+            val cancelStoreForChat: CancelStore = remember(api, dateDemo) { dateDemo ?: ApiCancelStore(api) }
+            val callOffLedger = remember { SharedPrefsCallOffLedger(applicationContext) }
             val chat: ChatViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
                     key = "chat-$account-$id",
                     factory = viewModelFactory {
-                        initializer { ChatViewModel(chatStore, dateStore, analytics = AppAnalytics, received = receivedLedger, changes = changeStore) }
+                        initializer { ChatViewModel(chatStore, dateStore, analytics = AppAnalytics, received = receivedLedger, changes = changeStore, callOffs = callOffStore, cancels = cancelStoreForChat, callOffLedger = callOffLedger) }
                     },
                 )
             }
@@ -1067,7 +1079,10 @@ class MainActivity : ComponentActivity() {
             // Q once per person per date on this phone (`su.imhere.q.<dateId>`); a demo frame keeps its own in memory,
             // so a frame never marks the phone's real slot.
             val bothHereLedger: BothHereLedger = remember(dateDemo) {
-                if (dateDemo == null) SharedPrefsBothHereLedger(applicationContext) else InMemoryBothHereLedger()
+                if (dateDemo == null) SharedPrefsBothHereLedger(applicationContext)
+                else InMemoryBothHereLedger().also { l ->
+                    if (dateDemo.frame in com.showup.dev.BOTH_HERE_SEEN_FRAMES) l.markSeen(com.showup.dev.DevDateDemo.DEMO_DATE_ID)
+                }
             }
             val imHere: ImHereViewModel? = dateState.date?.id?.let { id ->
                 viewModel(
@@ -1538,7 +1553,7 @@ class MainActivity : ComponentActivity() {
                 screen = FlowScreen.Date
                 date.foreground()
                 snapshotFlow { dateState.date }.first { it != null }
-                // SHOWUP-199: Leonie ends the demo date and the app's own routing shows the screen. The chat frame goes
+                // SHOWUP-217: Leonie ends the demo date and the app's own routing shows the screen. The chat frame goes
                 // into the chat first and lets her end it a moment later, so its poll finds the end.
                 demoPartnerEnd(frame)?.let { end ->
                     if (demoLanding(frame) == DemoLanding.Chat) openChat()
@@ -1563,6 +1578,12 @@ class MainActivity : ComponentActivity() {
                         DemoStep.OpenCancel -> dateCancel.open()
                         DemoStep.TypeNote -> dateCancel.setNote(com.showup.date.cancel.CancelSamples.SHEET_NOTE)
                         DemoStep.ConfirmCancel -> dateCancel.cancel()
+                        // SHOWUP-215: G (and H) are the chat's own sheet, opened by the call the declined card's button makes.
+                        DemoStep.OpenCallOffCancel -> {
+                            chat?.ui?.first { it.date != null && it.callOffMode != null }
+                            chat?.openCancelSheet()
+                        }
+                        DemoStep.ConfirmCallOffCancel -> chat?.confirmCancel()
                     }
                 }
                 val kind = when (demoLanding(frame)) {
@@ -1577,13 +1598,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            /** Date 02's G or H over whatever is up, with only the flow under it: back from it never reopens the chat. */
-            fun showOutcome(outcome: EndedOutcome, from: ProfileScreen) {
+            /**
+             * Date 11's J or K, and L, over whatever is up, with only the flow under it: back from them never reopens the chat.
+             * Once per ended date, as Date 07's: the answer and the read that follows it can both see one end. The chat's draft and
+             * sheet are cleared first (its model outlives the screen the pop removes).
+             */
+            val calledOffOnce = remember { LandedOnce() }
+            fun showCalledOff(outcome: EndedOutcome, from: ProfileScreen) {
+                if (!calledOffOnce.first(outcome.dateId)) return
                 outcomeFrom = from
-                navController.navigate(outcomeRoute(outcome, dateState.date?.match?.photoUrl)) {
+                chat?.discardForPartnerEnd()
+                navController.showCalledOff(calledOffRoute(outcome, dateState.date?.match?.photoUrl))
+            }
+            fun showCallOffExpired(outcome: EndedOutcome, from: ProfileScreen) {
+                if (!calledOffOnce.first(outcome.dateId)) return
+                outcomeFrom = from
+                chat?.discardForPartnerEnd()
+                val route = callOffExpiredRoute(outcome, dateState.date?.match?.photoUrl, dateState.date)
+                // No meet time anywhere: L would read "by , so". Date 07's cancel is what it counts as.
+                if (route == null) navController.navigate(cancelledRoute(outcome, dateState.date?.match?.photoUrl)) {
                     popUpTo(AppRoute.Flow) { inclusive = false }
                     launchSingleTop = true
-                }
+                } else navController.showCallOffExpired(route)
             }
 
             /**
@@ -1646,7 +1682,7 @@ class MainActivity : ComponentActivity() {
              * `Proceed to review` on Date 08: the FLOW 10 SLOT (R1). Flow 10 is not built, so this does what
              * [landAfterEnd] does -- the end is marked seen and Search opens -- once per date. Until it is tapped the end
              * stays unseen, so every read and every launch returns to Date 08. When flow 10 exists this opens its
-             * `ScreenRating` (`claimedNoShow` for [PartnerScreen.YouNoShowed]) and the mark-seen moves to the review's
+             * `ScreenRating` (the review [com.showup.date.partnerend.partnerReviewRoute] names) and the mark-seen moves to the review's
              * send. Nothing else changes.
              */
             val reviewStarted = remember { LandedOnce() }
@@ -1664,7 +1700,8 @@ class MainActivity : ComponentActivity() {
             val partnerEndedOnce = remember { LandedOnce() }
             fun routeEnded(outcome: EndedOutcome, from: ProfileScreen?) {
                 when (endedRoute(outcome)) {
-                    EndedRoute.DateEnded -> showOutcome(outcome, from ?: ProfileScreen.DateScreen)
+                    EndedRoute.CalledOff -> showCalledOff(outcome, from ?: ProfileScreen.DateScreen)
+                    EndedRoute.CallOffExpired -> showCallOffExpired(outcome, from ?: ProfileScreen.DateScreen)
                     EndedRoute.CancelledByYou, EndedRoute.PartnerCancelled -> showCancelled(outcome, from ?: ProfileScreen.DateScreen)
                     // Once per ended date: the chat's poll and the Date screen's read can both see one end.
                     EndedRoute.PartnerEnded -> if (partnerEndedOnce.first(outcome.dateId)) showPartnerEnded(outcome, partnerEndedReferrer(dateState.date, from))
@@ -3100,9 +3137,10 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate(com.showup.change.counterCardRoute(kind)) { launchSingleTop = true }
                                     },
                                     // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`).
-                                    // The call-off card's `Keep the date` / `Agree` stay unwired until Date 11 (SHOWUP-215): null draws them, disabled.
-                                    onKeepDate = null,
-                                    onAgreeCallOff = null,
+                                    // The call-off card's `Keep the date` / `Agree` (Date 11, entry date_screen); null while an answer is on its way draws them inert.
+                                    onKeepDate = if (shown.callOffSending) null else ({ date.answerCallOff(CallOffAnswerKind.Keep) }),
+                                    onAgreeCallOff = if (shown.callOffSending) null else ({ date.answerCallOff(CallOffAnswerKind.Agree) }),
+                                    onRetryCallOff = date::retryCallOff,
                                     onChangeMeetTime = {
                                         date.changeTile(com.showup.chat.ChatReason.ChangeTime)
                                         changePickerRoute(com.showup.chat.ChatReason.ChangeTime, com.showup.chat.ChipSurface.CoordinateCard)?.let {
@@ -3341,9 +3379,6 @@ class MainActivity : ComponentActivity() {
                     onEdit = vm::edit,
                     onAckGuide = vm::ackGuide,
                     onSend = vm::send,
-                    onEndCard = vm::openEndSheet,
-                    onKeep = vm::keepDate,
-                    onEnd = vm::endDate,
                     onRetry = vm::retry,
                     onResend = vm::resend,
                     onAgree = vm::agree,
@@ -3353,6 +3388,17 @@ class MainActivity : ComponentActivity() {
                         keyboard?.hide()
                         navController.navigate(counterThreadRoute(kind)) { launchSingleTop = true }
                     },
+                    callOff = com.showup.chat.CallOffActions(
+                        onOffer = vm::requestCallOff,
+                        onKeepRequest = { vm.answerCallOff(CallOffAnswerKind.Keep) },
+                        onAgree = { vm.answerCallOff(CallOffAnswerKind.Agree) },
+                        onKeepAfterDecline = vm::keepAfterDecline,
+                        onCancelMyDate = vm::openCancelSheet,
+                        // The card's red line sends the last request or answer again.
+                        onRetry = vm::retryCallOff,
+                        onKeepFromSheet = vm::keepFromSheet,
+                        onConfirmCancel = vm::confirmCancel,
+                    ),
                 )
                 }
             }
@@ -3423,25 +3469,59 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            composable<AppRoute.DateEnded>(
+            // DATE 11 (SHOWUP-215): J or K for both people once the date is called off together; L for the requester when
+            // nobody answered. No tab bar, no back: the one button leaves for Search, which marks the end seen and locks Match again.
+            composable<AppRoute.CalledOff>(
                 enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
             ) { entry ->
-                val route = entry.toRoute<AppRoute.DateEnded>()
-                var reported by rememberSaveable { mutableStateOf(false) }
-                LaunchedEffect(Unit) {
-                    if (!reported) {
-                        reported = true
-                        chatEvents.outcomeShown(outcomeFrom)
-                        // Seen once it has shown: a crash before this frame shows it again next launch.
-                        dateScope.launch { chatStore.markEndSeen(route.dateId) }
-                    }
-                }
-                // The date is over: back leaves for Search, as the CTA does -- there is no date to return to.
-                BackHandler { findNextDate() }
-                DateEndedScreen(
-                    outcome = EndedOutcome(route.dateId, route.name, route.endedByYou, reason = OutcomeReason.Chat),
+                val route = entry.toRoute<AppRoute.CalledOff>()
+                // The host's scope, not the screen's: a tap made just before leaving still lands, and leaving waits for it.
+                val matchAgain = com.showup.date.calloff.rememberMatchAgain(route.dateId, route.matchAgain, callOffStore, dateScope)
+                // Plain remember: after a process death the restored screen must be able to leave again.
+                var leaving by remember { mutableStateOf(false) }
+                CalledOffRoute(
+                    name = route.name,
                     photoUrl = route.photoUrl,
-                    onFindNext = { findNextDate() },
+                    youWereHere = route.youWereHere,
+                    model = matchAgain,
+                    onShown = { chatEvents.calledOffShown(expired = false, referrer = outcomeFrom) },
+                    // The CTA and back are one exit: wait for any Match again tap, lock (mark the end seen), open Search.
+                    onLeave = {
+                        if (!leaving) {
+                            leaving = true
+                            dateScope.launch {
+                                try {
+                                    matchAgain.settle()
+                                    chatStore.markEndSeen(route.dateId)
+                                    findNextDate()
+                                } catch (e: Throwable) {
+                                    // A chain that threw must not leave a dead end behind.
+                                    leaving = false
+                                    throw e
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+
+            composable<AppRoute.CallOffExpired>(
+                enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
+            ) { entry ->
+                val route = entry.toRoute<AppRoute.CallOffExpired>()
+                // HH:mm as the card, E, F and I draw it (changeClock), not the phone's 12/24 h setting.
+                val meet = remember(route.meetAt) {
+                    runCatching { com.showup.change.changeClock(java.time.Instant.parse(route.meetAt), ZoneId.systemDefault()) }.getOrDefault("")
+                }
+                CallOffExpiredRoute(
+                    name = route.name,
+                    photoUrl = route.photoUrl,
+                    meet = meet,
+                    onShown = { chatEvents.calledOffShown(expired = true, referrer = outcomeFrom) },
+                    onFindNext = {
+                        dateScope.launch { chatStore.markEndSeen(route.dateId) }
+                        findNextDate()
+                    },
                 )
             }
 
@@ -3467,7 +3547,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // DATE 08 (SHOWUP-199): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to
+            // DATE 08 (SHOWUP-217): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to
             // review` is the only way on, and until it is tapped every launch returns here.
             composable<AppRoute.PartnerEnded>(
                 enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
@@ -3482,7 +3562,11 @@ class MainActivity : ComponentActivity() {
                         route.meetAt, ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(LocalContext.current),
                     ),
                     onShown = { chatEvents.partnerEndedShown(screen, partnerEndedFrom) },
-                    onProceed = { startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen)) },
+                    // The CTA leads where [partnerReviewRoute] says: Search until flow 10 ships (R1). FLOW 10 PLUGS IN
+                    // HERE with `partnerReviewRoute(screen, route.metConfirmed)`; metConfirmed rides the route for it.
+                    onProceed = {
+                        startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen, metConfirmed = route.metConfirmed))
+                    },
                 )
             }
 
@@ -3725,7 +3809,6 @@ class MainActivity : ComponentActivity() {
                                     is DevDateAction.CreateIn -> dateStore.createTestDate(action.minutes)
                                     DevDateAction.Message -> dateStore.messageFromMatch(com.showup.chat.ChatReason.RunningLate, DateSamples.UNREAD_BODY)
                                     DevDateAction.MatchCantMakeIt -> dateStore.messageFromMatch(com.showup.chat.ChatReason.CantMakeIt, ChatSamples.MATCH_CANT_MAKE_IT)
-                                    DevDateAction.MatchEndsInChat -> dateStore.matchEndsInChat()
                                     DevDateAction.PartnerChecksIn -> dateStore.partnerChecksIn()
                                     DevDateAction.MatchSuggestsTime -> dateStore.matchSuggests(com.showup.change.ChangeKind.Time)
                                     DevDateAction.MatchSuggestsPlace -> dateStore.matchSuggests(com.showup.change.ChangeKind.Place)
@@ -3734,6 +3817,9 @@ class MainActivity : ComponentActivity() {
                                     DevDateAction.PartnerCancels -> dateStore.partnerCancels()
                                     is DevDateAction.PartnerEnds -> dateStore.partnerEnds(action.reason)
                                     DevDateAction.TimesOut -> dateStore.timesOut()
+                                    DevDateAction.PartnerCallsOff -> dateStore.partnerCallsOff()
+                                    is DevDateAction.PartnerAnswersCallOff -> dateStore.partnerAnswersCallOff(action.agree)
+                                    DevDateAction.ExpireCallOff -> dateStore.expireCallOff()
                                     DevDateAction.End -> dateStore.endTestDate()
                                 }
                                 // The Date screen's own read shows the result: a new date or message

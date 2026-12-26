@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -46,7 +47,8 @@ val AmberIcon = Color(0xFFB45309)   // the clock
 fun AmberNote(body: AnnotatedString, modifier: Modifier = Modifier, title: String? = null) {
     val bodyStyle = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.Medium, fontSize = 12.5.sp, lineHeight = (12.5 * 1.4).sp, color = AmberBody)
     Row(
-        modifier.fillMaxWidth().background(AmberFill, RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 9.dp),
+        // One stop for TalkBack, title and body together, as iOS combines them.
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.background(AmberFill, RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp),
         verticalAlignment = Alignment.Top,
     ) {

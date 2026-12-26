@@ -15,15 +15,21 @@
 //   · NEW MESSAGES ARRIVE BY POLLING, while the chat is on screen: the date and the thread every
 //     `chatPollSeconds`, and at once on showing, after a send and on retry. A read that brings the match's
 //     messages marks the thread read; so does opening the chat.
-//   · AN END FROM ANYWHERE SHOWS THE OUTCOME. This person's End date, the other person's (found by a poll),
-//     or a second tap answered 409: the sheet closes, the draft goes, the poll stops and `outcome` carries
-//     G or H. A date gone some other way sets `left`.
+//   · AN END FROM ANYWHERE SHOWS THE OUTCOME. An Agree (this person's, or found by a poll after the other's), a cancel from the
+//     declined call-off card, the other person's cancel or end: the sheet closes, the draft goes, the poll stops and `outcome`
+//     carries it for the host to route. A date gone some other way sets `left`.
+//   · CALL IT OFF TOGETHER (SHOWUP-215) is ONE card in the thread, and its answers are server requests: the buttons are inert
+//     while one is on its way, a failure shows the send error on the card and the same tap retries, and a 409 means the server
+//     holds a different state -- the date is read again and the card shows what it says now.
 //   · NO TEXT IN ANY EVENT. Payloads carry lengths, the chip and whether its draft was edited.
 //
 // The poll is a `Task` that holds the model weakly and lets go of it before each sleep: cancelled by
 // `onScreen(false)`, and ended by the model going away -- a `@MainActor` deinit cannot reach it.
 
 import Foundation
+
+/// What a failed card action tries again.
+enum CallOffAction: Equatable, Sendable { case request, agree, keep }
 
 /// Everything the chat's screens render, in one value.
 struct ChatUi: Equatable, Sendable {
@@ -43,13 +49,17 @@ struct ChatUi: Equatable, Sendable {
     var sending = false
     /// The failed messages being resent, by `ChatMessage.clientId`: their line waits.
     var resending: Set<String> = []
-    /// The End the date sheet (F) is open.
-    var endSheet = false
-    /// End date was tapped and has not answered.
-    var ending = false
-    /// Why the last End date did not land; the sheet stays open.
-    var endFailed: CallFailure?
-    /// The date ended in the chat: G when `endedByYou`, H otherwise. The host shows it.
+    /// Date 11: a request or an answer is on its way; the card's buttons are inert.
+    var callOffSending = false
+    /// Date 11: the last request or answer got no server OK; the card shows the send error, and a tap tries it again.
+    var callOffFailed = false
+    /// Date 11: the requester chose to stay after the other person kept the date (F to I). This phone's own flag.
+    var keptByYou = false
+    /// Date 11 G / H: the confirm sheet over the chat is open, the cancel is on its way, the last cancel did not land.
+    var cancelSheet = false
+    var cancelling = false
+    var cancelFailed = false
+    /// The date ended: the host routes the outcome (J, K, L, or Date 07's F, G, H, or Date 08's).
     var outcome: EndedOutcome?
     /// The date is gone some other way: the host goes back to the Date screen.
     var left = false
@@ -64,8 +74,10 @@ struct ChatUi: Equatable, Sendable {
     var locked: Bool { fieldLocked(selected: selected, guide: guide) }
     /// Android's `canSend` (the free function of that name would be hidden by a property spelled the same).
     var sendEnabled: Bool { !sending && canSend(text: draft, locked: locked) }
-    /// Android's `endCard`.
-    var endCardShown: Bool { endCardVisible(messages: messages, selected: selected) }
+    /// The call-off card's mode, or nil for no card (`callOffMode`, which a property of that name would hide).
+    var cardMode: CardMode? {
+        date.flatMap { callOffMode($0, now: now, keptByYou: keptByYou, guideShown: selected == .cantMakeIt || guide != .none) }
+    }
     /// B, the start grid: no message yet and nothing picked or typed. A chip tap moves to the thread.
     var start: Bool { messages.isEmpty && suggestions.isEmpty && selected == nil && draft.isEmpty && guide == .none }
     /// Android's `countdown`.
@@ -87,6 +99,12 @@ final class ChatModel {
     private let received: any ReceivedLedger
     /// Date 05's calls; nil where the host has none (the suggestions then stay empty).
     private let changes: (any ChangeStoring)?
+    /// Date 11's calls and the cancel they share with Date 07; nil where the host has none (the card's buttons then do nothing).
+    private let callOffs: (any CallOffStoring)?
+    private let cancels: (any CancelStoring)?
+    private let ledger: any CallOffLedger
+    /// What a failed card action tries again.
+    @ObservationIgnored private var lastCallOff: CallOffAction?
 
     @ObservationIgnored private var poll: Task<Void, Never>?
     /// The last read of the thread.
@@ -128,9 +146,15 @@ final class ChatModel {
         zone: @escaping () -> TimeZone = { TimeZone.current },
         pollEvery: TimeInterval = chatPollSeconds,
         received: (any ReceivedLedger)? = nil,
-        changes: (any ChangeStoring)? = nil
+        changes: (any ChangeStoring)? = nil,
+        callOffs: (any CallOffStoring)? = nil,
+        cancels: (any CancelStoring)? = nil,
+        ledger: (any CallOffLedger)? = nil
     ) {
         self.changes = changes
+        self.callOffs = callOffs
+        self.cancels = cancels
+        self.ledger = ledger ?? InMemoryCallOffLedger()
         self.store = store
         self.dates = dates
         self.analytics = analytics
@@ -150,6 +174,7 @@ final class ChatModel {
         ui.date = date
         ui.now = now
         ui.left = false
+        ui.keptByYou = ledger.kept(date.id)
         visit = Visit(start: now, entry: entry)
         // A thread already on screen from an earlier visit is loaded; otherwise the first read reports it.
         if !ui.loading && ui.failed == nil { reportOpened() }
@@ -310,44 +335,125 @@ final class ChatModel {
         }
     }
 
-    /// `End date` on the card: the sheet opens. Only with the card, so only after a cant_make_it message.
-    func openEndSheet() {
-        guard let date = ui.date, ui.endCardShown, ui.outcome == nil, let from = cantMakeItFrom(ui.messages) else { return }
-        ui.endSheet = true
-        ui.endFailed = nil
-        analytics?.report(ChatAnalytics.endDateSheetOpened(date, cantMakeItFrom: from, now: clock()))
+    // MARK: - Call it off together (Date 11)
+
+    /// `Call it off together` on the offer (A): stores the request; B follows.
+    func requestCallOff() {
+        guard ui.cardMode == .offer else { return }
+        runCallOff(.request)
     }
 
-    /// `Keep the date` or the scrim: the sheet closes and nothing changes. No event. Not while the end is on its
-    /// way: the sheet closed, the end landed anyway and the outcome replaced the chat.
-    func keepDate() {
-        guard !ui.ending else { return }
-        ui.endSheet = false
-        ui.endFailed = nil
+    /// `Agree` on the request (D): the date is called off for both; the outcome (J or K) replaces the chat.
+    func agreeCallOff() {
+        guard ui.cardMode == .request else { return }
+        runCallOff(.agree)
     }
 
-    /// `End date` on the sheet: ends the date for both.
-    func endDate() {
-        guard let date = ui.date, ui.endSheet, !ui.ending else { return }
-        ui.ending = true
-        ui.endFailed = nil
-        let store = self.store
+    /// `Keep the date` on the request (D): the date stays; the card says so (I) and the requester's turns to F.
+    func keepFromRequest() {
+        guard ui.cardMode == .request else { return }
+        runCallOff(.keep)
+    }
+
+    /// The card's failure line, or a tap on it: the same action again.
+    func retryCallOff() {
+        guard let last = lastCallOff, ui.callOffFailed else { return }
+        // The action no longer fits the card (the date moved on under it): the stale line goes instead of a refused repeat.
+        let fits = (last == .request && ui.cardMode == .offer) || (last != .request && ui.cardMode == .request)
+        guard fits, ui.date != nil, callOffs != nil else {
+            ui.callOffFailed = false
+            return
+        }
+        runCallOff(last)
+    }
+
+    /// `Keep the date` on the declined card (F): the requester stays. The date goes ahead normally, and the offer never comes back.
+    func keepDeclined() {
+        guard let id = ui.date?.id, ui.cardMode == .declined, !ui.callOffSending else { return }
+        ledger.markKept(id)
+        ui.keptByYou = true
+    }
+
+    /// `Cancel my date` on the declined card (F): G opens, and `calloff_cancel_confirm_shown` fires.
+    func openCancelSheet() {
+        guard let date = ui.date, ui.cardMode == .declined, !ui.cancelSheet, ui.outcome == nil else { return }
+        ui.cancelSheet = true
+        ui.cancelFailed = false
+        analytics?.report(CallOffAnalytics.cancelConfirmShown(dateId: date.id,
+                                                              minutesBeforeStart: minutesBeforeStart(meetAt: date.meetAt, now: clock())))
+    }
+
+    /// `Keep my date` or the scrim on G: the sheet closes and the requester stays (I). Not while the cancel is on its way.
+    func keepFromSheet() {
+        guard let id = ui.date?.id, ui.cancelSheet, !ui.cancelling else { return }
+        ui.cancelSheet = false
+        ui.cancelFailed = false
+        ledger.markKept(id)
+        ui.keptByYou = true
+    }
+
+    /// `Cancel my date` on G: Date 07's cancel with entry `calloff_card` and the "I can't make it today" message as the message.
+    /// A failure shows H, and the same button tries again; a 409 closes the sheet and reads the date, so the winning outcome shows.
+    func confirmCancel() {
+        guard let date = ui.date, ui.cancelSheet, !ui.cancelling, let cancels else { return }
+        ui.cancelling = true
+        ui.cancelFailed = false
+        let message = calloffCancelMessage(ui.messages)
         Task { [weak self] in
-            let result = await store.endInChat(dateId: date.id)
+            let result = await cancels.cancel(dateId: date.id, message: message, entry: .calloffCard)
             guard let self else { return }
             switch result {
-            case .ended(let outcome):
+            case .cancelled(let outcome):
                 self.ended(outcome)
-            case .alreadyEnded:
-                // Already over: the other person ended it, or a second tap did. The date read says which.
-                if await self.readDate(date.id) {
-                    self.ui.ending = false
-                    self.ui.endFailed = .server
-                }
-            case .failed(let why):
-                self.ui.ending = false
-                self.ui.endFailed = why
+            case .refused:
+                // The server holds a different state (the other person answered first): the sheet closes, never a retry that
+                // would be refused again, and the read shows what won.
+                self.ui.cancelSheet = false
+                self.ui.cancelling = false
+                self.ui.cancelFailed = false
+                _ = await self.readDate(date.id)
+            case .failed:
+                self.ui.cancelling = false
+                self.ui.cancelFailed = true
             }
+        }
+    }
+
+    private func runCallOff(_ action: CallOffAction) {
+        guard let date = ui.date, let callOffs, !ui.callOffSending else { return }
+        lastCallOff = action
+        ui.callOffSending = true
+        ui.callOffFailed = false
+        let id = date.id
+        Task { [weak self] in
+            switch action {
+            case .request:
+                let result = await callOffs.request(dateId: id)
+                guard let self else { return }
+                switch result {
+                case .requested(let callOff):
+                    self.ui.date?.callOff = callOff
+                    self.ui.date?.canCallOff = false
+                case .refused:
+                    _ = await self.readDate(id)
+                case .failed:
+                    self.ui.callOffFailed = true
+                }
+            case .agree, .keep:
+                let result = await callOffs.answer(dateId: id, choice: action == .agree ? .agree : .keep, entry: .chat)
+                guard let self else { return }
+                switch result {
+                case .kept(let callOff):
+                    self.ui.date?.callOff = callOff
+                case .agreed(let outcome):
+                    self.ended(outcome)
+                case .refused:
+                    _ = await self.readDate(id)
+                case .failed:
+                    self.ui.callOffFailed = true
+                }
+            }
+            self?.ui.callOffSending = false
         }
     }
 
@@ -432,8 +538,11 @@ final class ChatModel {
             switch found {
             case .active(let date):
                 if date.id == id {
+                    let before = ui.cardMode
                     ui.date = date
                     ui.now = clock()
+                    // A red line belongs to the card it was shown under: a new mode starts clean.
+                    if ui.cardMode != before { ui.callOffFailed = false }
                 } else {
                     leave()
                 }
@@ -450,9 +559,9 @@ final class ChatModel {
         poll?.cancel()
         poll = nil
         ui.outcome = outcome
-        ui.endSheet = false
-        ui.ending = false
-        ui.endFailed = nil
+        ui.cancelSheet = false
+        ui.cancelling = false
+        ui.callOffSending = false
         ui.draft = ""
         ui.selected = nil
         ui.guide = .none
@@ -463,8 +572,8 @@ final class ChatModel {
         poll?.cancel()
         poll = nil
         ui.left = true
-        ui.endSheet = false
-        ui.ending = false
+        ui.cancelSheet = false
+        ui.cancelling = false
         ui.sending = false
     }
 
