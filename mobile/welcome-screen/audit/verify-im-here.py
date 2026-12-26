@@ -949,7 +949,7 @@ check("the precise check reports a second implementer in main (mutation)",
 check("the precise check reports the iOS default swapped (mutation)",
       bool(sw_precise_gaps(sw_model.replace("= CLPreciseLocation()", "= NeverApproximate()"), sw_app_files)))
 check("the precise check reports a fake passed from ShowUpWelcomeApp (mutation)",
-      bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"ShowUpWelcomeApp.swift": sw_app.replace("ledger: InMemoryBothHereLedger(),", "ledger: InMemoryBothHereLedger(), precise: DemoPrecise(),", 1)}))))
+      bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"ShowUpWelcomeApp.swift": sw_app.replace("reader: devDate, ledger: ledger,", "reader: devDate, ledger: ledger, precise: DemoPrecise(),", 1)}))))
 check("the precise check reports a fake passed from another iOS app file (mutation)",
       bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"DevThing.swift": "let m = ImHereModel(store: s, reader: r, ledger: l, precise: NeverApproximate())"}))))
 check("the precise check reports an implementer in Android src/debug (mutation)",

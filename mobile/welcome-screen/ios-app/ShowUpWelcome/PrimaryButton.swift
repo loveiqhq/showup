@@ -106,8 +106,9 @@ struct PrimaryButton<Leading: View, Trailing: View>: View {
     var fillWidth: Bool = true
     /// Draws the sunset fill as CSS draws `linear-gradient(135deg, ...)` for THIS box (the gradient line through the
     /// centre, its ends on the corners), not `Gradients.sunset`'s corner to corner, which differs on a wide pill
-    /// (the SHOWUP-201 pixel audit found it on Android). False for every existing caller so no other pixel moves.
-    var cssGradient: Bool = false
+    /// (the SHOWUP-201 pixel audit found it on Android; up to 21 per channel at the ends of a full-width CTA). On for every
+    /// button since 24 Dec 2026, so one sunset is drawn one way app-wide (Esma, SHOWUP-217).
+    var cssGradient: Bool = true
     /// A hairline over the edge, inside the box: first the Date screen's `Change meet time` pill, `.soft` with a 1.5 violet
     /// hairline (SHOWUP-212). Last and defaulted, so no existing call changes.
     var border: PillBorder? = nil

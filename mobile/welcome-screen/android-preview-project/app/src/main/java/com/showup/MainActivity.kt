@@ -1079,7 +1079,10 @@ class MainActivity : ComponentActivity() {
             // Q once per person per date on this phone (`su.imhere.q.<dateId>`); a demo frame keeps its own in memory,
             // so a frame never marks the phone's real slot.
             val bothHereLedger: BothHereLedger = remember(dateDemo) {
-                if (dateDemo == null) SharedPrefsBothHereLedger(applicationContext) else InMemoryBothHereLedger()
+                if (dateDemo == null) SharedPrefsBothHereLedger(applicationContext)
+                else InMemoryBothHereLedger().also { l ->
+                    if (dateDemo.frame in com.showup.dev.BOTH_HERE_SEEN_FRAMES) l.markSeen(com.showup.dev.DevDateDemo.DEMO_DATE_ID)
+                }
             }
             val imHere: ImHereViewModel? = dateState.date?.id?.let { id ->
                 viewModel(

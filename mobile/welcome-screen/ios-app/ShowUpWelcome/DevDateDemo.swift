@@ -101,6 +101,12 @@ func demoSteps(_ frame: String) -> [DemoStep] {
 /// and `201-none` fails the list so no card is drawn. Android's `MATCH_MATE_FRAMES`.
 let matchMateFrames: Set<String> = ["201", "201-long", "201-three", "201-none"]
 
+/// Frames drawn after both were already confirmed (a scan or "{name} is here" earlier on): "You're both here" was seen
+/// then, so the frame's in-memory Q slot starts marked and the frame opens on its own sheet, not under Q (Esma, 23 Dec
+/// 2026: 213J opened on Q instead of Report a problem). 211Q is not here: Leonie taps after the frame opens.
+/// Android's `BOTH_HERE_SEEN_FRAMES`.
+let bothHereSeenFrames: Set<String> = ["213D", "213J"]
+
 /// The deck a frame starts with, or nil for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in the
 /// frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo. Android's `demoDeck`.
 func demoDeck(frame: String, dateId: String) -> Deck? {
