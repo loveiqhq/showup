@@ -57,6 +57,14 @@ final class CallOffRepositoryTests: XCTestCase {
 
     private func calls(_ status: Int, _ body: String = "") -> CallOffRepository { CallOffRepository(api: api(status, body)) }
 
+    /// One string field of the i-th request body, parsed: the generated client pretty-prints its JSON (`"answer" : "keep"`).
+    private func sentField(_ i: Int, _ key: String) -> String? {
+        let bodies = sent.requestBodies
+        guard i < bodies.count,
+              let object = try? JSONSerialization.jsonObject(with: Data(bodies[i].utf8)) as? [String: Any] else { return nil }
+        return object[key] as? String
+    }
+
     private let openJson = #"{"requestedByYou":true,"status":"open","sentAt":"2026-11-03T16:39:00Z","deadline":"2026-11-03T18:00:00Z"}"#
     private let keptJson = #"{"requestedByYou":true,"status":"kept","sentAt":"2026-11-03T16:39:00Z","deadline":"2026-11-03T18:00:00Z","answeredAt":"2026-11-03T16:50:00Z"}"#
     private let sentAt = Date(timeIntervalSince1970: 1_793_728_800 - 81 * 60)
@@ -99,8 +107,8 @@ final class CallOffRepositoryTests: XCTestCase {
         guard case .kept(let callOff) = result else { return XCTFail("expected kept, got \(result)") }
         XCTAssertEqual(callOff.status, .kept)
         XCTAssertEqual(sent.operations, ["answerDateCallOff"])
-        XCTAssertTrue(sent.requestBodies[0].contains("\"answer\":\"keep\""))
-        XCTAssertTrue(sent.requestBodies[0].contains("\"entry\":\"date_screen\""))
+        XCTAssertEqual(sentField(0, "answer"), "keep")
+        XCTAssertEqual(sentField(0, "entry"), "date_screen")
     }
 
     func testAgreeReadsTheViewersCalledOffOutcomeWithItsMatchAgainAnswer() async {
@@ -110,7 +118,7 @@ final class CallOffRepositoryTests: XCTestCase {
         XCTAssertEqual(outcome.reason, .calledOff)
         XCTAssertTrue(outcome.youWereHere)
         XCTAssertEqual(outcome.matchAgain, .yes)
-        XCTAssertTrue(sent.requestBodies[0].contains("\"entry\":\"chat\""))
+        XCTAssertEqual(sentField(0, "entry"), "chat")
     }
 
     func testAnAnswerThatCarriesNeitherHalfIsAServerFailure() async {
@@ -131,8 +139,8 @@ final class CallOffRepositoryTests: XCTestCase {
         let second = await repo.matchAgain(dateId: "d1", answer: .no)
         XCTAssertEqual([first, second], [.stored, .stored])
         XCTAssertEqual(sent.operations, ["answerMatchAgain", "answerMatchAgain"])
-        XCTAssertTrue(sent.requestBodies[0].contains("\"answer\":\"yes\""))
-        XCTAssertTrue(sent.requestBodies[1].contains("\"answer\":\"no\""))
+        XCTAssertEqual(sentField(0, "answer"), "yes")
+        XCTAssertEqual(sentField(1, "answer"), "no")
     }
 
     func testALockedMatchAgainIsARefusalAndAServerErrorAFailure() async {
@@ -175,14 +183,14 @@ final class CallOffRepositoryTests: XCTestCase {
                                          entry: .calloffCard)
         guard case .cancelled(let outcome) = result else { return XCTFail("expected a cancel, got \(result)") }
         XCTAssertEqual(outcome.cancelEntry, .calloffCard)
-        XCTAssertTrue(sent.requestBodies[0].contains("\"entry\":\"calloff_card\""))
+        XCTAssertEqual(sentField(0, "entry"), "calloff_card")
     }
 
     func testTheRedLinksCancelStillSendsItsOwnEntry() async {
         let body = #"{"dateId":"d1","name":"Leonie","endedByYou":true,"reason":"cancelled","cancelEntry":"cancel_link"}"#
         let result = await CancelRepository(api: api(200, body)).cancel(dateId: "d1", message: String(repeating: "a", count: 30))
         guard case .cancelled = result else { return XCTFail("expected a cancel, got \(result)") }
-        XCTAssertTrue(sent.requestBodies[0].contains("\"entry\":\"cancel_link\""))
+        XCTAssertEqual(sentField(0, "entry"), "cancel_link")
     }
 
     func testTheClientNeverSendsTheServersOwnExpiryEntry() async {

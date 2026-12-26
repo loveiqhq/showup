@@ -129,6 +129,8 @@ struct ProofOutcomeScreen: View {
                     }, trailing: { EmptyView() }, cssGradient: true)
                     .fitTapArea()
                     .fitAnchor(FitAnchorID.proofCta)
+                    // Pinned under the scroll, which clips: a Match again button scrolled below the fold passes beneath it.
+                    .fitPinnedBar()
                     .padding(EdgeInsets(top: 14, leading: 20, bottom: 6, trailing: 20))
                 }
                 .onAppear {

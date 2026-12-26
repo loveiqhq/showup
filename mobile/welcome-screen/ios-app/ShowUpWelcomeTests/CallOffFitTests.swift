@@ -6,7 +6,7 @@
 // rules -- every touch area at least 44 both ways and none partly on another -- and this ticket's own:
 //
 //  - the card is drawn, inside the thread's width, and never runs under the dock;
-//  - G and H: Keep my date and Cancel my date both drawn and on the screen;
+//  - G and H: Keep my date and Cancel my date both drawn, and on the screen unless the sheet is at its cap and scrolls;
 //  - J, K: the Match again card sits between the rows and the pinned CTA, Yes and No are drawn inside the width, the CTA is
 //    wholly inside the safe area and so tappable without a scroll; L: the CTA alone.
 //
@@ -124,9 +124,14 @@ final class CallOffFitTests: XCTestCase {
         }
         if letter == "C", s.frames[FitAnchorID.callOffCard] != nil { found.append("\(tag): C draws no card") }
         if ["G", "H"].contains(letter) {
+            // ModalShell stops at 88 % of its dock and scrolls past it (ModalShellFitTests): a sheet at that cap reaches its
+            // buttons by scrolling, as every sheet in the app does, so only a sheet that does not scroll must show them whole.
+            let scrolls = s.frames[FitAnchorID.modalShell].flatMap { sheet in
+                s.frames[FitAnchorID.modalShellDock].map { sheet.height >= $0.height * 0.88 - 1 }
+            } ?? false
             for id in [FitAnchorID.callOffSheetKeep, FitAnchorID.callOffSheetConfirm] {
                 guard let f = s.frames[id] else { found.append("\(tag): \(id) is NOT DRAWN"); continue }
-                if f.maxY > CGFloat(device.height) + 0.5 { found.append("\(tag): \(id) runs off the bottom (\(f.maxY))") }
+                if !scrolls, f.maxY > CGFloat(device.height) + 0.5 { found.append("\(tag): \(id) runs off the bottom (\(f.maxY))") }
                 if f.minX < -0.5 || f.maxX > width + 0.5 { found.append("\(tag): \(id) is off the side") }
             }
         }

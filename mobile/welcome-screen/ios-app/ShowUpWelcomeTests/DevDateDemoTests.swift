@@ -52,6 +52,8 @@ final class DevDateDemoTests: XCTestCase {
         expected += ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"].map { "\($0)=\($0)" }
         // 216's A rows and B are live; C is the location step, a picture.
         expected += ["216A", "216A-partner", "216B"].map { "\($0)=\($0)" }
+        // 215's twelve frames and its two walks (Agree, and a request left to expire) are all live.
+        expected += (CallOffFrames.ids + ["215-agree", "215-expire"]).map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
         XCTAssertNil(devLiveFrame(DevState(id: "217F", ticket: "SHOWUP-217", label: "F")))
         XCTAssertNil(devLiveFrame(DevState(id: "195A", ticket: "SHOWUP-195", label: "A")))

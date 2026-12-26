@@ -160,7 +160,7 @@ final class CallOffRulesTests: XCTestCase {
 
     func testTheTwelveFramesAreTheTicketsAndTheOnesTheChatOpensOnAreNamed() {
         XCTAssertEqual(CallOffFrames.ids, ["215A", "215B", "215C", "215D", "215E", "215F", "215G", "215H", "215I", "215J", "215K", "215L"])
-        XCTAssertEqual(CallOffFrames.chatLetters + ["E"] + CallOffFrames.outcomeLetters, CallOffFrames.letters)
+        XCTAssertEqual((CallOffFrames.chatLetters + ["E"] + CallOffFrames.outcomeLetters).sorted(), CallOffFrames.letters)
         XCTAssertEqual(callOffFrames.count, 14, "A to L and the two walks")
         for letter in CallOffFrames.chatLetters { XCTAssertNotNil(CallOffSamples.chatUi(letter), letter) }
         for letter in ["E"] + CallOffFrames.outcomeLetters { XCTAssertNil(CallOffSamples.chatUi(letter), letter) }

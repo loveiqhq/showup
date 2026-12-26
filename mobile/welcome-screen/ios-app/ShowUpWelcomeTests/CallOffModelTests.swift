@@ -27,9 +27,22 @@ actor FakeCallOffStore: CallOffStoring {
     func set(delay value: Double) { delay = value }
     func set(matchDelays value: [Double]) { matchDelays = value }
 
+    /// The server's own read after a stored request or Keep, as the real server answers the chat's next poll. Without it the
+    /// poll (every 0.05 s here) reads the date as it was before the call and the card goes back to the old mode.
+    private var server: (store: FakeDateStore, date: ActiveDate)?
+    func mirror(into store: FakeDateStore, date: ActiveDate) { server = (store, date) }
+
+    private func store(_ callOff: CallOff) async {
+        guard var date = server?.date else { return }
+        date.callOff = callOff
+        date.canCallOff = false
+        await server?.store.setRead(.success(.active(date)))
+    }
+
     func request(dateId: String) async -> CallOffRequestResult {
         calls.append("request")
         if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+        if case .requested(let callOff) = requestResult { await store(callOff) }
         return requestResult
     }
 
@@ -37,6 +50,7 @@ actor FakeCallOffStore: CallOffStoring {
         calls.append("answer:\(choice.rawValue)")
         entries.append(entry)
         if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+        if case .kept(let callOff) = answerResult { await store(callOff) }
         return answerResult
     }
 
@@ -117,7 +131,9 @@ final class CallOffModelTests: XCTestCase {
 
     func testRequestingStoresTheCallOffAndTheCardGoesFromTheOfferToWaiting() async {
         let store = FakeCallOffStore(requested: asked(byYou: true), answered: .failed(.server))
-        let m = await chat(date(canCallOff: true), thread: [mine], callOffs: store)
+        let dates = FakeDateStore()
+        await store.mirror(into: dates, date: date(canCallOff: true))
+        let m = await chat(date(canCallOff: true), thread: [mine], callOffs: store, dates: dates)
         XCTAssertEqual(m.ui.cardMode, .offer)
         m.requestCallOff()
         await settle()
@@ -130,7 +146,9 @@ final class CallOffModelTests: XCTestCase {
     func testAFailedRequestShowsTheSendErrorAndATapOnItTriesTheSameCallAgain() async {
         let store = FakeCallOffStore(requested: asked(byYou: true), answered: .failed(.server))
         await store.set(request: .failed(.network))
-        let m = await chat(date(canCallOff: true), thread: [mine], callOffs: store)
+        let dates = FakeDateStore()
+        await store.mirror(into: dates, date: date(canCallOff: true))
+        let m = await chat(date(canCallOff: true), thread: [mine], callOffs: store, dates: dates)
         m.requestCallOff()
         await settle()
         XCTAssertTrue(m.ui.callOffFailed)
@@ -171,7 +189,9 @@ final class CallOffModelTests: XCTestCase {
     func testKeepFromTheRequestTurnsTheCardToKept() async {
         let kept = CallOff(sentAt: meet.addingTimeInterval(-81 * 60), deadline: meet, requestedByYou: false, status: .kept)
         let store = FakeCallOffStore(requested: asked(byYou: true), answered: .kept(kept))
-        let m = await chat(date(asked(byYou: false)), callOffs: store)
+        let dates = FakeDateStore()
+        await store.mirror(into: dates, date: date(asked(byYou: false)))
+        let m = await chat(date(asked(byYou: false)), callOffs: store, dates: dates)
         m.keepFromRequest()
         await settle()
         XCTAssertEqual(m.ui.cardMode, .kept)
