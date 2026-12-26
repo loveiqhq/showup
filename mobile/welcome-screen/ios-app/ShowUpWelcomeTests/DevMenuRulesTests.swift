@@ -134,11 +134,11 @@ final class DevMenuRulesTests: XCTestCase {
         XCTAssertEqual(Set(devStates.map(\.id)).count, devStates.count)
         var perTicket: [String: Int] = [:]
         for state in devStates { perTicket[String(state.id.prefix(3)), default: 0] += 1 }
-        // 199: A, B, C and the chat variant of A. 200: the Date screen when the switch lands, and the chat.
+        // 217: A to E and the chat variant of C. 200: the Date screen when the switch lands, and the chat.
         // 201: Match Mate, the seed, the longest question, a list of 3, and no list.
-        XCTAssertEqual(perTicket, ["178": 2, "179": 5, "180": 3, "181": 5, "182": 3, "183": 5, "184": 10, "194": 11, "196": 14,
-                                    "213": 12, "214": 8, "199": 4, "200": 2, "201": 4, "211": 20, "212": 7, "216": 4])
-        XCTAssertEqual(devStateTickets.count, 17)
+        XCTAssertEqual(perTicket, ["178": 2, "179": 5, "180": 3, "181": 5, "182": 3, "183": 5, "184": 10, "194": 6, "196": 14,
+                                    "213": 12, "214": 8, "217": 6, "200": 2, "201": 4, "211": 20, "212": 7, "216": 4, "215": 14])
+        XCTAssertEqual(devStateTickets.count, 18)
     }
 
     func testEvery211RowNamesAFrameImHereSamplesDraws() {
@@ -152,6 +152,9 @@ final class DevMenuRulesTests: XCTestCase {
         // Before the end, not at a fixed place: Date 05's four change actions follow it (SHOWUP-196).
         let leonie = labels.firstIndex(of: "Leonie taps I'm here (N, her card)")
         XCTAssertNotNil(leonie)
+        // SHOWUP-215: End the date left the chat with its dev action; the call-off ones took its place.
+        XCTAssertFalse(labels.contains { $0.contains("ends the date in the chat") })
+        XCTAssertEqual(labels.filter { $0.contains("SHOWUP-215") }.count, 4)
         XCTAssertLessThan(leonie ?? labels.count, labels.count - 1)
     }
 

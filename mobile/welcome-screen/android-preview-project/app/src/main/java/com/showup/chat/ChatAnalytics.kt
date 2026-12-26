@@ -6,8 +6,7 @@
  * and values are the registry's, never typed at a call site. Every payload carries `date_id`; none
  * carries the text of a message, a draft, the guide or the place -- lengths and the chip only.
  *
- * NOT FROM HERE: `screen_viewed` (the host's, as every screen's), `date_ended_in_chat` (the server's),
- * and the events this ticket retires -- `coordinate_viewed`, `date_status_sent`, `date_status_undone`.
+ * NOT FROM HERE: `screen_viewed` (the host's, as every screen's), and the events this ticket retires -- `coordinate_viewed`, `date_status_sent`, `date_status_undone`.
  */
 package com.showup.chat
 
@@ -49,7 +48,6 @@ object ChatAnalytics {
     const val MESSAGE_SENT = "message_sent"
     const val MESSAGE_RECEIVED = "message_received"
     const val CANCEL_GUIDE_ACKNOWLEDGED = "cancel_guide_acknowledged"
-    const val END_DATE_SHEET_OPENED = "end_date_sheet_opened"
     const val CHAT_CLOSED = "chat_closed"
 
     /** The tutorial (A) is shown: before the first open of each date's chat, per user. */
@@ -117,14 +115,6 @@ object ChatAnalytics {
     fun cancelGuideAcknowledged(date: ActiveDate, readTimeS: Int, now: Instant) = CANCEL_GUIDE_ACKNOWLEDGED to buildMap<String, Any> {
         put("date_id", date.id)
         put("read_time_s", readTimeS)
-        put("minutes_before_start", minutesBeforeStart(date.meetAt, now))
-        putAll(Stamp.of(0))
-    }
-
-    /** `End date` on the card: the sheet opens. Keeping the date is this with no `date_ended_in_chat` after it. */
-    fun endDateSheetOpened(date: ActiveDate, cantMakeItFrom: String, now: Instant) = END_DATE_SHEET_OPENED to buildMap<String, Any> {
-        put("date_id", date.id)
-        put("cant_make_it_from", cantMakeItFrom)
         put("minutes_before_start", minutesBeforeStart(date.meetAt, now))
         putAll(Stamp.of(0))
     }

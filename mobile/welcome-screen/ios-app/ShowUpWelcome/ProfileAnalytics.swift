@@ -155,20 +155,23 @@ enum ProfileScreen: String {
     case dateChatTutorial = "date_chat_tutorial"
     /// The coordinate chat: ONE screen id for the start grid (B) and the thread (C to E).
     case dateChat = "date_chat"
-    /// G and H, after a date ended in the chat: one screen id for both.
-    case dateEndedInChat = "date_ended_in_chat"
     /// Date 07 G / H: what the person cancelled on sees, with the message (§11, respecified 10 Dec 2026, registry 1.4.47).
     case datePartnerCancelled = "date_partner_cancelled"
     /// Date 07 F: what the canceller sees after Cancel my date (§11 row NEW, registry 1.4.47).
     case dateCancelledByYou = "date_cancelled_by_you"
-    /// Date 08, what the match of a Date 06 end sees: one row per payload (SHOWUP-199, §11 rows added 17 Nov 2026,
-    /// registry 1.4.39).
+    /// Date 08, what the match of a Date 06 end sees: one row per frame A to E (SHOWUP-217, registry 1.4.50, 14 Dec 2026).
     case datePartnerEndedNoShow = "date_partner_ended_no_show"
+    case datePartnerEndedDidntFind = "date_partner_ended_didnt_find"
     case datePartnerEndedUncomfortable = "date_partner_ended_uncomfortable"
     case datePartnerEndedMet = "date_partner_ended_met"
+    case datePartnerConfirmedYou = "date_partner_confirmed_you"
     /// Date 09, "Your date has ended": the +2 h switch closed the date for both people (SHOWUP-200, §11 row added
     /// 28 Nov 2026, registry 1.4.40).
     case dateTimedOut = "date_timed_out"
+    /// Date 11, J and K: both people after Agree (SHOWUP-215, registry 1.4.48).
+    case dateCalledOff = "date_called_off"
+    /// Date 11, L: the requester when nobody answered by the meet time.
+    case dateCalloffExpired = "date_calloff_expired"
 
     var screenId: String { rawValue }
 
@@ -214,13 +217,16 @@ enum ProfileScreen: String {
         case .dateScreen: return "Date - Date screen"
         case .dateChatTutorial: return "Date - Chat tutorial"
         case .dateChat: return "Date - Coordinate chat"
-        case .dateEndedInChat: return "Date - Ended in chat"
         case .datePartnerCancelled: return "Date - Partner cancelled"
         case .dateCancelledByYou: return "Date - Cancelled by you"
         case .datePartnerEndedNoShow: return "Date - Partner ended no-show"
+        case .datePartnerEndedDidntFind: return "Date - Partner ended, didn't find each other"
+        case .datePartnerConfirmedYou: return "Date - Partner confirmed you"
         case .datePartnerEndedUncomfortable: return "Date - Partner ended uncomfortable"
         case .datePartnerEndedMet: return "Date - Partner ended met"
         case .dateTimedOut: return "Date - Timed out"
+        case .dateCalledOff: return "Date - Called off together"
+        case .dateCalloffExpired: return "Date - Call-off not answered"
         }
     }
 }

@@ -11,7 +11,7 @@
 // with a spacer of its measured height, so the last card clears it by the 80.
 //
 // ORDER IS FIXED (the ticket): hero → time + place → Coordinate → Report → intent → quick actions →
-// About → common → How the date works → Match Mate (Date 10 adds it here) → Cancel this date. In C the
+// About → common → How the date works → Match Mate (Date 10 adds it here) → Cancel my date. In C the
 // SAME Coordinate card moves above time + place; nothing else moves. No header, no back.
 //
 // THE WASH IS OVER THE CARDS, NOT UNDER THEM. It is `position: absolute` in the kit and the cards are
@@ -176,9 +176,10 @@ struct DateScreen: View {
     /// The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by
     /// `changePillShown`, evaluated with `DateUi.now` so it hides in place at the cutoff.
     var onChangeMeetTime: () -> Void = {}
-    /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships.
+    /// `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): the host's answers; nil keeps the pills drawn but not enabled.
     var onKeepDate: (() -> Void)? = nil
     var onAgreeCallOff: (() -> Void)? = nil
+    var onRetryCallOff: () -> Void = {}
     /// `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`.
     var onAgree: () -> Void = {}
     /// `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`.
@@ -297,7 +298,7 @@ struct DateScreen: View {
             Color.clear.frame(height: 12)
             // The other person's I'm here, their call-off request, the match's change request and an unread message are
             // hoisted under the hero, in that order (R11, R12, R8).
-            let hoist = hoisted(state, ui.arrival, date.changeRequest, date.callOff)
+            let hoist = hoisted(state, ui.arrival, date.changeRequest, date.callOffForYou)
             if hoist { coordinate(date, state) }
             TimePlaceCard(date: date, zone: zone, copied: ui.copied, onCopy: onCopy, now: ui.now).fitAnchor("date:time-card")
             if !hoist { coordinate(date, state) }
@@ -334,6 +335,7 @@ struct DateScreen: View {
         CoordinateModule(state: state, date: date, now: ui.now, zone: zone, onOpenChat: onOpenChat,
                          changePill: changePillShown(date: date, state: state, now: ui.now),
                          onChangeMeetTime: onChangeMeetTime, onKeepDate: onKeepDate, onAgreeCallOff: onAgreeCallOff,
+                         callOffFailed: ui.callOffFailed, callOffSending: ui.callOffSending, onRetryCallOff: onRetryCallOff,
                          agreeing: ui.agreeing, agreeFailed: ui.agreeFailed,
                          onAgree: onAgree, onSuggestAnother: onSuggestAnother, arrival: ui.arrival,
                          youHere: date.youHere, onImHere: onImHere, onScan: onScan)

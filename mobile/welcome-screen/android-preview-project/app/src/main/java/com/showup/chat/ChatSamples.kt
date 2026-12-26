@@ -49,26 +49,14 @@ object ChatSamples {
     /** D: `I can't make it today` picked; the field empty and locked behind the guide. */
     val D = B.copy(selected = ChatReason.CantMakeIt, guide = Guide.Locked)
 
-    /** E: the cancel message is in the thread, so the End date card is at its foot. */
+    /** E: the cancel message is in the thread, so the thread has its foot. */
     val E = B.copy(messages = listOf(CANCEL_SENT))
-
-    /** F: E with the End the date sheet open. */
-    val F = E.copy(endSheet = true)
 
     /** I: the chat's first load failed. */
     val I = B.copy(failed = CallFailure.Network)
 
     /** J: a send failed; the message stays in the thread and the field is free. */
     val J = B.copy(messages = listOf(UNSENT))
-
-    /** K: End date on F did not go through. */
-    val K = F.copy(endFailed = CallFailure.Network)
-
-    /** G: you ended it. */
-    val G = EndedOutcome(DATE.id, DATE.match.name, endedByYou = true)
-
-    /** H: the match ended it. */
-    val H = G.copy(endedByYou = false)
 
     /** What the developer menu's "Leonie can't make it" sends, with the cancel chip. */
     const val MATCH_CANT_MAKE_IT = "So sorry, something came up at work and I can't make it today. Could we do Saturday instead?"

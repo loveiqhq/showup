@@ -9,7 +9,6 @@ export const DATE_CONFIRMED = 'date_confirmed';
 export const DATE_COMPLETED = 'date_completed';
 export const DATE_CANCELLED = 'date_cancelled';
 export const COORDINATE_UNLOCKED = 'coordinate_unlocked';
-export const DATE_ENDED_IN_CHAT = 'date_ended_in_chat';
 
 export interface DateEventInput {
   id: string;
@@ -76,23 +75,76 @@ export function coordinateUnlockedEvent(
   };
 }
 
+export const CALLOFF_REQUESTED = 'calloff_requested';
+export const CALLOFF_ANSWERED = 'calloff_answered';
+export const DATE_CALLED_OFF = 'date_called_off';
+export const MATCH_AGAIN_ANSWERED = 'match_again_answered';
+
 /**
- * `date_ended_in_chat` (Date 02, registry 1.4.33, server). Sent once, when either person ends the date
- * from the chat after an "I can't make it today" message: who sent that message, seen from the one who
- * ended it, and the minutes to the latest agreed meet time (negative after it). Never `date_cancelled`.
+ * `calloff_requested` (Date 11, taxonomy 1.4.42, server). Once per date, on the stored request only
+ * (a refused write fires nothing). Whole minutes from the agreed meet time, positive before it.
+ * Never the message, a place or the other person's id.
  */
-export function dateEndedInChatEvent(
+export function calloffRequestedEvent(
   dateId: string,
-  cantMakeItFrom: 'self' | 'match',
   minutesBeforeStart: number,
 ): AnalyticsEventSpec {
   return {
-    eventName: DATE_ENDED_IN_CHAT,
+    eventName: CALLOFF_REQUESTED,
+    properties: { date_id: dateId, minutes_before_start: minutesBeforeStart },
+  };
+}
+
+/**
+ * `calloff_answered` (Date 11, server): once per request, on the stored answer. `answer` is §56,
+ * `entry` §57. No answer by the meet time fires nothing here: the expiry's `date_cancelled` does.
+ */
+export function calloffAnsweredEvent(p: {
+  dateId: string;
+  answer: 'agree' | 'keep';
+  entry: 'chat' | 'date_screen';
+  minutesToDeadline: number;
+}): AnalyticsEventSpec {
+  return {
+    eventName: CALLOFF_ANSWERED,
     properties: {
-      date_id: dateId,
-      cant_make_it_from: cantMakeItFrom,
-      minutes_before_start: minutesBeforeStart,
+      date_id: p.dateId,
+      answer: p.answer,
+      entry: p.entry,
+      minutes_to_deadline: p.minutesToDeadline,
     },
+  };
+}
+
+/**
+ * `date_called_off` (Date 11, server): once, on the Agree that committed. Both people's I'm here at
+ * that moment (their check stands). Not `date_cancelled`, not `date_ended`.
+ */
+export function dateCalledOffEvent(p: {
+  dateId: string;
+  requesterCheckedIn: boolean;
+  partnerCheckedIn: boolean;
+  minutesBeforeStart: number;
+}): AnalyticsEventSpec {
+  return {
+    eventName: DATE_CALLED_OFF,
+    properties: {
+      date_id: p.dateId,
+      requester_checked_in: p.requesterCheckedIn,
+      partner_checked_in: p.partnerCheckedIn,
+      minutes_before_start: p.minutesBeforeStart,
+    },
+  };
+}
+
+/** `match_again_answered` (Date 11, server): once per person per date, with the answer that locked. */
+export function matchAgainAnsweredEvent(
+  dateId: string,
+  answer: 'yes' | 'no',
+): AnalyticsEventSpec {
+  return {
+    eventName: MATCH_AGAIN_ANSWERED,
+    properties: { date_id: dateId, answer },
   };
 }
 

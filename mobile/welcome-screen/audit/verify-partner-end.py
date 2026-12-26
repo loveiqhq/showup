@@ -1,5 +1,5 @@
 """
-verify-partner-end.py -- Date 08, what the other side sees (SHOWUP-199) against its ticket, on both apps.
+verify-partner-end.py -- Date 08, what the other side sees (SHOWUP-217, the 14 Dec 2026 rebuild) against its ticket, on both apps.
 
 Reads the ticket's `## Copy -- final strings` section AT RUN TIME (design_handoff_showup/date/tickets/08-partner-end.md)
 and checks every backticked string of it, exactly (the ticket's apostrophes are straight and the apps keep them so), in
@@ -8,8 +8,9 @@ placeholder in its place; the bold / italic marks are stripped, because the apps
 Nothing is exempt: EXEMPT and DECIDED are empty, and stay visible so a deviation has to be written down, not absorbed.
 
 Then the rules the ticket's acceptance criteria name that a reading can check:
-  - B (uncomfortable) carries no gendered pronoun, whole words (ledgered ruling R-a), and never says `unsafe`
-  - A (you did not show up) carries no digit and never says `less visible` / `lose App access`
+  - frames A to E carry no pronoun (the ticket's rule: no they / her / his), never say `unsafe`, and never mention a claim
+    or a later check ("according to", "we'll check", "claim")
+  - Date 09's own block (// D ·) is not swept into frame E
   - one PartnerEndedScreen per platform
   - the three section 11 screen ids and names in both apps' ProfileScreen
   - neither app's Date 08 code fires the server's date_ended
@@ -29,12 +30,14 @@ KT_ROOT = os.path.join(MOBILE, "android-preview-project", "app", "src", "main", 
 SW = os.path.join(MOBILE, "ios-app", "ShowUpWelcome")
 KT_DIR = os.path.join(KT_ROOT, "date", "partnerend")
 
-PRONOUN = re.compile(r"\b(she|he|her|his|him|hers)\b", re.I)
+PRONOUN = re.compile(r"\b(she|he|her|his|him|hers|they|them|their|theirs)\b", re.I)
 B_BANNED = ("unsafe",)
-A_BANNED = ("less visible", "lose App access")
+A_BANNED = ("according to", "we'll check", "claim", "check later", "less visible", "lose App access")
 IDS = (("date_partner_ended_no_show", "Date - Partner ended no-show"),
-       ("date_partner_ended_uncomfortable", "Date - Partner ended uncomfortable"),
-       ("date_partner_ended_met", "Date - Partner ended met"))
+       ("date_partner_ended_didnt_find", "Date - Partner ended, didn't find each other"),
+       ("date_partner_ended_met", "Date - Partner ended met"),
+       ("date_partner_confirmed_you", "Date - Partner confirmed you"),
+       ("date_partner_ended_uncomfortable", "Date - Partner ended uncomfortable"))
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -119,9 +122,8 @@ def group_of(src, start, end):
 
 def banned_in(text, group):
     """`text` is a words_stream, a ticket section (markdown), or the literals fused."""
-    if group == "B":
-        return [m.group(0) for m in PRONOUN.finditer(text)] + [w for w in B_BANNED if w in text]
-    return re.findall(r"\d", text) + [w for w in A_BANNED if w in text]
+    low = text.lower()
+    return [m.group(0) for m in PRONOUN.finditer(text)] + [w for w in B_BANNED + A_BANNED if w.lower() in low]
 
 
 def rules_hits(region_src, group):
@@ -168,8 +170,8 @@ def fires_date_ended(src, strict=True):
 # the sources
 kt_copy_src = read(os.path.join(KT_DIR, "PartnerEndedCopy.kt"))
 sw_copy_src = read(os.path.join(SW, "PartnerEndedCopy.swift"))
-kt_copy = literal_stream(kt_copy_src)
-sw_copy = literal_stream(sw_copy_src)
+kt_copy = literal_stream(kt_copy_src) + literal_stream(read(os.path.join(KT_ROOT, "date", "cancel", "CancelCopy.kt")))
+sw_copy = literal_stream(sw_copy_src) + literal_stream(read(os.path.join(SW, "CancelCopy.swift")))
 check("both copy files were read (%d / %d literal characters)" % (len(kt_copy), len(sw_copy)),
       len(kt_copy) > 500 and len(sw_copy) > 500)
 
@@ -181,8 +183,9 @@ strings = [q for q in dict.fromkeys(quoted) if not HOLE.fullmatch(q)]
 EXEMPT = {}
 DECIDED = {}
 strings = [s for s in strings if s not in EXEMPT and s not in DECIDED]
-check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 16)
-for want in ("Proceed to review", "The date is now closed.", "Thank you for being real and showing up to your date."):
+check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 18)
+for want in ("Proceed to review", "Find your next date", "Search is open again.",
+             "Your date counts as confirmed — thank you for showing up."):
     check("the ticket spells %r" % want, want in strings)
 
 kt_missing = missing_from(strings, kt_copy, "Android")
@@ -191,30 +194,23 @@ check("every ticket string is in Android's copy file, exactly (%d strings)" % le
 check("every ticket string is in iOS's copy file, exactly (%d strings)" % len(strings), not sw_missing)
 failures.extend(kt_missing + sw_missing)
 
-# B and A word rules, on the apps' own sections and the ticket's
-t_a = section.split("**A · You didn't show up:**", 1)[1].split("**B · Uncomfortable:**", 1)[0]
-t_b = section.split("**B · Uncomfortable:**", 1)[1].split("**C · We met:**", 1)[0]
-kt_a = group_of(kt_copy_src, "// A ·", "// B ·")
-sw_a = group_of(sw_copy_src, "// A ·", "// B ·")
-kt_b = group_of(kt_copy_src, "// B ·", "// C ·")
-sw_b = group_of(sw_copy_src, "// B ·", "// C ·")
-kt_c = group_of(kt_copy_src, "// C ·", "// D ·")
-sw_c = group_of(sw_copy_src, "// C ·", "// D ·")
-check("C ends at the // D · marker on both apps, so Date 09's copy is not swept into it",
-      all("We hope it was a good one" in x and "automatically" not in x and "Your date has" not in x
-          for x in (kt_c, sw_c)))
-check("C cut at // D · is shorter than C cut at end-of-file (mutation)",
-      len(kt_c) < len(group_of(kt_copy_src, "// C ·", None)) and len(sw_c) < len(group_of(sw_copy_src, "// C ·", None)))
-check("B's sections were found in every source", all(len(x) > 200 for x in (t_b, kt_b, sw_b)))
-check("A's sections were found in every source", all(len(x) > 200 for x in (t_a, kt_a, sw_a)))
-check("B on the ticket holds no gendered pronoun and no 'unsafe'", not banned_in(t_b, "B"))
-check("A on the ticket holds no digit, no 'less visible', no 'lose App access'", not banned_in(t_a, "A"))
-for label, text in (("Android", kt_b), ("iOS", sw_b)):
-    check("B on %s holds no gendered pronoun and no 'unsafe' (literals apart and fused)" % label,
-          not rules_hits(text, "B"))
-for label, text in (("Android", kt_a), ("iOS", sw_a)):
-    check("A on %s holds no digit, no 'less visible', no 'lose App access' (literals apart and fused)" % label,
-          not rules_hits(text, "A"))
+# The word rules, on the ticket's copy and on the apps' own frame sections
+t_copy = section.split("**Until flow 10 ships:**", 1)[0]
+FR = ("// Frame A:", "// Frame B:", "// Frame C:", "// Frame D:", "// Frame E:", "// D ·")
+kt_frames = [group_of(kt_copy_src, FR[i], FR[i + 1]) for i in range(5)]
+sw_frames = [group_of(sw_copy_src, FR[i], FR[i + 1]) for i in range(5)]
+kt_e, sw_e = kt_frames[4], sw_frames[4]
+check("E ends at the // D · marker on both apps, so Date 09's copy is not swept into it",
+      all("Respect is non-negotiable" in x and "Your date has" not in x and "automatically" not in x
+          for x in (kt_e, sw_e)))
+check("E cut at // D · is shorter than E cut at end-of-file (mutation)",
+      len(kt_e) < len(group_of(kt_copy_src, "// Frame E:", None)) and len(sw_e) < len(group_of(sw_copy_src, "// Frame E:", None)))
+check("every frame section was found in every source", all(len(x) > 60 for x in kt_frames + sw_frames))
+check("the ticket's copy holds no pronoun, no 'unsafe', no claim", not banned_in(MARKS.sub("", t_copy), "A"))
+for label, frames in (("Android", kt_frames), ("iOS", sw_frames)):
+    for name, text in zip("ABCDE", frames):
+        check("frame %s on %s holds no pronoun, no 'unsafe', no claim (literals apart and fused)" % (name, label),
+              not rules_hits(text, "A"))
 
 # one screen, the section 11 ids, no server event
 kt_files = app_files(KT_ROOT, ".kt")
@@ -227,8 +223,8 @@ check("iOS: exactly one PartnerEndedScreen (found %d)" % decls(sw_all, "sw"), de
 
 kt_prof = read(os.path.join(KT_ROOT, "profile", "ProfileAnalytics.kt"))
 sw_prof = read(os.path.join(SW, "ProfileAnalytics.swift"))
-check("Android: the three section 11 ids and names are in ProfileScreen", not ids_missing(kt_prof, "kt"))
-check("iOS: the three section 11 ids and names are in ProfileScreen", not ids_missing(sw_prof, "sw"))
+check("Android: the five section 11 ids and names are in ProfileScreen", not ids_missing(kt_prof, "kt"))
+check("iOS: the five section 11 ids and names are in ProfileScreen", not ids_missing(sw_prof, "sw"))
 
 kt_d8 = "\n".join(read(p) for p in app_files(KT_DIR, ".kt"))
 sw_d8 = "\n".join(read(p) for p in app_files(SW, ".swift", lambda n: n.startswith("PartnerEnded")))
@@ -249,36 +245,36 @@ check("Android: the routing files never fire date_ended", not fires_date_ended(k
 check("iOS: the routing files never fire date_ended", not fires_date_ended(sw_rt, strict=False))
 
 # it can fail: one negative self-test per group
-victim = "Thank you for being real"
+victim = "Search is open again."
 check("the mutation check has a string to remove", victim in kt_copy and victim in sw_copy)
 check("the copy check reports a string removed from the Android copy (mutation)",
-      any("being real" in m for m in missing_from(strings, kt_copy.replace(victim, ""), "Android")))
+      any("Search is open" in m for m in missing_from(strings, kt_copy.replace(victim, ""), "Android")))
 check("the copy check reports a string removed from the iOS copy (mutation)",
-      any("being real" in m for m in missing_from(strings, sw_copy.replace(victim, ""), "iOS")))
+      any("Search is open" in m for m in missing_from(strings, sw_copy.replace(victim, ""), "iOS")))
 check("the copy check reports an apostrophe changed to typographic (mutation)",
-      any("It's now closed" in m for m in missing_from(strings, kt_copy.replace("It's now", "It’s now"), "Android")))
+      any("You and" in m or "won't" in m for m in missing_from(strings, kt_copy.replace("won't", "won\u2019t"), "Android")))
 check("the copy check reports a missing placeholder (mutation)",
-      any("ended the date, saying" in m for m in
-          missing_from(strings, kt_copy.replace("%s ended the date, saying", "ended the date, saying"), "Android")))
-check("the pronoun check reports 'she' but not 'the' (mutation)",
-      "she" in rules_hits(kt_b + '\nconst val X = "so she said"\n', "B")
-      and not rules_hits('const val X = "the other one"', "B"))
+      any("ended the date" in m for m in
+          missing_from(strings, re.sub(r"\$\{?name\}?|%s", "", kt_copy), "Android")))
+check("the pronoun check reports 'she' and 'they' but not 'the' (mutation)",
+      "she" in rules_hits(kt_frames[4] + '\nconst val X = "so she said"\n', "A")
+      and "they" in rules_hits(sw_frames[0] + '\nlet x = "they left"\n', "A")
+      and not rules_hits('const val X = "the other one"', "A"))
 check("the pronoun check reports a pronoun that sits across two literals (mutation)",
-      "he" in rules_hits('listOf(p("t"), p("he"))', "B") and "his" in rules_hits('listOf(p("hi"), p("s"))', "B"))
-check("the B check reports 'unsafe' (mutation)", "unsafe" in rules_hits(sw_b + '\nlet x = "It was unsafe."\n', "B"))
-check("the A check reports a digit and 'less visible' (mutation)",
-      "3" in rules_hits(kt_a + '\nconst val X = "in 3 days"\n', "A")
-      and "less visible" in rules_hits(sw_a + '\nlet x = "less visible"\n', "A"))
-check("the A check ignores a digit in a test tag, an accessibility id or a screen id (mutation)",
-      not rules_hits(kt_a + '\nModifier.testTag("a1b2")\n', "A")
-      and not rules_hits(sw_a + '\n.accessibilityIdentifier("step3")\n', "A")
-      and not rules_hits(kt_a + '\nval screenId = "s9"\n', "A"))
+      "he" in rules_hits('listOf(p("t"), p("he"))', "A") and "his" in rules_hits('listOf(p("hi"), p("s"))', "A"))
+check("the word check reports 'unsafe' and a claim (mutation)",
+      "unsafe" in rules_hits(sw_e + '\nlet x = "It was unsafe."\n', "A")
+      and "according to" in rules_hits(kt_frames[0] + '\nconst val X = "according to Leonie"\n', "A"))
+check("the word check ignores a word in a test tag, an accessibility id or a screen id (mutation)",
+      not rules_hits(kt_frames[0] + '\nModifier.testTag("they1")\n', "A")
+      and not rules_hits(sw_frames[0] + '\n.accessibilityIdentifier("claim")\n', "A")
+      and not rules_hits(kt_frames[0] + '\nval screenId = "his"\n', "A"))
 check("the single-screen check reports a second PartnerEndedScreen (mutation)",
       decls(kt_all + "\nfun PartnerEndedScreen(x: Int) {}\n", "kt") == 2
       and decls(sw_all + "\nstruct PartnerEndedScreen: View {}\n", "sw") == 2)
 check("the id check reports a missing id (mutation)",
-      ids_missing(kt_prof.replace("date_partner_ended_met", "x"), "kt") == ["date_partner_ended_met"]
-      and ids_missing(sw_prof.replace("Date - Partner ended met", "x"), "sw") == ["Date - Partner ended met"])
+      ids_missing(kt_prof.replace("date_partner_confirmed_you", "x"), "kt") == ["date_partner_confirmed_you"]
+      and ids_missing(sw_prof.replace("Date - Partner confirmed you", "x"), "sw") == ["Date - Partner confirmed you"])
 check("the date_ended check reports one fired and ignores a comment (mutation)",
       fires_date_ended(kt_d8 + '\nval e = "date_ended"\n') and fires_date_ended(sw_d8 + "\nfunc dateEnded() {}\n")
       and not fires_date_ended('// "date_ended" is the server\'s\n'))

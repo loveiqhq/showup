@@ -20,16 +20,18 @@ func chatEntryFor(_ date: ActiveDate, arrival: Date?) -> ChatEntry {
     arrival == nil && (date.unread != nil || date.changeRequest != nil) ? .readReply : .openChat
 }
 
-/// G or H, with everything they draw. The outcome's own photo first: at the next launch no date is held, and
+/// F, G, H, J, K or L, with everything they draw. The outcome's own photo first: at the next launch no date is held, and
 /// `photoURL` -- the held date's -- is nil, so H drew an initial (the SHOWUP-194 review).
 func outcomeRoute(_ outcome: EndedOutcome, photoURL: URL?) -> AppRoute {
     .dateEnded(outcome, photoURL: outcome.photoUrl ?? photoURL)
 }
 
-/// The `screen_viewed` id of an outcome screen: a cancel by you is F, a cancel by the other person is G / H, anything else
-/// that reaches Date 02's screen is its own G / H.
-func outcomeScreen(_ outcome: EndedOutcome) -> ProfileScreen {
-    guard outcome.reason == .cancelled else { return .dateEndedInChat }
+/// The `screen_viewed` id of an outcome screen: Date 11's J / K or L, a cancel by you is F, a cancel by the other person is G / H.
+/// Date 02's `date_ended_in_chat` is retired with End the date in the chat (SHOWUP-215) and is never returned.
+/// Nil for any other reason (an old end in the chat, Date 06's ends): those have no screen of this family.
+func outcomeScreen(_ outcome: EndedOutcome) -> ProfileScreen? {
+    if let calledOff = calledOffScreenID(outcome) { return calledOff }
+    guard outcome.reason == .cancelled else { return nil }
     return outcome.endedByYou ? .dateCancelledByYou : .datePartnerCancelled
 }
 
@@ -83,10 +85,11 @@ final class ChatHostEvents {
         analytics?.report(ProfileAnalytics.screenViewed(.dateChat, referrer: referrer))
     }
 
-    /// An outcome is shown, from the chat or the Date screen, one view per showing: Date 02's G / H (`date_ended_in_chat`),
-    /// Date 07's F (`date_cancelled_by_you`) or Date 07's G / H (`date_partner_cancelled`).
+    /// An outcome is shown, from the chat or the Date screen, one view per showing: Date 07's F (`date_cancelled_by_you`) or
+    /// G / H (`date_partner_cancelled`), or Date 11's J / K (`date_called_off`) or L (`date_calloff_expired`).
     func outcomeShown(referrer: ProfileScreen, outcome: EndedOutcome) {
-        analytics?.report(ProfileAnalytics.screenViewed(outcomeScreen(outcome), referrer: referrer))
+        guard let screen = outcomeScreen(outcome) else { return }
+        analytics?.report(ProfileAnalytics.screenViewed(screen, referrer: referrer))
     }
 
     /// Date 08 is shown, one view per showing. `referrer` is where the person was; nil on a launch, when nothing led

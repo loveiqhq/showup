@@ -48,11 +48,24 @@ enum class CancelLinkGone(val wire: String) {
     }
 }
 
+/** `open` waits for an answer; `kept` means the other person answered Keep the date (the server's `CallOffStatus`). */
+enum class CallOffStatus { Open, Kept }
+
 /**
- * The other person asked to call the date off together (Date 11, SHOWUP-215): when they asked and the time after which no
- * answer counts as their cancel. Until Date 11 ships the server never sends one.
+ * The date's one call-off request (Date 11, SHOWUP-215), from either side: when it was asked, the agreed meet time after which
+ * no answer counts as the requester's cancel, who asked, and whether it still waits. [requestedByYou] false is the request
+ * the viewer received (D, E).
  */
-data class CallOff(val sentAt: Instant, val deadline: Instant)
+data class CallOff(
+    val sentAt: Instant,
+    val deadline: Instant,
+    val requestedByYou: Boolean = false,
+    val status: CallOffStatus = CallOffStatus.Open,
+    val answeredAt: Instant? = null,
+) {
+    /** The other person asked and nobody has answered: the viewer owes an answer (D and E). */
+    val awaitsYourAnswer: Boolean get() = !requestedByYou && status == CallOffStatus.Open
+}
 
 /** Everything the Date screen renders. Time and place are the latest AGREED values. */
 data class ActiveDate(
@@ -92,9 +105,14 @@ data class ActiveDate(
     val changeAllowed: Boolean = false,
     /** Date 01 update: Cancel my date is gone for good, and why. Null while the link is there. */
     val cancelLinkGone: CancelLinkGone? = null,
-    /** Date 11: the other person's call-off request, hoisted above the time + place card. */
+    /** Date 11: the date's call-off request, from either side (A to I). The Date screen hoists only the one that awaits the viewer. */
     val callOff: CallOff? = null,
+    /** Date 11: the viewer may ask to call the date off together now (the server's word; absent from an older server is false). */
+    val canCallOff: Boolean = false,
 ) {
+    /** The request that awaits the viewer's answer, for the Date screen's hoisted card (E): never the viewer's own. */
+    val callOffRequest: CallOff? get() = callOff?.takeIf { it.awaitsYourAnswer }
+
     /** The viewer's own I'm here is stored (a tap, a scan, or being confirmed): `imHere.state` is not `none`. */
     val youHere: Boolean get() = imHere.state != ImHereState.None
 }
@@ -113,6 +131,8 @@ data class EndedOutcome(
     val photoUrl: String? = null,
     val reason: OutcomeReason = OutcomeReason.Chat,
     val partnerScreen: PartnerScreen? = null,
+    /** Date 08: the two met for a fact when a Date 06 end landed. Flow 10 picks frame C's review by it. */
+    val metConfirmed: Boolean = false,
     /** The latest agreed meet time, for Date 09's `{time}`; null from a server that does not send it. */
     val meetAt: Instant? = null,
     /**
@@ -122,12 +142,42 @@ data class EndedOutcome(
     val cancelMessage: String? = null,
     /** Date 07: the person cancelled on had their own I'm here at the moment of the cancel, which picks H over G. */
     val youWereHere: Boolean = false,
+    /** Date 11 J / K: the viewer's OWN stored Match again answer, so the toggle survives process death. Never the other person's. */
+    val matchAgain: MatchAnswer? = null,
+    /** Date 11: where a cancel started. [CancelOrigin.CallOffExpired] with [endedByYou] is frame L. Null from an older server. */
+    val cancelEntry: CancelOrigin? = null,
 )
+
+/** The Match again answer (registry `match_again_answered.answer`). */
+enum class MatchAnswer(val wire: String) {
+    Yes("yes"),
+    No("no"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): MatchAnswer? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/** `date_cancelled.entry` (registry section 55): where a cancel started. A client sends only the first two. */
+enum class CancelOrigin(val wire: String) {
+    Link("cancel_link"),
+    CallOffCard("calloff_card"),
+    CallOffExpired("calloff_expired"),
+    ;
+
+    companion object {
+        fun fromWire(wire: String?): CancelOrigin? = entries.firstOrNull { it.wire == wire }
+    }
+}
 
 /** How an ended date ended, the server's `reason`. */
 enum class OutcomeReason(val wire: String) {
     Chat("chat"),
     Cancelled("cancelled"),
+
+    /** Both agreed to call it off together (Date 11): counts for neither, the chat is closed. */
+    CalledOff("called_off"),
     Met("met"),
     PartnerNoShow("partner_no_show"),
     Uncomfortable("uncomfortable"),
@@ -141,11 +191,25 @@ enum class OutcomeReason(val wire: String) {
     }
 }
 
-/** Which screen the MATCH of a Date 06 end sees (Date 08), as the server picked it. */
+/**
+ * Which screen the MATCH of a Date 06 end sees (Date 08, frames A to E), as the server picked it from both people's
+ * facts at the end, or Date 09's for both people of a timed-out date.
+ */
 enum class PartnerScreen(val wire: String) {
-    DateClosedPositive("date_closed_positive"),
-    YouNoShowed("you_no_showed"),
-    DateEndedDiscomfort("date_ended_discomfort"),
+    /** A: the other person ended with No and you never tapped I'm here. */
+    EndedNotConfirmed("ended_not_confirmed"),
+
+    /** B: the same end, and you had tapped I'm here. */
+    EndedDidntFind("ended_didnt_find"),
+
+    /** C: the other person ended with Yes, we met, or after you had met for a fact. */
+    EndedMet("ended_met"),
+
+    /** D: the other person confirmed you with "{name} is here", then ended the date. */
+    ConfirmedYou("confirmed_you"),
+
+    /** E: the other person did not feel comfortable. */
+    EndedUncomfortable("ended_uncomfortable"),
     DateTimedOut("date_timed_out");
 
     companion object {

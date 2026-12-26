@@ -3,6 +3,7 @@ import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
+  ValidateIf,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -66,13 +67,14 @@ function Utf16Length(min: number, max: number): PropertyDecorator {
 /** Body of `POST /dates/:id/cancel` (Date 07, SHOWUP-214). */
 export class CancelDateDto {
   @ApiProperty({
-    description: `Why, for the other person to read. Trimmed by the server, then ${CANCEL_MESSAGE_MIN} to ${CANCEL_MESSAGE_MAX} characters (UTF-16 code units).`,
+    description: `Why, for the other person to read. Trimmed by the server, then ${CANCEL_MESSAGE_MIN} to ${CANCEL_MESSAGE_MAX} characters (UTF-16 code units). With entry \`calloff_card\` it is not checked or used: the server sends the requester's own "I can't make it today" message.`,
     minLength: CANCEL_MESSAGE_MIN,
     maxLength: CANCEL_MESSAGE_MAX,
   })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim() : value,
   )
+  @ValidateIf((o: CancelDateDto) => o.entry !== CancelEntry.CalloffCard)
   @IsString()
   @Utf16Length(CANCEL_MESSAGE_MIN, CANCEL_MESSAGE_MAX)
   message: string;
@@ -82,7 +84,7 @@ export class CancelDateDto {
     enumName: 'CancelEntry',
     default: CancelEntry.CancelLink,
     description:
-      'Where the cancel started (registry §55). Only `cancel_link` is accepted until Date 11 defines the call-off paths.',
+      "Where the cancel started (registry §55). A client may send `cancel_link` or `calloff_card` (the declined call-off card, Date 11); `calloff_expired` is the server's alone.",
   })
   @IsOptional()
   @IsIn(CLIENT_CANCEL_ENTRIES)

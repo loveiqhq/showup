@@ -227,9 +227,9 @@ class CancelRulesTest {
     }
 
     @Test
-    fun `Date 02's chat end and Date 09's timeout keep their own routes`() {
-        assertEquals(EndedRoute.DateEnded, endedRoute(o(OutcomeReason.Chat, byYou = false)))
-        assertEquals(EndedRoute.DateEnded, endedRoute(o(OutcomeReason.Chat, byYou = true)))
+    fun `Date 09's timeout keeps its own route, and a retired chat end lands`() {
+        assertEquals(EndedRoute.Land, endedRoute(o(OutcomeReason.Chat, byYou = false)))
+        assertEquals(EndedRoute.Land, endedRoute(o(OutcomeReason.Chat, byYou = true)))
         assertEquals(EndedRoute.PartnerEnded, endedRoute(o(OutcomeReason.TimedOut, byYou = true)))
         assertEquals(EndedRoute.PartnerEnded, endedRoute(o(OutcomeReason.TimedOut, byYou = false)))
     }
@@ -238,7 +238,7 @@ class CancelRulesTest {
     fun `a Date 06 end still lands for the one who ended it and goes to Date 08 for the match`() {
         for (r in listOf(OutcomeReason.Met, OutcomeReason.PartnerNoShow, OutcomeReason.Uncomfortable)) {
             assertEquals(EndedRoute.Land, endedRoute(o(r, byYou = true)))
-            assertEquals(EndedRoute.PartnerEnded, endedRoute(o(r, byYou = false, screen = PartnerScreen.DateClosedPositive)))
+            assertEquals(EndedRoute.PartnerEnded, endedRoute(o(r, byYou = false, screen = PartnerScreen.EndedMet)))
         }
     }
 

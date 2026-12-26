@@ -316,6 +316,7 @@ describe('Date 07 cancel (e2e)', () => {
       name: 'Leonie',
       endedByYou: true,
       reason: 'cancelled',
+      cancelEntry: 'cancel_link',
     });
     const row = await dateRow();
     expect(row).toMatchObject({
@@ -371,7 +372,7 @@ describe('Date 07 cancel (e2e)', () => {
     expect((await dateRow()).cancelMessage).toHaveLength(300);
   });
 
-  it('answers 400 for a message under 20 or over 300 trimmed characters, a missing one and a call-off entry, and stores nothing', async () => {
+  it('answers 400 for a message under 20 or over 300 trimmed characters, a missing one and the expiry entry, and stores nothing', async () => {
     for (const body of [
       { message: 'a'.repeat(19) },
       { message: `${'a'.repeat(19)}${' '.repeat(40)}` },
@@ -380,12 +381,19 @@ describe('Date 07 cancel (e2e)', () => {
       { message: ' '.repeat(50) },
       {},
       { reason: 'an old client still sends only this' },
-      { message: MESSAGE, entry: 'calloff_card' },
       { message: MESSAGE, entry: 'calloff_expired' },
       { message: 42 },
     ]) {
       await cancel('max', body).expect(400);
     }
+    // `calloff_card` is a client entry since Date 11, but only for the requester of a kept call-off.
+    expect(
+      (
+        await cancel('max', { message: MESSAGE, entry: 'calloff_card' }).expect(
+          409,
+        )
+      ).body.code,
+    ).toBe('cancel_link_gone');
     expect(await dateRow()).toMatchObject({
       status: DateStatus.Confirmed,
       cancelMessage: null,

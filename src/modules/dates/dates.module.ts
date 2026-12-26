@@ -8,6 +8,7 @@ import {
   QUEUE_ARRIVAL_RETENTION,
   QUEUE_CHANGE_EXPIRY,
   QUEUE_COORDINATE_UNLOCK,
+  QUEUE_CALL_OFF_EXPIRY,
   QUEUE_DATE_TIMEOUT,
   QUEUE_IM_HERE_REMINDERS,
   QUEUE_IM_HERE_RETENTION,
@@ -39,6 +40,10 @@ import { DateEntity } from './entities/date.entity';
 import { DateDiscomfortFlag } from './entities/date-discomfort-flag.entity';
 import { DateEndService } from './date-end.service';
 import { DateCancelService } from './date-cancel.service';
+import { CallOffService } from './call-off.service';
+import { CallOffExpiryProcessor } from './jobs/call-off-expiry.processor';
+import { CallOffExpiryScheduler } from './jobs/call-off-expiry.scheduler';
+import { DateCallOff } from './entities/date-call-off.entity';
 import { ChangeExpiryProcessor } from './jobs/change-expiry.processor';
 import { ChangeExpiryScheduler } from './jobs/change-expiry.scheduler';
 import { CoordinateUnlockProcessor } from './jobs/coordinate-unlock.processor';
@@ -61,6 +66,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
       IceBreaker,
       DateChangeSuggestion,
       DateDiscomfortFlag,
+      DateCallOff,
       Profile,
       Match,
     ]),
@@ -68,6 +74,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     BullModule.registerQueue({ name: QUEUE_ARRIVAL_RETENTION }),
     BullModule.registerQueue({ name: QUEUE_CHANGE_EXPIRY }),
     BullModule.registerQueue({ name: QUEUE_DATE_TIMEOUT }),
+    BullModule.registerQueue({ name: QUEUE_CALL_OFF_EXPIRY }),
     BullModule.registerQueue({ name: QUEUE_IM_HERE_REMINDERS }),
     BullModule.registerQueue({ name: QUEUE_IM_HERE_RETENTION }),
     CheckInsModule,
@@ -89,6 +96,9 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     ChangeSuggestionsService,
     DateEndService,
     DateCancelService,
+    CallOffService,
+    CallOffExpiryScheduler,
+    CallOffExpiryProcessor,
     DateTimeoutService,
     DateTimeoutScheduler,
     DateTimeoutProcessor,
@@ -109,6 +119,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     ChangeSuggestionsService,
     DateEndService,
     DateCancelService,
+    CallOffService,
     DateTimeoutService,
   ],
 })

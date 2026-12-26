@@ -76,9 +76,10 @@ class DevDateDemoTest {
             ChangeSamples.LETTERS.map { "196$it" to it } +
                 DateEndSamples.LETTERS.map { "213$it" to "213$it" } +
                 CancelSamples.LETTERS.map { "214$it" to "214$it" } +
-                listOf("199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
+                listOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
                 ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it } +
                 listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it } +
+                ('A'..'L').map { "215$it" }.plus(listOf("215-agree", "215-expire")).map { it to it } +
                 listOf("216A", "216A-partner", "216B").map { it to it },
             live,
         )
@@ -161,17 +162,6 @@ class DevDateDemoTest {
         assertFalse(fresh.coordinateOpen)
         assertNull(fresh.changeRequest)
         assertNull(fresh.unread)
-    }
-
-    @Test
-    fun `the match ending the date in the chat shows its outcome again after a new test date`() = runTest {
-        val demo = demo("C")
-        demo.matchEndsInChat()
-        assertTrue((demo.active("Europe/Berlin") as Outcome.Ok).value is DateRead.Ended)
-        demo.markEndSeen("x")
-        demo.createTestDate(60)
-        demo.matchEndsInChat()
-        assertTrue((demo.active("Europe/Berlin") as Outcome.Ok).value is DateRead.Ended)
     }
 
     @Test
@@ -486,20 +476,22 @@ class DevDateDemoTest {
         for (f in listOf("214E", "214F")) assertEquals(f, listOf(DemoStep.OpenCancel, DemoStep.TypeNote, DemoStep.ConfirmCancel), demoSteps(f))
         for (f in listOf("213A", "214G", "214H")) assertEquals(f, emptyList<DemoStep>(), demoSteps(f))
         for (f in DEV_LIVE_FRAMES.filter { it.startsWith("214") }) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
-        // 199's frames do no sheet step: Leonie's end is the step, and the chat frame waits in the chat for it.
+        // 217's frames do no sheet step: Leonie's end is the step, and the chat frame waits in the chat for it.
         for (f in PARTNER_END_FRAMES) assertEquals(f, emptyList<DemoStep>(), demoSteps(f))
-        for (f in listOf("199A", "199B", "199C")) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
-        assertEquals(DemoLanding.Chat, demoLanding("199A-chat"))
+        for (f in listOf("217A", "217B", "217C", "217D", "217E")) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
+        assertEquals(DemoLanding.Chat, demoLanding("217C-chat"))
     }
 
     @Test
-    fun `199 frames have Leonie end the date with their reason, the chat frame three seconds in`() {
-        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("199A")!!.reason)
-        assertEquals(EndReason.Uncomfortable, demoPartnerEnd("199B")!!.reason)
-        assertEquals(EndReason.Met, demoPartnerEnd("199C")!!.reason)
-        assertEquals(0L, demoPartnerEnd("199A")!!.afterMs)
-        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("199A-chat")!!.reason)
-        assertEquals(3_000L, demoPartnerEnd("199A-chat")!!.afterMs)
+    fun `217 frames have Leonie end the date with their reason, the chat frame three seconds in`() {
+        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("217A")!!.reason)
+        assertEquals(EndReason.PartnerNoShow, demoPartnerEnd("217B")!!.reason)
+        assertEquals(EndReason.Met, demoPartnerEnd("217C")!!.reason)
+        assertEquals(EndReason.Met, demoPartnerEnd("217D")!!.reason)
+        assertEquals(EndReason.Uncomfortable, demoPartnerEnd("217E")!!.reason)
+        assertEquals(0L, demoPartnerEnd("217A")!!.afterMs)
+        assertEquals(EndReason.Met, demoPartnerEnd("217C-chat")!!.reason)
+        assertEquals(3_000L, demoPartnerEnd("217C-chat")!!.afterMs)
         assertNull(demoPartnerEnd("213A"))
     }
 
@@ -510,7 +502,7 @@ class DevDateDemoTest {
         assertEquals(0L, demoPartnerEnd("200")!!.afterMs)
         assertTrue(demoPartnerEnd("200-chat")!!.timesOut)
         assertEquals(3_000L, demoPartnerEnd("200-chat")!!.afterMs)
-        assertFalse(demoPartnerEnd("199A")!!.timesOut)
+        assertFalse(demoPartnerEnd("217A")!!.timesOut)
         assertEquals(DemoLanding.DateScreen, demoLanding("200"))
         assertEquals(DemoLanding.Chat, demoLanding("200-chat"))
         assertEquals(emptyList<DemoStep>(), demoSteps("200"))
@@ -572,17 +564,32 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `the demo's Date 06 end carries the screen the real server sends the match`() = runTest {
-        for ((reason, screen) in listOf(
-            EndReason.Met to PartnerScreen.DateClosedPositive,
-            EndReason.PartnerNoShow to PartnerScreen.YouNoShowed,
-            EndReason.Uncomfortable to PartnerScreen.DateEndedDiscomfort,
-        )) {
-            val d = demo("199C")
-            d.partnerEnds(reason)
+    fun `each 217 frame reaches its screen by the server's table, from this phone's I'm here and how it came`() = runTest {
+        val expected = mapOf(
+            "217A" to (PartnerScreen.EndedNotConfirmed to false),
+            "217B" to (PartnerScreen.EndedDidntFind to false),
+            "217C" to (PartnerScreen.EndedMet to false),
+            "217C-chat" to (PartnerScreen.EndedMet to true),
+            "217D" to (PartnerScreen.ConfirmedYou to true),
+            "217E" to (PartnerScreen.EndedUncomfortable to false),
+        )
+        for ((frame, want) in expected) {
+            val d = demo(frame)
+            d.partnerEnds(demoPartnerEnd(frame)!!.reason!!)
             val o = ((d.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
-            assertEquals(screen, o.partnerScreen)
+            assertEquals(frame, want.first, o.partnerScreen)
+            assertEquals(frame, want.second, o.metConfirmed)
         }
+    }
+
+    @Test
+    fun `a Yes from Leonie after this phone tapped on its own is C, and her no-show end on a fresh date is A`() = runTest {
+        val tapped = demo("217B")
+        tapped.partnerEnds(EndReason.Met)
+        assertEquals(PartnerScreen.EndedMet, ((tapped.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome.partnerScreen)
+        val fresh = demo("217A")
+        fresh.partnerEnds(EndReason.PartnerNoShow)
+        assertEquals(PartnerScreen.EndedNotConfirmed, ((fresh.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome.partnerScreen)
     }
 
     @Test
@@ -597,6 +604,16 @@ class DevDateDemoTest {
             assertEquals(f, Duration.ofMinutes(-14), Duration.between(now, d.meetAt))
             assertTrue(f, d.coordinateOpen)
         }
+    }
+
+    @Test
+    fun `a frame that opens with both already here starts with Q seen, so its own sheet is not covered`() = runTest {
+        // An ended frame (214G / H) has no I'm here block to read.
+        val bothAtOpen = DEV_LIVE_FRAMES.filter {
+            val read = (demo(it).active("Europe/Berlin") as Outcome.Ok).value
+            read is DateRead.Active && read.date.imHere.state == ImHereState.Both
+        }.toSet()
+        assertEquals(BOTH_HERE_SEEN_FRAMES, bothAtOpen)
     }
 
     @Test
@@ -871,4 +888,91 @@ class DevDateDemoTest {
             assertEquals(com.showup.date.matchmate.MatchMateSamples.ALL.size, deck.order.size)
         }
     }
+
+    // ── SHOWUP-215, Call it off together ─────────────────────────────────────────────────────
+
+    @Test
+    fun `215 frames open in the state the ticket letters them`() = runTest {
+        assertTrue(demo("215A").read().canCallOff)
+        assertNull(demo("215A").read().callOff)
+        val b = demo("215B").read()
+        assertTrue(b.callOff!!.requestedByYou && b.callOff!!.status == com.showup.date.CallOffStatus.Open)
+        assertFalse(b.canCallOff)
+        assertFalse(demo("215C").read().canCallOff)
+        assertNull(demo("215C").read().callOff)
+        val d = demo("215D").read()
+        assertTrue(d.callOffRequest != null)
+        assertEquals(com.showup.date.CallOffStatus.Kept, demo("215F").read().callOff!!.status)
+        val ended = ((demo("215J").active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
+        assertEquals(OutcomeReason.CalledOff, ended.reason)
+        assertFalse(ended.youWereHere)
+        val k = ((demo("215K").active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
+        assertTrue(k.youWereHere)
+        val l = ((demo("215L").active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
+        assertEquals(com.showup.date.CancelOrigin.CallOffExpired, l.cancelEntry)
+    }
+
+    @Test
+    fun `a request is refused twice, from the other person, and from the meet time on, as the server refuses it`() = runTest {
+        val a = demo("215A")
+        assertTrue(a.request("demo-date") is com.showup.date.calloff.CallOffResult.Request)
+        assertEquals(com.showup.date.calloff.CallOffResult.Refused("call_off_exists"), a.request("demo-date"))
+        assertEquals(com.showup.date.calloff.CallOffResult.Refused("call_off_not_sender"), demo("215C").request("demo-date"))
+        val late = demo("215A")
+        now = now.plus(Duration.ofHours(3))
+        assertEquals(com.showup.date.calloff.CallOffResult.Refused("call_off_closed"), late.request("demo-date"))
+    }
+
+    @Test
+    fun `Agree ends the date as called off, and the answer is refused for the requester and a second time`() = runTest {
+        val d = demo("215D")
+        val agree = com.showup.date.calloff.CallOffAnswerKind.Agree
+        val entry = com.showup.date.calloff.AnswerEntry.DateScreen
+        assertEquals(com.showup.date.calloff.CallOffResult.Refused("call_off_requester"), demo("215B").answer("demo-date", agree, entry))
+        val first = d.answer("demo-date", agree, entry)
+        assertEquals(OutcomeReason.CalledOff, (first as com.showup.date.calloff.CallOffResult.Ended).outcome.reason)
+        assertEquals(com.showup.date.calloff.CallOffResult.Refused("date_not_active"), d.answer("demo-date", agree, entry))
+    }
+
+    @Test
+    fun `Keep the date turns the request to kept, and the date goes on`() = runTest {
+        val d = demo("215D")
+        val r = d.answer("demo-date", com.showup.date.calloff.CallOffAnswerKind.Keep, com.showup.date.calloff.AnswerEntry.Chat)
+        assertEquals(com.showup.date.CallOffStatus.Kept, (r as com.showup.date.calloff.CallOffResult.Request).callOff.status)
+        assertTrue(d.read().callOff!!.status == com.showup.date.CallOffStatus.Kept)
+        assertNull(d.read().callOffRequest)
+    }
+
+    @Test
+    fun `Cancel my date from the card cancels with the requester's message, H first on 215H`() = runTest {
+        val h = demo("215H")
+        assertTrue(h.cancelFromCallOff("demo-date", DevDateDemo.CALL_OFF_CANT_MAKE_IT) is CancelResult.Failed)
+        assertTrue(h.cancelFromCallOff("demo-date", DevDateDemo.CALL_OFF_CANT_MAKE_IT) is CancelResult.Cancelled)
+        // The server ignores the body for entry calloff_card (SHOWUP-215): any message passes.
+        assertTrue(demo("215F").cancelFromCallOff("demo-date", "short") is CancelResult.Cancelled)
+    }
+
+    @Test
+    fun `Match again is stored and comes back on the outcome`() = runTest {
+        val d = demo("215D")
+        d.matchAgain("demo-date", com.showup.date.MatchAnswer.No)
+        d.matchAgain("demo-date", com.showup.date.MatchAnswer.Yes)
+        d.answer("demo-date", com.showup.date.calloff.CallOffAnswerKind.Agree, com.showup.date.calloff.AnswerEntry.Chat)
+        val ended = ((d.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
+        assertEquals(com.showup.date.MatchAnswer.Yes, ended.matchAnswerOrNull())
+    }
+
+    @Test
+    fun `the agree walk ends the date five seconds in, the expire walk lands on L`() = runTest {
+        val agree = demo("215-agree")
+        assertTrue(agree.active("Europe/Berlin").let { (it as Outcome.Ok).value is DateRead.Active })
+        now = now.plusSeconds(6)
+        assertEquals(OutcomeReason.CalledOff, (((agree.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome).reason)
+        val expire = demo("215-expire")
+        now = now.plusSeconds(6)
+        val o = ((expire.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
+        assertEquals(com.showup.date.CancelOrigin.CallOffExpired, o.cancelEntry)
+    }
+
+    private fun com.showup.date.EndedOutcome.matchAnswerOrNull() = matchAgain
 }

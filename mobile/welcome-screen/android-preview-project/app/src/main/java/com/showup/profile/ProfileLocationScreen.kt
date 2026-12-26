@@ -747,20 +747,19 @@ private fun BenefitRows(fit: LocationFit) {
  * One benefit row. ONE GROUP for a screen reader -- title and sub read together -- and the pip is
  * decorative.
  *
- * THE PIP IS CENTRED ON THE WHOLE TEXT BLOCK, AND THE ROW IS THE TALLER OF THE TWO (Esma, 20 December 2026).
- * This is the reference's own row, `display: flex; gap: 14; alignItems: center`, and frame C of the 13 Dec
- * spec sheet (03-addendum-1) draws it so: on row 2 and row 4, the two with a sub-line, the 40 pip sits halfway
- * down title plus sub-line. Esma chose the sheet's layout over Philipp's 8 October 2026 rule (pip centred on the
- * title and taking no height), chosen for even paragraph gaps. The sheet is the design of record
- * for this step. On a one-line row the pip is taller than the text, so it sets the row's height, as in the
- * reference, and the column's 14 is the gap between rows.
+ * THE TITLE STARTS LEVEL WITH THE PIP (Esma, 23 December 2026, replacing her 20 December choice of the pip centred on
+ * the whole text block). The pip sits at the row's top. The text block is at least the pip's height and centred in
+ * that height, so a text shorter than the pip -- row 3's one line -- stays centred on it exactly as before, and a text
+ * taller than the pip -- rows 2 and 4, title plus sub-line, and row 1's two-line title -- starts on the pip's top line
+ * instead of the pip floating halfway down it. The row is the taller of the two, and the column's 14 is the gap
+ * between rows.
  */
 @Composable
 private fun BenefitRow(index: Int, benefit: LocationBenefit) {
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(PipGap),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.Top,
     ) {
         Box(
             Modifier
@@ -773,7 +772,7 @@ private fun BenefitRow(index: Int, benefit: LocationBenefit) {
         ) {
             Icon(benefit.icon, IconSizes.sm, tint = Purple, strokeWidth = 1.8f)
         }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).heightIn(min = Pip), verticalArrangement = Arrangement.Center) {
             // Lora 700 / 17 / 1.25, -0.005em, `text-wrap: balance`.
             WashHeadline(
                 parts = listOf(benefit.title to false),

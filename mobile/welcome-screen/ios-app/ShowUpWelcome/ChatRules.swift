@@ -18,12 +18,6 @@ let chatPollSeconds: TimeInterval = 5
 /// The cancel guide: not shown, shown with the field locked, or acknowledged and collapsed to one line.
 enum Guide: Equatable, Sendable { case none, locked, acked }
 
-/// The End date card: only once an "I can't make it today" message is in the thread, from either person,
-/// and not while that chip is selected -- the guide takes its place at the foot of the thread.
-func endCardVisible(messages: [ChatMessage], selected: ChatReason?) -> Bool {
-    selected != .cantMakeIt && cantMakeItFrom(messages) != nil
-}
-
 /// The field and Send wait for `Got it` after "I can't make it today" is picked, and only then.
 func fieldLocked(selected: ChatReason?, guide: Guide) -> Bool {
     selected == .cantMakeIt && guide == .locked
@@ -47,13 +41,6 @@ func countdown(now: Date, meetAt: Date) -> String? {
 func prefillEdited(reason: ChatReason?, sent: String) -> Bool? {
     guard let draft = reason?.draft else { return nil }
     return sent.trimmingCharacters(in: .whitespacesAndNewlines) != draft.trimmingCharacters(in: .whitespacesAndNewlines)
-}
-
-/// `cant_make_it_from`: who sent the latest "I can't make it today" message, seen from this phone -- `self`
-/// or `match` -- or nil when the thread has none. The server decides it the same way.
-func cantMakeItFrom(_ messages: [ChatMessage]) -> String? {
-    // A message that did not send never reached the match (Date 02 J): it opens nothing.
-    messages.last { $0.reason == .cantMakeIt && !$0.failed }.map { $0.fromYou ? "self" : "match" }
 }
 
 /// The header's line before the countdown, from the latest AGREED values: `Today · 19:00 · Cafe Krone`. A

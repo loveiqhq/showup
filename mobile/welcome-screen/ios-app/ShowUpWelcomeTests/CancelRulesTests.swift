@@ -105,8 +105,11 @@ final class CancelRulesTests: XCTestCase {
         func outcome(_ reason: OutcomeReason, byYou: Bool) -> EndedOutcome {
             EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: byYou, reason: reason)
         }
-        XCTAssertEqual(endedRoute(outcome(.chat, byYou: false)), .dateEnded)
-        XCTAssertEqual(endedRoute(outcome(.chat, byYou: true)), .dateEnded)
+        // An end in the chat is retired (SHOWUP-215): an old one only lands. Date 11's two ends have their own screens.
+        XCTAssertEqual(endedRoute(outcome(.chat, byYou: false)), .land)
+        XCTAssertEqual(endedRoute(outcome(.chat, byYou: true)), .land)
+        XCTAssertEqual(endedRoute(outcome(.calledOff, byYou: false)), .calledOff)
+        XCTAssertEqual(endedRoute(outcome(.calledOff, byYou: true)), .calledOff)
         XCTAssertEqual(endedRoute(outcome(.cancelled, byYou: false)), .partnerCancelled)
         XCTAssertEqual(endedRoute(outcome(.cancelled, byYou: true)), .cancelledByYou)
         for reason in [OutcomeReason.met, .partnerNoShow, .uncomfortable] {
@@ -119,9 +122,16 @@ final class CancelRulesTests: XCTestCase {
         func outcome(_ reason: OutcomeReason, byYou: Bool) -> EndedOutcome {
             EndedOutcome(dateId: "d1", name: "Leonie", endedByYou: byYou, reason: reason)
         }
-        XCTAssertEqual(outcomeScreen(outcome(.cancelled, byYou: true)).rawValue, "date_cancelled_by_you")
-        XCTAssertEqual(outcomeScreen(outcome(.cancelled, byYou: false)).rawValue, "date_partner_cancelled")
-        XCTAssertEqual(outcomeScreen(outcome(.chat, byYou: false)).rawValue, "date_ended_in_chat")
+        XCTAssertEqual(outcomeScreen(outcome(.cancelled, byYou: true))?.rawValue, "date_cancelled_by_you")
+        XCTAssertEqual(outcomeScreen(outcome(.cancelled, byYou: false))?.rawValue, "date_partner_cancelled")
+        XCTAssertEqual(outcomeScreen(outcome(.calledOff, byYou: true))?.rawValue, "date_called_off")
+        var expired = outcome(.cancelled, byYou: true)
+        expired.cancelEntry = .calloffExpired
+        expired.meetAt = Date(timeIntervalSince1970: 1_793_728_800)
+        XCTAssertEqual(outcomeScreen(expired)?.rawValue, "date_calloff_expired")
+        XCTAssertNil(outcomeScreen(outcome(.chat, byYou: false)))
+        XCTAssertNil(outcomeScreen(outcome(.met, byYou: false)))
+        XCTAssertEqual(endedRoute(expired), .callOffExpired)
     }
 
     func testACancelByTheOtherPersonIsGOrHAndNothingElseIs() {

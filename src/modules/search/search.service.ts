@@ -1137,7 +1137,7 @@ export class SearchService {
       filters,
       windows,
       blocked,
-      liked,
+      likes,
       passed,
       passedViewer,
       locked,
@@ -1147,6 +1147,7 @@ export class SearchService {
       checkIns,
       pastDates,
       notNowBefore,
+      calledOffYes,
     ] = await Promise.all([
       this.db.getRepository(User).find({ where: { id: In(ids) } }),
       // Filter 3: a complete profile. (No verification check in MVP.)
@@ -1165,20 +1166,17 @@ export class SearchService {
       // out, or the other person matched first) brings that person back at a later Check-In. A
       // DECLINED one keeps them out, as it did while it was open: the liker's Search does not change
       // when they are declined ("the liker is not told").
-      this.db
-        .getRepository(Like)
-        .find({
-          where: {
-            senderId: viewerId,
-            status: In([
-              LikeStatus.Active,
-              LikeStatus.Matched,
-              LikeStatus.Declined,
-            ]),
-          },
-          select: { receiverId: true },
-        })
-        .then((l) => new Set(l.map((x) => x.receiverId))),
+      this.db.getRepository(Like).find({
+        where: {
+          senderId: viewerId,
+          status: In([
+            LikeStatus.Active,
+            LikeStatus.Matched,
+            LikeStatus.Declined,
+          ]),
+        },
+        select: { receiverId: true, status: true },
+      }),
       // Filters 7 and 9, the viewer's side: `Not interested` ever, `Not now` in this Check-In.
       this.passedTargets(viewerId, viewer.window.id),
       // Filter 7, their side: they said `Not interested` to the viewer.
@@ -1212,7 +1210,18 @@ export class SearchService {
             })
             .then((p) => new Set(p.map((x) => x.targetId)))
         : new Set<string>(),
+      this.calledOffMutualYes(viewerId, ids),
     ]);
+    // Date 11: both said Match again Yes, so the like that made that match no longer keeps the two
+    // apart. An open or declined like still does.
+    const liked = new Set(
+      likes
+        .filter(
+          (l) =>
+            l.status !== LikeStatus.Matched || !calledOffYes.has(l.receiverId),
+        )
+        .map((l) => l.receiverId),
+    );
     const userById = new Map(users.map((u) => [u.id, u]));
     const profileById = new Map(profiles.map((p) => [p.userId, p]));
     const filtersById = new Map(filters.map((f) => [f.userId, f]));
@@ -1336,9 +1345,30 @@ export class SearchService {
 
   /**
    * Filter 10's people: anyone the viewer had a date with whose time has passed (a cancelled one, or
-   * one ended in the chat, was never a date). Only both answering `would_meet_again: true` would
-   * bring them back, and nothing stores that answer yet.
+   * one ended in the chat, was never a date), and anyone the viewer CALLED A DATE OFF with, whatever
+   * its meet time (Date 11). Only both answering Match again with Yes brings a called-off partner
+   * back: that is `would_meet_again`, read from `date_call_offs`. A past date's `would_meet_again`
+   * has no stored answer yet.
    */
+  /** The viewer's called-off partners among `ids` where both answered Match again with Yes (Date 11). */
+  private async calledOffMutualYes(
+    viewerId: string,
+    ids: string[],
+  ): Promise<Set<string>> {
+    if (ids.length === 0) return new Set();
+    const rows = await this.db.query<Array<{ user_id: string }>>(
+      `SELECT CASE WHEN d."user_a_id" = $1 THEN d."user_b_id" ELSE d."user_a_id" END AS "user_id"
+         FROM "dates" d
+         JOIN "date_call_offs" c ON c."date_id" = d."id"
+        WHERE (d."user_a_id" = $1 AND d."user_b_id" = ANY($2::uuid[])
+            OR d."user_b_id" = $1 AND d."user_a_id" = ANY($2::uuid[]))
+          AND d."status" = 'called_off'
+          AND c."requester_match_again" = 'yes' AND c."partner_match_again" = 'yes'`,
+      [viewerId, ids],
+    );
+    return new Set(rows.map((r) => r.user_id));
+  }
+
   private async pastDatePartners(
     viewerId: string,
     ids: string[],
@@ -1350,7 +1380,15 @@ export class SearchService {
          FROM "dates"
         WHERE ("user_a_id" = $1 AND "user_b_id" = ANY($2::uuid[])
             OR "user_b_id" = $1 AND "user_a_id" = ANY($2::uuid[]))
-          AND "scheduled_at" < $3 AND "status"::text <> ALL($4::text[])`,
+          AND (
+            ("scheduled_at" < $3 AND "status"::text <> ALL($4::text[]))
+            -- Date 11: a called-off date hides the pair whatever its meet time, unless BOTH answered
+            -- Match again with Yes (Yes + No, No + No and no answer all keep them apart).
+            OR ("status" = 'called_off' AND NOT EXISTS (
+                  SELECT 1 FROM "date_call_offs" c
+                   WHERE c."date_id" = "dates"."id"
+                     AND c."requester_match_again" = 'yes' AND c."partner_match_again" = 'yes'))
+          )`,
       [viewerId, ids, now, NEVER_HAPPENED],
     );
     return new Set(rows.map((r) => r.user_id));
@@ -1369,7 +1407,7 @@ export class SearchService {
   }
 
   /**
-   * Reliability's inputs per person: dates booked whose time has passed (not cancelled or ended in
+   * Reliability's inputs per person: dates booked whose time has passed (not cancelled, called off or ended in
    * the chat -- cancellations and no-shows are not inputs yet, and ending in the chat costs nobody)
    * and dates both people confirmed happened.
    */

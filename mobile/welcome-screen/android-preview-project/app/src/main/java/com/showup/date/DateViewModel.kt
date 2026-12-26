@@ -67,6 +67,10 @@ data class DateUi(
     val ended: EndedOutcome? = null,
     /** `I agree` on the request card is on its way (Date 05 L): both buttons are inert and `I agree` sits at .6. */
     val agreeing: Boolean = false,
+    /** Date 11 E: `Keep the date` or `Agree` is on its way; both buttons are inert. */
+    val callOffSending: Boolean = false,
+    /** E: the last answer got no server OK; the card shows the chat's send error and the tap that sends it again. */
+    val callOffFailed: Boolean = false,
     /** The last `I agree` on the card got no server OK: the red line shows, and nothing else has changed. */
     val agreeFailed: Boolean = false,
     /** Date 03 N: the other person's I'm here this phone cleared (`Open chat` on the card), for [date]; null is none. */
@@ -85,6 +89,8 @@ class DateViewModel(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** Date 05's calls; null where nothing agrees (the card's `I agree` then does nothing). */
     private val changes: ChangeStore? = null,
+    /** Date 11's calls; null where nothing answers (E's buttons then do nothing). */
+    private val callOffs: com.showup.date.calloff.CallOffStore? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DateUi(now = clock()))
@@ -223,6 +229,46 @@ class DateViewModel(
                 _state.update { it.copy(agreeing = false) }
             }
         }
+    }
+
+    /**
+     * `Keep the date` or `Agree` on the call-off card (E), entry `date_screen`. Inert while it is on its way. Whatever the server
+     * answers -- the new state, the end, or a 409 for a state it holds already -- the date is read again and shows what it says.
+     */
+    fun answerCallOff(answer: com.showup.date.calloff.CallOffAnswerKind) {
+        val store = callOffs ?: return
+        val ui = _state.value
+        val date = ui.date ?: return
+        if (ui.callOffSending || date.callOffRequest == null) return
+        _state.update { it.copy(callOffSending = true, callOffFailed = false) }
+        lastCallOffAnswer = answer
+        viewModelScope.launch {
+            try {
+                when (val result = store.answer(date.id, answer, com.showup.date.calloff.AnswerEntry.DateScreen)) {
+                    // Keep: the card turns to I at once, then the read confirms it.
+                    is com.showup.date.calloff.CallOffResult.Request ->
+                        _state.update { it.copy(date = it.date?.copy(callOff = result.callOff)) }
+                    // Agree lands on J or K through the read (the ended outcome); a refusal (any 409 or 404): the server holds
+                    // another state, and the read shows it with no error.
+                    is com.showup.date.calloff.CallOffResult.Ended, is com.showup.date.calloff.CallOffResult.Refused -> Unit
+                    is com.showup.date.calloff.CallOffResult.Failed -> {
+                        _state.update { it.copy(callOffFailed = true) }
+                        return@launch
+                    }
+                }
+                readNow(++issuedRead)
+            } finally {
+                _state.update { it.copy(callOffSending = false) }
+            }
+        }
+    }
+
+    private var lastCallOffAnswer: com.showup.date.calloff.CallOffAnswerKind? = null
+
+    /** The send error's tap: the same answer again. */
+    fun retryCallOff() {
+        val last = lastCallOffAnswer ?: return
+        if (_state.value.callOffFailed) answerCallOff(last)
     }
 
     /** The clock moved. The state follows it; nothing is reported. */

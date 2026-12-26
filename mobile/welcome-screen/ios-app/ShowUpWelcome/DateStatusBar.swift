@@ -129,25 +129,29 @@ struct DateStatusBar: View {
 
     /// `End date`: white, the 1.5 violet border, violet 14 / 700. It fills the width its parent gives it: K's `flex: 1`
     /// share, M's own width (its ideal), or the full row once M stacks. `endFrom` set is the locked state (SHOWUP-213 A):
-    /// the raised fill, the subtle ink, a 1 pt soft border, `clock` 15 / 2.2 and `From {meet}`, gap 7. It is not a
-    /// `Button` at all: nothing to tap, no press scale, no event, and a disabled button role for VoiceOver.
+    /// the raised fill, the subtle ink, a 1 pt soft border, `clock` 15 / 2.2 and `From {meet}`, gap 7. A disabled
+    /// `Button`, as the bar's `From {meet − 10}` is: nothing to tap, no press, no event, and VoiceOver reads it "dimmed"
+    /// (Android's disabled role). A plain view with the button trait read as a live button: `.disabled` only dims a control.
     @ViewBuilder private func endButton(_ onEnd: @escaping () -> Void) -> some View {
         if let endFrom {
-            HStack(spacing: 7) {
-                BrandIconView(icon: .clock, size: 15, stroke: 2.2, tint: .liqSubtle)
-                    .accessibilityHidden(true)
-                Text(DateEndCopy.endFrom(endFrom))
-                    .font(F.manrope(14, .bold)).foregroundColor(.liqSubtle)
-                    .lineLimit(1)
-                    .fixedSize()
+            Button(action: {}) {
+                HStack(spacing: 7) {
+                    BrandIconView(icon: .clock, size: 15, stroke: 2.2, tint: .liqSubtle)
+                        .accessibilityHidden(true)
+                    // One line, as the reference's nowrap draws it, until the largest type on the narrowest phone, where
+                    // it wraps inside the pill rather than running out of it (as `{name} is here` already does).
+                    Text(DateEndCopy.endFrom(endFrom))
+                        .font(F.manrope(14, .bold)).foregroundColor(.liqSubtle)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                // Pad 0 16 plus the 1 pt border CSS counts in the width.
+                .padding(.horizontal, statusLockedPad)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(Capsule().fill(Color.liqRaised))
+                .overlay(Capsule().strokeBorder(Color.liqBorderSoft, lineWidth: 1))
             }
-            // Pad 0 16 plus the 1 pt border CSS counts in the width.
-            .padding(.horizontal, statusLockedPad)
-            .frame(maxWidth: .infinity, minHeight: 40)
-            .background(Capsule().fill(Color.liqRaised))
-            .overlay(Capsule().strokeBorder(Color.liqBorderSoft, lineWidth: 1))
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isButton)
+            .buttonStyle(PressScale())
             .disabled(true)
             .fitAnchor(FitAnchorID.endBarButton)
         } else {

@@ -124,15 +124,10 @@ import kotlin.math.max
 
 const val CHAT_FIELD_TAG = "chat-field"
 const val CHAT_SEND_TAG = "chat-send"
-const val CHAT_END_CARD_BUTTON_TAG = "chat-end-card-button"
-const val END_SHEET_KEEP_TAG = "end-sheet-keep"
-const val END_SHEET_END_TAG = "end-sheet-end"
 const val CHAT_THREAD_TAG = "chat:thread"
 const val CHAT_DOCK_TAG = "chat:dock"
 const val CHAT_GUIDE_TAG = "chat:guide"
 const val CHAT_GOT_IT_TAG = "chat:got-it"
-const val CHAT_END_CARD_TAG = "chat:end-card"
-const val CHAT_SHEET_TAG = "chat:sheet"
 const val CHAT_CTA_TAG = "chat:cta"
 
 /** One chip on one surface: the start grid's tile and the dock's compact chip are different nodes. */
@@ -413,7 +408,8 @@ internal fun SystemLine(text: String, icon: BrandIcon, success: Boolean) {
  * THE FOOT. The cancel guide and its collapsed line sit at the foot of the thread -- `margin-top: auto`
  * in the reference: under the messages when they overflow, at the bottom of the viewport when they do
  * not. Two groups spaced apart in a column at least the viewport tall do exactly that, with no absolute
- * position. (The End date card has no `margin-top: auto`: it is the messages' last item.)
+ * position. Date 11's call-off card takes the same foot when the guide is not up, so a short thread shows it
+ * right above the field (Esma, 25 Dec 2026).
  *
  * THE REVEAL RULE. When the foot changes ([footKey]) or a message arrives, the thread scrolls to the
  * end -- unless the foot is taller than the viewport (the guide on a short phone), when it scrolls to the

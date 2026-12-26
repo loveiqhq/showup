@@ -13,8 +13,8 @@
  * is read -- the viewfinder is where to aim, not a crop.
  *
  * THE PERMISSION IS ASKED WHEN THE SCANNER OPENS (R13). Denied: the error frame, P's wording, with `Try again` (which
- * asks again) and the ✕ to leave. A code is read only while the view model takes one (`ImHereUi.scanning`), through
- * a new [QrScanSession] each time the scanner opens.
+ * asks again, or opens the app's Settings once refused for good) and the ✕ to leave. A code is read only while the
+ * view model takes one (`ImHereUi.scanning`), through a new [QrScanSession] each time the scanner opens.
  *
  * MOTION (R16): the scan line sweeps the viewfinder ([Motion.SCAN_SWEEP]); with reduced motion it stays where the
  * reference draws it, across the middle. P draws no line.
@@ -30,6 +30,8 @@
 package com.showup.imhere
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -114,6 +116,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
@@ -435,9 +438,16 @@ fun ImHereCameraScanner(
     fun held() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
     var granted by remember { mutableStateOf(held()) }
     var denied by remember { mutableStateOf(false) }
+    // Refused and the system will not ask again (it answers a new request at once, with no dialog): only the app's
+    // Settings page can grant it now, as iOS sends a second refusal there. This was a dead `Try again`. Read right
+    // after an ask, so the rationale flag's other false -- never asked -- cannot be the one seen here.
+    var forGood by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         granted = ok
         denied = !ok
+        forGood = !ok && (context as? Activity)?.let {
+            !ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.CAMERA)
+        } == true
     }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
     // Granted in Settings while away: the camera opens on the way back.
@@ -456,8 +466,14 @@ fun ImHereCameraScanner(
         name = name,
         error = failed || denied,
         onCancel = onCancel,
-        // Denied, Try again asks again (the system answers at once once it has been refused for good).
-        onRetry = { if (!granted) ask.launch(Manifest.permission.CAMERA) else onRetry() },
+        // Denied: Try again asks again, or opens Settings once refused for good; ON_RESUME above opens the camera.
+        onRetry = {
+            when {
+                granted -> onRetry()
+                forGood -> runCatching { context.startActivity(appSettingsIntent(context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                else -> ask.launch(Manifest.permission.CAMERA)
+            }
+        },
         preview = if (granted) ({ QrCameraPreview(scanning, onCode) }) else null,
     )
 }

@@ -46,14 +46,16 @@ final class DevDateDemoTests: XCTestCase {
         var expected: [String] = ChangeSamples.letters.map { "196\($0)=\($0)" }
         expected += DateEndSamples.letters.map { "213\($0)=213\($0)" }
         expected += CancelSamples.letters.map { "214\($0)=214\($0)" }
-        // 199's and 200's keep their whole id: the chat variant of A is not a letter.
-        expected += ["199A", "199B", "199C", "199A-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
+        // 217's and 200's keep their whole id: the chat variant of C is not a letter.
+        expected += ["217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
         // 211's rows are pictures here (Android's are live); 212's are live: A, B, G, J, H, I and D at the end of the scroll.
         expected += ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"].map { "\($0)=\($0)" }
         // 216's A rows and B are live; C is the location step, a picture.
         expected += ["216A", "216A-partner", "216B"].map { "\($0)=\($0)" }
+        // 215's twelve frames and its two walks (Agree, and a request left to expire) are all live.
+        expected += (CallOffFrames.ids + ["215-agree", "215-expire"]).map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
-        XCTAssertNil(devLiveFrame(DevState(id: "199D", ticket: "SHOWUP-199", label: "D")))
+        XCTAssertNil(devLiveFrame(DevState(id: "217F", ticket: "SHOWUP-217", label: "F")))
         XCTAssertNil(devLiveFrame(DevState(id: "195A", ticket: "SHOWUP-195", label: "A")))
         XCTAssertNil(devLiveFrame(DevState(id: "198G", ticket: "SHOWUP-198", label: "G")))
         XCTAssertNil(devLiveFrame(DevState(id: "196Z", ticket: "SHOWUP-196", label: "Z")))
@@ -375,18 +377,20 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertEqual(demoSteps("214B"), [.openCancel, .typeNote])
         for f in ["214E", "214F"] { XCTAssertEqual(demoSteps(f), [.openCancel, .typeNote, .confirmCancel], f) }
         for f in ["213A", "214G", "214H"] { XCTAssertEqual(demoSteps(f), [], f) }
-        for f in devLiveFrames where f.hasPrefix("19") && !f.hasPrefix("199") { XCTAssertEqual(demoLanding(f), .dateScreen, f) }
-        // 199's frames do no sheet step: Leonie's end is the step, and the chat frame waits in the chat for it.
+        for f in devLiveFrames where f.hasPrefix("19") { XCTAssertEqual(demoLanding(f), .dateScreen, f) }
+        // 217's frames do no sheet step: Leonie's end is the step, and the chat frame waits in the chat for it.
         for f in partnerEndFrames { XCTAssertEqual(demoSteps(f), [], f) }
-        for f in ["199A", "199B", "199C"] { XCTAssertEqual(demoLanding(f), .dateScreen, f) }
-        XCTAssertEqual(demoLanding("199A-chat"), .chat)
+        for f in ["217A", "217B", "217C", "217D", "217E"] { XCTAssertEqual(demoLanding(f), .dateScreen, f) }
+        XCTAssertEqual(demoLanding("217C-chat"), .chat)
     }
 
-    func test199FramesHaveLeonieEndTheDateWithTheirReasonTheChatFrameThreeSecondsIn() {
-        XCTAssertEqual(demoPartnerEnd("199A"), DemoPartnerEnd(reason: .partnerNoShow, afterMs: 0))
-        XCTAssertEqual(demoPartnerEnd("199B"), DemoPartnerEnd(reason: .uncomfortable, afterMs: 0))
-        XCTAssertEqual(demoPartnerEnd("199C"), DemoPartnerEnd(reason: .met, afterMs: 0))
-        XCTAssertEqual(demoPartnerEnd("199A-chat"), DemoPartnerEnd(reason: .partnerNoShow, afterMs: 3_000))
+    func test217FramesHaveLeonieEndTheDateWithTheirReasonTheChatFrameThreeSecondsIn() {
+        XCTAssertEqual(demoPartnerEnd("217A"), DemoPartnerEnd(reason: .partnerNoShow, afterMs: 0))
+        XCTAssertEqual(demoPartnerEnd("217B"), DemoPartnerEnd(reason: .partnerNoShow, afterMs: 0))
+        XCTAssertEqual(demoPartnerEnd("217C"), DemoPartnerEnd(reason: .met, afterMs: 0))
+        XCTAssertEqual(demoPartnerEnd("217D"), DemoPartnerEnd(reason: .met, afterMs: 0))
+        XCTAssertEqual(demoPartnerEnd("217E"), DemoPartnerEnd(reason: .uncomfortable, afterMs: 0))
+        XCTAssertEqual(demoPartnerEnd("217C-chat"), DemoPartnerEnd(reason: .met, afterMs: 3_000))
         XCTAssertNil(demoPartnerEnd("213A"))
         for f in partnerEndFrames { XCTAssertTrue(devLiveFrames.contains(f), f) }
     }
@@ -397,7 +401,7 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertEqual(demoPartnerEnd("200")?.afterMs, 0)
         XCTAssertEqual(demoPartnerEnd("200-chat")?.timesOut, true)
         XCTAssertEqual(demoPartnerEnd("200-chat")?.afterMs, 3_000)
-        XCTAssertEqual(demoPartnerEnd("199A")?.timesOut, false)
+        XCTAssertEqual(demoPartnerEnd("217A")?.timesOut, false)
         XCTAssertEqual(demoLanding("200"), .dateScreen)
         XCTAssertEqual(demoLanding("200-chat"), .chat)
         XCTAssertEqual(demoSteps("200"), [])
@@ -470,17 +474,22 @@ final class DevDateDemoTests: XCTestCase {
     }
 
     func testTheDemosDate06EndCarriesTheScreenTheRealServerSendsTheMatch() async {
-        let expected: [(EndReason, PartnerScreen)] = [
-            (.met, .dateClosedPositive), (.partnerNoShow, .youNoShowed), (.uncomfortable, .dateEndedDiscomfort),
+        // The server's table, from this phone's I'm here and how it came: (frame the demo opens, reason, screen, metConfirmed).
+        let expected: [(String, EndReason, PartnerScreen, Bool)] = [
+            ("217C", .met, .endedMet, false), ("217A", .partnerNoShow, .endedNotConfirmed, false),
+            ("217B", .partnerNoShow, .endedDidntFind, false), ("217D", .met, .confirmedYou, true),
+            ("217E", .uncomfortable, .endedUncomfortable, false),
+            ("217C-chat", .met, .endedMet, true),
         ]
-        for (reason, screen) in expected {
-            let d = demo("199C")
+        for (frame, reason, screen, met) in expected {
+            let d = demo(frame)
             _ = await d.partnerEnds(reason: reason)
             guard case .success(.ended(let o)) = await d.active(zone: "Europe/Berlin") else { return XCTFail("expected ended") }
-            XCTAssertEqual(o.partnerScreen, screen, reason.rawValue)
+            XCTAssertEqual(o.partnerScreen, screen, frame)
+            XCTAssertEqual(o.metConfirmed, met, frame)
             XCTAssertFalse(o.endedByYou)
-            // The app's one routing sends it to Date 08 with that payload.
-            XCTAssertEqual(endedRoute(o), .partnerEnded(screen), reason.rawValue)
+            // The app's one routing sends it to Date 08 with that frame.
+            XCTAssertEqual(endedRoute(o), .partnerEnded(screen), frame)
         }
     }
 

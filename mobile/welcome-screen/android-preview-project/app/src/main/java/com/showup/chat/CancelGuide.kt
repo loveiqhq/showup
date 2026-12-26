@@ -1,10 +1,10 @@
 /*
  * CancelGuide.kt
- * ShowUp · the two thread items at the foot of the chat (SHOWUP-194): `CancelGuide` (D) and
- * `EndDateCard` (E), from `screen-chat-reference.jsx`, with its numbers
+ * ShowUp · the "I can't make it today" guide at the foot of the chat (SHOWUP-194): `CancelGuide` (D), from
+ * `screen-chat-reference.jsx`, with its numbers
  *
- * Neither is a message: the guide is local to this phone and never sent, and the card is drawn for
- * both people once an "I can't make it today" message is in the thread. [ThreadScroll] places them at
+ * Not a message: the guide is local to this phone and never sent. (Date 11's call-off card, which
+ * takes the same foot when the guide is not up, is `date/calloff/CallOffCard`.) [ThreadScroll] places it at
  * the foot and scrolls them into view.
  */
 package com.showup.chat
@@ -102,48 +102,6 @@ internal fun CancelGuide(name: String, acked: Boolean, onAck: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(ChatCopy.GOT_IT, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-            }
-        }
-    }
-}
-
-/**
- * E. `Not meeting today?` and the line beside `End date`: ink 4% fill, radius 16, pad 11 13, gap 10;
- * the button white with the dark-red chip border 1.5, at least 40 (answering at 48), pad 0 14, 13.5 / 700.
- */
-@Composable
-internal fun EndDateCard(onEnd: () -> Unit) {
-    val tone = ReasonTone.DarkRed
-    Row(
-        Modifier
-            .testTag(CHAT_END_CARD_TAG)
-            .fillMaxWidth()
-            .background(Fg.copy(alpha = 0.04f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 13.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val text = buildAnnotatedString {
-            withStyle(SpanStyle(color = Fg, fontWeight = FontWeight.Bold)) { append(ChatCopy.CARD_LEAD) }
-            append(" ")
-            append(ChatCopy.CARD_BODY)
-        }
-        Text(
-            text,
-            modifier = Modifier.weight(1f).prettyWrap(text, ItemText).cssLineBox(ItemText.lineHeight),
-            style = ItemText,
-        )
-        Spacer(Modifier.width(10.dp))
-        DrawnSmall(ChatCopy.END_DATE, onEnd, touch = Modifier.testTag(CHAT_END_CARD_BUTTON_TAG)) { press ->
-            val pill = RoundedCornerShape(50)
-            Box(
-                press
-                    .heightIn(min = 40.dp)
-                    .background(Elevated, pill)
-                    .border(1.5.dp, tone.chipBorder, pill)
-                    .padding(horizontal = 15.5.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(ChatCopy.END_DATE, color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 13.5.sp, maxLines = 1)
             }
         }
     }

@@ -1,6 +1,6 @@
 /*
  * PartnerEndedRoute.kt
- * ShowUp · Date 08 as a destination: one view per showing, and no way out but `Proceed to review` (SHOWUP-199, R6, R7)
+ * ShowUp · Date 08 as a destination: one view per showing, and no way out but `Proceed to review` (SHOWUP-199, R6, R7; frames A to E, SHOWUP-217)
  */
 package com.showup.date.partnerend
 
@@ -36,6 +36,8 @@ fun PartnerEndedRoute(
     onProceed: () -> Unit,
     /** Date 09's `{time}`, already in the device's clock; null drops it from the sub. */
     meetTime: String? = null,
+    /** Flow 10's switch ([com.showup.date.end.REVIEWS_SHIPPED]); false draws `Find your next date` on every frame. */
+    reviews: Boolean = com.showup.date.end.REVIEWS_SHIPPED,
 ) {
     var reportedBy by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -45,7 +47,7 @@ fun PartnerEndedRoute(
         }
     }
     BackHandler(enabled = true) {}
-    PartnerEndedScreen(screen, name, photoUrl, meetTime, onProceed = onProceed)
+    PartnerEndedScreen(screen, name, photoUrl, meetTime, reviews = reviews, onProceed = onProceed)
 }
 
 /**

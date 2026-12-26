@@ -1,4 +1,9 @@
-import { DateStatus, canTransition, transitionError } from './date-lifecycle';
+import {
+  DateStatus,
+  NEVER_HAPPENED,
+  canTransition,
+  transitionError,
+} from './date-lifecycle';
 
 describe('date lifecycle state machine', () => {
   it('exposes the five stages', () => {
@@ -69,5 +74,21 @@ describe('date lifecycle state machine', () => {
     expect(
       transitionError(DateStatus.Cancelled, DateStatus.Completed),
     ).not.toBeNull();
+  });
+});
+
+describe('called off together (Date 11)', () => {
+  it('lets a confirmed date be called off, and nothing follows it', () => {
+    expect(DateStatus.CalledOff).toBe('called_off');
+    expect(canTransition(DateStatus.Confirmed, DateStatus.CalledOff)).toBe(
+      true,
+    );
+    for (const to of Object.values(DateStatus)) {
+      expect(canTransition(DateStatus.CalledOff, to)).toBe(false);
+    }
+  });
+
+  it('is a date that never happened: it books nobody a date', () => {
+    expect(NEVER_HAPPENED).toContain(DateStatus.CalledOff);
   });
 });

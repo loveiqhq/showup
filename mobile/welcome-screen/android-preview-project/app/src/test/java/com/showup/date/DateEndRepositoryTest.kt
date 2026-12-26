@@ -55,11 +55,11 @@ class DateEndRepositoryTest {
 
     @Test
     fun `an end sends its reason and entry by wire value and reads the outcome`() = runTest {
-        json(outcome("partner_no_show", "you_no_showed"))
+        json(outcome("partner_no_show", "ended_not_confirmed"))
         val result = ends.end("d1", EndReason.PartnerNoShow, EndEntry.Report)
         val ended = (result as EndDateResult.Ended).outcome
         assertEquals(OutcomeReason.PartnerNoShow, ended.reason)
-        assertEquals(PartnerScreen.YouNoShowed, ended.partnerScreen)
+        assertEquals(PartnerScreen.EndedNotConfirmed, ended.partnerScreen)
         assertEquals("Leonie", ended.name)
         val request = server.takeRequest()
         assertEquals("/dates/d1/end", request.path)
@@ -163,9 +163,9 @@ class DateEndRepositoryTest {
     @Test
     fun `the ended object maps every reason and the matchs screen`() = runTest {
         val screens = mapOf(
-            "met" to "date_closed_positive",
-            "partner_no_show" to "you_no_showed",
-            "uncomfortable" to "date_ended_discomfort",
+            "met" to "ended_met",
+            "partner_no_show" to "ended_not_confirmed",
+            "uncomfortable" to "ended_uncomfortable",
         )
         val expected = mapOf(
             "chat" to OutcomeReason.Chat,
@@ -180,6 +180,26 @@ class DateEndRepositoryTest {
             assertEquals(wire, reason, ended.reason)
             assertEquals(wire, screen?.let { PartnerScreen.fromWire(it) }, ended.partnerScreen)
         }
+    }
+
+    @Test
+    fun `all six partner screens decode through the DTO and the met flag reaches the route`() = runTest {
+        val wires = listOf(
+            "ended_not_confirmed" to PartnerScreen.EndedNotConfirmed, "ended_didnt_find" to PartnerScreen.EndedDidntFind,
+            "ended_met" to PartnerScreen.EndedMet, "confirmed_you" to PartnerScreen.ConfirmedYou,
+            "ended_uncomfortable" to PartnerScreen.EndedUncomfortable, "date_timed_out" to PartnerScreen.DateTimedOut,
+        )
+        assertEquals(PartnerScreen.entries.size, wires.size)
+        for ((wire, screen) in wires) {
+            json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"met\",\"partnerScreen\":\"$wire\"}}")
+            val ended = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome
+            assertEquals(wire, screen, ended.partnerScreen)
+            assertEquals("no flag from an older server is false", false, ended.metConfirmed)
+        }
+        json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"met\",\"partnerScreen\":\"ended_met\",\"metConfirmed\":true}}")
+        val ended = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome
+        assertTrue(ended.metConfirmed)
+        assertTrue("the route carries it", com.showup.chat.partnerEndedRoute(ended, null).metConfirmed)
     }
 
     @Test
@@ -199,5 +219,17 @@ class DateEndRepositoryTest {
         )
         val date = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals(true, date.endsEnabled)
+    }
+
+    @Test
+    fun `an outcome with cancelEntry calloff_expired decodes, and called_off reads as the reason (SHOWUP-215)`() = runTest {
+        json("{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":true,\"reason\":\"cancelled\",\"cancelEntry\":\"calloff_expired\"}")
+        val expired = (cancels.cancel("d1", "I can't make it tonight, so sorry about that.") as CancelResult.Cancelled).outcome
+        assertEquals(CancelOrigin.CallOffExpired, expired.cancelEntry)
+        json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"called_off\",\"youWereHere\":true,\"matchAgain\":\"yes\"}}")
+        val read = (dates.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended
+        assertEquals(OutcomeReason.CalledOff, read.outcome.reason)
+        assertTrue(read.outcome.youWereHere)
+        assertEquals(MatchAnswer.Yes, read.outcome.matchAgain)
     }
 }

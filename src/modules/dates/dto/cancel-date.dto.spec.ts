@@ -50,13 +50,22 @@ describe('CancelDateDto (Date 07, SHOWUP-214, R3)', () => {
     ).not.toHaveLength(0);
   });
 
-  it('requires a message, and accepts only the cancel_link entry', async () => {
+  it('requires a message, and accepts only cancel_link and calloff_card as entry', async () => {
     expect((await check({})).errors).not.toHaveLength(0);
     expect((await check({ message: 42 })).errors).not.toHaveLength(0);
+    for (const entry of ['cancel_link', 'calloff_card']) {
+      expect(
+        (await check({ message: 'a'.repeat(20), entry })).errors,
+      ).toHaveLength(0);
+    }
+    // From the declined call-off card the server sends the chat message itself, so a short body passes.
     expect(
-      (await check({ message: 'a'.repeat(20), entry: 'cancel_link' })).errors,
+      (await check({ message: 'short', entry: 'calloff_card' })).errors,
     ).toHaveLength(0);
-    for (const entry of ['calloff_card', 'calloff_expired', 'other']) {
+    expect(
+      (await check({ message: 'short', entry: 'cancel_link' })).errors,
+    ).not.toHaveLength(0);
+    for (const entry of ['calloff_expired', 'other']) {
       expect(
         (await check({ message: 'a'.repeat(20), entry })).errors,
       ).not.toHaveLength(0);

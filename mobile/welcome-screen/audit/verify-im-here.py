@@ -284,7 +284,6 @@ check("each italic run ends its headline (both apps)",
 # here when SHOWUP-212 retired them: they are no longer ALLOWED, so either coming back in any file is a hit, and a
 # mutation below proves it.)
 ALLOWED = {
-    "did you both check in": (("PartnerEndedCopy.kt", "PartnerEndedCopy.swift"), "Date 08's partner-ended copy"),
     "Preview check-in": (("DevMenu.kt", "DevMenu.swift"),
                          "the developer menu's preview of the 48 h Check-In (CheckInIntro), not arrival"),
 }
@@ -783,11 +782,11 @@ some_kt = next(p for p in APP_SOURCES if p.endswith("DateCopy.kt"))
 mut = dict(APP_SOURCES)
 mut[some_kt] = APP_SOURCES[some_kt] + '\nval x = "Tap check in when you get there"\n'
 check("the app-wide scan reports a new check-in string (mutation)", bool(check_in_hits(mut)[0]))
-partner_kt = next(p for p in APP_SOURCES if p.endswith("PartnerEndedCopy.kt"))
+partner_kt = next(p for p in APP_SOURCES if p.endswith("DevMenu.kt"))
 mut_p = dict(APP_SOURCES)
-mut_p[partner_kt] = APP_SOURCES[partner_kt].replace("did you both check in", "did you both meet")
+mut_p[partner_kt] = APP_SOURCES[partner_kt].replace("Preview check-in", "Preview the 48 h Check-In")
 check("the app-wide scan reports an ALLOWED entry that no longer matches (mutation)",
-      ("did you both check in", "PartnerEndedCopy.kt") in ALLOWED_PAIRS - check_in_hits(mut_p)[1])
+      ("Preview check-in", "DevMenu.kt") in ALLOWED_PAIRS - check_in_hits(mut_p)[1])
 for retired in ("Check in when you arrive", "Tap Check-in at the spot"):
     mut_r = dict(APP_SOURCES)
     mut_r[some_kt] = APP_SOURCES[some_kt] + '\nval y = "%s"\n' % retired
@@ -950,7 +949,7 @@ check("the precise check reports a second implementer in main (mutation)",
 check("the precise check reports the iOS default swapped (mutation)",
       bool(sw_precise_gaps(sw_model.replace("= CLPreciseLocation()", "= NeverApproximate()"), sw_app_files)))
 check("the precise check reports a fake passed from ShowUpWelcomeApp (mutation)",
-      bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"ShowUpWelcomeApp.swift": sw_app.replace("ledger: InMemoryBothHereLedger(),", "ledger: InMemoryBothHereLedger(), precise: DemoPrecise(),", 1)}))))
+      bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"ShowUpWelcomeApp.swift": sw_app.replace("reader: devDate, ledger: ledger,", "reader: devDate, ledger: ledger, precise: DemoPrecise(),", 1)}))))
 check("the precise check reports a fake passed from another iOS app file (mutation)",
       bool(sw_precise_gaps(sw_model, dict(sw_app_files, **{"DevThing.swift": "let m = ImHereModel(store: s, reader: r, ledger: l, precise: NeverApproximate())"}))))
 check("the precise check reports an implementer in Android src/debug (mutation)",

@@ -16,6 +16,7 @@ import com.showup.date.ActiveDate
 import com.showup.date.DateState
 import com.showup.date.dateState
 import com.showup.date.EndedOutcome
+import com.showup.date.CancelOrigin
 import com.showup.date.OutcomeReason
 import java.time.Instant
 import java.time.ZoneId
@@ -97,19 +98,21 @@ fun cancelledOnYou(outcome: EndedOutcome): Boolean = outcome.reason == OutcomeRe
 fun cancelledByYou(outcome: EndedOutcome): Boolean = outcome.reason == OutcomeReason.Cancelled && outcome.endedByYou
 
 /** Where an ended date goes for the person who finds it ended. */
-enum class EndedRoute { DateEnded, CancelledByYou, PartnerCancelled, PartnerEnded, Land }
+enum class EndedRoute { CancelledByYou, PartnerCancelled, PartnerEnded, CalledOff, CallOffExpired, Land }
 
 /**
  * ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read).
  * The +2 h switch comes FIRST (Date 09, SHOWUP-200): nobody ended it, so both people land on Date 08's screen, whatever
- * [EndedOutcome.endedByYou] or [EndedOutcome.partnerScreen] say. Then: the chat's own end is Date 02's G or H, a cancel is
+ * [EndedOutcome.endedByYou] or [EndedOutcome.partnerScreen] say. Then: a date called off together is Date 11's J or K, an unanswered call-off is its L (an end in the chat is retired and lands), a cancel is
  * F for the canceller and G or H for the other person, a Date 06 end by the other person is Date 08 (the server sends
  * [EndedOutcome.partnerScreen] only to the match; an older server sends none, so that end lands), everything else --
  * Date 06's own end -- lands (flow 10 plugs in there).
  */
 fun endedRoute(outcome: EndedOutcome): EndedRoute = when {
     outcome.reason == OutcomeReason.TimedOut -> EndedRoute.PartnerEnded
-    outcome.reason == OutcomeReason.Chat -> EndedRoute.DateEnded
+    // Date 11: both people agreed (J or K), or the requester's call-off went unanswered (L, ahead of the plain cancel it counts as).
+    outcome.reason == OutcomeReason.CalledOff -> EndedRoute.CalledOff
+    cancelledByYou(outcome) && outcome.cancelEntry == CancelOrigin.CallOffExpired -> EndedRoute.CallOffExpired
     cancelledByYou(outcome) -> EndedRoute.CancelledByYou
     cancelledOnYou(outcome) -> EndedRoute.PartnerCancelled
     outcome.partnerScreen != null && !outcome.endedByYou -> EndedRoute.PartnerEnded

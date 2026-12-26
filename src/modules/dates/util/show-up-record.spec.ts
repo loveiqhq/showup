@@ -147,3 +147,44 @@ describe('showUpRecordOf', () => {
     });
   });
 });
+
+describe('a date called off together (Date 11, proof rules §7)', () => {
+  const off = row({ status: DateStatus.CalledOff });
+
+  it('counts for neither person', () => {
+    expect(dateRecordFor(off, P)).toEqual({ counts: false, confirmed: false });
+    expect(dateRecordFor(off, OTHER)).toEqual({
+      counts: false,
+      confirmed: false,
+    });
+  });
+
+  it('an I’m here stored before the Agree stays a confirmed counted date, for that person only', () => {
+    const here = row({ status: DateStatus.CalledOff, hereUserIds: [P] });
+    expect(dateRecordFor(here, P)).toEqual({ counts: true, confirmed: true });
+    expect(dateRecordFor(here, OTHER)).toEqual({
+      counts: false,
+      confirmed: false,
+    });
+  });
+
+  it('sits out of the last 5: a called-off date takes no slot, an earned one does', () => {
+    const rows = [
+      row({
+        status: DateStatus.CalledOff,
+        scheduledAt: new Date('2026-12-10T18:00:00Z'),
+      }),
+      row({
+        status: DateStatus.CalledOff,
+        scheduledAt: new Date('2026-12-09T18:00:00Z'),
+        hereUserIds: [P],
+      }),
+      row({
+        status: DateStatus.Ended,
+        scheduledAt: new Date('2026-12-08T18:00:00Z'),
+      }),
+    ];
+    expect(showUpRecordOf(rows, P)).toEqual({ confirmed: 1, counted: 2 });
+    expect(showUpRecordOf(rows, OTHER)).toEqual({ confirmed: 0, counted: 1 });
+  });
+});

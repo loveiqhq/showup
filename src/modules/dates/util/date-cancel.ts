@@ -17,8 +17,11 @@ export enum CancelEntry {
   CalloffExpired = 'calloff_expired',
 }
 
-/** What a client may post today: only the link. The call-off paths have no new message and their own rules (Date 11). */
-export const CLIENT_CANCEL_ENTRIES = [CancelEntry.CancelLink] as const;
+/** What a client may post: the link, or the declined call-off card (Date 11). `calloff_expired` is the server's alone. */
+export const CLIENT_CANCEL_ENTRIES = [
+  CancelEntry.CancelLink,
+  CancelEntry.CalloffCard,
+] as const;
 
 /** The message the canceller must write (Date 07, 10 Dec 2026): trimmed length, in UTF-16 code units. */
 export const CANCEL_MESSAGE_MIN = 20;

@@ -80,6 +80,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import com.showup.date.ActiveDate
 import com.showup.change.ChangeKind
+import com.showup.change.changeClock
+import com.showup.date.calloff.CallOffCancelSheetHost
+import com.showup.date.calloff.CallOffCard
+import com.showup.date.calloff.CardMode
 import com.showup.change.ChangeRetryLine
 import com.showup.change.ChangeSuggestionCard
 import com.showup.change.changeKindAvailable
@@ -125,17 +129,16 @@ fun ChatScreen(
     onEdit: (String) -> Unit,
     onAckGuide: () -> Unit,
     onSend: () -> Unit,
-    onEndCard: () -> Unit,
-    onKeep: () -> Unit,
-    onEnd: () -> Unit,
     onRetry: () -> Unit,
     onResend: (String) -> Unit = {},
     onAgree: (String) -> Unit = {},
     onCounter: (ChangeKind) -> Unit = {},
+    /** Date 11's card and sheet (SHOWUP-215). */
+    callOff: CallOffActions = CallOffActions(),
 ) {
     val date = ui.date
     // `ModalShell`'s backdrop blur, arriving with the sheet.
-    val blur = modalShellBlur(ui.endSheet)
+    val blur = modalShellBlur(ui.cancelSheet)
     Box(Modifier.fillMaxSize().background(Cream)) {
         if (date == null) return@Box
         Column(
@@ -163,17 +166,36 @@ fun ChatScreen(
                     // of two lines, the dock is under it and nothing changes.
                     val dockMost = (maxHeight - ThreadLeast).coerceAtLeast(0.dp)
                     Column(Modifier.fillMaxSize()) {
-                        Thread(ui, date, zone, Modifier.weight(1f), onAckGuide, onEndCard, onResend, onAgree, onCounter)
+                        Thread(ui, date, zone, Modifier.weight(1f), onAckGuide, onResend, onAgree, onCounter, callOff)
                         Dock(ui, date, dockMost, onPick, onEdit, onSend)
                     }
                 }
             }
         }
-        if (ui.endSheet) {
-            EndDateSheet(date.match.name, ending = ui.ending, failed = ui.endFailed != null, onKeep = onKeep, onEnd = onEnd)
-        }
+        CallOffCancelSheetHost(
+            open = ui.cancelSheet,
+            name = date.match.name,
+            cancelling = ui.cancelling,
+            failed = ui.cancelFailed,
+            onKeep = callOff.onKeepFromSheet,
+            onConfirm = callOff.onConfirmCancel,
+        )
     }
 }
+
+/** Date 11's taps, bound by the host to the model; a preview or a test passes none. */
+data class CallOffActions(
+    val onOffer: () -> Unit = {},
+    /** `Keep the date` on the received card (D). */
+    val onKeepRequest: () -> Unit = {},
+    val onAgree: () -> Unit = {},
+    /** `Keep the date` on the declined card (F): the requester moves on to I. */
+    val onKeepAfterDecline: () -> Unit = {},
+    val onCancelMyDate: () -> Unit = {},
+    val onRetry: () -> Unit = {},
+    val onKeepFromSheet: () -> Unit = {},
+    val onConfirmCancel: () -> Unit = {},
+)
 
 // ── B · start ───────────────────────────────────────────────────────────────
 
@@ -220,8 +242,7 @@ private fun StartGrid(modifier: Modifier, reasons: List<ChatReason>, onPick: (Ch
  * The thread, pad 14 14 8 (6 14 6 while the guide waits, so it has the room on a short phone), gap 12:
  * the messages oldest first, the avatar beside the last of each of the match's runs. While "I can't make
  * it today" is selected the guide (or its collapsed line) sits at the foot of the thread -- the
- * reference's `margin-top: auto`. Otherwise, once such a message is in, the End date card follows the
- * messages as the thread's last item, as the reference and the spec sheet's E place it.
+ * reference's `margin-top: auto`. Otherwise Date 11's call-off card, in whichever mode it is in, takes the same foot.
  */
 @Composable
 private fun Thread(
@@ -230,20 +251,40 @@ private fun Thread(
     zone: ZoneId,
     modifier: Modifier,
     onAckGuide: () -> Unit,
-    onEndCard: () -> Unit,
     onResend: (String) -> Unit,
     onAgree: (String) -> Unit,
     onCounter: (ChangeKind) -> Unit,
+    callOff: CallOffActions,
 ) {
     val scroll = rememberScrollState()
     // Messages, suggestion cards and system lines in one time order (a suggestion is not a message).
     val items = remember(ui.messages, ui.suggestions, zone) { buildThread(ui.messages, ui.suggestions, zone) }
     val guide = ui.selected == ChatReason.CantMakeIt
     val waiting = guide && ui.guide == Guide.Locked
+    // Date 11: the card is the thread's foot, as the guide is (the two never show together): the last item, at the bottom right
+    // above the field while the thread is short (Esma, 25 Dec 2026), and revealed whenever it changes.
+    val mode = ui.callOffMode
     val footKey: Any? = when {
         guide -> ui.guide
-        ui.endCard -> "end-card"
+        mode != null -> Triple(mode, ui.callOffFailed, ui.callOffSending)
         else -> null
+    }
+    val card: @Composable () -> Unit = {
+        if (mode != null) {
+            CallOffCard(
+                mode = mode,
+                name = date.match.name,
+                meet = changeClock(date.meetAt, zone),
+                modifier = Modifier.padding(vertical = 4.dp),
+                sending = ui.callOffSending,
+                failed = ui.callOffFailed,
+                onRetry = callOff.onRetry,
+                onOffer = callOff.onOffer,
+                onKeepDate = if (mode == CardMode.Declined) callOff.onKeepAfterDecline else callOff.onKeepRequest,
+                onAgree = callOff.onAgree,
+                onCancelMyDate = callOff.onCancelMyDate,
+            )
+        }
     }
     ThreadScroll(
         state = scroll,
@@ -251,10 +292,10 @@ private fun Thread(
         messageCount = items.size,
         footKey = footKey,
         modifier = modifier.fillMaxWidth().background(Elevated).testTag(CHAT_THREAD_TAG),
-        foot = if (guide) {
-            { CancelGuide(date.match.name, acked = ui.guide == Guide.Acked, onAck = onAckGuide) }
-        } else {
-            null
+        foot = when {
+            guide -> { { CancelGuide(date.match.name, acked = ui.guide == Guide.Acked, onAck = onAckGuide) } }
+            mode != null -> card
+            else -> null
         },
     ) {
         items.forEachIndexed { i, item ->
@@ -290,7 +331,6 @@ private fun Thread(
                 is ThreadItem.System -> SystemLine(item.text, if (item.agreed) BrandIcon.Check else BrandIcon.Clock, success = item.agreed)
             }
         }
-        if (ui.endCard) EndDateCard(onEndCard)
     }
 }
 

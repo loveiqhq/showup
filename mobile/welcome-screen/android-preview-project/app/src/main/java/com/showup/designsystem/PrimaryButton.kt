@@ -117,11 +117,12 @@ fun PrimaryButton(
     fillWidth: Boolean = true,
     /**
      * Draws the sunset fill as CSS draws `linear-gradient(135deg, ...)`: the gradient line at 135 degrees through the
-     * centre, its ends on the box's corners. The default runs corner to corner, which is the same only on a square, and
-     * a 136 x 48 pill shows it (up to 12 per channel at the ends, found by the SHOWUP-201 pixel audit; see [cssLinearGradientBrush]). False for every
-     * existing caller so no other screen's pixels move; Match Mate's Next card opts in.
+     * centre, its ends on the box's corners -- the token as the design files draw it. False runs it corner to corner,
+     * which is the same only on a square: a 136 x 48 pill differs by up to 12 per channel at the ends (the SHOWUP-201
+     * pixel audit; see [cssLinearGradientBrush]), a full-width CTA by up to 21. On for every button since 24 Dec 2026, so
+     * one sunset is drawn one way app-wide (Esma, SHOWUP-217).
      */
-    cssGradient: Boolean = false,
+    cssGradient: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     /** Mirrors [leading]. Used once: the tutorial CTA's trailing arrow. */
     trailing: (@Composable () -> Unit)? = null,

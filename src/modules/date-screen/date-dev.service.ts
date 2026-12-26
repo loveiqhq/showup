@@ -16,6 +16,8 @@ import { ImHereEntry } from '../dates/util/im-here';
 import { ChangeSuggestionsService } from '../dates/change-suggestions.service';
 import { DateChangeService } from '../dates/date-change.service';
 import { DatesService } from '../dates/dates.service';
+import { CallOffService } from '../dates/call-off.service';
+import type { CallOffAnswer } from '../dates/util/call-off';
 import { DateCancelService } from '../dates/date-cancel.service';
 import { DateEndService } from '../dates/date-end.service';
 import { DateTimeoutService } from '../dates/date-timeout.service';
@@ -63,7 +65,7 @@ const PARTNER_OFFSET_LAT = 0.009;
  *
  * ONLY EVER THE TEST MATCH'S DATE. On a test server real people test the real app too: every helper
  * finds the caller's date with Leonie and nothing else, so a tester's real date is never ended, sent
- * a message as their match, or ended in the chat by a dev button.
+ * a message as their match, or called off by a dev button.
  */
 @Injectable()
 export class DateDevService {
@@ -77,6 +79,7 @@ export class DateDevService {
     private readonly changeSlots: DateChangeService,
     private readonly ends: DateEndService,
     private readonly cancels: DateCancelService,
+    private readonly callOffs: CallOffService,
     private readonly timeouts: DateTimeoutService,
     @Inject(PLACES_PROVIDER) private readonly places: PlacesProvider,
   ) {}
@@ -119,10 +122,39 @@ export class DateDevService {
     await this.dates.sendChatMessage(date.id, partnerId, reason, body);
   }
 
-  /** The test match ends the caller's date in the chat, through the real path (Date 02). */
-  async endInChat(userId: string): Promise<void> {
+  /**
+   * The test match says "I can't make it today" and asks to call the date off together (Date 11),
+   * through the real send and request paths, so the chat window, the one-per-date rule and the event
+   * are production's.
+   */
+  async partnerCallsOff(userId: string): Promise<void> {
     const { date, partnerId } = await this.testDate(userId);
-    await this.dates.endInChat(date.id, partnerId);
+    await this.dates.sendChatMessage(
+      date.id,
+      partnerId,
+      ChatReason.CantMakeIt,
+      "I can't make it today",
+    );
+    await this.callOffs.request(date.id, partnerId);
+  }
+
+  /** The test match answers the caller's request (Date 11), on the chat's entry, through the real path. */
+  async partnerAnswersCallOff(
+    userId: string,
+    answer: CallOffAnswer,
+  ): Promise<void> {
+    const { date, partnerId } = await this.testDate(userId);
+    await this.callOffs.answer(date.id, partnerId, { answer, entry: 'chat' });
+  }
+
+  /** Runs the expiry's own cancel on the caller's test date now (Date 11); 404 when there is nothing to expire. */
+  async expireCallOff(userId: string): Promise<void> {
+    const { date } = await this.testDate(userId);
+    const done = await this.cancels.cancelExpiredCallOff(date.id, new Date(), {
+      force: true,
+    });
+    if (!done)
+      throw new NotFoundException('No open call-off request to expire');
   }
 
   /**

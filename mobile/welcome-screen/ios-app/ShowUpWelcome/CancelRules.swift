@@ -82,21 +82,22 @@ let tonightFromHour = 17
 /// G or H: the other person called the date off.
 func cancelledOnYou(_ outcome: EndedOutcome) -> Bool { outcome.reason == .cancelled && !outcome.endedByYou }
 
-/// Where an ended date goes for the person who finds it ended: Date 02's G / H, Date 07's F (the canceller) or G / H
-/// (the one cancelled on), Date 08's screen (with the payload the server picked), or the landing after an end. Android's
-/// `EndedRoute`; the screen rides in the case, so no caller unwraps it.
-enum EndedRoute: Equatable { case dateEnded, cancelledByYou, partnerCancelled, partnerEnded(PartnerScreen), land }
+/// Where an ended date goes for the person who finds it ended: Date 07's F (the canceller) or G / H (the one cancelled on), Date 11's
+/// J / K (called off together, both people) or L (the requester's expired request), Date 08's screen (with the payload the server
+/// picked), or the landing after an end. Android's `EndedRoute`; the screen rides in the case, so no caller unwraps it.
+enum EndedRoute: Equatable { case cancelledByYou, partnerCancelled, calledOff, callOffExpired, partnerEnded(PartnerScreen), land }
 
 /// ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read).
-/// The +2 h switch is Date 09, for both people. Then: the chat's own end is Date 02's G / H, a cancel by you is F, a
-/// cancel by the other person is G or H, a Date 06 end by the other person is Date 08 (the server sends
-/// `EndedOutcome.partnerScreen` only to the match; an older server sends none, so that end lands), everything else --
-/// Date 06's own end -- lands (flow 10 plugs in there).
+/// The +2 h switch is Date 09, for both people. Then: both agreed to call it off is J / K, the requester's expired request is L, a
+/// cancel by you is F, a cancel by the other person is G or H, a Date 06 end by the other person is Date 08 (the server sends
+/// `EndedOutcome.partnerScreen` only to the match; an older server sends none, so that end lands), everything else -- Date 06's
+/// own end, and an old date that ended in the chat (retired, SHOWUP-215: nothing to show) -- lands (flow 10 plugs in there).
 func endedRoute(_ outcome: EndedOutcome) -> EndedRoute {
     // The +2 h switch comes FIRST (Date 09, SHOWUP-200): nobody ended it, so both people land on Date 08's screen, whatever
-    // `endedByYou` or `partnerScreen` say. The unknown-reason fallback below is Date 02's G.
+    // `endedByYou` or `partnerScreen` say.
     if outcome.reason == .timedOut { return .partnerEnded(.dateTimedOut) }
-    if outcome.reason == .chat { return .dateEnded }
+    if outcome.reason == .calledOff { return .calledOff }
+    if isCallOffExpired(outcome) { return .callOffExpired }
     if outcome.reason == .cancelled { return outcome.endedByYou ? .cancelledByYou : .partnerCancelled }
     if let screen = outcome.partnerScreen, !outcome.endedByYou { return .partnerEnded(screen) }
     return .land

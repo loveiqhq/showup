@@ -3,12 +3,12 @@
 // `screen-cancel-my-date-reference.jsx`. Android's `ProofOutcome.kt`.
 //
 // Built once, here, for Date 07's F (you cancelled), G and H ({name} had to cancel): a hero card, an optional slot under
-// it (the quote), the rows, a flexible space, one CTA. Dates 06, 08, 09, 11 and 12 reuse it when their own update stories
-// migrate them -- Date 06, 08 and 09 are NOT moved onto it here, and `PartnerEndedScreen` stays as it is. The rows held
-// are only the ones these frames use; the reference's `review` and `afterReview` are flow 10's and are added when used.
+// it (the quote), the rows, a flexible space, one CTA. Dates 06, 09, 11 and 12 reuse it when their own update stories
+// migrate them. Date 08's frames A to E are on it (SHOWUP-217); Date 09's `PartnerEndedScreen` keeps its own layout. The
+// rows held are only the ones the shared frames use; Date 08's review rows live in its own copy.
 //
-// ONE scroll whose column is at least the viewport tall (as `PartnerEndedScreen`): a tall phone sees the CTA at the foot,
-// a short one reaches it as the last item by scrolling. No absolute Y; the viewport is read for its height alone.
+// The hero, the top slot and the rows scroll, and only when they overflow; the 14 floor and the CTA are pinned under them,
+// so a tall phone sees the CTA at the foot and a short one never loses it (SHOWUP-217). No absolute Y.
 // The words are `CancelCopy`'s: every literal of the flow lives in the one file the checker reads.
 
 import SwiftUI
@@ -18,6 +18,8 @@ extension FitAnchorID {
     static let proofHero = "proof:hero"
     static let proofQuote = "proof:quote"
     static let proofCta = "proof:cta"
+    /// The rows' column, so the fit test can ask that the CTA lies below the last of them.
+    static let proofRows = "proof:rows"
     static let proofColumn = "proof:column"
     static let proofViewport = "proof:viewport"
     static func proofRow(_ index: Int) -> String { "proof:row:\(index)" }
@@ -62,7 +64,7 @@ extension EnvironmentValues {
 
 /// The hero atmosphere (0.26 / 0.22), column pad 8 20 0 inside the safe area. The hero card (padding 28 24, radius 28,
 /// centred): the avatar 76 with its badge, the title (Lora 700 27 / 1.15, -0.01em, balanced, the italic run washed) and
-/// the body (14 / 1.55 muted). Then `top` (16 below), the rows (16 below, gap 10), a flexible space of at least 14 and
+/// the body (14 / 1.55 muted). Then `top` (16 below), the rows (16 below, gap 10), and pinned under them a floor of 14 and
 /// the CTA, 6 above the foot.
 struct ProofOutcomeScreen: View {
     let name: String
@@ -74,8 +76,17 @@ struct ProofOutcomeScreen: View {
     /// The slot under the hero: G and H's quote card.
     var top: AnyView? = nil
     let rows: [ProofRow]
+    /// The slot between the rows and the CTA (the reference's `extra`): Date 11's Match again card, which draws its own 10 above.
+    /// Nil leaves Date 07 and Date 08 exactly as they were.
+    var extra: AnyView? = nil
     var cta: String = CancelCopy.cta
     var onCta: () -> Void = {}
+    /// The badge glyph on the avatar: `x` by default.
+    var badgeIcon: BrandIcon = .close
+    /// The reference's `ctaIcon`: the search glyph by default, nil for a text-only CTA (Date 08's review CTAs).
+    var ctaIcon: BrandIcon? = .search
+    /// The hero's side padding: 24, and 22 on Date 08's E (the reference's own number for it).
+    var heroPadH: CGFloat = 24
 
     @Environment(\.proofOutcomeScrollsToEnd) private var scrollsToEnd
 
@@ -86,42 +97,52 @@ struct ProofOutcomeScreen: View {
             Color.liqCream.ignoresSafeArea()
             WelcomeBackdrop(peachWash: false, placement: .atmosphere, orangeAlpha: 0.26, violetAlpha: 0.22)
                 .ignoresSafeArea()
-            GeometryReader { g in
-                ScrollViewReader { proxy in
+            // The hero, the optional card and the rows are the one region that scrolls, and only when it overflows; the 14 floor
+            // and the CTA are pinned under it, so the primary action is reachable on every phone (SHOWUP-217: E's four rows
+            // overflow 375 x 667). When everything fits the region fills the space and the CTA sits at the foot, as before.
+            ScrollViewReader { proxy in
+                VStack(spacing: 0) {
                     ScrollView {
-                        // Spacing 0: SwiftUI's spacing would be added on both sides of the flexible space.
+                        // Spacing 0: SwiftUI's spacing would be added on both sides of a flexible space.
                         VStack(spacing: 0) {
                             hero
                             if let top {
                                 top.padding(.top, 16)
                             }
                             rowsColumn.padding(.top, 16)
-                            Spacer(minLength: 14)
-                            PrimaryButton(label: cta, action: onCta, leading: {
-                                BrandIconView(icon: .search, size: 18, stroke: 2.4, tint: .white).accessibilityHidden(true)
-                            })
-                            .fitTapArea()
-                            .fitAnchor(FitAnchorID.proofCta)
-                            .padding(.bottom, 6)
-                            .id(proofEnd)
+                                .fitAnchor(FitAnchorID.proofRows)
+                            if let extra { extra }
+                            Color.clear.frame(height: 0).id(proofEnd)
                         }
                         .padding(EdgeInsets(top: 8, leading: 20, bottom: 0, trailing: 20))
-                        .frame(maxWidth: .infinity, minHeight: g.size.height, alignment: .top)
+                        .frame(maxWidth: .infinity, alignment: .top)
                         .fitAnchor(FitAnchorID.proofColumn)
                     }
                     .modifier(NoBounceWhenItFits())
-                    .onAppear {
-                        guard scrollsToEnd else { return }
-                        proxy.scrollTo(proofEnd, anchor: .bottom)
-                        // Again once laid out, as ModalShell does: the first call can run before the column has its height.
-                        Task { @MainActor in
-                            try? await Task.sleep(nanoseconds: 120_000_000)
-                            proxy.scrollTo(proofEnd, anchor: .bottom)
+                    .fitAnchor(FitAnchorID.proofViewport)
+                    // The memberwise init, as MatchMateCard's, for `cssGradient`: the reference's 135deg runs corner to
+                    // corner of a square only (PIXEL-201, PIXEL-217), as Android's ProofOutcome draws it.
+                    PrimaryButton(label: cta, action: onCta, leading: {
+                        if let ctaIcon {
+                            BrandIconView(icon: ctaIcon, size: 18, stroke: 2.4, tint: .white).accessibilityHidden(true)
                         }
+                    }, trailing: { EmptyView() }, cssGradient: true)
+                    .fitTapArea()
+                    .fitAnchor(FitAnchorID.proofCta)
+                    // Pinned under the scroll, which clips: a Match again button scrolled below the fold passes beneath it.
+                    .fitPinnedBar()
+                    .padding(EdgeInsets(top: 14, leading: 20, bottom: 6, trailing: 20))
+                }
+                .onAppear {
+                    guard scrollsToEnd else { return }
+                    proxy.scrollTo(proofEnd, anchor: .bottom)
+                    // Again once laid out, as ModalShell does: the first call can run before the column has its height.
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 120_000_000)
+                        proxy.scrollTo(proofEnd, anchor: .bottom)
                     }
                 }
             }
-            .fitAnchor(FitAnchorID.proofViewport)
         }
     }
 
@@ -140,7 +161,7 @@ struct ProofOutcomeScreen: View {
                            centered: true)
             }
         }
-        .padding(EdgeInsets(top: 28, leading: 24, bottom: 28, trailing: 24))
+        .padding(EdgeInsets(top: 28, leading: heroPadH, bottom: 28, trailing: heroPadH))
         .frame(maxWidth: .infinity)
         .background(RoundedRectangle(cornerRadius: 28).fill(heroFill))
         .fitAnchor(FitAnchorID.proofHero)
@@ -154,7 +175,7 @@ struct ProofOutcomeScreen: View {
     /// The badge 30 at right -3 / bottom -3: the reference's 3 px white border sits inside its 30 box, so the coloured disc
     /// is 24 in a 3 white ring under `--liq-shadow-md`, with `x` 15 / 2.6.
     private var badge: some View {
-        BrandIconView(icon: .close, size: 15, stroke: 2.6, tint: .white)
+        BrandIconView(icon: badgeIcon, size: 15, stroke: 2.6, tint: .white)
             .frame(width: 24, height: 24)
             .background(Circle().fill(accent))
             .padding(3)

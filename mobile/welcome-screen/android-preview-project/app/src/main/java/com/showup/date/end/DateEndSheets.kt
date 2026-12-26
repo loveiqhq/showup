@@ -52,6 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -536,7 +537,8 @@ fun NoShowGuide(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(30.dp).background(Elevated, CircleShape).border(1.dp, BorderSoft, CircleShape),
+                // Decorative, as iOS hides it: the guide's own text says what to do.
+                Modifier.size(30.dp).background(Elevated, CircleShape).border(1.dp, BorderSoft, CircleShape).clearAndSetSemantics {},
                 contentAlignment = Alignment.Center,
             ) {
                 // A numeral in a fixed 30 dp badge keeps its size at every font scale (the fit sweep clipped it at 1.8x).

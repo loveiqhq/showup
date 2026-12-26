@@ -8,6 +8,7 @@ import {
   toActiveDate,
   unreadOf,
 } from './active-date';
+import { ImHereMethod } from '../../dates/util/im-here';
 import type { ImHereState, ImHereWindowState } from '../../dates/util/im-here';
 
 const VIEWER = 'viewer';
@@ -166,13 +167,38 @@ describe('endedOutcomeOf (Date 06, R3)', () => {
     }
   });
 
-  it('gives the match the Date 08 screen from end_reason alone', () => {
-    const screen = (reason: EndReason) =>
-      endedOutcomeOf({ ...ended, endReason: reason }, PARTNER, 'Max')
-        ?.partnerScreen;
-    expect(screen(EndReason.Met)).toBe('date_closed_positive');
-    expect(screen(EndReason.PartnerNoShow)).toBe('you_no_showed');
-    expect(screen(EndReason.Uncomfortable)).toBe('date_ended_discomfort');
+  it('gives the match the Date 08 screen from the facts at the end, with metConfirmed', () => {
+    const out = (patch: Partial<typeof ended> & Record<string, unknown>) =>
+      endedOutcomeOf({ ...ended, ...patch }, PARTNER, 'Max');
+    expect(
+      out({ endReason: EndReason.PartnerNoShow, partnerCheckedIn: false })
+        ?.partnerScreen,
+    ).toBe('ended_not_confirmed');
+    expect(
+      out({ endReason: EndReason.PartnerNoShow, partnerCheckedIn: true })
+        ?.partnerScreen,
+    ).toBe('ended_didnt_find');
+    expect(
+      out({
+        endReason: EndReason.Met,
+        partnerCheckedIn: true,
+        viewerImHereMethod: ImHereMethod.Partner,
+        endConfirmedPartner: false,
+        endMetConfirmed: true,
+      }),
+    ).toMatchObject({ partnerScreen: 'confirmed_you', metConfirmed: true });
+    expect(
+      out({
+        endReason: EndReason.Met,
+        partnerCheckedIn: false,
+        viewerImHereMethod: ImHereMethod.Partner,
+        endConfirmedPartner: true,
+        endMetConfirmed: false,
+      }),
+    ).toMatchObject({ partnerScreen: 'ended_met', metConfirmed: false });
+    expect(out({ endReason: EndReason.Uncomfortable })?.partnerScreen).toBe(
+      'ended_uncomfortable',
+    );
   });
 
   it('is reported until that person marks it seen, each side on its own', () => {
@@ -256,6 +282,7 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
       endedByYou: true,
       reason: 'cancelled',
       meetAt: MEET_ISO,
+      cancelEntry: 'cancel_link',
     });
     expect(endedOutcomeOf(cancelled, PARTNER, 'Max')).toEqual({
       dateId: 'date-1',
@@ -265,6 +292,7 @@ describe('endedOutcomeOf (Date 07, cancelled)', () => {
       meetAt: MEET_ISO,
       cancelMessage: 'Something came up, so sorry.',
       youWereHere: false,
+      cancelEntry: 'cancel_link',
     });
   });
 
@@ -565,5 +593,119 @@ describe('toActiveDate', () => {
       now,
     });
     expect(both.cancelLinkGoneCause).toBe('cant_make_it');
+  });
+});
+
+describe('endedOutcomeOf (Date 11, called off together and the expired request)', () => {
+  const calledOff = {
+    id: 'date-1',
+    status: DateStatus.CalledOff,
+    userAId: VIEWER,
+    userBId: PARTNER,
+    endedById: null as string | null,
+    scheduledAt: MEET,
+    aEndSeenAt: null as Date | null,
+    bEndSeenAt: null as Date | null,
+    callOff: {
+      requesterId: VIEWER,
+      requesterCheckedIn: true as boolean | null,
+      partnerCheckedIn: false as boolean | null,
+      requesterMatchAgain: 'yes' as 'yes' | 'no' | null,
+      partnerMatchAgain: 'no' as 'yes' | 'no' | null,
+    },
+  };
+
+  it('reports called_off to both people, never as ended by either', () => {
+    for (const [who, name] of [
+      [VIEWER, 'Leonie'],
+      [PARTNER, 'Max'],
+    ] as const) {
+      const out = endedOutcomeOf(calledOff, who, name);
+      expect(out).toMatchObject({
+        dateId: 'date-1',
+        name,
+        endedByYou: false,
+        reason: 'called_off',
+        meetAt: MEET_ISO,
+      });
+      expect(out).not.toHaveProperty('partnerScreen');
+      expect(out).not.toHaveProperty('cancelMessage');
+    }
+  });
+
+  it('youWereHere is the VIEWER’s own stored I’m here at the Agree (K versus J)', () => {
+    expect(endedOutcomeOf(calledOff, VIEWER, 'L')?.youWereHere).toBe(true);
+    expect(endedOutcomeOf(calledOff, PARTNER, 'M')?.youWereHere).toBe(false);
+    expect(
+      endedOutcomeOf(
+        {
+          ...calledOff,
+          callOff: { ...calledOff.callOff, partnerCheckedIn: null },
+        },
+        PARTNER,
+        'M',
+      )?.youWereHere,
+    ).toBe(false);
+  });
+
+  it('matchAgain is the viewer’s OWN answer only, and absent with none', () => {
+    expect(endedOutcomeOf(calledOff, VIEWER, 'L')?.matchAgain).toBe('yes');
+    expect(endedOutcomeOf(calledOff, PARTNER, 'M')?.matchAgain).toBe('no');
+    const none = endedOutcomeOf(
+      {
+        ...calledOff,
+        callOff: { ...calledOff.callOff, requesterMatchAgain: null },
+      },
+      VIEWER,
+      'L',
+    );
+    expect(none).not.toHaveProperty('matchAgain');
+    // Nothing in either outcome carries the other person's answer or the word for it.
+    expect(
+      JSON.stringify(endedOutcomeOf(calledOff, VIEWER, 'L')),
+    ).not.toContain('"no"');
+  });
+
+  it('is reported until each side has seen it, and never without its request row', () => {
+    expect(
+      endedOutcomeOf({ ...calledOff, bEndSeenAt: new Date() }, PARTNER, 'M'),
+    ).toBeNull();
+    expect(
+      endedOutcomeOf({ ...calledOff, bEndSeenAt: new Date() }, VIEWER, 'L'),
+    ).not.toBeNull();
+    expect(
+      endedOutcomeOf({ ...calledOff, callOff: null }, VIEWER, 'L'),
+    ).toBeNull();
+  });
+
+  it('an expired request is a cancel: calloff_expired with endedByYou for the requester (L), the message for the match', () => {
+    const expired = {
+      id: 'date-1',
+      status: DateStatus.Cancelled,
+      userAId: VIEWER,
+      userBId: PARTNER,
+      endedById: null as string | null,
+      scheduledAt: MEET,
+      cancelledById: VIEWER as string | null,
+      cancelEntry: 'calloff_expired' as CancelEntry | null,
+      cancelMessage: "I can't make it today" as string | null,
+      partnerCheckedIn: false as boolean | null,
+      aEndSeenAt: null,
+      bEndSeenAt: null,
+    };
+    expect(endedOutcomeOf(expired, VIEWER, 'Leonie')).toEqual({
+      dateId: 'date-1',
+      name: 'Leonie',
+      endedByYou: true,
+      reason: 'cancelled',
+      meetAt: MEET_ISO,
+      cancelEntry: 'calloff_expired',
+    });
+    expect(endedOutcomeOf(expired, PARTNER, 'Max')).toMatchObject({
+      endedByYou: false,
+      cancelEntry: 'calloff_expired',
+      cancelMessage: "I can't make it today",
+      youWereHere: false,
+    });
   });
 });

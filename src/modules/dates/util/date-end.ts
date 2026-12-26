@@ -1,4 +1,5 @@
 import { DateStatus } from './date-lifecycle';
+import { ImHereMethod } from './im-here';
 
 /** How one person ended the date from a Date 06 path (registry §43 `date_end_reason`). */
 export enum EndReason {
@@ -30,11 +31,16 @@ export const CLIENT_END_ENTRIES = [
   EndEntry.Report,
 ] as const;
 
-/** The Date 08 screen the match lands on after a Date 06 end. */
+/**
+ * The screen the match lands on after a Date 06 end (Date 08, frames A to E) or a timed-out date (Date 09).
+ * A `ended_not_confirmed`, B `ended_didnt_find`, C `ended_met`, D `confirmed_you`, E `ended_uncomfortable`.
+ */
 export type PartnerScreen =
-  | 'date_closed_positive'
-  | 'you_no_showed'
-  | 'date_ended_discomfort'
+  | 'ended_not_confirmed'
+  | 'ended_didnt_find'
+  | 'ended_met'
+  | 'confirmed_you'
+  | 'ended_uncomfortable'
   | 'date_timed_out';
 
 /** Why an end is refused; each is answered as a 409 with this body `code`. */
@@ -64,17 +70,30 @@ export function dateEndsEnabled(env: {
 }
 
 /**
- * The match's Date 08 screen, from `end_reason` ALONE (17 Nov 2026): a no-show end is the ender's
- * claim, so it shows `you_no_showed` whether or not the match checked in.
+ * The match's Date 08 screen, from the facts at the moment of the end (14 Dec 2026), never from a
+ * claim. "You" is the match of the ender. `viewerCheckedIn` is the viewer's own I'm here BEFORE the
+ * end (`partner_checked_in`), `viewerMethod` its method, and `confirmedByThisEnd` says the end itself
+ * inserted it (Yes, we met / Head out now confirm the other person), so it does not count as before.
  */
-export function partnerScreenFor(reason: EndReason): PartnerScreen {
-  switch (reason) {
-    case EndReason.Met:
-      return 'date_closed_positive';
+export function partnerScreenFor(input: {
+  reason: EndReason;
+  viewerCheckedIn: boolean | null | undefined;
+  viewerMethod: ImHereMethod | null | undefined;
+  confirmedByThisEnd: boolean | null | undefined;
+}): PartnerScreen {
+  switch (input.reason) {
     case EndReason.PartnerNoShow:
-      return 'you_no_showed';
+      return input.viewerCheckedIn === true
+        ? 'ended_didnt_find'
+        : 'ended_not_confirmed';
+    case EndReason.Met:
+      return input.viewerCheckedIn === true &&
+        input.viewerMethod === ImHereMethod.Partner &&
+        input.confirmedByThisEnd !== true
+        ? 'confirmed_you'
+        : 'ended_met';
     case EndReason.Uncomfortable:
-      return 'date_ended_discomfort';
+      return 'ended_uncomfortable';
     case EndReason.TimedOut:
       return 'date_timed_out';
   }

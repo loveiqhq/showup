@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import { dateCancelledEvent } from '../analytics/events/date-events';
@@ -24,12 +24,23 @@ import {
   DatePairBlock,
   PAIR_BLOCK_CANCEL_MY_DATE,
 } from './entities/date-pair-block.entity';
+import { DateCallOff } from './entities/date-call-off.entity';
+import { DateChatMessage } from './entities/date-chat-message.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
 import { confirmedUserIds } from './im-here-confirmed';
 import { cancelLinkGoneCauseFor } from './util/cancel-link';
-import { CancelEntry, cancelRefusal, hoursNotice } from './util/date-cancel';
+import {
+  CANCEL_MESSAGE_MAX,
+  CancelEntry,
+  cancelRefusal,
+  hoursNotice,
+} from './util/date-cancel';
 import { DateStatus } from './util/date-lifecycle';
+import { ChatReason } from './util/pre-date-chat';
+
+/** The cancel message of an expired call-off when the requester's message had no text of its own. */
+const CANT_MAKE_IT_TEXT = "I can't make it today";
 
 /**
  * Date 07, Cancel my date (SHOWUP-214): the red link.
@@ -85,85 +96,186 @@ export class DateCancelService {
       const cancellerCheckedIn = confirmed.has(userId);
       const partnerCheckedIn = confirmed.has(partnerId);
 
+      const entry = dto.entry ?? CancelEntry.CancelLink;
+      // The declined call-off card (Date 11) is the one way past a gone link: only for the requester
+      // of a request the other person kept. Anyone else sending `calloff_card` finds the link gone.
+      const linkGone =
+        entry === CancelEntry.CalloffCard
+          ? !(await em.exists(DateCallOff, {
+              where: { dateId, requesterId: userId, answer: 'keep' },
+            }))
+          : (await cancelLinkGoneCauseFor(em, dateId, userId)) !== null;
       const refusal = cancelRefusal({
         status: locked.status,
         cancellerCheckedIn,
-        linkGone: (await cancelLinkGoneCauseFor(em, dateId, userId)) !== null,
+        linkGone,
       });
       if (refusal !== null) {
         throw refusalException(refusal, REFUSAL_TEXT[refusal]);
       }
+      return this.applyCancel(em, locked, {
+        userId,
+        partnerId,
+        entry,
+        // From the declined card the message is the requester's own "I can't make it today" text, read
+        // here, never the body: {name} reads what was said in the chat, whatever its length.
+        message:
+          entry === CancelEntry.CalloffCard
+            ? await cantMakeItMessage(em, dateId, userId)
+            : dto.message.trim(),
+        now,
+        cancellerCheckedIn,
+        partnerCheckedIn,
+      });
+    });
+    return this.afterCommit(dateId, userId, done);
+  }
 
-      const notice = hoursNotice(now, locked.scheduledAt);
-      const message = dto.message.trim();
-      const entry = dto.entry ?? CancelEntry.CancelLink;
-
-      const updated = await em.update(
-        DateEntity,
-        { id: dateId, status: DateStatus.Confirmed },
-        {
-          status: DateStatus.Cancelled,
-          cancelledById: userId,
-          cancelledAt: now,
-          hoursNotice: notice,
-          enderCheckedIn: cancellerCheckedIn,
-          partnerCheckedIn,
-          cancelEntry: entry,
-          cancelMessage: message,
-        },
-      );
-      if (!updated.affected) {
-        throw refusalException('date_not_active', REFUSAL_TEXT.date_not_active);
+  /**
+   * Date 11: a call-off request nobody answered by the meet time counts as the requester's cancel,
+   * entry `calloff_expired`, the requester's own "I can't make it today" text as the message. Same
+   * transaction shape and row lock as `cancel`, so it serialises with an Agree and with a cancel: the
+   * first write wins and the loser sees `date_not_active` or finds the request answered, and nothing
+   * is written twice. Skipped (false) when the date is no longer confirmed, the request is answered
+   * or missing, it is not due, or the requester has a stored I'm here (they came: nothing to cancel).
+   * `force` skips only the due check (the dev button).
+   */
+  async cancelExpiredCallOff(
+    dateId: string,
+    now: Date,
+    opts: { force?: boolean } = {},
+  ): Promise<boolean> {
+    let requesterId = '';
+    const done = await this.db.transaction(async (em) => {
+      const locked = await em.findOne(DateEntity, {
+        where: { id: dateId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!locked || locked.status !== DateStatus.Confirmed) return null;
+      const request = await em.findOne(DateCallOff, { where: { dateId } });
+      if (
+        !request ||
+        request.answer !== null ||
+        (!opts.force && now.getTime() < locked.scheduledAt.getTime())
+      ) {
+        return null;
       }
-      // Open suggestions close with the date: the other person's pending "later time" would otherwise
-      // sit pending forever (the expiry sweep reads confirmed dates only). No push, no event: the
-      // cancel is the news. Call-off requests are not stored yet (Date 11 is unbuilt), so none to close.
-      await em.query(
-        `UPDATE "date_change_suggestions"
+      const confirmed = await confirmedUserIds(em, dateId);
+      if (confirmed.has(request.requesterId)) return null;
+      const partnerId =
+        locked.userAId === request.requesterId
+          ? locked.userBId
+          : locked.userAId;
+      requesterId = request.requesterId;
+      return this.applyCancel(em, locked, {
+        userId: request.requesterId,
+        partnerId,
+        entry: CancelEntry.CalloffExpired,
+        message: await cantMakeItMessage(em, dateId, request.requesterId),
+        now,
+        cancellerCheckedIn: false,
+        partnerCheckedIn: confirmed.has(partnerId),
+      });
+    });
+    if (!done) return false;
+    await this.afterCommit(dateId, requesterId, done);
+    return true;
+  }
+
+  /** The writes of a cancel, in the caller's transaction and under the date's row lock. */
+  private async applyCancel(
+    em: EntityManager,
+    locked: DateEntity,
+    c: {
+      userId: string;
+      partnerId: string;
+      entry: CancelEntry;
+      message: string;
+      now: Date;
+      cancellerCheckedIn: boolean;
+      partnerCheckedIn: boolean;
+    },
+  ) {
+    const { userId, partnerId, entry, message, now } = c;
+    const { cancellerCheckedIn, partnerCheckedIn } = c;
+    const dateId = locked.id;
+    const notice = hoursNotice(now, locked.scheduledAt);
+
+    const updated = await em.update(
+      DateEntity,
+      { id: dateId, status: DateStatus.Confirmed },
+      {
+        status: DateStatus.Cancelled,
+        cancelledById: userId,
+        cancelledAt: now,
+        hoursNotice: notice,
+        enderCheckedIn: cancellerCheckedIn,
+        partnerCheckedIn,
+        cancelEntry: entry,
+        cancelMessage: message,
+      },
+    );
+    if (!updated.affected) {
+      throw refusalException('date_not_active', REFUSAL_TEXT.date_not_active);
+    }
+    // Open suggestions close with the date: the other person's pending "later time" would otherwise
+    // sit pending forever (the expiry sweep reads confirmed dates only). No push, no event: the
+    // cancel is the news. A call-off request is left as it is: the status ends it.
+    await em.query(
+      `UPDATE "date_change_suggestions"
             SET "status" = 'expired', "expired_at" = $2, "expired_binding_time" = $3,
                 "expired_binding_place_name" =
                   (SELECT v."name" FROM "venues" v JOIN "dates" d ON d."venue_id" = v."id" WHERE d."id" = $1)
           WHERE "date_id" = $1 AND "status" = 'pending'`,
-        [dateId, now, locked.scheduledAt],
-      );
-      const [userLow, userHigh] = orderedUserPair(
-        locked.userAId,
-        locked.userBId,
-      );
-      await em
-        .createQueryBuilder()
-        .insert()
-        .into(DatePairBlock)
-        .values({
-          userLow,
-          userHigh,
-          dateId,
-          reason: PAIR_BLOCK_CANCEL_MY_DATE,
-        })
-        .orIgnore()
-        .execute();
-      await em.update(
-        Match,
-        { userAId: userLow, userBId: userHigh, status: MatchStatus.Active },
-        { status: MatchStatus.Cancelled },
-      );
-      await em.save(
-        em.create(DateStatusChange, {
-          dateId,
-          fromStatus: DateStatus.Confirmed,
-          toStatus: DateStatus.Cancelled,
-          changedByUserId: userId,
-        }),
-      );
-      return {
-        partnerId,
-        notice,
-        entry,
-        noteChars: message.length,
-        partnerCheckedIn,
-      };
-    });
+      [dateId, now, locked.scheduledAt],
+    );
+    const [userLow, userHigh] = orderedUserPair(locked.userAId, locked.userBId);
+    await em
+      .createQueryBuilder()
+      .insert()
+      .into(DatePairBlock)
+      .values({
+        userLow,
+        userHigh,
+        dateId,
+        reason: PAIR_BLOCK_CANCEL_MY_DATE,
+      })
+      .orIgnore()
+      .execute();
+    await em.update(
+      Match,
+      { userAId: userLow, userBId: userHigh, status: MatchStatus.Active },
+      { status: MatchStatus.Cancelled },
+    );
+    await em.save(
+      em.create(DateStatusChange, {
+        dateId,
+        fromStatus: DateStatus.Confirmed,
+        toStatus: DateStatus.Cancelled,
+        changedByUserId: userId,
+      }),
+    );
+    return {
+      partnerId,
+      notice,
+      entry,
+      noteChars: message.length,
+      partnerCheckedIn,
+    };
+  }
 
+  /** After the commit: `date_cancelled` and the match's push, once; a failed push never undoes the cancel. */
+  private async afterCommit(
+    dateId: string,
+    userId: string,
+    done: {
+      partnerId: string;
+      notice: number;
+      entry: CancelEntry;
+      noteChars: number;
+      partnerCheckedIn: boolean;
+    },
+  ): Promise<EndedOutcomeDto> {
     void this.analytics.trackServerEvent({
       userId,
       ...dateCancelledEvent({
@@ -199,6 +311,21 @@ export class DateCancelService {
       name: firstName(partner?.displayName ?? null),
       endedByYou: true,
       reason: 'cancelled',
+      cancelEntry: done.entry,
     };
   }
+}
+
+/** The newest "I can't make it today" text `userId` sent on this date, capped to a cancel message's length. */
+async function cantMakeItMessage(
+  em: EntityManager,
+  dateId: string,
+  userId: string,
+): Promise<string> {
+  const sent = await em.findOne(DateChatMessage, {
+    where: { dateId, senderId: userId, reason: ChatReason.CantMakeIt },
+    order: { createdAt: 'DESC' },
+    select: { body: true },
+  });
+  return (sent?.body?.trim() || CANT_MAKE_IT_TEXT).slice(0, CANCEL_MESSAGE_MAX);
 }

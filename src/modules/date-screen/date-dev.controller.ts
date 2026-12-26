@@ -28,6 +28,7 @@ import {
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ChangeKind } from '../dates/entities/date-change-suggestion.entity';
+import { CALL_OFF_ANSWERS, type CallOffAnswer } from '../dates/util/call-off';
 import { CLIENT_END_REASONS, EndReason } from '../dates/util/date-end';
 import {
   CHAT_MESSAGE_MAX_LENGTH,
@@ -35,6 +36,13 @@ import {
 } from '../dates/util/pre-date-chat';
 import { User } from '../users/entities/user.entity';
 import { DateDevService } from './date-dev.service';
+
+/** The test match's answer to a call-off request (Date 11). */
+export class DevCallOffAnswerDto {
+  @ApiProperty({ enum: CALL_OFF_ANSWERS, enumName: 'CallOffAnswer' })
+  @IsIn(CALL_OFF_ANSWERS)
+  answer: CallOffAnswer;
+}
 
 export class CreateDevDateDto {
   @ApiProperty({
@@ -139,16 +147,43 @@ export class DateDevController {
   }
 
   /**
-   * The test match ends the caller's date in the chat (Date 02), through the real path -- so it needs
-   * an "I can't make it today" message in the thread, and the caller lands on H.
+   * The test match tells the caller "I can't make it today" and asks to call the date off together
+   * (Date 11), through the real paths: the chat window and the request rules apply, so it is refused
+   * (409) outside meet - 1:30 ... meet. The caller sees the request (D / E).
    */
-  @Post('end-in-chat')
+  @Post('partner-calls-off')
   @HttpCode(204)
-  @ApiOperation({ operationId: 'endDevDateInChat' })
+  @ApiOperation({ operationId: 'callOffDevDateAsPartner' })
   @ApiNoContentResponse()
-  async endInChat(@CurrentUser() user: User): Promise<void> {
+  async partnerCallsOff(@CurrentUser() user: User): Promise<void> {
     this.refuseInProduction();
-    await this.dev.endInChat(user.id);
+    await this.dev.partnerCallsOff(user.id);
+  }
+
+  /** The test match answers the caller's call-off request (Date 11), through the real path. */
+  @Post('partner-answers-call-off')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'answerDevDateCallOffAsPartner' })
+  @ApiNoContentResponse()
+  async partnerAnswersCallOff(
+    @CurrentUser() user: User,
+    @Body() dto: DevCallOffAnswerDto,
+  ): Promise<void> {
+    this.refuseInProduction();
+    await this.dev.partnerAnswersCallOff(user.id, dto.answer);
+  }
+
+  /**
+   * Expires the caller's open call-off request now (Date 11): the expiry sweep's own cancel, whatever
+   * the meet time, so the caller lands on L and the test match on "had to cancel".
+   */
+  @Post('call-off/expire')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'expireDevDateCallOff' })
+  @ApiNoContentResponse()
+  async expireCallOff(@CurrentUser() user: User): Promise<void> {
+    this.refuseInProduction();
+    await this.dev.expireCallOff(user.id);
   }
 
   /** The test match cancels the caller's date from the red link (Date 07), through the real path: the caller lands on H. */

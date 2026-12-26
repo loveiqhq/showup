@@ -20,9 +20,6 @@ protocol DateStoring: Sendable {
     func messageFromMatch(reason: ChatReason?, body: String) async -> Bool
     /// Debug only: ends the viewer's date, the escape from a screen whose exits are later tickets.
     func endTestDate() async -> Bool
-    /// Debug only: the test match ends the date in the chat (SHOWUP-194), through the real path -- so it needs
-    /// her "I can't make it today" message in the thread, and the viewer lands on H.
-    func matchEndsInChat() async -> Bool
     /// The viewer opened the chat from the other person's "{name} is here" card (Date 03 N): the chat-read stamp, the
     /// same one the chat's open sets. A stamp: a failed one is not reported, the chat's open stamps the same field. The
     /// card itself is cleared by this phone for the session (`DateModel.arrivalSeen`), not by the server.
@@ -46,12 +43,22 @@ protocol DateStoring: Sendable {
     /// Debug only (Date 09, SHOWUP-200): the +2 h switch closes the viewer's test date now, through the server's own
     /// close (`POST /dev/date/time-out`). Android's `timesOut`. The default refuses, for the fakes that carry no dev calls.
     func timesOut() async -> Bool
+    /// Debug only (Date 11, SHOWUP-215): the test match sends "I can't make it today" and asks to call the date off together
+    /// (`POST /dev/date/partner-calls-off`), through the real paths: refused outside meet - 1:30 to meet. The viewer sees D / E.
+    func partnerCallsOff() async -> Bool
+    /// Debug only (Date 11): the test match answers the viewer's request (`POST /dev/date/partner-answers-call-off`).
+    func partnerAnswersCallOff(_ answer: CallOffChoice) async -> Bool
+    /// Debug only (Date 11): the viewer's open request expires now (`POST /dev/date/call-off/expire`): L for the requester.
+    func expireCallOff() async -> Bool
 }
 
 extension DateStoring {
     func partnerCancels() async -> Bool { false }
     func partnerEnds(reason: EndReason) async -> Bool { false }
     func timesOut() async -> Bool { false }
+    func partnerCallsOff() async -> Bool { false }
+    func partnerAnswersCallOff(_ answer: CallOffChoice) async -> Bool { false }
+    func expireCallOff() async -> Bool { false }
 }
 
 struct DateRepository: DateStoring {
@@ -99,11 +106,6 @@ struct DateRepository: DateStoring {
         }
         let dto = Components.Schemas.DevDateMessageDto(body: body, reason: payload)
         guard case .noContent? = try? await api.client.sendDevDateMessage(body: .json(dto)) else { return false }
-        return true
-    }
-
-    func matchEndsInChat() async -> Bool {
-        guard case .noContent? = try? await api.client.endDevDateInChat() else { return false }
         return true
     }
 
@@ -157,6 +159,24 @@ struct DateRepository: DateStoring {
         return true
     }
 
+    func partnerCallsOff() async -> Bool {
+        guard case .noContent? = try? await api.client.callOffDevDateAsPartner() else { return false }
+        return true
+    }
+
+    func partnerAnswersCallOff(_ answer: CallOffChoice) async -> Bool {
+        // By wire value, not case name, as every dev call here.
+        guard let wire = Components.Schemas.CallOffAnswer(rawValue: answer.rawValue) else { return false }
+        let dto = Components.Schemas.DevCallOffAnswerDto(answer: .init(value1: wire))
+        guard case .noContent? = try? await api.client.answerDevDateCallOffAsPartner(body: .json(dto)) else { return false }
+        return true
+    }
+
+    func expireCallOff() async -> Bool {
+        guard case .noContent? = try? await api.client.expireDevDateCallOff() else { return false }
+        return true
+    }
+
     /// No response is `network`; a response that could not be read is the server's.
     private static func failure(_ error: any Error) -> CallFailure {
         ShowUpAPI.isNoResponse(error) ? .network : .server
@@ -201,6 +221,16 @@ extension ActiveDate {
             changeAllowed: dto.changeAllowed,
             // By wire value, not case name: a regenerated enum case must not change what is read.
             cancelLinkGone: CancelLinkGone.resolve(gone: dto.cancelLinkGone, cause: dto.cancelLinkGoneCause?.value1.rawValue),
-            callOff: dto.callOff.map { CallOff(sentAt: $0.value1.sentAt, deadline: $0.value1.deadline) })
+            callOff: dto.callOff.map { CallOff($0.value1) },
+            // Absent from a server before SHOWUP-215: false.
+            canCallOff: dto.canCallOff ?? false)
+    }
+}
+
+extension CallOff {
+    /// The request, read into the app's own types. A status this build cannot name is `open`: the request still waits.
+    init(_ dto: Components.Schemas.DateCallOffDto) {
+        self.init(sentAt: dto.sentAt, deadline: dto.deadline, requestedByYou: dto.requestedByYou,
+                  status: CallOffStatus.fromWire(dto.status.value1.rawValue) ?? .open, answeredAt: dto.answeredAt)
     }
 }

@@ -282,6 +282,37 @@ final class CancelModelTests: XCTestCase {
         XCTAssertEqual(calls.count, 1)
     }
 
+    func testTheMessageIsReadOnlyWhileTheCancelIsInFlightSoTheRetrySendsTheSameText() async {
+        await store.queue(.failed(.network))
+        await store.hold(0.2)
+        let m = model()
+        m.open()
+        m.setNote(note)
+        m.cancel()
+        m.setNote(note + " Edited while sending.")
+        XCTAssertEqual(m.ui.note, note)
+        await settle(0.4)
+        XCTAssertTrue(m.ui.failed)
+        XCTAssertEqual(m.ui.note, note)
+    }
+
+    func testARereadThatDropsTheLinkMidCancelLeavesTheSheetForTheAnswerSoEStillShows() async {
+        await store.queue(.failed(.network))
+        await store.hold(0.2)
+        let m = model()
+        m.open()
+        m.setNote(note)
+        m.cancel()
+        m.bind(date(gone: .suggestedTime), now: early)
+        XCTAssertTrue(m.ui.open)
+        await settle(0.4)
+        XCTAssertTrue(m.ui.open)
+        XCTAssertTrue(m.ui.failed)
+        // The next read after the answer closes it, as before.
+        m.bind(date(gone: .suggestedTime), now: early)
+        XCTAssertFalse(m.ui.open)
+    }
+
     func testAFailureShowsEKeepsTheTextFiresNothingAndTheRetrySucceeds() async {
         await store.queue(.failed(.network))
         let m = model()

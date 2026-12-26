@@ -65,7 +65,7 @@ enum MatchMateSamples {
         return d
     }()
 
-    /// The Date screen with the card in its slot, scrolled to the end so the card and Cancel this date are both in
+    /// The Date screen with the card in its slot, scrolled to the end so the card and Cancel my date are both in
     /// view: the picture a States row and the evidence show.
     @MainActor
     static func dateFrame(question: String?) -> some View {

@@ -403,11 +403,17 @@ final class LocationFourthRowTests: ImHereFitCase {
             let pips = try titles.map { try XCTUnwrap(frames[LocationFitAnchor.pip($0)], device.described) }
             let paragraphs = try titles.map { try XCTUnwrap(frames[LocationFitAnchor.paragraph($0)], device.described) }
             let gap = paragraphs[1].minY - paragraphs[0].maxY
-            // Esma, 20 Dec 2026, frame C of the 13 Dec sheet: each pip is centred on its row, whose height is the taller
-            // of the pip and the text block, and the pip never overflows it.
+            // Esma, 23 Dec 2026 (replacing her 20 Dec frame-C centring): the pip sits at the top of its row, whose height
+            // is the taller of the pip and the text block, so a taller text starts on the pip's top line; a one-line text
+            // is centred in the pip's height by its frame. The pip never overflows the row.
             for i in 0..<titles.count {
-                XCTAssertEqual(pips[i].midY, paragraphs[i].midY, accuracy: 0.5, "\(device.described): row \(i + 1) pip is centred on its row")
+                XCTAssertEqual(pips[i].minY, paragraphs[i].minY, accuracy: 0.5, "\(device.described): row \(i + 1) pip is at its row's top")
                 XCTAssertGreaterThanOrEqual(paragraphs[i].height, pips[i].height - 0.5, device.described)
+            }
+            // Rows 2 and 4 carry a sub-line, so their text is taller than the pip and starts level with it.
+            for i in [1, 3] {
+                let sub = try XCTUnwrap(frames[LocationFitAnchor.sub(titles[i])], device.described)
+                XCTAssertGreaterThan(sub.maxY, pips[i].maxY, "\(device.described): row \(i + 1)'s text runs past its pip")
             }
             for i in 1..<titles.count {
                 XCTAssertGreaterThanOrEqual(pips[i].minY - pips[i - 1].maxY, 4, device.described)

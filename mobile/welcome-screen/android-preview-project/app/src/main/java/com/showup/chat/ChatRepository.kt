@@ -39,16 +39,6 @@ data class ChatMessage(
     val failed: Boolean = false,
 )
 
-/** What `End date` came back with. */
-sealed interface EndResult {
-    data class Ended(val outcome: EndedOutcome) : EndResult
-
-    /** 409: the date had already ended -- the other person did it, or a second tap. The next date read says how. */
-    data object AlreadyEnded : EndResult
-
-    data class Failed(val why: CallFailure) : EndResult
-}
-
 /** The chat's calls, behind an interface so the model is tested with no network. */
 interface ChatStore {
     /** The thread, oldest first. */
@@ -65,9 +55,6 @@ interface ChatStore {
 
     /** `Open the chat` on the tutorial: it does not show again for this date. A stamp, as [markRead]. */
     suspend fun markTutorialSeen(dateId: String)
-
-    /** Ends the date for both, from the chat. */
-    suspend fun endInChat(dateId: String): EndResult
 
     /** The viewer's outcome screen, G or H, has shown. A stamp, as [markRead]. */
     suspend fun markEndSeen(dateId: String)
@@ -94,26 +81,6 @@ class ApiChatStore(private val api: ShowUpApi) : ChatStore {
 
     override suspend fun markTutorialSeen(dateId: String) {
         callCatching { api.dates.markChatTutorialSeen(dateId) }
-    }
-
-    /**
-     * [outcome]'s line between "no response" and "a response that is not a success", plus the one
-     * answer that is neither: 409, the date already over, which the caller resolves with a date read.
-     */
-    override suspend fun endInChat(dateId: String): EndResult = try {
-        val response = api.dates.endDateInChat(dateId)
-        val body = response.body()
-        when {
-            response.isSuccessful && body != null -> EndResult.Ended(EndedOutcome(body.dateId, body.name, body.endedByYou))
-            response.code() == 409 -> EndResult.AlreadyEnded
-            else -> EndResult.Failed(CallFailure.Server)
-        }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: IOException) {
-        EndResult.Failed(CallFailure.Network)
-    } catch (e: Exception) {
-        EndResult.Failed(CallFailure.Server)
     }
 
     override suspend fun markEndSeen(dateId: String) {

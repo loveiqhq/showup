@@ -1,6 +1,6 @@
 // PartnerEndedRoute.swift
 // ShowUp · Date 08 as a destination: one view per showing, and no way out but `Proceed to review` (SHOWUP-199, R6,
-// R7). Android's `PartnerEndedRoute.kt`.
+// R7; frames A to E, SHOWUP-217). Android's `PartnerEndedRoute.kt`.
 
 import SwiftUI
 
@@ -17,11 +17,13 @@ struct PartnerEndedRoute: View {
     let photoURL: URL?
     /// Date 09's `{time}`, already in the device's clock; nil drops it from the sub.
     var meetTime: String? = nil
+    /// Flow 10's switch (`DateEndRules.reviewsShipped`); false draws `Find your next date` on every frame.
+    var reviews: Bool = DateEndRules.reviewsShipped
     let onShown: () -> Void
     let onProceed: () -> Void
 
     var body: some View {
-        PartnerEndedScreen(screen: screen, name: name, photoURL: photoURL, meetTime: meetTime, onProceed: onProceed)
+        PartnerEndedScreen(screen: screen, name: name, photoURL: photoURL, meetTime: meetTime, reviews: reviews, onProceed: onProceed)
             .toolbar(.hidden, for: .navigationBar)
             .navigationBarBackButtonHidden(true)
             .interactiveDismissDisabled(true)

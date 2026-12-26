@@ -66,6 +66,10 @@ struct ModalShell<Content: View>: View {
     /// behind them until the user thought to scroll; at the end, the field, the counter and both
     /// buttons show together.
     var endOnKeyboard = false
+    /// With `endOnKeyboard`: turning true scrolls to the end again, for content that grows while the keys are up (the
+    /// cancel sheet's error box E). Android re-pins on any change of its scroll range; SwiftUI cannot observe that, so
+    /// the sheet names the change instead.
+    var endAgain = false
     /// The content's padding: 24 all round for Search's like sheets, `20 24 24` for its sorry sheet.
     var contentPadding = EdgeInsets(top: 24, leading: 24, bottom: 24, trailing: 24)
     @ViewBuilder let content: () -> Content
@@ -93,7 +97,9 @@ struct ModalShell<Content: View>: View {
                             ScrollView { surface }
                                 .scrollBounceBehavior(.basedOnSize)
                                 .onAppear {
-                                    guard scrollsToEnd else { return }
+                                    // `endAgain` already true: the grown content is what made the sheet scroll, so this
+                                    // copy is new and never saw the change.
+                                    guard scrollsToEnd || (endOnKeyboard && endAgain) else { return }
                                     proxy.scrollTo(modalShellEnd, anchor: .bottom)
                                     // Again once laid out: the first call can run before the content has its height.
                                     Task { @MainActor in
@@ -103,6 +109,15 @@ struct ModalShell<Content: View>: View {
                                 }
                                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                                     if endOnKeyboard { proxy.scrollTo(modalShellEnd, anchor: .bottom) }
+                                }
+                                .onChange(of: endAgain) { _, now in
+                                    guard endOnKeyboard, now else { return }
+                                    proxy.scrollTo(modalShellEnd, anchor: .bottom)
+                                    // Again once the grown content is laid out, as on appear.
+                                    Task { @MainActor in
+                                        try? await Task.sleep(nanoseconds: 120_000_000)
+                                        proxy.scrollTo(modalShellEnd, anchor: .bottom)
+                                    }
                                 }
                         }
                     }

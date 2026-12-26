@@ -85,7 +85,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.showup.date.pressable
-import com.showup.designsystem.AmberBorder
 import com.showup.designsystem.AmberFill
 import com.showup.designsystem.AmberIcon
 import com.showup.designsystem.AmberInk
@@ -285,8 +284,8 @@ fun BindingNote(
         modifier
             .fillMaxWidth()
             .background(AmberFill, shape)
-            .border(1.dp, AmberBorder.copy(alpha = 0.28f), shape)
-            // Pad 12 14 (compact 9 11) plus the 1 px border.
+            // No frame, like every other amber box (Esma, 23 Dec 2026; the reference draws a 1 px one). The padding
+            // keeps the reference's 12 14 (compact 9 11) plus that 1 px, so the text does not move.
             .padding(horizontal = if (compact) 12.dp else 15.dp, vertical = if (compact) 10.dp else 13.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.Top,

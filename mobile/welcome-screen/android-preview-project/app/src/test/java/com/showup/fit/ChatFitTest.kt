@@ -24,7 +24,6 @@ import com.showup.chat.ChatSamples
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
 import com.showup.chat.ChatUi
-import com.showup.chat.DateEndedScreen
 import com.showup.chat.Guide
 import com.showup.chat.SHOWN_REASONS
 import org.junit.Assert.assertTrue
@@ -62,13 +61,18 @@ class ChatFitTest {
         "C thread" to ChatSamples.C,
         "D guide" to ChatSamples.D,
         "D after Got it" to ChatSamples.D.copy(guide = Guide.Acked),
-        "E end card" to ChatSamples.E,
-        "F end sheet" to ChatSamples.F,
+        "E thread with the message" to ChatSamples.E,
+        "A call-off offer" to com.showup.date.calloff.CallOffSamples.A,
+        "B call-off waiting" to com.showup.date.calloff.CallOffSamples.B,
+        "D call-off request" to com.showup.date.calloff.CallOffSamples.D,
+        "F call-off declined" to com.showup.date.calloff.CallOffSamples.F,
+        "G cancel confirm" to com.showup.date.calloff.CallOffSamples.G,
+        "H cancel failed" to com.showup.date.calloff.CallOffSamples.H,
+        "I kept" to com.showup.date.calloff.CallOffSamples.I,
         "long thread" to ChatSamples.C.copy(messages = long + ChatSamples.CANCEL_SENT),
         "I couldn't load" to ChatSamples.I,
         "J didn't send" to ChatSamples.J,
         "J didn't send, long thread" to ChatSamples.C.copy(messages = long + ChatSamples.UNSENT),
-        "K end didn't go through" to ChatSamples.K,
     )
 
     /** The chat's rules, run in each render after the shared ones; [keyboard] is the keys' height, if up. */
@@ -167,8 +171,8 @@ class ChatFitTest {
     /** A dock chip, by its tag (`chat-chip-dock-<reason>`), the name the harness gives a tagged control. */
     private fun isDockChip(name: String) = DOCK_CHIP_TAGS.any { name.contains(it) }
 
-    /** One of the end sheet's two buttons, by its tag. */
-    private fun isSheet(name: String) = name.contains(com.showup.chat.END_SHEET_KEEP_TAG) || name.contains(com.showup.chat.END_SHEET_END_TAG)
+    /** One of the call-off sheet's two buttons, by its tag. */
+    private fun isSheet(name: String) = name.contains(com.showup.date.calloff.CALLOFF_SHEET_KEEP_TAG) || name.contains(com.showup.date.calloff.CALLOFF_SHEET_CONFIRM_TAG)
 
     private fun run(
         device: Device,
@@ -191,8 +195,6 @@ class ChatFitTest {
                     ChatScreen(ui, berlin, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
                 }
             }
-            fresh += run(d, "G you ended", scale) { DateEndedScreen(ChatSamples.G, photoUrl = null, onFindNext = {}) }
-            fresh += run(d, "H the match ended", scale) { DateEndedScreen(ChatSamples.H, photoUrl = null, onFindNext = {}) }
         }
         return fresh
     }

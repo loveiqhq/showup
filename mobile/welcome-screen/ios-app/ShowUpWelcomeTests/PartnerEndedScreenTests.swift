@@ -1,11 +1,10 @@
 // PartnerEndedScreenTests.swift
-// ShowUp · Date 08's four payloads: the ticket's strings exactly and in order, one control, and the words each frame
-// must not use (SHOWUP-199, SHOWUP-200). Android's `PartnerEndedScreenTest.kt`, case for case.
+// ShowUp · Date 08's frames A to E and Date 09: the ticket's strings exactly and in order, one control, and the words each
+// frame must not use (SHOWUP-217, SHOWUP-200). Android's `PartnerEndedScreenTest.kt`, case for case.
 //
 // A SwiftUI unit test cannot read text back out of a hosted view (FitDevices.swift says why), so the strings are
-// asserted as the screen builds them -- `partnerEndedHeadline`, `partnerEndedSub` and the payload's rows are what it
-// draws, nothing else -- and the order, the count and the one control from the fit anchors and touch areas the screen
-// publishes, laid out in a window.
+// asserted as the screen builds them -- `partnerFrame` for A to E, `timedOutHeadline` and `timedOutSub` for Date 09 -- and
+// the order, the count and the one control from the fit anchors and touch areas the screen publishes, laid out in a window.
 
 import XCTest
 import SwiftUI
@@ -18,84 +17,54 @@ final class PartnerEndedScreenTests: XCTestCase {
         let screen: PartnerScreen
         let headline: String
         let washed: String
-        let sub: String
+        let body: String
         let rows: [String]
-        /// Date 09's `{time}`, as the device's clock wrote it; nil is an older server's.
-        var meetTime: String? = nil
     }
 
     private let a = Expect(
-        screen: .youNoShowed,
-        headline: "Leonie ended the date, stating you didn't show up.",
-        washed: "didn't show up.",
-        sub: "Leonie ended the date after waiting for you.\nIt's now closed.",
-        rows: [
-            "Not showing up to a date — or being very late without reaching out to your date — shows no respect for each other's time.",
-            "To clear this up, proceed to the review and give us your side.",
-            "Once you've completed the review, we run an automated check: did you both check in, and did you message each other? Your Show-up Rate only drops if the no-show is proven.",
-        ])
+        screen: .endedNotConfirmed,
+        headline: "Leonie ended the date",
+        washed: "ended",
+        body: "You didn't tap I'm here, so this date counts as not confirmed.",
+        rows: [plain(ProofRows.notConfirmed.runs), plain(ProofRows.searchOpen.runs)])
 
     private let b = Expect(
-        screen: .dateEndedDiscomfort,
-        headline: "Leonie ended the date, saying they didn't feel comfortable in the situation.",
+        screen: .endedDidntFind,
+        headline: "Leonie ended the date — you didn't find each other",
+        washed: "didn't find each other",
+        body: "You were both at the meeting point.",
+        rows: [plain(ProofRows.confirmed.runs), plain(ProofRows.searchOpen.runs)])
+
+    private let c = Expect(
+        screen: .endedMet,
+        headline: "Leonie ended the date, stating you both have met",
+        washed: "you both have met",
+        body: "Your date counts as confirmed — thank you for showing up.",
+        rows: [plain(ProofRows.searchOpen.runs)])
+
+    private let d = Expect(
+        screen: .confirmedYou,
+        headline: "Leonie confirmed you were there",
+        washed: "you were there",
+        body: "Leonie ended the date. Your date counts as confirmed — thank you for showing up.",
+        rows: [plain(ProofRows.searchOpen.runs)])
+
+    private let e = Expect(
+        screen: .endedUncomfortable,
+        headline: "Leonie didn't feel comfortable and ended the date.",
         washed: "didn't feel comfortable",
-        sub: "The date is now closed.",
+        body: "The date is now closed. You and Leonie won't match again.",
         rows: [
+            plain(ProofRows.confirmed.runs),
             "Respect is non-negotiable at Show Up. Behaviour that leaves someone feeling uncomfortable is not accepted here.",
             "So far we only have one side of the story. In the next step, tell us what happened from your point of view.",
             "We review every report and act on it where it's needed.",
         ])
 
-    private let c = Expect(
-        screen: .dateClosedPositive,
-        headline: "Leonie ended the date, stating you both have met.",
-        washed: "met.",
-        sub: "Thank you for being real and showing up to your date.",
-        rows: [
-            "We hope it was a good one. Head into the review and tell us how it went — it takes a minute.",
-            "Once the review is done, you're free to search for your next date.",
-        ])
-
-    private let d24 = Expect(
-        screen: .dateTimedOut,
-        headline: "Your date has ended.",
-        washed: "ended.",
-        sub: "We closed your date with Leonie automatically, 2 hours after the meet time (19:00).",
-        rows: [
-            "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
-            "Once the review is done, you're free to search for your next date.",
-        ],
-        meetTime: "19:00")
-
-    private let d12 = Expect(
-        screen: .dateTimedOut,
-        headline: "Your date has ended.",
-        washed: "ended.",
-        sub: "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM).",
-        rows: [
-            "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
-            "Once the review is done, you're free to search for your next date.",
-        ],
-        meetTime: "7:00 PM")
-
-    private let dNoTime = Expect(
-        screen: .dateTimedOut,
-        headline: "Your date has ended.",
-        washed: "ended.",
-        sub: "We closed your date with Leonie automatically, 2 hours after the meet time.",
-        rows: [
-            "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
-            "Once the review is done, you're free to search for your next date.",
-        ])
-
-    /// Every string the screen draws for `screen`, in its order: the headline, the sub, the rows, the CTA.
-    private func texts(_ screen: PartnerScreen, meetTime: String? = nil) -> [String] {
-        var all = [partnerEndedHeadline(screen, name: "Leonie").map(\.0).joined()]
-        all.append(plain(partnerEndedSub(screen, name: "Leonie", meetTime: meetTime)))
-        all += partnerEndedPayload(screen).rows.map(plain)
-        all.append(PartnerEndedCopy.cta)
-        return all
-    }
+    private let rows9 = [
+        "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
+        "Once the review is done, you're free to search for your next date.",
+    ]
 
     // MARK: laying the screen out
 
@@ -117,10 +86,11 @@ final class PartnerEndedScreenTests: XCTestCase {
         let taps: [FitTap]
     }
 
-    /// The anchors and touch areas the screen publishes, laid out at 390 x 844.
-    private func shot(_ screen: PartnerScreen, meetTime: String? = nil, onProceed: @escaping () -> Void = {}) -> Shot {
+    private func shot(_ screen: PartnerScreen, meetTime: String? = nil, reviews: Bool = false,
+                      onProceed: @escaping () -> Void = {}) -> Shot {
         let sink = Sink()
-        let root = PartnerEndedScreen(screen: screen, name: "Leonie", photoURL: nil, meetTime: meetTime, onProceed: onProceed)
+        let root = PartnerEndedScreen(screen: screen, name: "Leonie", photoURL: nil, meetTime: meetTime, reviews: reviews,
+                                      onProceed: onProceed)
             .overlayPreferenceValue(FitFrameKey.self) { frames in
                 let _ = sink.record(frames)
                 Color.clear
@@ -143,69 +113,95 @@ final class PartnerEndedScreenTests: XCTestCase {
         return Shot(frames: sink.frames, taps: sink.taps)
     }
 
-    private func readsTheTicket(_ e: Expect, file: StaticString = #filePath, line: UInt = #line) {
-        let parts = partnerEndedHeadline(e.screen, name: "Leonie")
-        XCTAssertEqual(parts.map(\.0).joined(), e.headline, file: file, line: line)
-        // One run washed, the ticket's `*...*`.
-        XCTAssertEqual(parts.filter(\.1).map(\.0), [e.washed], file: file, line: line)
-        XCTAssertEqual(plain(partnerEndedSub(e.screen, name: "Leonie", meetTime: e.meetTime)), e.sub, file: file, line: line)
-        XCTAssertEqual(partnerEndedPayload(e.screen).rows.map(plain), e.rows, file: file, line: line)
-        XCTAssertEqual(PartnerEndedCopy.cta, "Proceed to review", file: file, line: line)
+    private func readsTheTicket(_ x: Expect, file: StaticString = #filePath, line: UInt = #line) {
+        let f = partnerFrame(x.screen, name: "Leonie", reviews: false)
+        XCTAssertEqual(f.title.map(\.0).joined(), x.headline, file: file, line: line)
+        XCTAssertEqual(f.title.filter(\.1).map(\.0), [x.washed], file: file, line: line)
+        XCTAssertEqual(f.body, x.body, file: file, line: line)
+        XCTAssertEqual(f.rows.map { plain($0.runs) }, x.rows, file: file, line: line)
+        XCTAssertEqual(f.cta, "Find your next date", file: file, line: line)
 
         // Drawn in that order: the hero over the rows, row after row, the CTA last.
-        let f = shot(e.screen, meetTime: e.meetTime).frames
-        guard let hero = f[FitAnchorID.partnerEndedHero], let rows = f[FitAnchorID.partnerEndedRows],
-              let cta = f[FitAnchorID.partnerEndedCta] else {
+        let frames = shot(x.screen).frames
+        guard let hero = frames[FitAnchorID.proofHero], let rows = frames[FitAnchorID.proofRows],
+              let cta = frames[FitAnchorID.proofCta] else {
             return XCTFail("the hero, the rows or the CTA is not drawn", file: file, line: line)
         }
-        XCTAssertLessThanOrEqual(hero.maxY, rows.minY, file: file, line: line)
-        XCTAssertLessThanOrEqual(rows.maxY, cta.minY, file: file, line: line)
-        var last = rows.minY
-        for index in e.rows.indices {
-            guard let row = f[FitAnchorID.partnerEndedRow(index)], let tile = f[FitAnchorID.partnerEndedTile(index)] else {
-                return XCTFail("row \(index) is not drawn", file: file, line: line)
-            }
-            XCTAssertGreaterThanOrEqual(row.minY, last, file: file, line: line)
-            last = row.maxY
-            // No `alignItems`: the tile tops its row, 15 below the row's top (14 inside the 1 px border).
-            XCTAssertEqual(tile.minY, row.minY + 15, accuracy: 1, file: file, line: line)
-            XCTAssertEqual(tile.height, PartnerEndedLayout.tileSize, accuracy: 0.5, file: file, line: line)
+        // Within 0.01: the rows' anchor includes their 16 top padding, so its top IS the hero's bottom, and the two sums can
+        // differ in the last bit (296.7166666666667 against 296.71666666666664 on CI's iPhone).
+        XCTAssertLessThanOrEqual(hero.maxY, rows.minY + 0.01, file: file, line: line)
+        XCTAssertLessThanOrEqual(rows.maxY, cta.minY + 0.01, file: file, line: line)
+        for index in x.rows.indices {
+            XCTAssertNotNil(frames[FitAnchorID.proofRow(index)], "row \(index) is not drawn", file: file, line: line)
         }
+        XCTAssertNil(frames[FitAnchorID.proofRow(x.rows.count)], file: file, line: line)
     }
 
     func testAReadsTheTicketExactly() { readsTheTicket(a) }
     func testBReadsTheTicketExactly() { readsTheTicket(b) }
     func testCReadsTheTicketExactly() { readsTheTicket(c) }
-    func testDReadsTheTicketExactlyWithA24HTime() { readsTheTicket(d24) }
-    func testDReadsTheTicketExactlyWithA12HTime() { readsTheTicket(d12) }
-    func testDWithNoTimeDropsTheParenthesisAndNeverShowsAPlaceholder() {
-        readsTheTicket(dNoTime)
-        let joined = texts(.dateTimedOut).joined(separator: "\n")
+    func testDReadsTheTicketExactly() { readsTheTicket(d) }
+    func testEReadsTheTicketExactly() { readsTheTicket(e) }
+
+    func testCAndDWithFlow10AskForTheReview() {
+        for screen in [PartnerScreen.endedMet, .confirmedYou] {
+            let f = partnerFrame(screen, name: "Leonie", reviews: true)
+            XCTAssertEqual(f.cta, "Proceed to review")
+            XCTAssertEqual(f.rows.count, 2)
+            XCTAssertEqual(shot(screen, reviews: true).frames.keys.contains(FitAnchorID.proofRow(1)), true)
+        }
+    }
+
+    // MARK: Date 09
+
+    private func date9(_ meetTime: String?, sub: String) {
+        XCTAssertEqual(timedOutHeadline().map(\.0).joined(), "Your date has ended.")
+        XCTAssertEqual(timedOutHeadline().filter(\.1).map(\.0), ["ended."])
+        XCTAssertEqual(plain(timedOutSub(name: "Leonie", meetTime: meetTime)), sub)
+        XCTAssertEqual(timedOutPayload.rows.map(plain), rows9)
+        let frames = shot(.dateTimedOut, meetTime: meetTime).frames
+        guard let rows = frames[FitAnchorID.partnerEndedRows], let cta = frames[FitAnchorID.partnerEndedCta] else {
+            return XCTFail("the rows or the CTA is not drawn")
+        }
+        XCTAssertLessThanOrEqual(rows.maxY, cta.minY)
+        XCTAssertNotNil(frames[FitAnchorID.partnerEndedRow(1)])
+        XCTAssertNil(frames[FitAnchorID.partnerEndedRow(2)])
+    }
+
+    func testDate09ReadsTheTicketWithA24HTime() {
+        date9("19:00", sub: "We closed your date with Leonie automatically, 2 hours after the meet time (19:00).")
+    }
+
+    func testDate09ReadsTheTicketWithA12HTime() {
+        date9("7:00 PM", sub: "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM).")
+    }
+
+    func testDate09WithNoTimeDropsTheParenthesisAndNeverShowsAPlaceholder() {
+        date9(nil, sub: "We closed your date with Leonie automatically, 2 hours after the meet time.")
+        let joined = plain(timedOutSub(name: "Leonie"))
         XCTAssertNil(joined.range(of: "{time}"))
         XCTAssertNil(joined.range(of: "()"))
     }
 
-    func testDShowsNoVerdictNoPronounAboutTheMatchAndNoDigitButTheTime() {
-        let joined = texts(.dateTimedOut, meetTime: "7:00 PM").joined(separator: "\n")
+    func testDate09ShowsNoVerdictNoPronounAboutTheMatchAndNoDigitButTheTime() {
+        let joined = ([timedOutHeadline().map(\.0).joined(), plain(timedOutSub(name: "Leonie", meetTime: "7:00 PM"))]
+                      + timedOutPayload.rows.map(plain)).joined(separator: "\n")
         XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers|they|them|their)\\b", options: [.regularExpression, .caseInsensitive]))
         XCTAssertNil(joined.range(of: "no-show", options: .caseInsensitive))
         XCTAssertNil(joined.range(of: "uncomfortable", options: .caseInsensitive))
-        // The clock and the "2 hours" are the only digits.
         let rest = joined.replacingOccurrences(of: "7:00 PM", with: "").replacingOccurrences(of: "2 hours", with: "")
         XCTAssertNil(rest.range(of: "[0-9]", options: .regularExpression))
     }
 
-    func testDDrawsTheMatchPhotoNotTheHeartDisc() {
-        XCTAssertTrue(partnerEndedPayload(.dateTimedOut).usesPhoto)
-        XCTAssertFalse(partnerEndedPayload(.dateClosedPositive).usesPhoto)
-    }
+    // MARK: all six
 
-    func testProceedToReviewIsTheOnlyClickActionOnEachPayload() {
+    func testEachScreenHasOneControlTheCta() {
         for screen in PartnerScreen.allCases {
             let s = shot(screen)
             let areas = s.taps.filter { $0.frame.width > 0 && $0.frame.height > 0 }
             XCTAssertEqual(areas.count, 1, "\(screen.rawValue): one control, no back, no close, no tab bar")
-            guard let cta = s.frames[FitAnchorID.partnerEndedCta], let area = areas.first else {
+            let ctaID = isOutcomeFrame(screen) ? FitAnchorID.proofCta : FitAnchorID.partnerEndedCta
+            guard let cta = s.frames[ctaID], let area = areas.first else {
                 XCTFail("\(screen.rawValue): the CTA is not drawn")
                 continue
             }
@@ -214,107 +210,25 @@ final class PartnerEndedScreenTests: XCTestCase {
         }
     }
 
-    func testBUsesNoGenderedPronounAndNeverSaysUnsafe() {
-        let joined = texts(.dateEndedDiscomfort).joined(separator: "\n")
-        // Whole words: a substring check would fail on "the".
-        XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers)\\b", options: [.regularExpression, .caseInsensitive]))
-        XCTAssertNil(joined.range(of: "unsafe", options: .caseInsensitive))
-    }
-
-    func testACarriesNoRateValueAndNoVisibilityThreat() {
-        let joined = texts(.youNoShowed).joined(separator: "\n")
-        XCTAssertNil(joined.range(of: "[0-9]", options: .regularExpression))
-        XCTAssertNil(joined.range(of: "less visible", options: .caseInsensitive))
-        XCTAssertNil(joined.range(of: "lose App access", options: .caseInsensitive))
+    func testNoFrameUsesAPronounAboutTheMatchOrAPercentOrAThreat() {
+        for screen in PartnerScreen.allCases where isOutcomeFrame(screen) {
+            let f = partnerFrame(screen, name: "Leonie", reviews: true)
+            let joined = ([f.title.map(\.0).joined(), f.body] + f.rows.map { plain($0.runs) }).joined(separator: "\n")
+            XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers)\\b", options: [.regularExpression, .caseInsensitive]), screen.rawValue)
+            // A percentage, never a count: A's row "Counts as 1 of your last 5 dates" is the ticket's own copy.
+            XCTAssertNil(joined.range(of: "%|percent", options: [.regularExpression, .caseInsensitive]), screen.rawValue)
+            XCTAssertNil(joined.range(of: "unsafe", options: .caseInsensitive), screen.rawValue)
+            XCTAssertNil(joined.range(of: "Show-up Rate", options: .caseInsensitive), screen.rawValue)
+        }
     }
 
     func testTappingTheCtaCallsOnProceedOnce() {
         var taps = 0
-        let screen = PartnerEndedScreen(screen: .dateClosedPositive, name: "Leonie", photoURL: nil, onProceed: { taps += 1 })
+        let screen = PartnerEndedScreen(screen: .endedMet, name: "Leonie", photoURL: nil, onProceed: { taps += 1 })
         // SwiftUI offers no tap a unit test can send; the screen hands its one button exactly the closure it was given.
         screen.onProceed()
         XCTAssertEqual(taps, 1)
-        XCTAssertNotNil(shot(.dateClosedPositive, onProceed: { taps += 1 }).frames[FitAnchorID.partnerEndedCta])
+        XCTAssertNotNil(shot(.endedMet, onProceed: { taps += 1 }).frames[FitAnchorID.proofCta])
         XCTAssertEqual(taps, 1, "laying the screen out taps nothing")
-    }
-
-    /// B's balanced headline breaks only at a space on the three phones the ticket names. Android drew `didn't feel
-    /// comforta` / `ble in the situation.` on all three: the balance search went below the washed run's width, where
-    /// the line breaker splits the run rather than overflow (22 Nov 2026). The column is the phone less the screen's
-    /// 20 a side and B's hero padding; the width is the one `WashHost` lays the label out at.
-    func testBsHeadlineNeverSplitsAWordAt375390And430() {
-        for phone in [375, 390, 430] as [CGFloat] {
-            let laid = laidOut(phone: phone)
-            XCTAssertEqual(wordSplits(laid.text, width: laid.width), [], "at \(phone)")
-            assertLabelKeepsEveryWord(laid, "at \(phone)")
-        }
-    }
-
-    private let bParts = partnerEndedHeadline(.dateEndedDiscomfort, name: "Leonie")
-
-    /// B's headline as `WashHost` lays it out in B's column on `phone` at `size` points: the text it chose -- the run
-    /// joined, or loose where the run is wider than the column -- the width it breaks at, and the label that draws it.
-    /// The column is the phone less the screen's 20 a side and B's hero padding.
-    private func laidOut(phone: CGFloat, size: CGFloat = 27) -> (text: NSAttributedString, width: CGFloat, label: UILabel) {
-        let host = balancedWashHost(bParts, size: size)
-        let column = phone - 2 * 20 - 2 * partnerEndedPayload(.dateEndedDiscomfort).heroPadH
-        host.useText(within: column)
-        let width = host.lineWidth(within: column)
-        return (host.label.attributedText ?? NSAttributedString(), width, host.label)
-    }
-
-    /// The label's OWN layout, not TextKit's: its widest line holds the widest unbreakable piece, so it broke no word
-    /// between two letters to fit.
-    private func assertLabelKeepsEveryWord(_ laid: (text: NSAttributedString, width: CGFloat, label: UILabel),
-                                           _ message: String) {
-        XCTAssertGreaterThanOrEqual(labelWidestLine(laid.label, at: laid.width) + 1,
-                                    CSSTextLayout.widestUnbreakable(laid.text), message)
-    }
-
-    /// Where the washed run is wider than the column itself -- 320 at 27, 390 at 54 -- no width keeps it whole, and
-    /// the line breaker split a word inside it (ruling R-e, 22 Nov 2026: no word may ever break inside). It wraps
-    /// between its own words instead. Android's `B's headline never splits a word where its run is wider than the
-    /// column`.
-    func testBsHeadlineNeverSplitsAWordWhereItsRunIsWiderThanTheColumn() {
-        for (phone, size) in [(320, 27), (390, 54)] as [(CGFloat, CGFloat)] {
-            let laid = laidOut(phone: phone, size: size)
-            XCTAssertEqual(wordSplits(laid.text, width: laid.width), [], "at \(phone), \(size) pt")
-            assertLabelKeepsEveryWord(laid, "at \(phone), \(size) pt")
-        }
-    }
-
-    /// The wash covers every line of a run that wraps: one band a line, each holding that line's words of the run.
-    func testTheWashCoversEveryFragmentOfARunThatWraps() {
-        for (phone, size) in [(320, 27), (390, 54)] as [(CGFloat, CGFloat)] {
-            let laid = laidOut(phone: phone, size: size)
-            let bands = washBands(laid.text, width: laid.width, run: washRunRange(bParts))
-            XCTAssertGreaterThanOrEqual(bands.count, 2, "the run did not wrap at \(phone), \(size) pt: \(bands)")
-            XCTAssertEqual(bands.joined(separator: " "), "didn't feel comfortable", "at \(phone), \(size) pt")
-        }
-    }
-
-    /// Where the run fits, it keeps its no-break spaces and its one line -- one band, the whole run: nothing moves on
-    /// those headlines.
-    func testBsRunStaysJoinedOnOneLineWhereItFits() {
-        let run = washRunRange(bParts)
-        for phone in [375, 390, 430] as [CGFloat] {
-            let laid = laidOut(phone: phone)
-            XCTAssertTrue((laid.text.string as NSString).substring(with: run).contains("\u{00A0}"), "at \(phone)")
-            XCTAssertEqual(washBands(laid.text, width: laid.width, run: run),
-                           [(laid.text.string as NSString).substring(with: run)], "at \(phone)")
-        }
-    }
-
-    func testRowCountFollowsThePayload() {
-        for screen in [PartnerScreen.dateClosedPositive, .dateTimedOut] {
-            let two = shot(screen).frames
-            XCTAssertNotNil(two[FitAnchorID.partnerEndedRow(1)], screen.rawValue)
-            XCTAssertNil(two[FitAnchorID.partnerEndedRow(2)], screen.rawValue)
-        }
-        for screen in [PartnerScreen.youNoShowed, .dateEndedDiscomfort] {
-            let f = shot(screen).frames
-            XCTAssertNotNil(f[FitAnchorID.partnerEndedRow(2)], screen.rawValue)
-            XCTAssertNil(f[FitAnchorID.partnerEndedRow(3)], screen.rawValue)
-        }
     }
 }

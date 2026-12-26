@@ -130,7 +130,7 @@ const val CANCEL_WARNING_TAG = "cancel:warning"
  * The reference's own red (`#dc2626`) for the link and the warning line. It is not `--liq-danger` (`#FB323B`): the sheet
  * draws a deeper one on purpose, and no token holds it. 4.7:1 on the canvas, so it keeps the reference's value (R12).
  */
-private val CancelRed = Color(0xFFDC2626)
+internal val CancelRed = Color(0xFFDC2626)
 
 /** Every tap the sheet can send. The host binds them to the model; a test records them. */
 data class CancelActions(
@@ -222,13 +222,15 @@ fun CancelDateConfirmSheet(ui: CancelUi, name: String, pill: String, photoUrl: S
 @Composable
 private fun Portrait(name: String, pill: String, photoUrl: String?) {
     val shape = RoundedCornerShape(24.dp)
-    Box(Modifier.padding(start = 20.dp, top = 6.dp, end = 20.dp).fillMaxWidth().height(244.dp).clip(shape).testTag(CANCEL_PORTRAIT_TAG)) {
+    // 244 is a floor: at the largest type the caption sets the height instead of being cut at the top. The photo and the
+    // ramp take the box's size (`matchParentSize`), so only the caption measures it.
+    Box(Modifier.padding(start = 20.dp, top = 6.dp, end = 20.dp).fillMaxWidth().heightIn(min = 244.dp).clip(shape).testTag(CANCEL_PORTRAIT_TAG)) {
         // 22% down: the Compose bias for a CSS object-position percentage p is 2p - 1.
-        PhotoBackdrop(photoUrl.orEmpty(), 0, Modifier.fillMaxSize(), alignment = BiasAlignment(0f, -0.56f))
+        PhotoBackdrop(photoUrl.orEmpty(), 0, Modifier.matchParentSize(), alignment = BiasAlignment(0f, -0.56f))
         // rgba(29,17,41,0) at 38% to rgba(29,17,41,.78): the ink at both ends, so the ramp never passes through grey.
         val ink = Color(0xFF1D1129)
         Box(
-            Modifier.fillMaxSize().background(
+            Modifier.matchParentSize().background(
                 Brush.verticalGradient(0.38f to ink.copy(alpha = 0f), 1f to ink.copy(alpha = 0.78f)),
             ),
         )
@@ -468,7 +470,8 @@ private fun NoteBlock(ui: CancelUi, name: String, actions: CancelActions) {
                     .focusRequester(focus)
                     .testTag(CANCEL_NOTE_FIELD_TAG)
                     // `stateDescription`, not `contentDescription`: a content description replaces the typed text for TalkBack.
-                    .semantics { stateDescription = "${ui.note.length} of ${CancelCopy.NOTE_MAX} characters" },
+                    // It carries the field's name too (the label above is a separate heading), as iOS's label does.
+                    .semantics { stateDescription = "${CancelCopy.NOTE_LABEL.format(name)}, ${ui.note.length} of ${CancelCopy.NOTE_MAX} characters" },
                 textStyle = NoteTextStyle,
                 cursorBrush = SolidColor(Purple),
                 minLines = 3,

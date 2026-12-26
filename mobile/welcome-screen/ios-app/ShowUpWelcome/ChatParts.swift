@@ -259,7 +259,8 @@ private struct ThreadMetricsKey: PreferenceKey {
 /// rule. Android's `ThreadScroll`, rule for rule:
 ///
 ///   · THE FOOT. The guide and its collapsed line sit at the foot of the thread -- `margin-top: auto`: under
-///     the messages when they overflow, at the bottom of the viewport when they do not.
+///     the messages when they overflow, at the bottom of the viewport when they do not. Date 11's call-off card
+///     takes the same foot when the guide is not up, so a short thread shows it right above the field.
 ///   · THE REVEAL RULE. When the foot changes (`footKey`) or a message arrives, the thread scrolls to the end
 ///     -- unless the foot is taller than the viewport, when it scrolls to the foot's top less 8.
 ///   · THE INDICATOR. Track `rgba(29,17,41,.06)`, thumb `.34`, 6 wide, 3 from the right, inset 8, the thumb at
@@ -269,7 +270,8 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
     let messageCount: Int
     let footKey: String?
     @ViewBuilder let messages: (CGFloat) -> Messages
-    @ViewBuilder let foot: () -> Foot
+    /// Takes the thread's content width, as the messages do (the call-off card lays out its text to it).
+    @ViewBuilder let foot: (CGFloat) -> Foot
 
     @State private var metrics = ThreadMetrics()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -277,16 +279,17 @@ struct ThreadScroll<Messages: View, Foot: View>: View {
     var body: some View {
         GeometryReader { g in
             let viewport = g.size.height
+            let width = g.size.width - padding.leading - padding.trailing
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 0) {
-                        VStack(spacing: 12) { messages(g.size.width - padding.leading - padding.trailing) }
+                        VStack(spacing: 12) { messages(width) }
                             .frame(maxWidth: .infinity)
                         if footKey != nil {
                             Spacer(minLength: 0)
                             VStack(spacing: 0) {
                                 Color.clear.frame(height: 0).id("thread.foot")
-                                foot()
+                                foot(width)
                             }
                             .padding(.top, messageCount > 0 ? 12 : 0)
                             .background(GeometryReader { f in

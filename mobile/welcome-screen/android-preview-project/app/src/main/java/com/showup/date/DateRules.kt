@@ -49,14 +49,17 @@ fun dateState(now: Instant, unlockAt: Instant, unread: DateUnread?, coordinateOp
  * The slot holds one. [arrival] is [arrivalCard]'s answer.
  */
 fun hoisted(state: DateState, arrival: Instant?, request: ChangeSuggestion? = null, callOff: CallOff? = null): Boolean =
-    arrival != null || callOff != null || request != null || state == DateState.Unread
+    arrival != null || callOff?.awaitsYourAnswer == true || request != null || state == DateState.Unread
 
-/** The call-off card shows: the server sent one and N, which outranks it, is not in the slot. */
-fun callOffShown(date: ActiveDate, arrival: Instant?): Boolean = arrival == null && date.callOff != null
+/**
+ * The call-off card shows: the other person asked, nobody has answered, and N, which outranks it, is not in the slot. The
+ * viewer's own request (B, F, I) is the chat's card and never the Date screen's.
+ */
+fun callOffShown(date: ActiveDate, arrival: Instant?): Boolean = arrival == null && date.callOffRequest != null
 
 /** The request card shows: the server sent one and neither N nor a call-off, which outrank it, is in the slot. */
 fun requestShown(date: ActiveDate, arrival: Instant?): Boolean =
-    arrival == null && date.callOff == null && date.changeRequest != null
+    arrival == null && date.callOffRequest == null && date.changeRequest != null
 
 /** Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). */
 const val CHANGE_PILL_CLOSES_MIN = 45L
@@ -68,7 +71,7 @@ const val CHANGE_PILL_CLOSES_MIN = 45L
  */
 fun changePillShown(date: ActiveDate, state: DateState, now: Instant): Boolean =
     state == DateState.Locked &&
-        date.changeRequest == null && date.callOff == null &&
+        date.changeRequest == null && date.callOffRequest == null &&
         date.changeAllowed &&
         now < date.meetAt.minusSeconds(CHANGE_PILL_CLOSES_MIN * 60)
 

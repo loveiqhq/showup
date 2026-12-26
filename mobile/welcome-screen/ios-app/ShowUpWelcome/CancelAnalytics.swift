@@ -2,7 +2,7 @@
 // ShowUp · Date 07's client events (SHOWUP-214; family K, registry 1.4.50). Android's `CancelAnalytics.kt`.
 //
 // NOT FROM HERE: `date_cancelled` (the server's, on success only), the retired cancel_link_tapped /
-// partner_cancellation_received / rematch_started, `date_ended`, `date_ended_in_chat`, any `calloff_*` and any flow 10
+// partner_cancellation_received / rematch_started, `date_ended`, `date_ended_in_chat` (retired, never fired), the server's `calloff_*` and `match_again_answered` and any flow 10
 // event -- and nothing carrying the message, a place, a coordinate, free text or the match's id. The removed
 // `penalty_points` and `change_requested` are gone from both payloads.
 

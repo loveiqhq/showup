@@ -43,6 +43,7 @@ import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
 import com.showup.date.PartnerScreen
 import com.showup.date.cancel.CancelViewModel
+import com.showup.date.proof.PROOF_CTA_TAG
 import com.showup.date.cancel.EndedRoute
 import com.showup.date.cancel.FakeCancelStore
 import com.showup.date.cancel.endedRoute
@@ -108,9 +109,9 @@ class PartnerEndedRoutingTest {
     @Test
     fun `Date 06 end on you is PartnerEnded for each of the three reasons`() {
         listOf(
-            OutcomeReason.PartnerNoShow to PartnerScreen.YouNoShowed,
-            OutcomeReason.Uncomfortable to PartnerScreen.DateEndedDiscomfort,
-            OutcomeReason.Met to PartnerScreen.DateClosedPositive,
+            OutcomeReason.PartnerNoShow to PartnerScreen.EndedNotConfirmed,
+            OutcomeReason.Uncomfortable to PartnerScreen.EndedUncomfortable,
+            OutcomeReason.Met to PartnerScreen.EndedMet,
         ).forEach { (reason, screen) ->
             assertEquals(reason.name, EndedRoute.PartnerEnded, endedRoute(ended(reason, byYou = false, screen = screen)))
         }
@@ -121,7 +122,7 @@ class PartnerEndedRoutingTest {
         listOf(OutcomeReason.PartnerNoShow, OutcomeReason.Uncomfortable, OutcomeReason.Met).forEach {
             assertEquals(EndedRoute.Land, endedRoute(ended(it, byYou = true)))
             // Even if a server sent the match's screen to the person who ended it.
-            assertEquals(EndedRoute.Land, endedRoute(ended(it, byYou = true, screen = PartnerScreen.DateClosedPositive)))
+            assertEquals(EndedRoute.Land, endedRoute(ended(it, byYou = true, screen = PartnerScreen.EndedMet)))
         }
     }
 
@@ -131,9 +132,9 @@ class PartnerEndedRoutingTest {
     }
 
     @Test
-    fun `chat end is DateEnded either way`() {
-        assertEquals(EndedRoute.DateEnded, endedRoute(ended(OutcomeReason.Chat, byYou = true)))
-        assertEquals(EndedRoute.DateEnded, endedRoute(ended(OutcomeReason.Chat, byYou = false)))
+    fun `a retired chat end lands either way`() {
+        assertEquals(EndedRoute.Land, endedRoute(ended(OutcomeReason.Chat, byYou = true)))
+        assertEquals(EndedRoute.Land, endedRoute(ended(OutcomeReason.Chat, byYou = false)))
     }
 
     @Test
@@ -145,27 +146,34 @@ class PartnerEndedRoutingTest {
     // -- ids and the route -------------------------------------------------------------------
 
     @Test
-    fun `partnerEndedScreenId maps the three screens to their ids and names`() {
-        assertEquals(ProfileScreen.DatePartnerEndedNoShow, partnerEndedScreenId(PartnerScreen.YouNoShowed))
-        assertEquals(ProfileScreen.DatePartnerEndedUncomfortable, partnerEndedScreenId(PartnerScreen.DateEndedDiscomfort))
-        assertEquals(ProfileScreen.DatePartnerEndedMet, partnerEndedScreenId(PartnerScreen.DateClosedPositive))
+    fun `partnerEndedScreenId maps the five screens to their ids and names, and B and D have their own`() {
+        assertEquals(ProfileScreen.DatePartnerEndedNoShow, partnerEndedScreenId(PartnerScreen.EndedNotConfirmed))
+        assertEquals(ProfileScreen.DatePartnerEndedDidntFind, partnerEndedScreenId(PartnerScreen.EndedDidntFind))
+        assertEquals(ProfileScreen.DatePartnerEndedMet, partnerEndedScreenId(PartnerScreen.EndedMet))
+        assertEquals(ProfileScreen.DatePartnerConfirmedYou, partnerEndedScreenId(PartnerScreen.ConfirmedYou))
+        assertEquals(ProfileScreen.DatePartnerEndedUncomfortable, partnerEndedScreenId(PartnerScreen.EndedUncomfortable))
         assertEquals("date_partner_ended_no_show", ProfileScreen.DatePartnerEndedNoShow.screenId)
         assertEquals("Date - Partner ended no-show", ProfileScreen.DatePartnerEndedNoShow.screenName)
+        assertEquals("date_partner_ended_didnt_find", ProfileScreen.DatePartnerEndedDidntFind.screenId)
+        assertEquals("Date - Partner ended, didn't find each other", ProfileScreen.DatePartnerEndedDidntFind.screenName)
         assertEquals("date_partner_ended_uncomfortable", ProfileScreen.DatePartnerEndedUncomfortable.screenId)
         assertEquals("Date - Partner ended uncomfortable", ProfileScreen.DatePartnerEndedUncomfortable.screenName)
         assertEquals("date_partner_ended_met", ProfileScreen.DatePartnerEndedMet.screenId)
         assertEquals("Date - Partner ended met", ProfileScreen.DatePartnerEndedMet.screenName)
+        assertEquals("date_partner_confirmed_you", ProfileScreen.DatePartnerConfirmedYou.screenId)
+        assertEquals("Date - Partner confirmed you", ProfileScreen.DatePartnerConfirmedYou.screenName)
     }
 
     @Test
-    fun `the route carries everything it draws, the outcome's own photo first`() {
-        val outcome = ended(OutcomeReason.Met, byYou = false, screen = PartnerScreen.DateClosedPositive)
-            .copy(photoUrl = "https://x/own.jpg")
+    fun `the route carries everything it draws, the outcome's own photo first, and whether the two met for a fact`() {
+        val outcome = ended(OutcomeReason.Met, byYou = false, screen = PartnerScreen.EndedMet)
+            .copy(photoUrl = "https://x/own.jpg", metConfirmed = true)
         assertEquals(
-            AppRoute.PartnerEnded("d1", "Leonie", "date_closed_positive", "https://x/own.jpg"),
+            AppRoute.PartnerEnded("d1", "Leonie", "ended_met", "https://x/own.jpg", metConfirmed = true),
             partnerEndedRoute(outcome, "https://x/held.jpg"),
         )
         assertEquals("https://x/held.jpg", partnerEndedRoute(outcome.copy(photoUrl = null), "https://x/held.jpg").photoUrl)
+        assertFalse(partnerEndedRoute(outcome.copy(metConfirmed = false), null).metConfirmed)
     }
 
     @Test
@@ -199,7 +207,7 @@ class PartnerEndedRoutingTest {
     @Test
     fun `a cold start shows the payload's id with no referrer`() {
         val analytics = RecordingAnalytics()
-        ChatHostEvents(analytics).partnerEndedShown(PartnerScreen.YouNoShowed, referrer = null)
+        ChatHostEvents(analytics).partnerEndedShown(PartnerScreen.EndedNotConfirmed, referrer = null)
         val e = analytics.of("screen_viewed").single().properties
         assertEquals("date_partner_ended_no_show", e["screen_id"])
         assertEquals("Date - Partner ended no-show", e["screen_name"])
@@ -207,9 +215,19 @@ class PartnerEndedRoutingTest {
     }
 
     @Test
+    fun `B and D each fire their own id, never A's or C's, and Proceed fires nothing`() {
+        val analytics = RecordingAnalytics()
+        val events = ChatHostEvents(analytics)
+        events.partnerEndedShown(PartnerScreen.EndedDidntFind, referrer = null)
+        events.partnerEndedShown(PartnerScreen.ConfirmedYou, referrer = null)
+        val ids = analytics.of("screen_viewed").map { it.properties["screen_id"] }
+        assertEquals(listOf("date_partner_ended_didnt_find", "date_partner_confirmed_you"), ids)
+    }
+
+    @Test
     fun `reached from the chat carries the chat's referrer`() {
         val analytics = RecordingAnalytics()
-        ChatHostEvents(analytics).partnerEndedShown(PartnerScreen.DateEndedDiscomfort, ProfileScreen.DateChat)
+        ChatHostEvents(analytics).partnerEndedShown(PartnerScreen.EndedUncomfortable, ProfileScreen.DateChat)
         val e = analytics.of("screen_viewed").single().properties
         assertEquals("date_partner_ended_uncomfortable", e["screen_id"])
         assertEquals("date_chat", e["referrer_screen_id"])
@@ -225,8 +243,8 @@ class PartnerEndedRoutingTest {
             WithBack(OnBackPressedDispatcher()) {
                 if (showing) {
                     PartnerEndedRoute(
-                        PartnerScreen.DateClosedPositive, "Leonie", null,
-                        onShown = { events.partnerEndedShown(PartnerScreen.DateClosedPositive, ProfileScreen.DateScreen) },
+                        PartnerScreen.EndedMet, "Leonie", null,
+                        onShown = { events.partnerEndedShown(PartnerScreen.EndedMet, ProfileScreen.DateScreen) },
                         onProceed = { proceeded++ },
                     )
                 }
@@ -234,7 +252,7 @@ class PartnerEndedRoutingTest {
         }
         waitForIdle()
         assertEquals(1, analytics.of("screen_viewed").size)
-        onNodeWithTag(PARTNER_ENDED_CTA_TAG).performClick()
+        onNodeWithTag(PROOF_CTA_TAG).performClick()
         waitForIdle()
         assertEquals(1, proceeded)
         assertEquals("Proceed fires no event", listOf("screen_viewed"), analytics.names())
@@ -256,8 +274,8 @@ class PartnerEndedRoutingTest {
         tester.setContent {
             WithBack(OnBackPressedDispatcher()) {
                 PartnerEndedRoute(
-                    PartnerScreen.DateClosedPositive, "Leonie", null,
-                    onShown = { events.partnerEndedShown(PartnerScreen.DateClosedPositive, ProfileScreen.DateScreen) },
+                    PartnerScreen.EndedMet, "Leonie", null,
+                    onShown = { events.partnerEndedShown(PartnerScreen.EndedMet, ProfileScreen.DateScreen) },
                     onProceed = {},
                 )
             }
@@ -291,13 +309,13 @@ class PartnerEndedRoutingTest {
         val dispatcher = OnBackPressedDispatcher(fallbackOnBackPressed = { error("back reached the system: the screen can be left") })
         setContent {
             WithBack(dispatcher) {
-                PartnerEndedRoute(PartnerScreen.YouNoShowed, "Leonie", null, onShown = {}, onProceed = {})
+                PartnerEndedRoute(PartnerScreen.EndedNotConfirmed, "Leonie", null, onShown = {}, onProceed = {})
             }
         }
         waitForIdle()
         runOnUiThread { dispatcher.onBackPressed() }
         waitForIdle()
-        onNodeWithTag(PARTNER_ENDED_CTA_TAG).assertIsDisplayed()
+        onNodeWithTag(PROOF_CTA_TAG).assertIsDisplayed()
         assertTrue("the handler stays enabled", dispatcher.hasEnabledCallbacks())
     }
 
@@ -374,7 +392,7 @@ class PartnerEndedRoutingTest {
             nav.navigate(AppRoute.ChangePicker("time", "chat_chip"))
         }
         waitForIdle()
-        runOnUiThread { nav.showPartnerEnded(AppRoute.PartnerEnded("d1", "Leonie", "you_no_showed", null)) }
+        runOnUiThread { nav.showPartnerEnded(AppRoute.PartnerEnded("d1", "Leonie", "ended_not_confirmed", null)) }
         waitForIdle()
         val routes = nav.currentBackStack.value.mapNotNull { it.destination.route }.filterNot { it.endsWith("Graph") }
         assertEquals(routes.toString(), 2, routes.size)
@@ -386,7 +404,7 @@ class PartnerEndedRoutingTest {
 
     @Test
     fun `a timed-out date is PartnerEnded for both people, whatever partnerScreen says, and never the chat's G`() {
-        for (byYou in listOf(true, false)) for (screen in listOf(null, PartnerScreen.DateTimedOut, PartnerScreen.YouNoShowed)) {
+        for (byYou in listOf(true, false)) for (screen in listOf(null, PartnerScreen.DateTimedOut, PartnerScreen.EndedNotConfirmed)) {
             assertEquals(
                 "byYou=$byYou screen=$screen", EndedRoute.PartnerEnded,
                 endedRoute(ended(OutcomeReason.TimedOut, byYou = byYou, screen = screen)),
@@ -397,7 +415,8 @@ class PartnerEndedRoutingTest {
     @Test
     fun `every other reason keeps its route`() {
         val table = mapOf(
-            OutcomeReason.Chat to (EndedRoute.DateEnded to EndedRoute.DateEnded),
+            OutcomeReason.Chat to (EndedRoute.Land to EndedRoute.Land),
+            OutcomeReason.CalledOff to (EndedRoute.CalledOff to EndedRoute.CalledOff),
             OutcomeReason.Cancelled to (EndedRoute.PartnerCancelled to EndedRoute.CancelledByYou),
             OutcomeReason.Met to (EndedRoute.Land to EndedRoute.Land),
             OutcomeReason.PartnerNoShow to (EndedRoute.Land to EndedRoute.Land),
@@ -441,7 +460,7 @@ class PartnerEndedRoutingTest {
         val route: AppRoute = AppRoute.PartnerEnded("d1", "Leonie", "date_timed_out", null, "2026-11-28T18:00:00Z")
         assertEquals(route, Json.decodeFromString<AppRoute>(Json.encodeToString(route)))
         // A route saved by Date 08 (no meetAt) still restores.
-        val old: AppRoute = AppRoute.PartnerEnded("d1", "Leonie", "you_no_showed", null)
+        val old: AppRoute = AppRoute.PartnerEnded("d1", "Leonie", "ended_not_confirmed", null)
         assertNull((Json.decodeFromString<AppRoute>(Json.encodeToString(old)) as AppRoute.PartnerEnded).meetAt)
     }
 

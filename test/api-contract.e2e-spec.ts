@@ -96,9 +96,15 @@ const PROTECTED: Route[] = [
   { method: 'post', path: `/dates/${ID}/chat/read` },
   { method: 'get', path: '/me/date' },
   { method: 'get', path: '/me/date/profile' },
-  // SHOWUP-194 -- the Coordinate chat: the tutorial flag, ending the date from the chat, the outcome seen.
+  // SHOWUP-194 -- the Coordinate chat: the tutorial flag and the outcome seen (End the date in the chat is retired, Date 11).
   { method: 'post', path: `/dates/${ID}/chat/tutorial` },
-  { method: 'post', path: `/dates/${ID}/end-in-chat` },
+  // SHOWUP-215 -- Date 11: ask to call it off together, answer, Match again, and the test match's side.
+  { method: 'post', path: `/dates/${ID}/call-off` },
+  { method: 'post', path: `/dates/${ID}/call-off/answer` },
+  { method: 'post', path: `/dates/${ID}/match-again` },
+  { method: 'post', path: '/dev/date/partner-calls-off' },
+  { method: 'post', path: '/dev/date/partner-answers-call-off' },
+  { method: 'post', path: '/dev/date/call-off/expire' },
   { method: 'post', path: `/dates/${ID}/ended/seen` },
   // SHOWUP-211 -- the test match's I'm here (replaces SHOWUP-195's arrival routes, retired).
   { method: 'post', path: '/dev/date/im-here' },
@@ -135,8 +141,6 @@ const PROTECTED: Route[] = [
   { method: 'post', path: '/dev/date' },
   { method: 'post', path: '/dev/date/message' },
   { method: 'post', path: '/dev/date/end' },
-  // SHOWUP-194 -- the test match ends the date in the chat.
-  { method: 'post', path: '/dev/date/end-in-chat' },
   // SHOWUP-185 / 186 -- who liked the viewer, and what they wrote: authenticated, then Premium.
   { method: 'get', path: '/search/grid' },
   { method: 'post', path: '/search/availability' },

@@ -4,6 +4,9 @@
  */
 package com.showup.chat
 
+import com.showup.date.CancelOrigin
+import com.showup.date.MatchAnswer
+import com.showup.date.OutcomeReason
 import com.showup.AppRoute
 import com.showup.analytics.RecordingAnalytics
 import com.showup.date.DateUnread
@@ -57,18 +60,18 @@ class ChatRoutingTest {
     }
 
     @Test
-    fun `an outcome routes to the outcome screen with everything it draws`() {
-        assertEquals(
-            AppRoute.DateEnded("d1", "Leonie", endedByYou = false, photoUrl = "https://x/p.jpg"),
-            outcomeRoute(EndedOutcome("d1", "Leonie", endedByYou = false), "https://x/p.jpg"),
-        )
+    fun `a called-off outcome routes to J or K with everything it draws, the outcome's own photo first`() {
+        val o = EndedOutcome("d1", "Leonie", endedByYou = true, reason = OutcomeReason.CalledOff, youWereHere = true, matchAgain = MatchAnswer.Yes, photoUrl = "https://x/own.jpg")
+        assertEquals(AppRoute.CalledOff("d1", "Leonie", "https://x/own.jpg", youWereHere = true, matchAgain = "yes"), calledOffRoute(o, "https://x/held.jpg"))
+        assertEquals("https://x/held.jpg", calledOffRoute(o.copy(photoUrl = null), "https://x/held.jpg").photoUrl)
     }
 
     @Test
-    fun `the outcome's own photo wins, and the held date's stands in when it has none`() {
-        val held = "https://x/held.jpg"
-        assertEquals("https://x/own.jpg", outcomeRoute(EndedOutcome("d1", "Leonie", false, photoUrl = "https://x/own.jpg"), held).photoUrl)
-        assertEquals(held, outcomeRoute(EndedOutcome("d1", "Leonie", false), held).photoUrl)
+    fun `an expired call-off routes to L with the meet time from the outcome, else the held date`() {
+        val at = Instant.parse("2026-11-03T18:00:00Z")
+        val o = EndedOutcome("d1", "Leonie", endedByYou = true, reason = OutcomeReason.Cancelled, cancelEntry = CancelOrigin.CallOffExpired, meetAt = at)
+        assertEquals(AppRoute.CallOffExpired("d1", "Leonie", null, at.toString()), callOffExpiredRoute(o, null))
+        assertEquals(at.toString(), callOffExpiredRoute(o.copy(meetAt = null), null, date.copy(meetAt = at))!!.meetAt)
     }
 
     @Test
@@ -90,15 +93,16 @@ class ChatRoutingTest {
     }
 
     @Test
-    fun `the chat is one screen view per open, the outcome one for G and H alike`() {
+    fun `the chat is one screen view per open, the call-off outcomes one each`() {
         val analytics = RecordingAnalytics()
         val events = ChatHostEvents(analytics, clock = { now })
         events.chatShown(referrer = ProfileScreen.DateChatTutorial)
         events.chatShown(referrer = ProfileScreen.DateScreen)
-        events.outcomeShown(referrer = ProfileScreen.DateChat)
+        events.calledOffShown(expired = false, referrer = ProfileScreen.DateChat)
+        events.calledOffShown(expired = true, referrer = ProfileScreen.DateScreen)
         val views = analytics.of("screen_viewed").map { it.properties }
-        assertEquals(listOf("date_chat", "date_chat", "date_ended_in_chat"), views.map { it["screen_id"] })
-        assertEquals(listOf("Date - Coordinate chat", "Date - Coordinate chat", "Date - Ended in chat"), views.map { it["screen_name"] })
-        assertEquals(listOf("date_chat_tutorial", "date_screen", "date_chat"), views.map { it["referrer_screen_id"] })
+        assertEquals(listOf("date_chat", "date_chat", "date_called_off", "date_calloff_expired"), views.map { it["screen_id"] })
+        assertEquals(listOf("Date - Coordinate chat", "Date - Coordinate chat", "Date - Called off together", "Date - Call-off not answered"), views.map { it["screen_name"] })
+        assertEquals(listOf("date_chat_tutorial", "date_screen", "date_chat", "date_screen"), views.map { it["referrer_screen_id"] })
     }
 }

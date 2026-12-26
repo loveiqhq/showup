@@ -36,8 +36,6 @@ enum class EndEntry(val wire: String) { EndDateBar("end_date_bar"), Report("repo
 /** The code of a refusal that is a 404: the server has the end and cancel routes switched off. */
 const val REFUSED_NOT_FOUND = "not_found"
 
-/** Registry section 55 `cancel_entry`: the only value this story's endpoint accepts. The call-off paths are Date 11's. */
-internal const val CANCEL_ENTRY_LINK = "cancel_link"
 
 /** The code of a 409 whose body named none. */
 const val REFUSED_UNKNOWN = "unknown"
@@ -76,6 +74,12 @@ interface DateEndStore {
 /** Cancel from the red link, behind an interface for the same reason. [message] is the raw text: the server trims it. */
 interface CancelStore {
     suspend fun cancel(dateId: String, message: String): CancelResult
+
+    /**
+     * Date 11 G: Cancel my date on the declined call-off card, the same endpoint with `entry calloff_card` and the
+     * requester's "I can't make it today" text as the message. A default that fails, so only the real store and the demo carry it.
+     */
+    suspend fun cancelFromCallOff(dateId: String, message: String): CancelResult = CancelResult.Failed(CallFailure.Server)
 }
 
 /** The ended payload, in the app's own types. The photo path becomes a loadable URL here. */
@@ -86,11 +90,15 @@ internal fun EndedOutcomeDto.toOutcome(api: ShowUpApi) = EndedOutcome(
     photoUrl = photoUrl?.let(api::absoluteUrl),
     reason = OutcomeReason.fromWire(reason.value),
     partnerScreen = PartnerScreen.fromWire(partnerScreen?.value),
+    metConfirmed = metConfirmed == true,
     // A time the server sent that does not parse is the same as none: the screen drops it rather than show a guess.
     meetAt = meetAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
     // Date 07 G / H: the canceller's message and whether this person had their own I'm here, for the person cancelled on.
     cancelMessage = cancelMessage?.takeIf { it.isNotBlank() },
     youWereHere = youWereHere == true,
+    // Date 11: by wire value, so a value this build does not know is no value rather than a wrong one.
+    matchAgain = MatchAnswer.fromWire(matchAgain?.value),
+    cancelEntry = CancelOrigin.fromWire(cancelEntry?.value),
 )
 
 /** The refusal code of a 404 or 409, from the body's `code` (the `error` field carries the same). */
@@ -136,9 +144,14 @@ class ApiDateEndStore(private val api: ShowUpApi) : DateEndStore {
 
 class ApiCancelStore(private val api: ShowUpApi) : CancelStore {
 
-    override suspend fun cancel(dateId: String, message: String): CancelResult = try {
+    override suspend fun cancel(dateId: String, message: String): CancelResult = send(dateId, message, CancelOrigin.Link)
+
+    override suspend fun cancelFromCallOff(dateId: String, message: String): CancelResult = send(dateId, message, CancelOrigin.CallOffCard)
+
+    private suspend fun send(dateId: String, message: String, origin: CancelOrigin): CancelResult = try {
         // The entry by wire value, as End date's is: a regenerated enum constant must not change what is sent.
-        val dto = CancelDateDto(message = message, entry = CancelEntry.entries.first { it.value == CANCEL_ENTRY_LINK })
+        // A client sends only the link or the card; `calloff_expired` is the server's alone.
+        val dto = CancelDateDto(message = message, entry = CancelEntry.entries.first { it.value == origin.wire })
         val response = api.dates.cancelDate(dateId, dto)
         val body = response.body()
         when {

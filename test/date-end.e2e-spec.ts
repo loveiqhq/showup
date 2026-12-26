@@ -355,7 +355,7 @@ describe('Date 06 end and report (e2e)', () => {
       expect(named('date_ended')).toHaveLength(0);
     });
 
-    it('ends from the agreed time once checked in, and the match gets you_no_showed whether or not she checked in', async () => {
+    it('ends from the agreed time once checked in, and the match who never tapped gets ended_not_confirmed (A)', async () => {
       await imHere('you');
       await end('you', 'partner_no_show', 'report').expect(200);
       expect(await dateRow()).toMatchObject({
@@ -368,20 +368,21 @@ describe('Date 06 end and report (e2e)', () => {
       const body = (await me('leonie')).body;
       expect(body.ended).toMatchObject({
         reason: 'partner_no_show',
-        partnerScreen: 'you_no_showed',
+        partnerScreen: 'ended_not_confirmed',
         endedByYou: false,
         name: 'Max',
       });
     });
 
-    it('still says you_no_showed when the match had checked in too', async () => {
+    it('gives the match who had tapped I’m here too ended_didnt_find (B)', async () => {
       await imHere('you');
       await imHere('leonie');
       await end('you', 'partner_no_show').expect(200);
       expect((await dateRow()).partnerCheckedIn).toBe(true);
-      expect((await me('leonie')).body.ended.partnerScreen).toBe(
-        'you_no_showed',
-      );
+      expect((await me('leonie')).body.ended).toMatchObject({
+        partnerScreen: 'ended_didnt_find',
+        metConfirmed: false,
+      });
     });
   });
 
@@ -399,7 +400,7 @@ describe('Date 06 end and report (e2e)', () => {
       expect((await dateRow()).endReason).toBe('uncomfortable');
       expect((await me('leonie')).body.ended).toMatchObject({
         reason: 'uncomfortable',
-        partnerScreen: 'date_ended_discomfort',
+        partnerScreen: 'ended_uncomfortable',
       });
     });
 
@@ -420,7 +421,19 @@ describe('Date 06 end and report (e2e)', () => {
       expect((await dateRow()).endConfirmedPartner).toBe(true);
     });
 
+    it('Stay for now is 409 not_checked_in before your own I’m here, and stores nothing', async () => {
+      const res = await discomfort('you').expect(409);
+      expect(res.body).toMatchObject({ code: 'not_checked_in' });
+      const [{ n }] = await db.query<Array<{ n: number }>>(
+        `SELECT count(*)::int AS n FROM date_discomfort_flags WHERE date_id = $1`,
+        [dateId],
+      );
+      expect(n).toBe(0);
+      expect(named('problem_stay_flagged')).toHaveLength(0);
+    });
+
     it('Stay for now stores one flag per tap, fires each time and leaves the date on', async () => {
+      await imHere('you');
       await discomfort('you').expect(204);
       await discomfort('you').expect(204);
       const [{ n }] = await db.query<Array<{ n: number }>>(
@@ -445,6 +458,121 @@ describe('Date 06 end and report (e2e)', () => {
     });
   });
 
+  describe('Date 08: which screen the match sees (all six rows)', () => {
+    /**
+     * The match's I'm here, as a tap, a scan, or the ender's "{name} is here", stored before the end. A tap carries
+     * its location: `CHK_date_im_here_gps_location` refuses a gps row without one.
+     */
+    const matchHere = (method: 'gps' | 'scan' | 'partner', met: boolean) =>
+      db.query(
+        `INSERT INTO date_im_here (date_id, user_id, method, met, confirmed_by_id, location)
+         VALUES ($1, $2, $3, $4, $5, ST_GeogFromText($6))`,
+        [
+          dateId,
+          id.leonie,
+          method,
+          met,
+          method === 'partner' ? id.you : null,
+          method === 'gps' ? 'SRID=4326;POINT(13.42 52.5)' : null,
+        ],
+      );
+    const screenOf = async () => (await me('leonie')).body.ended;
+
+    it('partner_no_show, the match never tapped: A, not confirmed', async () => {
+      await imHere('you');
+      await end('you', 'partner_no_show').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_not_confirmed',
+      });
+    });
+
+    it('partner_no_show, the match had tapped: B', async () => {
+      await imHere('you');
+      await matchHere('gps', false);
+      await end('you', 'partner_no_show').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_didnt_find',
+      });
+    });
+
+    it('met, confirmed only by the ender’s "{name} is here": D, with metConfirmed', async () => {
+      await imHere('you');
+      await matchHere('partner', true);
+      await end('you', 'met').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'confirmed_you',
+        metConfirmed: true,
+      });
+    });
+
+    it('met for a fact by a scan: C with metConfirmed true', async () => {
+      await imHere('you');
+      await matchHere('scan', true);
+      await end('you', 'met').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_met',
+        metConfirmed: true,
+      });
+    });
+
+    it('met, both by GPS: C with metConfirmed false', async () => {
+      await imHere('you');
+      await matchHere('gps', false);
+      await end('you', 'met').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_met',
+        metConfirmed: false,
+      });
+    });
+
+    it('met, the match never tapped (the Yes inserts a partner row): C, not D', async () => {
+      await imHere('you');
+      await end('you', 'met').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_met',
+        metConfirmed: false,
+      });
+    });
+
+    /** "{name} is here", through the real endpoint: the caller confirms the other person (their own I'm here comes first). */
+    const confirmPartner = (who: string) =>
+      request(server)
+        .post(`/dates/${dateId}/im-here/partner`)
+        .set('Authorization', as(who))
+        .expect(200);
+
+    it('met, the match confirmed the ender with "{name} is here" first: C (the ender is the partner row), with metConfirmed', async () => {
+      await imHere('leonie');
+      await confirmPartner('leonie');
+      await end('you', 'met').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_met',
+        metConfirmed: true,
+      });
+    });
+
+    it('the match as user_a: the ender confirms the match with "{name} is here", then ends met: D for user_a', async () => {
+      // The date row has you as user_a and Leonie as user_b, so the match here is user_a.
+      expect((await dateRow()).userAId).toBe(id.you);
+      await imHere('leonie');
+      await confirmPartner('leonie');
+      await end('leonie', 'met').expect(200);
+      expect((await me('you')).body.ended).toMatchObject({
+        partnerScreen: 'confirmed_you',
+        metConfirmed: true,
+        endedByYou: false,
+      });
+    });
+
+    it('uncomfortable, the match never tapped: E', async () => {
+      await imHere('you');
+      await end('you', 'uncomfortable', 'report').expect(200);
+      expect(await screenOf()).toMatchObject({
+        partnerScreen: 'ended_uncomfortable',
+      });
+    });
+  });
+
   describe('the ended payload (R3)', () => {
     it('is reported to both people, each until they mark it seen', async () => {
       await imHere('you');
@@ -462,7 +590,8 @@ describe('Date 06 end and report (e2e)', () => {
       expect(match.ended).toMatchObject({
         reason: 'met',
         endedByYou: false,
-        partnerScreen: 'date_closed_positive',
+        partnerScreen: 'ended_met',
+        metConfirmed: false,
       });
 
       await seen('you');

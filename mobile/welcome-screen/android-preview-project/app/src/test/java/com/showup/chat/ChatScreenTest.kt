@@ -46,9 +46,6 @@ class ChatScreenTest {
 
     private val berlin = ZoneId.of("Europe/Berlin")
     private val picks = mutableListOf<Pair<ChatReason, ChipSurface>>()
-    private var kept = 0
-    private var ended = 0
-    private var endCards = 0
     private val resent = mutableListOf<String>()
     private var retries = 0
 
@@ -61,9 +58,6 @@ class ChatScreenTest {
         onEdit = {},
         onAckGuide = {},
         onSend = {},
-        onEndCard = { endCards++ },
-        onKeep = { kept++ },
-        onEnd = { ended++ },
         onRetry = { retries++ },
         onResend = { resent += it },
     )
@@ -141,17 +135,9 @@ class ChatScreenTest {
     }
 
     @Test
-    fun `the End date card is there only once an I can't make it today message is`() = runComposeUiTest {
-        var ui by androidx.compose.runtime.mutableStateOf(ChatSamples.C)
-        setContent { Screen(ui) }
-        onAllNodesWithText("Not meeting today?", substring = true).assertCountEquals(0)
-        ui = ChatSamples.E
-        waitForIdle()
-        onNodeWithText("Not meeting today?", substring = true).assertExists()
-        onNodeWithTag(CHAT_END_CARD_BUTTON_TAG).performClick()
-        assertEquals(1, endCards)
-        ui = ChatSamples.E.copy(selected = ChatReason.CantMakeIt, guide = Guide.Locked)
-        waitForIdle()
+    fun `the thread never draws an End the date card (SHOWUP-215)`() = runComposeUiTest {
+        setContent { Screen(ChatSamples.E) }
+        onAllNodesWithText("End date", substring = true).assertCountEquals(0)
         onAllNodesWithText("Not meeting today?", substring = true).assertCountEquals(0)
     }
 
@@ -171,21 +157,6 @@ class ChatScreenTest {
         onNodeWithText("DATE ON").assertExists()
         onNodeWithText("Today · 19:00 · Cafe Krone", substring = true).assertExists()
         onNodeWithText("in 1h 18m", substring = true).assertExists()
-    }
-
-    @Test
-    fun `the sheet shows Keep the date above End date, and the scrim keeps the date`() = runComposeUiTest {
-        setContent { Screen(ChatSamples.F) }
-        onNodeWithText("End the date with Leonie?").assertExists()
-        val keep = onNodeWithTag(END_SHEET_KEEP_TAG).fetchSemanticsNode().boundsInRoot.top
-        val end = onNodeWithTag(END_SHEET_END_TAG).fetchSemanticsNode().boundsInRoot.top
-        assertTrue("Keep the date comes first", keep < end)
-        onNodeWithText("Keep the date").assertExists()
-        onNodeWithTag(END_SHEET_END_TAG).performClick()
-        assertEquals(1, ended)
-        // The scrim fills the screen and the sheet covers its middle: tap it above the sheet.
-        onNodeWithContentDescription(SheetCopy.DISMISS).performTouchInput { click(Offset(centerX, 40f)) }
-        assertEquals(1, kept)
     }
 
     @Test
@@ -226,25 +197,6 @@ class ChatScreenTest {
         line.assertExists()
         onNodeWithTag(CHAT_RESEND_TAG).performClick()
         assertEquals(listOf(unsent.clientId), resent)
-    }
-
-    @Test
-    fun `K - a failed End date says so inside the sheet, above the buttons, which stay`() = runComposeUiTest {
-        var ui by androidx.compose.runtime.mutableStateOf(ChatSamples.F)
-        setContent { Screen(ui) }
-        val keepBefore = onNodeWithTag(END_SHEET_KEEP_TAG).fetchSemanticsNode().boundsInRoot
-        val endBefore = onNodeWithTag(END_SHEET_END_TAG).fetchSemanticsNode().boundsInRoot
-        ui = ChatSamples.K
-        waitForIdle()
-        val error = onNodeWithText("Couldn't end the date. Check your connection and try again.").fetchSemanticsNode().boundsInRoot
-        val keep = onNodeWithTag(END_SHEET_KEEP_TAG).fetchSemanticsNode().boundsInRoot
-        val end = onNodeWithTag(END_SHEET_END_TAG).fetchSemanticsNode().boundsInRoot
-        assertTrue("the error sits above Keep the date", error.bottom <= keep.top)
-        // The sheet grows upward from the bottom: the buttons keep their size and their place.
-        assertEquals(keepBefore, keep)
-        assertEquals(endBefore, end)
-        onNodeWithTag(END_SHEET_END_TAG).performClick()
-        assertEquals("End date tries again", 1, ended)
     }
 
     // ── Date 05 R7: the two change chips come with the payload, in place ───────────────────────────

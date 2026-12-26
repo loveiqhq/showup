@@ -97,7 +97,7 @@ class DateRepositoryTest {
     fun `the Date 01 update's fields map, the pill's gate and why the link is gone and the call-off request`() = runTest {
         json(
             full.replace(""""changeAllowed":false,"cancelLinkGone":false,"cancelLinkGoneCause":null""",
-                """"changeAllowed":true,"cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"sentAt":"2026-11-03T16:39:00.000Z","deadline":"2026-11-03T18:00:00.000Z"}"""),
+                """"changeAllowed":true,"cancelLinkGone":true,"cancelLinkGoneCause":"suggested_time","callOff":{"requestedByYou":false,"status":"open","sentAt":"2026-11-03T16:39:00.000Z","deadline":"2026-11-03T18:00:00.000Z","answeredAt":null}"""),
         )
         val date = (((repo.active("UTC")) as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals(true, date.changeAllowed)
@@ -223,6 +223,26 @@ class DateRepositoryTest {
         assertEquals("/dev/date/time-out", request.path)
         server.enqueue(MockResponse().setResponseCode(404))
         assertEquals(false, repo.timesOut().getOrThrow())
+    }
+
+    @Test
+    fun `the Date 11 dev calls post to the server's partner and expiry routes, the answer by wire value`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.partnerCallsOff().getOrThrow())
+        assertEquals("/dev/date/partner-calls-off", server.takeRequest().path)
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.partnerAnswersCallOff(agree = true).getOrThrow())
+        val agree = server.takeRequest()
+        assertEquals("/dev/date/partner-answers-call-off", agree.path)
+        assertEquals("""{"answer":"agree"}""", agree.body.readUtf8())
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.partnerAnswersCallOff(agree = false).getOrThrow())
+        assertEquals("""{"answer":"keep"}""", server.takeRequest().body.readUtf8())
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.expireCallOff().getOrThrow())
+        assertEquals("/dev/date/call-off/expire", server.takeRequest().path)
+        server.enqueue(MockResponse().setResponseCode(409))
+        assertEquals(false, repo.expireCallOff().getOrThrow())
     }
 
     @Test

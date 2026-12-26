@@ -6,7 +6,8 @@
 // text of a message, a draft, the guide or the place -- lengths and the chip only. Android's
 // `ChatAnalytics.kt`.
 //
-// NOT FROM HERE: `screen_viewed` (the host's, as every screen's), `date_ended_in_chat` (the server's), and
+// NOT FROM HERE: `screen_viewed` (the host's, as every screen's), `date_ended_in_chat` (retired with End the date in
+// the chat, SHOWUP-215: never fired) and `end_date_sheet_opened` (retired with it), and
 // the events this ticket retires -- `coordinate_viewed`, `date_status_sent`, `date_status_undone`.
 
 import Foundation
@@ -42,7 +43,6 @@ enum ChatAnalytics {
     static let messageSentName = "message_sent"
     static let messageReceivedName = "message_received"
     static let cancelGuideAcknowledgedName = "cancel_guide_acknowledged"
-    static let endDateSheetOpenedName = "end_date_sheet_opened"
     static let chatClosedName = "chat_closed"
 
     typealias Event = (String, [String: any Sendable])
@@ -110,15 +110,6 @@ enum ChatAnalytics {
         (cancelGuideAcknowledgedName, [
             "date_id": date.id,
             "read_time_s": readTimeS,
-            "minutes_before_start": minutesBeforeStart(meetAt: date.meetAt, now: now),
-        ].merging(Stamp.of(0)) { a, _ in a })
-    }
-
-    /// `End date` on the card: the sheet opens. Keeping the date is this with no `date_ended_in_chat` after it.
-    static func endDateSheetOpened(_ date: ActiveDate, cantMakeItFrom: String, now: Date) -> Event {
-        (endDateSheetOpenedName, [
-            "date_id": date.id,
-            "cant_make_it_from": cantMakeItFrom,
             "minutes_before_start": minutesBeforeStart(meetAt: date.meetAt, now: now),
         ].merging(Stamp.of(0)) { a, _ in a })
     }
