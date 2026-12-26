@@ -59,7 +59,6 @@ import com.showup.profile.LocationState
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
 import com.showup.chat.ChatUi
-import com.showup.chat.DateEndedScreen
 
 class CheckInGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,13 +152,10 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "194B" -> ChatFrame(ChatSamples.B, leave)
         "194C" -> ChatFrame(ChatSamples.C, leave)
         "194D" -> ChatFrame(ChatSamples.D, leave)
-        "194E" -> ChatFrame(ChatSamples.E, leave)
-        "194F" -> ChatFrame(ChatSamples.F, leave)
-        "194G" -> DateEndedScreen(ChatSamples.G, photoUrl = null, onFindNext = leave)
-        "194H" -> DateEndedScreen(ChatSamples.H, photoUrl = null, onFindNext = leave)
         "194I" -> ChatFrame(ChatSamples.I, leave)
         "194J" -> ChatFrame(ChatSamples.J, leave)
-        "194K" -> ChatFrame(ChatSamples.K, leave)
+        "215-agree", "215-expire" -> com.showup.date.calloff.CallOffSamples.frame("A")
+        in DEV_STATES.filter { it.id.startsWith("215") && it.id.length == 4 }.map { it.id } -> com.showup.date.calloff.CallOffSamples.frame(state.removePrefix("215"))
         "196A" -> ChangeSamples.frame("A")
         "196B" -> ChangeSamples.frame("B")
         "196C" -> ChangeSamples.frame("C")

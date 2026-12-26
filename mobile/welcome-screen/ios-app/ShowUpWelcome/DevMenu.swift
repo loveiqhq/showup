@@ -443,7 +443,7 @@ struct DevMenu: View {
 /// The developer menu's Date actions (SHOWUP-193, which iOS lacked until 194, and the chat's), each a
 /// dev-server route. Android's `DevDateAction`, with the same labels.
 enum DevDateAction: CaseIterable, Hashable, Sendable {
-    case createIn180, createIn60, message, matchCantMakeIt, matchEndsInChat, partnerChecksIn,
+    case createIn180, createIn60, message, matchCantMakeIt, matchCallsOff, matchAgreesCallOff, matchKeepsCallOff, expireCallOff, partnerChecksIn,
          matchSuggestsTime, matchSuggestsPlace, matchAgrees, expireSuggestions,
          partnerCancels, partnerEndsMet, partnerEndsNoShow, partnerEndsUncomfortable, timesOut, end
 
@@ -452,8 +452,11 @@ enum DevDateAction: CaseIterable, Hashable, Sendable {
         case .createIn180: return "Test date in 3 hours (A, locked)"
         case .createIn60: return "Test date in 1 hour (B, chat open)"
         case .message: return "Message from Leonie (C, needs B)"
-        case .matchCantMakeIt: return "Leonie can't make it (End date card, needs B)"
-        case .matchEndsInChat: return "Leonie ends the date in the chat (H, needs her can't-make-it)"
+        case .matchCantMakeIt: return "Leonie can't make it (needs B)"
+        case .matchCallsOff: return "Leonie asks to call it off together (SHOWUP-215 D / E)"
+        case .matchAgreesCallOff: return "Leonie agrees to call it off (SHOWUP-215 J / K, needs my request)"
+        case .matchKeepsCallOff: return "Leonie keeps the date (SHOWUP-215 F, needs my request)"
+        case .expireCallOff: return "The call-off goes unanswered to the meet time (SHOWUP-215 L)"
         case .partnerChecksIn: return "Leonie taps I'm here (N, her card)"
         case .matchSuggestsTime: return "Leonie suggests a later time (SHOWUP-196 E / J)"
         case .matchSuggestsPlace: return "Leonie suggests another place (SHOWUP-196 E / J)"

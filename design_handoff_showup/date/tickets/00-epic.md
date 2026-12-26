@@ -83,7 +83,7 @@ The source of truth is `showup-proof-rules.md` §5–§8. ✓ = counts, confirme
 | **"I don't feel comfortable"** (needs A's I'm here) | ✓ | ✓ (the report means they met — 14 Dec 2026) | A: discomfort form · B: only "Tell us your side" (required) |
 | **Auto-close + 2 h · met for a fact** | ✓ | ✓ | both: met review |
 | **Auto-close · both tapped by GPS** | ✓ | ✓ | both: "Did you meet?" first |
-| **Auto-close · only A tapped** | ✓ | ✗ — ✓ if A's review says they met | A: "Did you meet?" first · B: none (later "{name} confirmed you met" → review) |
+| **Auto-close · only A tapped** | ✓ | ✗ — ✓ if A's review says they met | A: "Did you meet?" first · B: none, ever — a later ✓ shows in the Show-up Rate (15 Dec 2026) |
 | **Auto-close · nobody tapped** | ✗ | ✗ | none |
 | **B's account blocked / deleted during the date** | own facts (✓ if tapped, else —) | — | none |
 

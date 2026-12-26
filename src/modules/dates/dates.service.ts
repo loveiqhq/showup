@@ -5,12 +5,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { EndedOutcomeDto } from '../date-screen/dto/active-date.dto';
-import { cantMakeItFrom } from './util/end-in-chat';
-import { firstName } from '../search/util/search-profile';
 import { Profile } from '../profiles/entities/profile.entity';
 import { Match } from '../matching/entities/match.entity';
-import { MatchStatus, orderedUserPair } from '../matching/util/match';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, IsNull, Repository } from 'typeorm';
 
@@ -19,10 +15,10 @@ import {
   coordinateUnlockedEvent,
   dateCompletedEvent,
   dateConfirmedEvent,
-  dateEndedInChatEvent,
 } from '../analytics/events/date-events';
 import { CheckInsService } from '../check-ins/check-ins.service';
 import { LocationService } from '../location/location.service';
+import { CallOffService } from './call-off.service';
 import { DateChatMessage } from './entities/date-chat-message.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
@@ -54,6 +50,7 @@ export class DatesService {
     private readonly checkIns: CheckInsService,
     private readonly location: LocationService,
     private readonly analytics: AnalyticsService,
+    private readonly callOffs: CallOffService,
   ) {}
 
   /**
@@ -387,84 +384,21 @@ export class DatesService {
   }
 
   /**
-   * Ends the date for both people from the chat (Date 02): only a `confirmed` date with an "I can't
-   * make it today" message in its thread, at any time until it has ended -- there is no cut-off at the
-   * meet time. No review follows and nobody's Show-up Rate moves: nothing here touches a rating, a
-   * confirmation or a no-show field. Both people are released: the date lock by the status, and
-   * Search's "has a date" by the pair's match, which is cancelled with it.
-   * `date_ended_in_chat` is sent once; `date_cancelled` never is.
+   * The caller has seen their outcome screen (Date 02, 06, 07, 08, 09, 11). On a called-off date this
+   * is also where their Match again answer becomes final and `match_again_answered` fires.
    */
-  async endInChat(
-    dateId: string,
-    userId: string,
-    now: Date = new Date(),
-  ): Promise<EndedOutcomeDto> {
-    const date = await this.participantDate(dateId, userId);
-    if (date.status !== DateStatus.Confirmed) {
-      throw new ConflictException('This date has already ended');
-    }
-    const messages = await this.chat.find({
-      where: { dateId: date.id },
-      order: { createdAt: 'ASC' },
-      select: { senderId: true, reason: true, createdAt: true },
-    });
-    const from = cantMakeItFrom(messages, userId);
-    if (from === null) {
-      throw new ConflictException(
-        'A date can be ended from the chat only after an "I can\'t make it today" message',
-      );
-    }
-    // Conditional on the status, so a second tap -- or the other person's -- ends it once.
-    const ended = await this.dates.update(
-      { id: date.id, status: DateStatus.Confirmed },
-      { status: DateStatus.EndedInChat, endedById: userId, endedAt: now },
-    );
-    if (!ended.affected) {
-      throw new ConflictException('This date has already ended');
-    }
-    // The pair's match ends with the date. Search, Likes and Instant read an active match from the
-    // open Check-In as "has a date", so the date's status alone left both shut out until their
-    // Check-Ins closed, up to 48 h (the SHOWUP-194 review). Dates are saved with no match id, so
-    // the pair finds it.
-    const [userAId, userBId] = orderedUserPair(date.userAId, date.userBId);
-    await this.matches.update(
-      { userAId, userBId, status: MatchStatus.Active },
-      { status: MatchStatus.Cancelled },
-    );
-    await this.logChange(
-      date.id,
-      DateStatus.Confirmed,
-      DateStatus.EndedInChat,
-      userId,
-    );
-    void this.analytics.trackServerEvent({
-      userId,
-      ...dateEndedInChatEvent(
-        date.id,
-        from,
-        minutesBeforeStart(date.scheduledAt, now),
-      ),
-    });
-
-    const partnerId = date.userAId === userId ? date.userBId : date.userAId;
-    const profile = await this.profiles.findOne({
-      where: { userId: partnerId },
-    });
-    return {
-      dateId: date.id,
-      name: firstName(profile?.displayName ?? null),
-      endedByYou: true,
-      reason: 'chat',
-    };
-  }
-
-  /** The caller has seen their outcome screen for a date ended in the chat (Date 02). Idempotent. */
   async markEndSeen(
     dateId: string,
     userId: string,
     now: Date = new Date(),
   ): Promise<void> {
     const date = await this.participantDate(dateId, userId);
+    // Lock Match again BEFORE marking seen: if the lock fails, the outcome is still unseen, so the
+    // next open shows J / K again and the lock (idempotent) runs again. The other order could leave an
+    // answer unlocked for good, with no `match_again_answered`.
+    if (date.status === DateStatus.CalledOff) {
+      await this.callOffs.lockMatchAgain(date.id, userId, now);
+    }
     await this.dates.update(
       { id: date.id },
       date.userAId === userId ? { aEndSeenAt: now } : { bEndSeenAt: now },

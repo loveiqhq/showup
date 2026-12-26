@@ -61,6 +61,43 @@ class DateViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    // ── Date 11 E (SHOWUP-215) ───────────────────────────────────────────────────────────────
+
+    private val calloffs = com.showup.chat.FakeCallOffStore()
+    private fun callOffVm() = DateViewModel(store, analytics, clock = { now }, zone = { ZoneId.of("Europe/Berlin") }, callOffs = calloffs)
+    private fun received() = date().copy(callOff = CallOff(Instant.parse("2026-11-03T14:50:00Z"), meet))
+
+    @Test
+    fun `a failed answer shows the send error, and the retry sends the same answer again`() = runTest(dispatcher) {
+        val vm = callOffVm()
+        vm.seed(received())
+        calloffs.result = com.showup.date.calloff.CallOffResult.Failed(CallFailure.Network)
+        vm.answerCallOff(com.showup.date.calloff.CallOffAnswerKind.Agree)
+        advanceUntilIdle()
+        assertTrue(vm.state.value.callOffFailed)
+        assertFalse(vm.state.value.callOffSending)
+        calloffs.result = com.showup.date.calloff.CallOffResult.Ended(EndedOutcome("d1", "Leonie", false, reason = OutcomeReason.CalledOff))
+        store.read = Outcome.Ok(DateRead.Ended(EndedOutcome("d1", "Leonie", false, reason = OutcomeReason.CalledOff)))
+        vm.retryCallOff()
+        advanceUntilIdle()
+        assertEquals(listOf("answer:agree:date_screen", "answer:agree:date_screen"), calloffs.calls)
+        assertFalse(vm.state.value.callOffFailed)
+        assertEquals(OutcomeReason.CalledOff, vm.state.value.ended?.reason)
+    }
+
+    @Test
+    fun `a refusal re-reads with no error, and Keep turns the card to I at once`() = runTest(dispatcher) {
+        val vm = callOffVm()
+        vm.seed(received())
+        calloffs.result = com.showup.date.calloff.CallOffResult.Refused("call_off_answered")
+        store.read = Outcome.Ok(DateRead.Active(received().copy(callOff = CallOff(Instant.EPOCH, meet, status = CallOffStatus.Kept))))
+        vm.answerCallOff(com.showup.date.calloff.CallOffAnswerKind.Keep)
+        advanceUntilIdle()
+        assertFalse(vm.state.value.callOffFailed)
+        assertEquals(CallOffStatus.Kept, vm.state.value.date?.callOff?.status)
+        assertEquals(1, store.reads)
+    }
+
     @Test
     fun `a late poll cannot bring Cancel my date back after a suggestion`() = runTest(dispatcher) {
         val vm = vm()
@@ -515,7 +552,6 @@ class FakeDateStore : DateStore {
     override suspend fun createTestDate(minutes: Int) = Result.success(true)
     override suspend fun messageFromMatch(reason: ChatReason?, body: String) = Result.success(true)
     override suspend fun endTestDate() = Result.success(true)
-    override suspend fun matchEndsInChat() = Result.success(true)
 
     val seen = mutableListOf<String>()
     var partnerCheckIns = 0

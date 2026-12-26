@@ -141,13 +141,8 @@ let devStates: [DevState] = [
     DevState(id: "194B", ticket: "SHOWUP-194 Coordinate chat", label: "B · Start, no message yet"),
     DevState(id: "194C", ticket: "SHOWUP-194 Coordinate chat", label: "C · Thread, a chip picked"),
     DevState(id: "194D", ticket: "SHOWUP-194 Coordinate chat", label: "D · I can't make it today, guide waiting"),
-    DevState(id: "194E", ticket: "SHOWUP-194 Coordinate chat", label: "E · End date card"),
-    DevState(id: "194F", ticket: "SHOWUP-194 Coordinate chat", label: "F · End the date sheet"),
-    DevState(id: "194G", ticket: "SHOWUP-194 Coordinate chat", label: "G · You ended the date"),
-    DevState(id: "194H", ticket: "SHOWUP-194 Coordinate chat", label: "H · The match ended the date"),
     DevState(id: "194I", ticket: "SHOWUP-194 Coordinate chat", label: "I · Chat couldn't load"),
     DevState(id: "194J", ticket: "SHOWUP-194 Coordinate chat", label: "J · Message didn't send"),
-    DevState(id: "194K", ticket: "SHOWUP-194 Coordinate chat", label: "K · End date didn't go through"),
     DevState(id: "196A", ticket: "SHOWUP-196 Change time and place", label: "A · Time picker"),
     DevState(id: "196B", ticket: "SHOWUP-196 Change time and place", label: "B · Place picker"),
     DevState(id: "196C", ticket: "SHOWUP-196 Change time and place", label: "C · Sent, waiting"),
@@ -231,6 +226,22 @@ let devStates: [DevState] = [
     DevState(id: "216A-partner", ticket: "SHOWUP-216 I'm here addendum", label: "A · Precise location is off, {name} is here"),
     DevState(id: "216B", ticket: "SHOWUP-216 I'm here addendum", label: "B · {name} is here, after meet + 30"),
     DevState(id: "216C", ticket: "SHOWUP-216 I'm here addendum", label: "C · The location step, four rows"),
+    // SHOWUP-215 Call it off together: A to L open live on the demo date (the real chat, Date screen and outcome screens), and two
+    // walks run a recording. Android's rows under the same ticket.
+    DevState(id: "215A", ticket: "SHOWUP-215 Call it off together", label: "A · Offer, only for the sender"),
+    DevState(id: "215B", ticket: "SHOWUP-215 Call it off together", label: "B · Waiting for the answer"),
+    DevState(id: "215C", ticket: "SHOWUP-215 Call it off together", label: "C · The other chat, message only"),
+    DevState(id: "215D", ticket: "SHOWUP-215 Call it off together", label: "D · Request in the chat"),
+    DevState(id: "215E", ticket: "SHOWUP-215 Call it off together", label: "E · Request on the Date screen"),
+    DevState(id: "215F", ticket: "SHOWUP-215 Call it off together", label: "F · Declined, keep the date"),
+    DevState(id: "215G", ticket: "SHOWUP-215 Call it off together", label: "G · Cancel my date, confirm"),
+    DevState(id: "215H", ticket: "SHOWUP-215 Call it off together", label: "H · Cancel failed"),
+    DevState(id: "215I", ticket: "SHOWUP-215 Call it off together", label: "I · You kept the date"),
+    DevState(id: "215J", ticket: "SHOWUP-215 Call it off together", label: "J · Called off together"),
+    DevState(id: "215K", ticket: "SHOWUP-215 Call it off together", label: "K · Called off, your I'm here stays"),
+    DevState(id: "215L", ticket: "SHOWUP-215 Call it off together", label: "L · No answer by the meet time"),
+    DevState(id: "215-agree", ticket: "SHOWUP-215 Call it off together", label: "Walk: you ask, {name} agrees five seconds in"),
+    DevState(id: "215-expire", ticket: "SHOWUP-215 Call it off together", label: "Walk: you ask, no answer, L five seconds in"),
 ]
 
 /// The tickets, in the order their frames are listed.
@@ -249,13 +260,15 @@ enum DevFrame: Equatable, CaseIterable {
     case upliftEmpty, upliftTyping, upliftBlocked, upliftSaving, upliftFailed
     case searchRest, searchBeSure, searchMessage, searchMinimum, searchCoach
     case searchVoice, searchViewer, searchLoading, searchFailed, searchEmpty
-    case chatTutorial, chatStart, chatThread, chatGuide, chatEndCard, chatEndSheet, chatYouEnded, chatMatchEnded
-    case chatLoadFailed, chatSendFailed, chatEndFailed
+    case chatTutorial, chatStart, chatThread, chatGuide
+    case chatLoadFailed, chatSendFailed
     case changeA, changeB, changeC, changeD, changeE, changeF, changeG, changeH, changeI, changeJ, changeK, changeL, changeM, changeN
     case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ, endK, endL
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelG, cancelH
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedD, partnerEndedE, partnerEndedCChat
     case timedOut, timedOutChat
+    case callOffA, callOffB, callOffC, callOffD, callOffE, callOffF, callOffG, callOffH, callOffI, callOffJ, callOffK, callOffL
+    case callOffAgree, callOffExpire
     case matchMate, matchMateLong, matchMateThree, matchMateNone
     case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
     case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
@@ -301,13 +314,8 @@ enum DevFrame: Equatable, CaseIterable {
         case "194B": return .chatStart
         case "194C": return .chatThread
         case "194D": return .chatGuide
-        case "194E": return .chatEndCard
-        case "194F": return .chatEndSheet
-        case "194G": return .chatYouEnded
-        case "194H": return .chatMatchEnded
         case "194I": return .chatLoadFailed
         case "194J": return .chatSendFailed
-        case "194K": return .chatEndFailed
         case "196A": return .changeA
         case "196B": return .changeB
         case "196C": return .changeC
@@ -385,6 +393,20 @@ enum DevFrame: Equatable, CaseIterable {
         case "216A-partner": return .addendumAPartner
         case "216B": return .addendumB
         case "216C": return .addendumC
+        case "215A": return .callOffA
+        case "215B": return .callOffB
+        case "215C": return .callOffC
+        case "215D": return .callOffD
+        case "215E": return .callOffE
+        case "215F": return .callOffF
+        case "215G": return .callOffG
+        case "215H": return .callOffH
+        case "215I": return .callOffI
+        case "215J": return .callOffJ
+        case "215K": return .callOffK
+        case "215L": return .callOffL
+        case "215-agree": return .callOffAgree
+        case "215-expire": return .callOffExpire
         default: return nil
         }
     }
@@ -470,13 +492,8 @@ struct CheckInGalleryFrame: View {
         case .chatStart?: ChatScreen(ui: ChatSamples.b, zone: DateSamples.zone, onBack: leave)
         case .chatThread?: ChatScreen(ui: ChatSamples.c, zone: DateSamples.zone, onBack: leave)
         case .chatGuide?: ChatScreen(ui: ChatSamples.d, zone: DateSamples.zone, onBack: leave)
-        case .chatEndCard?: ChatScreen(ui: ChatSamples.e, zone: DateSamples.zone, onBack: leave)
-        case .chatEndSheet?: ChatScreen(ui: ChatSamples.f, zone: DateSamples.zone, onBack: leave)
-        case .chatYouEnded?: DateEndedScreen(outcome: ChatSamples.g, onFindNext: leave)
-        case .chatMatchEnded?: DateEndedScreen(outcome: ChatSamples.h, onFindNext: leave)
         case .chatLoadFailed?: ChatScreen(ui: ChatSamples.i, zone: DateSamples.zone, onBack: leave)
         case .chatSendFailed?: ChatScreen(ui: ChatSamples.j, zone: DateSamples.zone, onBack: leave)
-        case .chatEndFailed?: ChatScreen(ui: ChatSamples.k, zone: DateSamples.zone, onBack: leave)
         case .changeA?, .changeB?, .changeC?, .changeD?, .changeE?, .changeF?, .changeG?, .changeH?, .changeI?, .changeJ?, .changeK?, .changeL?, .changeM?, .changeN?:
             ChangeSamples.frame(String(state.dropFirst(3)))
         case .endA?, .endB?, .endC?, .endD?, .endE?, .endF?, .endG?, .endH?, .endI?, .endJ?, .endK?, .endL?:
@@ -512,6 +529,12 @@ struct CheckInGalleryFrame: View {
         case .addendumAPartner?: ImHereSamples.frame("approx-partner", leave: leave)
         case .addendumB?: ImHereSamples.frame("N-closed", leave: leave)
         case .addendumC?: ImHereSamples.locationStep(leave: leave)
+        // 215's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
+        case .callOffA?, .callOffB?, .callOffC?, .callOffD?, .callOffE?, .callOffF?, .callOffG?, .callOffH?, .callOffI?,
+             .callOffJ?, .callOffK?, .callOffL?:
+            CallOffSamples.frame(String(state.dropFirst(3)))
+        // The two walks are recordings of B on the live demo; as a picture they are B.
+        case .callOffAgree?, .callOffExpire?: CallOffSamples.frame("B")
         case nil:
             // Loud, never a quiet fallback: a menu entry with no frame must be seen.
             Text("Unknown state \(state)")

@@ -89,9 +89,9 @@ final class ChatFitTests: XCTestCase {
         var unsentLong = ChatSamples.c
         unsentLong.messages = long.messages + [ChatSamples.unsent]
         return [("B start", ChatSamples.b), ("C thread", ChatSamples.c), ("D guide", ChatSamples.d),
-                ("D after Got it", acked), ("E end card", ChatSamples.e), ("F end sheet", ChatSamples.f),
+                ("D after Got it", acked),
                 ("long thread", long), ("I couldn't load", ChatSamples.i), ("J didn't send", ChatSamples.j),
-                ("J didn't send, long thread", unsentLong), ("K end didn't go through", ChatSamples.k)]
+                ("J didn't send, long thread", unsentLong)]
     }
 
     /// Every touch area at least 44 both ways, the dock's chips too, and no two partly on each other. Where
@@ -157,11 +157,6 @@ final class ChatFitTests: XCTestCase {
                         if thread.maxY > dock.minY + 0.5 { failures.append("\(tag): the thread runs \(thread.maxY - dock.minY) under the dock") }
                         if dock.maxY > device.height + 0.5 { failures.append("\(tag): the dock runs off the bottom") }
                     }
-                }
-                for outcome in [ChatSamples.g, ChatSamples.h] {
-                    let shot = layout(DateEndedScreen(outcome: outcome), on: device, type: type)
-                    let tag = "\(outcome.endedByYou ? "G" : "H") \(device.described) @\(type)"
-                    failures += tapFailures(shot, tag)
                 }
             }
         }

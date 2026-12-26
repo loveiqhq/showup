@@ -76,32 +76,6 @@ object ChatCopy {
     const val GUIDE_ACKED = "Explain why, say sorry — in your own words."
     const val PLACEHOLDER_SORRY = "Explain why and say sorry to %s…"
 
-    // ── E · Card ────────────────────────────────────────────────────────────
-    const val CARD_LEAD = "Not meeting today?"
-    const val CARD_BODY = "Once you've talked it through, one of you ends the date so you can both search again."
-    const val END_DATE = "End date"
-
-    // ── F · Sheet ───────────────────────────────────────────────────────────
-    const val SHEET_TITLE = "End the date with %s?"
-    const val SHEET_BODY = "The date won't happen, so there's no review. You can both search again straight away."
-    const val KEEP_THE_DATE = "Keep the date"
-
-    // ── G · You ended it ────────────────────────────────────────────────────
-    const val G_HEADLINE_LEAD = "You "
-    const val G_HEADLINE_ITALIC = "ended"
-    const val G_HEADLINE_REST = " the date"
-    const val G_BODY = "We hope you and %s found another day to meet. Search is open again — go and find your next date."
-    const val G_ROW = "You told %s yourself, so your Show-up Rate stays untouched. There's no review, as the date didn't happen."
-    const val FIND_NEXT = "Find your next date"
-
-    // ── H · The match ───────────────────────────────────────────────────────
-    const val H_HEADLINE_LEAD = "%s had to "
-    const val H_HEADLINE_ITALIC = "cancel"
-    const val H_HEADLINE_REST = " the date"
-    const val H_BODY = "We hope you two found another day to meet. Search is open again — go and find your next date."
-    const val H_ROW = "Your Show-up Rate stays untouched. There's no review, as the date didn't happen."
-    val OUTCOME_BOLD = listOf("Search is open again", "Show-up Rate stays untouched.")
-
     // ── the reference's, not the ticket's copy section ──────────────────────
     //
     // The read receipt under my bubbles (`ChatBubble`: "Read" / "Delivered").
@@ -117,5 +91,4 @@ object ChatCopy {
     // Search's `Try again` beside the first.
     const val LOAD_FAILED = "Couldn't load your chat. Check your connection and try again."
     const val SEND_FAILED = "Couldn't send. Check your connection and try again."
-    const val END_FAILED = "Couldn't end the date. Check your connection and try again."
 }

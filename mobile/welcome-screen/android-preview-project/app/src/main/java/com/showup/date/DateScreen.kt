@@ -179,9 +179,11 @@ fun DateScreen(
     scroll: ScrollState = rememberScrollState(),
     /** The locked card's `Change meet time` pill was tapped: Date 05's time picker opens (the host's route). Shown by [changePillShown]. */
     onChangeMeetTime: () -> Unit = {},
-    /** `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): nothing until that ships. */
+    /** `Keep the date` / `Agree` on the call-off card (Date 11, SHOWUP-215): the host's answers; null while one is sending, and both are then disabled. */
     onKeepDate: (() -> Unit)? = null,
     onAgreeCallOff: (() -> Unit)? = null,
+    /** The red line under the call-off card's buttons sends the last answer again. */
+    onRetryCallOff: () -> Unit = {},
     /** `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`. */
     onAgree: () -> Unit = {},
     /** `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`. */
@@ -220,7 +222,7 @@ fun DateScreen(
                 val holes = remember { WashHoles() }
                 Box(Modifier.onPlaced { holes.origin = it }) {
                     CompositionLocalProvider(LocalWashHoles provides holes) {
-                        DateContent(date, state, ui, zone, onOpenChat, onReport, showReport, onDirections, onShare, onCalendar, onCopy, onSeeProfile, onCancel, matchMate, onChangeMeetTime, onKeepDate, onAgreeCallOff, onAgree, onSuggestAnother, onImHere, onScan)
+                        DateContent(date, state, ui, zone, onOpenChat, onReport, showReport, onDirections, onShare, onCalendar, onCopy, onSeeProfile, onCancel, matchMate, onChangeMeetTime, onKeepDate, onAgreeCallOff, onRetryCallOff, onAgree, onSuggestAnother, onImHere, onScan)
                     }
                     // ① The sunset wash: top 0, h 320, opacity .18, blur 40 -- scrolling with the content,
                     // drawn after it (see the header).
@@ -298,6 +300,7 @@ private fun DateContent(
     onChangeMeetTime: () -> Unit,
     onKeepDate: (() -> Unit)?,
     onAgreeCallOff: (() -> Unit)?,
+    onRetryCallOff: () -> Unit,
     onAgree: () -> Unit,
     onSuggestAnother: (com.showup.change.ChangeKind) -> Unit,
     onImHere: () -> Unit,
@@ -321,6 +324,8 @@ private fun DateContent(
                 onChangeMeetTime = onChangeMeetTime,
                 onKeepDate = onKeepDate,
                 onAgreeCallOff = onAgreeCallOff,
+                callOffFailed = ui.callOffFailed,
+                onRetryCallOff = onRetryCallOff,
                 agreeing = ui.agreeing,
                 agreeFailed = ui.agreeFailed,
                 onAgree = onAgree,

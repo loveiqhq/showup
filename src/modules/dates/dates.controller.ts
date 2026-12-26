@@ -8,10 +8,14 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import { EndedOutcomeDto } from '../date-screen/dto/active-date.dto';
+import {
+  DateCallOffDto,
+  EndedOutcomeDto,
+} from '../date-screen/dto/active-date.dto';
 import {
   ApiBearerAuth,
   ApiBody,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -44,6 +48,12 @@ import {
   SendChatMessageDto,
 } from './dto/date.dto';
 import { DateCancelService } from './date-cancel.service';
+import { CallOffService } from './call-off.service';
+import {
+  CallOffAnswerDto,
+  CallOffAnswerResultDto,
+  MatchAgainDto,
+} from './dto/call-off.dto';
 import { DateEndService } from './date-end.service';
 import { EndDateDto } from './dto/end-date.dto';
 import { DatesService } from './dates.service';
@@ -59,6 +69,7 @@ export class DatesController {
     private readonly changes: ChangeSuggestionsService,
     private readonly ends: DateEndService,
     private readonly cancels: DateCancelService,
+    private readonly callOffs: CallOffService,
   ) {}
 
   /** The dates the user is part of. */
@@ -85,6 +96,76 @@ export class DatesController {
     @Body() dto: CancelDateDto,
   ): Promise<EndedOutcomeDto> {
     return this.cancels.cancel(id, user.id, dto);
+  }
+
+  /**
+   * Ask the other person to call the date off together (Date 11, SHOWUP-215). No body. Only the person
+   * who sent "I can't make it today" on this date, while it is `confirmed` and before the agreed meet
+   * time, once per date ever. 200 with the stored request (`open`). 409 with a body `code` of
+   * `call_off_not_sender`, `call_off_exists`, `call_off_closed` (from the meet time on) or
+   * `date_not_active`; nothing is stored or emitted on a refusal.
+   */
+  @Post('dates/:id/call-off')
+  @ApiOperation({ operationId: 'requestDateCallOff' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: DateCallOffDto })
+  @ApiConflictResponse({
+    description:
+      'Body `code`: `call_off_not_sender` | `call_off_exists` | `call_off_closed` | `date_not_active`',
+  })
+  async requestCallOff(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<DateCallOffDto> {
+    return this.callOffs.request(id, user.id);
+  }
+
+  /**
+   * Answer the other person's call-off request (Date 11): `keep` or `agree`, and where it was answered
+   * (`chat` or `date_screen`). Only the other person, only while the request is open and before the
+   * deadline. 200 with `callOff` (`kept`) after Keep, or `ended` (the viewer's `called_off` outcome)
+   * after Agree, which in one transaction marks the date `called_off`, stores both I'm heres, closes the
+   * chat and any open suggestion. 409 with a body `code` of `call_off_not_found`, `call_off_answered`,
+   * `call_off_expired`, `call_off_requester` or `date_not_active` (also the loser of a race with a
+   * cancel or the expiry).
+   */
+  @Post('dates/:id/call-off/answer')
+  @ApiOperation({ operationId: 'answerDateCallOff' })
+  @ApiBody({ type: CallOffAnswerDto })
+  @HttpCode(200)
+  @ApiOkResponse({ type: CallOffAnswerResultDto })
+  @ApiConflictResponse({
+    description:
+      'Body `code`: `call_off_not_found` | `call_off_answered` | `call_off_expired` | `call_off_requester` | `date_not_active`',
+  })
+  async answerCallOff(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CallOffAnswerDto,
+  ): Promise<CallOffAnswerResultDto> {
+    return this.callOffs.answer(id, user.id, dto);
+  }
+
+  /**
+   * Match again (Date 11, J/K): the caller's private `yes` or `no`, stored on every tap (a toggle until
+   * the person marks the outcome seen with `ended/seen`, then locked). 204; the other person's answer
+   * is never readable. 409 with a body `code` of `match_again_closed` (after `ended/seen`) or
+   * `date_not_called_off`; 403 when the caller is not on the date.
+   */
+  @Post('dates/:id/match-again')
+  @ApiOperation({ operationId: 'answerMatchAgain' })
+  @ApiBody({ type: MatchAgainDto })
+  @HttpCode(204)
+  @ApiNoContentResponse()
+  @ApiConflictResponse({
+    description: 'Body `code`: `match_again_closed` | `date_not_called_off`',
+  })
+  async matchAgain(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MatchAgainDto,
+  ): Promise<void> {
+    await this.callOffs.matchAgain(id, user.id, dto);
   }
 
   /** Confirm the date happened and rate it. Completes once both people confirm. */
@@ -158,21 +239,6 @@ export class DatesController {
   }
 
   /**
-   * Ends the date for both people from the chat (Date 02, frame F). 409 unless the date is still on and
-   * an "I can't make it today" message is in its thread. The caller then sees G.
-   */
-  @Post('dates/:id/end-in-chat')
-  @ApiOperation({ operationId: 'endDateInChat' })
-  @HttpCode(200)
-  @ApiOkResponse({ type: EndedOutcomeDto })
-  async endInChat(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<EndedOutcomeDto> {
-    return this.dates.endInChat(id, user.id);
-  }
-
-  /**
    * Ends the date for both people from the Date screen (Date 06, SHOWUP-197): we met, my date is not
    * showing up, or I do not feel comfortable. 200 with the outcome; 409 with a body `code` of
    * `date_not_active` (over already, or the other person got there first), `not_checked_in` (no
@@ -207,7 +273,10 @@ export class DatesController {
     await this.ends.flagDiscomfort(id, user.id);
   }
 
-  /** The caller has seen their outcome screen, G or H, for a date ended in the chat (Date 02). */
+  /**
+   * The caller has seen their outcome screen (any reason). On a called-off date (Date 11) this also
+   * locks their Match again answer and fires `match_again_answered` once.
+   */
   @Post('dates/:id/ended/seen')
   @ApiOperation({ operationId: 'markDateEndSeen' })
   @HttpCode(204)

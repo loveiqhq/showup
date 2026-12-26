@@ -220,8 +220,7 @@ private fun ScreensPage(
                 DevTextButton("Test date in 3 hours (A, locked)") { onDateAction(DevDateAction.CreateIn(180)) }
                 DevTextButton("Test date in 1 hour (B, chat open)") { onDateAction(DevDateAction.CreateIn(60)) }
                 DevTextButton("Message from Leonie (C, needs B)") { onDateAction(DevDateAction.Message) }
-                DevTextButton("Leonie can't make it (End date card, needs B)") { onDateAction(DevDateAction.MatchCantMakeIt) }
-                DevTextButton("Leonie ends the date in the chat (H, needs her can't-make-it)") { onDateAction(DevDateAction.MatchEndsInChat) }
+                DevTextButton("Leonie can't make it (her message only, needs B)") { onDateAction(DevDateAction.MatchCantMakeIt) }
                 DevTextButton("Leonie taps I'm here (N, her card)") { onDateAction(DevDateAction.PartnerChecksIn) }
                 DevTextButton("Leonie suggests a later time (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsTime) }
                 DevTextButton("Leonie suggests another place (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsPlace) }
@@ -231,6 +230,10 @@ private fun ScreensPage(
                 DevTextButton("Leonie ends the date: We met (SHOWUP-217)") { onDateAction(DevDateAction.PartnerEnds(com.showup.date.EndReason.Met)) }
                 DevTextButton("Leonie ends the date: didn't show (SHOWUP-217)") { onDateAction(DevDateAction.PartnerEnds(com.showup.date.EndReason.PartnerNoShow)) }
                 DevTextButton("Leonie ends the date: uncomfortable (SHOWUP-217)") { onDateAction(DevDateAction.PartnerEnds(com.showup.date.EndReason.Uncomfortable)) }
+                DevTextButton("Leonie asks to call it off together (SHOWUP-215 D / E)") { onDateAction(DevDateAction.PartnerCallsOff) }
+                DevTextButton("Leonie agrees to call it off (SHOWUP-215 J)") { onDateAction(DevDateAction.PartnerAnswersCallOff(agree = true)) }
+                DevTextButton("Leonie keeps the date (SHOWUP-215 F)") { onDateAction(DevDateAction.PartnerAnswersCallOff(agree = false)) }
+                DevTextButton("Expire the call-off request now (SHOWUP-215 L)") { onDateAction(DevDateAction.ExpireCallOff) }
                 DevTextButton("The date times out now (SHOWUP-200)") { onDateAction(DevDateAction.TimesOut) }
                 DevTextButton("End test date") { onDateAction(DevDateAction.End) }
             }

@@ -8,7 +8,9 @@ import { ImHereService } from '../dates/im-here.service';
 import { ShowUpRecordService } from '../dates/show-up-record.service';
 import { sentCantMakeIt } from '../dates/util/cancel-link';
 import { DateChatMessage } from '../dates/entities/date-chat-message.entity';
+import { DateCallOff } from '../dates/entities/date-call-off.entity';
 import { DateEntity } from '../dates/entities/date.entity';
+import { callOffViewOf, canCallOffNow } from '../dates/util/call-off';
 import { DateImHere } from '../dates/entities/date-im-here.entity';
 import type { ImHereMethod } from '../dates/util/im-here';
 import { DateStatus } from '../dates/util/date-lifecycle';
@@ -26,6 +28,7 @@ import { endedOutcomeOf, toActiveDate, unreadOf } from './util/active-date';
 
 const ENDED_STATUSES = [
   DateStatus.EndedInChat,
+  DateStatus.CalledOff,
   DateStatus.Ended,
   DateStatus.Cancelled,
   DateStatus.TimedOut,
@@ -114,6 +117,7 @@ export class DateScreenService {
       messages,
       imHere,
       partnerShowUp,
+      callOffRow,
     ] = await Promise.all([
       this.latestWindows([viewerId, partnerId]),
       this.db.getRepository(Profile).findOne({ where: { userId: viewerId } }),
@@ -125,6 +129,9 @@ export class DateScreenService {
       }),
       this.imHere.blockFor(date, viewerId, now),
       this.showUp.recordFor(partnerId),
+      this.db
+        .getRepository(DateCallOff)
+        .findOne({ where: { dateId: date.id } }),
     ]);
     const partner = await this.search.profileFor(
       partnerId,
@@ -141,6 +148,7 @@ export class DateScreenService {
     const { change, changeRequest, suggestedTime } =
       await this.changes.payloadFor(date, viewerId, tz, anyConfirmed);
 
+    const cantMakeIt = sentCantMakeIt(messages, viewerId);
     return toActiveDate({
       dateId: date.id,
       scheduledAt: date.scheduledAt,
@@ -168,7 +176,16 @@ export class DateScreenService {
       partnerShowUp,
       suggestedTime,
       // Read the same history as the card. A separate query could see a different send.
-      cantMakeIt: sentCantMakeIt(messages, viewerId),
+      cantMakeIt,
+      // Date 11: the request, read at the same moment as the chat. An answered-Keep request stays
+      // (the offer never comes back); an agreed one is an outcome and an expired one a cancel.
+      callOff: callOffViewOf(callOffRow, viewerId, date.scheduledAt, now),
+      canCallOff: canCallOffNow({
+        cantMakeIt,
+        requestExists: callOffRow !== null,
+        meetAt: date.scheduledAt,
+        now,
+      }),
       coordinateUnlockedAt: date.coordinateUnlockedAt,
       change,
       changeRequest,
@@ -199,8 +216,24 @@ export class DateScreenService {
       .orderBy('d.ended_at', 'DESC')
       .getRawAndEntities<{ d_id: string; ih_method: ImHereMethod | null }>();
     const methods = new Map(raw.map((r) => [r.d_id, r.ih_method]));
+    // Date 11: a called-off date's request carries both I'm heres at the Agree and the Match again
+    // answers; only the viewer's own ever reaches the outcome.
+    const calledOffIds = entities
+      .filter((d) => d.status === DateStatus.CalledOff)
+      .map((d) => d.id);
+    const calls = new Map(
+      (calledOffIds.length
+        ? await this.db
+            .getRepository(DateCallOff)
+            .find({ where: { dateId: In(calledOffIds) } })
+        : []
+      ).map((c) => [c.dateId, c]),
+    );
     const rows = entities.map((d) =>
-      Object.assign(d, { viewerImHereMethod: methods.get(d.id) ?? null }),
+      Object.assign(d, {
+        viewerImHereMethod: methods.get(d.id) ?? null,
+        callOff: calls.get(d.id) ?? null,
+      }),
     );
     // A cancel stores `cancelled_at`, not `ended_at`, so the newest is read from whichever is set.
     const at = (d: DateEntity) => (d.endedAt ?? d.cancelledAt)?.getTime() ?? 0;

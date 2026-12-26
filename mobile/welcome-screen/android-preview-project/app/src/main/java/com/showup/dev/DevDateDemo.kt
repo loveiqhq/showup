@@ -48,7 +48,6 @@ import com.showup.change.placeTypeLabel
 import com.showup.chat.ChatMessage
 import com.showup.chat.ChatReason
 import com.showup.chat.ChatStore
-import com.showup.chat.EndResult
 import com.showup.date.ActiveDate
 import com.showup.date.CancelResult
 import com.showup.date.CancelStore
@@ -58,6 +57,13 @@ import com.showup.date.DateRead
 import com.showup.date.DateSamples
 import com.showup.date.DateStore
 import com.showup.date.CallOff
+import com.showup.date.CallOffStatus
+import com.showup.date.CancelOrigin
+import com.showup.date.MatchAnswer
+import com.showup.date.calloff.AnswerEntry
+import com.showup.date.calloff.CallOffAnswerKind
+import com.showup.date.calloff.CallOffResult
+import com.showup.date.calloff.CallOffStore
 import com.showup.date.CancelLinkGone
 import com.showup.date.DateUnread
 import com.showup.date.EndDateResult
@@ -81,7 +87,7 @@ enum class DemoLanding { DateScreen, Chat, TimePicker, PlacePicker }
  * What the host does after landing so a SHOWUP-213 or 214 frame shows its sheet at its step. Each is one public call
  * on the real view models (`DateEndViewModel`, `CancelViewModel`), the call the same tap makes: no second code path.
  */
-enum class DemoStep { OpenWrap, OpenReport, PickMet, PickNoShow, PickUncomfortable, ConfirmWait, OpenCancel, TypeNote, ConfirmCancel }
+enum class DemoStep { OpenCallOffCancel, ConfirmCallOffCancel, OpenWrap, OpenReport, PickMet, PickNoShow, PickUncomfortable, ConfirmWait, OpenCancel, TypeNote, ConfirmCancel }
 
 /** The steps a frame performs, in order, once its date is read; empty for a frame that is the Date screen itself. */
 fun demoSteps(frame: String): List<DemoStep> = when (frame) {
@@ -102,6 +108,9 @@ fun demoSteps(frame: String): List<DemoStep> = when (frame) {
     "214A", "214C", "214D" -> listOf(DemoStep.OpenCancel)
     "214B" -> listOf(DemoStep.OpenCancel, DemoStep.TypeNote)
     "214E", "214F" -> listOf(DemoStep.OpenCancel, DemoStep.TypeNote, DemoStep.ConfirmCancel)
+    // SHOWUP-215: G is F with Cancel my date asked once; H confirms it, the first answer failing so H is seen and retried.
+    "215G" -> listOf(DemoStep.OpenCallOffCancel)
+    "215H" -> listOf(DemoStep.OpenCallOffCancel, DemoStep.ConfirmCallOffCancel)
     else -> emptyList()
 }
 
@@ -148,7 +157,7 @@ val IM_HERE_FRAMES: Set<String> = ('A'..'Q').map { "211$it" }.toSet() - "211D"
 
 /**
  * SHOWUP-212's frames (Date 01 update), live like 211's. A the locked chat at 15:55, B the window open at 18:56, G your own
- * I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons are inert until SHOWUP-215), H your own
+ * I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons answer, as SHOWUP-215's), H your own
  * pending 19:30 and I your "I can't make it today" sent, D (`212D-end`) A scrolled to the end. The server's rules for the
  * link and the pill are mirrored in the demo itself, so suggesting a time from A takes the link away as the server would.
  */
@@ -163,16 +172,24 @@ val DATE_UPDATE_FRAMES: Set<String> = setOf("212A", "212B", "212G", "212J", "212
  */
 val ADDENDUM_FRAMES: Set<String> = setOf("216A", "216A-partner", "216B")
 
+/**
+ * SHOWUP-215's frames (Date 11, Call it off together), live on the demo date: A to L as the ticket letters them, each opening
+ * on the real screen in its state with every tap working. Two more walk a recording: `215-agree` (B, Leonie agrees five
+ * seconds in: both land on J) and `215-expire` (B, no answer: L five seconds in, as the meet-time job would write it).
+ */
+val CALL_OFF_FRAMES: Set<String> = ('A'..'L').map { "215$it" }.toSet() + setOf("215-agree", "215-expire")
+
 /** Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "213$it" } + CancelSamples.LETTERS.map { "214$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES + ADDENDUM_FRAMES).toSet()
+    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "213$it" } + CancelSamples.LETTERS.map { "214$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES + ADDENDUM_FRAMES + CALL_OFF_FRAMES).toSet()
 
 /**
  * Frames drawn after both were already confirmed (a scan or "{name} is here" earlier on): "You're both here" was seen
  * then, so the frame's in-memory Q slot starts marked and the frame opens on its own sheet, not under Q (Esma, 23 Dec
- * 2026: 213J opened on Q instead of Report a problem). 211Q is not here: Leonie taps after the frame opens.
+ * 2026: 213J opened on Q instead of Report a problem). 217C-chat met by a scan too, before its chat opens. 211Q is not
+ * here: Leonie taps after the frame opens.
  */
-val BOTH_HERE_SEEN_FRAMES: Set<String> = setOf("213D", "213J")
+val BOTH_HERE_SEEN_FRAMES: Set<String> = setOf("213D", "213J", "217C-chat")
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
@@ -194,6 +211,7 @@ fun demoLanding(frame: String): DemoLanding = when (frame) {
     "A", "K" -> DemoLanding.TimePicker
     "B", "M", "N" -> DemoLanding.PlacePicker
     "C", "F", "H", "217C-chat", "200-chat" -> DemoLanding.Chat
+    "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire" -> DemoLanding.Chat
     else -> DemoLanding.DateScreen
 }
 
@@ -218,7 +236,7 @@ class DevDateDemo(
     private val clock: () -> Instant = Instant::now,
     /** Milliseconds a write takes: long enough to see the sending state, short enough to walk. */
     private val latencyMs: Long = 600,
-) : DateStore, ChatStore, ChangeStore, ImHereStore, LocationFixReader, DateEndStore, CancelStore, com.showup.date.matchmate.IceBreakerStore {
+) : DateStore, ChatStore, ChangeStore, ImHereStore, LocationFixReader, DateEndStore, CancelStore, CallOffStore, com.showup.date.matchmate.IceBreakerStore {
 
     private val start = clock()
 
@@ -295,7 +313,17 @@ class DevDateDemo(
     private var met = frame == "213D" || frame == "213J" || frame == "217D" || frame == "217C-chat"
     /** 214G and 214H: the match cancelled on this person, so the first read is the outcome, with her message; H had tapped I'm here. */
     private var ended: EndedOutcome? =
-        if (frame == "214G" || frame == "214H") {
+        if (frame == "215J" || frame == "215K") {
+            EndedOutcome(
+                DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = true, reason = OutcomeReason.CalledOff,
+                youWereHere = frame == "215K", meetAt = kit(KIT_MEET),
+            )
+        } else if (frame == "215L") {
+            EndedOutcome(
+                DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = true, reason = OutcomeReason.Cancelled,
+                cancelEntry = CancelOrigin.CallOffExpired, meetAt = kit(KIT_MEET),
+            )
+        } else if (frame == "214G" || frame == "214H") {
             EndedOutcome(
                 DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = false, reason = OutcomeReason.Cancelled,
                 cancelMessage = CancelSamples.SAMPLE_NOTE, youWereHere = frame == "214H",
@@ -303,6 +331,10 @@ class DevDateDemo(
         } else null
     private var endSeen = false
     private var gone = false
+    private fun calledOffOutcome(youHere: Boolean) = EndedOutcome(
+        DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = true, reason = OutcomeReason.CalledOff,
+        youWereHere = youHere, matchAgain = matchAgainAnswer, meetAt = meetAt,
+    )
     private var discomfortFlagged = false
 
     /** Why Cancel my date is gone for good: the server sets it on the first own time suggestion or "I can't make it today". */
@@ -313,8 +345,23 @@ class DevDateDemo(
     }
 
     /** J: Leonie asked at 17:39 to call the date off together; no answer by the meet time counts as her cancel. */
-    private var callOff: CallOff? =
-        if (frame == "212J") CallOff(sentAt = kit(KIT_MEET.minusSeconds(81 * 60)), deadline = kit(KIT_MEET)) else null
+    private var callOff: CallOff? = when (frame) {
+        "212J", "215D", "215E" -> CallOff(sentAt = kit(KIT_MEET.minusSeconds(81 * 60)), deadline = kit(KIT_MEET))
+        // B: your own request, open. F and G and H: Leonie kept the date. I: you kept it when she asked.
+        "215B", "215-agree", "215-expire" -> CallOff(kit(KIT_MEET.minusSeconds(81 * 60)), kit(KIT_MEET), requestedByYou = true)
+        "215F", "215G", "215H" -> CallOff(kit(KIT_MEET.minusSeconds(81 * 60)), kit(KIT_MEET), requestedByYou = true, status = CallOffStatus.Kept, answeredAt = kit(KIT_MEET.minusSeconds(70 * 60)))
+        "215I" -> CallOff(kit(KIT_MEET.minusSeconds(81 * 60)), kit(KIT_MEET), status = CallOffStatus.Kept, answeredAt = kit(KIT_MEET.minusSeconds(70 * 60)))
+        else -> null
+    }
+
+    /** Date 11's answers to Match again, by this person; the outcome carries them back, as the server's does. */
+    private var matchAgainAnswer: MatchAnswer? = null
+
+    /** 215H: the first Cancel my date from G fails, so H is seen and the retry walked. */
+    private var failCallOffCancel = frame == "215H"
+
+    /** The seconds into `215-agree` and `215-expire` at which Leonie answers (or the meet-time job runs). */
+    private val leonieActsAt: Instant? = if (frame == "215-agree" || frame == "215-expire") start.plusSeconds(5) else null
 
     /** `cant_make_it` wins when both happened; a later suggestion never downgrades it. */
     private fun markGone(cause: CancelLinkGone) {
@@ -343,6 +390,13 @@ class DevDateDemo(
         }
         if (frame == "212J") {
             messages += ChatMessage("demo-cant-leonie", ChatReason.CantMakeIt, com.showup.chat.ChatSamples.MATCH_CANT_MAKE_IT, fromYou = false, sentAt = kit(KIT_MEET.minusSeconds(81 * 60)), read = null)
+        }
+        // SHOWUP-215: your own "I can't make it today" (A, B, F, G, H and the two walks), or Leonie's (C, D, E, I).
+        if (frame in setOf("215A", "215B", "215F", "215G", "215H", "215-agree", "215-expire")) {
+            messages += ChatMessage("demo-cant", ChatReason.CantMakeIt, CALL_OFF_CANT_MAKE_IT, fromYou = true, sentAt = kit(KIT_MEET.minusSeconds(82 * 60)), read = false)
+        }
+        if (frame in setOf("215C", "215D", "215E", "215I")) {
+            messages += ChatMessage("demo-cant-leonie", ChatReason.CantMakeIt, com.showup.chat.ChatSamples.MATCH_CANT_MAKE_IT, fromYou = false, sentAt = kit(KIT_MEET.minusSeconds(82 * 60)), read = null)
         }
         when (frame) {
             "212H" -> suggestions += ChangeSamples.MINE_TIME.moved()
@@ -420,6 +474,9 @@ class DevDateDemo(
             changeAllowed = now.isBefore(meetAt.minusSeconds(45 * 60)) && myHereAt == null && partnerArrivedAt == null && slots().isNotEmpty(),
             cancelLinkGone = cancelGone,
             callOff = callOff,
+            // The server's rule: the sender of "I can't make it today", no request yet, the chat open, before the meet time.
+            canCallOff = callOff == null && unlockStamped && now.isBefore(meetAt) &&
+                messages.any { it.reason == ChatReason.CantMakeIt && it.fromYou && !it.failed },
         )
     }
 
@@ -476,6 +533,18 @@ class DevDateDemo(
     private fun <T> locked(block: (Instant) -> T): T = synchronized(this) {
         val now = clock()
         expireDue(now)
+        if (leonieActsAt != null && !now.isBefore(leonieActsAt) && callOff?.status == CallOffStatus.Open && !over) {
+            if (frame == "215-agree") {
+                ended = calledOffOutcome(committed)
+                endSeen = false
+            } else {
+                ended = EndedOutcome(
+                    DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = true, reason = OutcomeReason.Cancelled,
+                    cancelEntry = CancelOrigin.CallOffExpired, meetAt = meetAt,
+                )
+                endSeen = false
+            }
+        }
         if (partnerLate && partnerArrivedAt == null && !now.isBefore(start.plusSeconds(4))) partnerArrivedAt = start.plusSeconds(4)
         block(now)
     }
@@ -528,14 +597,6 @@ class DevDateDemo(
     )
 
     override suspend fun endTestDate(): Result<Boolean> = Result.success(locked { gone = true; true })
-
-    override suspend fun matchEndsInChat(): Result<Boolean> = Result.success(
-        locked {
-            ended = EndedOutcome(DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = false)
-            endSeen = false
-            true
-        },
-    )
 
     override suspend fun partnerCancels(): Result<Boolean> = Result.success(
         locked {
@@ -660,16 +721,6 @@ class DevDateDemo(
         locked { tutorialSeen = true }
     }
 
-    override suspend fun endInChat(dateId: String): EndResult {
-        delay(latencyMs)
-        return locked {
-            val outcome = EndedOutcome(DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = true)
-            ended = outcome
-            endSeen = false
-            EndResult.Ended(outcome)
-        }
-    }
-
     override suspend fun markEndSeen(dateId: String) {
         locked { endSeen = true }
     }
@@ -733,6 +784,57 @@ class DevDateDemo(
                 else -> CancelResult.Cancelled(finish(OutcomeReason.Cancelled))
             }
         }
+    }
+
+    override suspend fun cancelFromCallOff(dateId: String, message: String): CancelResult {
+        delay(latencyMs)
+        return locked {
+            when {
+                over -> CancelResult.Refused("date_not_active")
+                failCallOffCancel -> {
+                    failCallOffCancel = false
+                    CancelResult.Failed(CallFailure.Network)
+                }
+                else -> CancelResult.Cancelled(finish(OutcomeReason.Cancelled).also { callOff = null })
+            }
+        }
+    }
+
+    // ── CallOffStore (SHOWUP-215): the server's rules, mirrored loosely ──────────────────────
+
+    override suspend fun request(dateId: String): CallOffResult {
+        delay(latencyMs)
+        return locked { now ->
+            when {
+                over -> CallOffResult.Refused("date_not_active")
+                callOff != null -> CallOffResult.Refused("call_off_exists")
+                !now.isBefore(meetAt) -> CallOffResult.Refused("call_off_closed")
+                messages.none { it.reason == ChatReason.CantMakeIt && it.fromYou } -> CallOffResult.Refused("call_off_not_sender")
+                else -> CallOffResult.Request(CallOff(now, meetAt, requestedByYou = true).also { callOff = it })
+            }
+        }
+    }
+
+    override suspend fun answer(dateId: String, answer: CallOffAnswerKind, entry: AnswerEntry): CallOffResult {
+        delay(latencyMs)
+        return locked { now ->
+            val c = callOff
+            when {
+                over -> CallOffResult.Refused("date_not_active")
+                c == null -> CallOffResult.Refused("call_off_not_found")
+                c.requestedByYou -> CallOffResult.Refused("call_off_requester")
+                c.status != CallOffStatus.Open -> CallOffResult.Refused("call_off_answered")
+                !now.isBefore(meetAt) -> CallOffResult.Refused("call_off_expired")
+                answer == CallOffAnswerKind.Keep -> CallOffResult.Request(c.copy(status = CallOffStatus.Kept, answeredAt = now).also { callOff = it })
+                else -> CallOffResult.Ended(calledOffOutcome(committed).also { ended = it; endSeen = false; callOff = null })
+            }
+        }
+    }
+
+    override suspend fun matchAgain(dateId: String, answer: MatchAnswer): Boolean {
+        delay(latencyMs / 3)
+        locked { matchAgainAnswer = answer }
+        return true
     }
 
     // ── ChangeStore ─────────────────────────────────────────────────────────────────────────
@@ -879,6 +981,9 @@ class DevDateDemo(
         const val DEMO_PARTNER_CODE = "AQ5kZW1vLWRhdGUtMDAwMDAybGVvbmllLTAwMDAwMnh4eHh4eHgAAAGVk1Oq8Kq4yN2Ze0Q"
 
         /** What this stand-in server says a cancel costs; the apps only ever show the number a server sends. */
+
+        /** The body of the demo person's "I can't make it today" (the cancel message must be 20 to 300 characters). */
+        const val CALL_OFF_CANT_MAKE_IT = "I'm so sorry, something came up and I can't make it today."
 
         /** The kit's binding meet time, 19:00 Berlin on the sample day. */
         private val KIT_MEET: Instant = DateSamples.DATE.meetAt

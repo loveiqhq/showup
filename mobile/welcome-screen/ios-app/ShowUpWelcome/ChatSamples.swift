@@ -56,20 +56,6 @@ enum ChatSamples {
         return ui
     }()
 
-    /// E: the cancel message is in the thread, so the End date card follows it.
-    static let e: ChatUi = {
-        var ui = b
-        ui.messages = [cancelSent]
-        return ui
-    }()
-
-    /// F: E with the End the date sheet open.
-    static let f: ChatUi = {
-        var ui = e
-        ui.endSheet = true
-        return ui
-    }()
-
     /// I: the chat's first load failed.
     static let i: ChatUi = {
         var ui = b
@@ -84,18 +70,8 @@ enum ChatSamples {
         return ui
     }()
 
-    /// K: End date on F did not go through.
-    static let k: ChatUi = {
-        var ui = f
-        ui.endFailed = .network
-        return ui
-    }()
-
-    /// G: you ended it.
-    static let g = EndedOutcome(dateId: date.id, name: date.match.name, endedByYou: true)
-
-    /// H: the match ended it.
-    static let h = EndedOutcome(dateId: date.id, name: date.match.name, endedByYou: false)
+    /// The sample "I can't make it today" message this person sent (Date 11's frames): 58 units, so Date 07's cancel accepts it.
+    static let callOffCantMakeIt = "I'm so sorry, something came up and I can't make it today."
 
     /// What the developer menu's "Leonie can't make it" sends, with the cancel chip.
     static let matchCantMakeIt = "So sorry, something came up at work and I can't make it today. Could we do Saturday instead?"

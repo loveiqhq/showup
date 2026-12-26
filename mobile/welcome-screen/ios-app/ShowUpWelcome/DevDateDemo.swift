@@ -24,6 +24,8 @@ func demoLanding(_ frame: String) -> DemoLanding {
     case "A", "K": return .timePicker
     case "B", "M", "N": return .placePicker
     case "C", "F", "H", "217C-chat", "200-chat": return .chat
+    // SHOWUP-215: A to D and F to I are the chat; E is the Date screen, J to L land on their outcome by the app's own routing.
+    case "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire": return .chat
     default: return .dateScreen
     }
 }
@@ -61,6 +63,8 @@ func demoPartnerEnd(_ frame: String) -> DemoPartnerEnd? {
 /// real models (`DateEndModel`, `CancelModel`), the call the same tap makes: no second code path. Android's `DemoStep`.
 enum DemoStep: Equatable, Sendable {
     case openWrap, openReport, pickMet, pickNoShow, pickUncomfortable, confirmWait, openCancel, typeNote, confirmCancel
+    /// SHOWUP-215: Cancel my date on the declined call-off card (G), and Cancel my date inside its sheet (H).
+    case openCallOffCancel, confirmCallOffCancel
 }
 
 /// What 214 B, E and F type into the sheet (68 units), so E's Cancel my date is enabled.
@@ -85,6 +89,9 @@ func demoSteps(_ frame: String) -> [DemoStep] {
     case "214A", "214C", "214D": return [.openCancel]
     case "214B": return [.openCancel, .typeNote]
     case "214E", "214F": return [.openCancel, .typeNote, .confirmCancel]
+    // SHOWUP-215: G is F with Cancel my date asked once; H confirms it, the first answer failing so H is seen and retried.
+    case "215G": return [.openCallOffCancel]
+    case "215H": return [.openCallOffCancel, .confirmCallOffCancel]
     default: return []
     }
 }
@@ -96,9 +103,10 @@ let matchMateFrames: Set<String> = ["201", "201-long", "201-three", "201-none"]
 
 /// Frames drawn after both were already confirmed (a scan or "{name} is here" earlier on): "You're both here" was seen
 /// then, so the frame's in-memory Q slot starts marked and the frame opens on its own sheet, not under Q (Esma, 23 Dec
-/// 2026: 213J opened on Q instead of Report a problem). 211Q is not here: Leonie taps after the frame opens.
+/// 2026: 213J opened on Q instead of Report a problem). 217C-chat met by a scan too, before its chat opens. 211Q is not
+/// here: Leonie taps after the frame opens.
 /// Android's `BOTH_HERE_SEEN_FRAMES`.
-let bothHereSeenFrames: Set<String> = ["213D", "213J"]
+let bothHereSeenFrames: Set<String> = ["213D", "213J", "217C-chat"]
 
 /// The deck a frame starts with, or nil for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in the
 /// frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo. Android's `demoDeck`.
@@ -113,7 +121,7 @@ func demoDeck(frame: String, dateId: String) -> Deck? {
 }
 
 /// SHOWUP-212's frames (Date 01 update), live like 196's. A the locked chat at 15:55, B the window open at 18:56, G your own
-/// I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons are inert until SHOWUP-215), H your own
+/// I'm here, J the chat open with Leonie's call-off request sent 17:39 (its buttons answer live since SHOWUP-215), H your own
 /// pending 19:30 and I your "I can't make it today" sent, D (`212D-end`) A scrolled to the end. The server's rules for the
 /// link and the pill are mirrored in the demo itself, so suggesting a time from A takes the link away as the server would.
 /// Android's `DATE_UPDATE_FRAMES`.
@@ -125,11 +133,17 @@ let dateUpdateFrames: Set<String> = ["212A", "212B", "212G", "212J", "212H", "21
 /// meet + 30: now 19:34, Leonie here at 18:58, this person not. Android's `ADDENDUM_FRAMES`.
 let imHereAddendumFrames: Set<String> = ["216A", "216A-partner", "216B"]
 
+/// SHOWUP-215's frames (Date 11, Call it off together), live on the demo date: A to L as the ticket letters them, each opening
+/// on the real screen in its state with every tap working. Two more walk a recording: `215-agree` (B, Leonie agrees five seconds
+/// in: both land on J) and `215-expire` (B, no answer: L five seconds in, as the meet-time job would write it). Android's
+/// `CALL_OFF_FRAMES`.
+let callOffFrames: Set<String> = Set(CallOffFrames.ids).union(["215-agree", "215-expire"])
+
 /// Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
 let devLiveFrames: Set<String> =
     Set(ChangeSamples.letters + DateEndSamples.letters.map { "213" + $0 } + CancelSamples.letters.map { "214" + $0 })
         .union(partnerEndFrames).union(matchMateFrames).union(dateUpdateFrames)
-        .union(imHereAddendumFrames)
+        .union(imHereAddendumFrames).union(callOffFrames)
 
 /// The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. Android's `demoQuery`.
 func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
@@ -146,6 +160,8 @@ func devLiveFrame(_ state: DevState) -> String? {
     if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
     // 212's frames are live too: the pill, the call-off card and the link's quiet lines all answer on the demo date.
     if state.id.hasPrefix("212") { return dateUpdateFrames.contains(state.id) ? state.id : nil }
+    // 215's frames are the real screens in their states, live on the demo date: Match again, Agree, Keep and Cancel all answer.
+    if state.id.hasPrefix("215") { return callOffFrames.contains(state.id) ? state.id : nil }
     // 216's A and B rows are live too; C is the location step itself, a picture here.
     if state.id.hasPrefix("216") { return imHereAddendumFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
@@ -155,7 +171,7 @@ func devLiveFrame(_ state: DevState) -> String? {
     return nil
 }
 
-actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, LocationFixReading, DateEndStoring, CancelStoring, IceBreakerStoring {
+actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, LocationFixReading, DateEndStoring, CancelStoring, CallOffStoring, IceBreakerStoring {
     static let demoDateId = "demo-date"
 
     /// This phone's code, as the demo server issues it (the shape of a real one).
@@ -172,6 +188,8 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     /// The kit's binding meet time, 19:00 Berlin on the sample day.
     private static let kitMeet = DateSamples.meet
     private static let minute: TimeInterval = 60
+    /// The sample "I can't make it today" message the 215 frames hold from this person: 58 units, so Date 07's cancel accepts it.
+    static let callOffCantMakeIt = ChatSamples.callOffCantMakeIt
 
     private let start: Date
     private let shift: TimeInterval
@@ -207,6 +225,12 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     private var cancelGone: CancelLinkGone?
     /// J: Leonie asked at 17:39 to call the date off together; no answer by the meet time counts as her cancel.
     private var callOff: CallOff?
+    /// Date 11's Match again answer by this person; the outcome carries it back, as the server's does.
+    private var matchAgainAnswer: MatchAgainAnswer?
+    /// 215H: the first Cancel my date from G fails, so H is seen and the retry walked.
+    private var failCallOffCancel: Bool
+    /// The second `215-agree` and `215-expire` act at: Leonie answers (or the meet-time job runs) five seconds in.
+    private let leonieActsAt: Date?
     private var nextId = 0
 
     // The failure frames fail once, so the retry is walked too.
@@ -258,6 +282,8 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         failPlaces = frame == "M"
         failEnd = frame == "213H"
         failCancel = frame == "214E"
+        failCallOffCancel = frame == "215H"
+        leonieActsAt = (frame == "215-agree" || frame == "215-expire") ? start.addingTimeInterval(5) : nil
         if (frame.hasPrefix("213") && frame != "213K") || frame == "212G" || frame == "214H" || frame == "217B" || frame == "217D" || frame == "217C-chat" {
             myHereAt = start
         }
@@ -279,6 +305,27 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         if frame == "216B" { partnerArrivedAt = kit(Self.kitMeet.addingTimeInterval(-2 * Self.minute)) }
         if frame == "212J" {
             callOff = CallOff(sentAt: kit(Self.kitMeet.addingTimeInterval(-81 * Self.minute)), deadline: kit(Self.kitMeet))
+        }
+        // SHOWUP-215: D and E are Leonie's open request; B and the two walks your own; F, G and H your own after Leonie kept the
+        // date; I you kept it when she asked. J, K and L are the outcomes themselves.
+        let askedAt = kit(Self.kitMeet.addingTimeInterval(-81 * Self.minute))
+        let answeredAt = kit(Self.kitMeet.addingTimeInterval(-70 * Self.minute))
+        switch frame {
+        case "215D", "215E": callOff = CallOff(sentAt: askedAt, deadline: kit(Self.kitMeet))
+        case "215B", "215-agree", "215-expire":
+            callOff = CallOff(sentAt: askedAt, deadline: kit(Self.kitMeet), requestedByYou: true)
+        case "215F", "215G", "215H":
+            callOff = CallOff(sentAt: askedAt, deadline: kit(Self.kitMeet), requestedByYou: true, status: .kept, answeredAt: answeredAt)
+        case "215I": callOff = CallOff(sentAt: askedAt, deadline: kit(Self.kitMeet), status: .kept, answeredAt: answeredAt)
+        default: break
+        }
+        if frame == "215J" || frame == "215K" {
+            ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false, reason: .calledOff,
+                                 meetAt: kit(Self.kitMeet), youWereHere: frame == "215K")
+        }
+        if frame == "215L" {
+            ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: true, reason: .cancelled,
+                                 meetAt: kit(Self.kitMeet), cancelEntry: .calloffExpired)
         }
         // 214G and 214H: Leonie cancelled on this person, so the first read is the outcome, with her message; H is the
         // frame where this person had tapped I'm here already.
@@ -318,6 +365,15 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             messages.append(ChatMessage(id: "demo-cant-leonie", reason: .cantMakeIt, body: ChatSamples.matchCantMakeIt,
                                         fromYou: false, sentAt: kit(Self.kitMeet.addingTimeInterval(-81 * Self.minute)),
                                         read: nil))
+        }
+        // SHOWUP-215: your own "I can't make it today" (A, B, F, G, H and the two walks), or Leonie's (C, D, E, I).
+        if ["215A", "215B", "215F", "215G", "215H", "215-agree", "215-expire"].contains(frame) {
+            messages.append(ChatMessage(id: "demo-cant", reason: .cantMakeIt, body: Self.callOffCantMakeIt, fromYou: true,
+                                        sentAt: kit(Self.kitMeet.addingTimeInterval(-82 * Self.minute)), read: false))
+        }
+        if ["215C", "215D", "215E", "215I"].contains(frame) {
+            messages.append(ChatMessage(id: "demo-cant-leonie", reason: .cantMakeIt, body: ChatSamples.matchCantMakeIt,
+                                        fromYou: false, sentAt: kit(Self.kitMeet.addingTimeInterval(-82 * Self.minute)), read: nil))
         }
         switch frame {
         case "212H": suggestions = [moved(ChangeSamples.mineTime)]
@@ -379,6 +435,15 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     private func tick() -> Date {
         let now = clock()
         suggestions = suggestions.map { $0.status == .pending && now >= $0.deadline ? expired($0, at: $0.deadline) : $0 }
+        if let at = leonieActsAt, now >= at, callOff?.status == .open, !over {
+            if frame == "215-agree" {
+                ended = calledOffOutcome(youHere: committed)
+            } else {
+                ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: true,
+                                     reason: .cancelled, meetAt: meetAt, cancelEntry: .calloffExpired)
+            }
+            endSeen = false
+        }
         return now
     }
 
@@ -408,6 +473,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             && !slots().isEmpty
         d.cancelLinkGone = cancelGone
         d.callOff = callOff
+        // The server's rule: the sender of "I can't make it today", no request yet, the chat open, before the meet time.
+        d.canCallOff = callOff == nil && unlockStamped && now < meetAt
+            && messages.contains { $0.reason == .cantMakeIt && $0.fromYou && !$0.failed }
         return d
     }
 
@@ -514,8 +582,46 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         return true
     }
 
-    func matchEndsInChat() async -> Bool {
-        ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false)
+    private func calledOffOutcome(youHere: Bool) -> EndedOutcome {
+        EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false, reason: .calledOff,
+                     meetAt: meetAt, youWereHere: youHere, matchAgain: matchAgainAnswer)
+    }
+
+    /// Leonie sends the request (D, E): needs this person's chat open and no request yet.
+    func partnerCallsOff() async -> Bool {
+        let now = tick()
+        guard !over, callOff == nil, now < meetAt else { return false }
+        callOff = CallOff(sentAt: now, deadline: meetAt)
+        return true
+    }
+
+    /// Leonie answers this person's open request: Keep the date (F) or Agree (J / K).
+    func partnerAnswersCallOff(_ answer: CallOffChoice) async -> Bool {
+        let now = tick()
+        guard !over, let c = callOff, c.requestedByYou, c.status == .open else { return false }
+        switch answer {
+        case .keep:
+            callOff = CallOff(sentAt: c.sentAt, deadline: c.deadline, requestedByYou: true, status: .kept, answeredAt: now)
+        case .agree:
+            ended = calledOffOutcome(youHere: committed)
+            callOff = nil
+            endSeen = false
+        }
+        return true
+    }
+
+    /// The meet-time job: an open request nobody answered counts as the requester's cancel (L for this person's own).
+    func expireCallOff() async -> Bool {
+        _ = tick()
+        guard !over, let c = callOff, c.status == .open else { return false }
+        if c.requestedByYou {
+            ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: true, reason: .cancelled,
+                                 meetAt: meetAt, cancelEntry: .calloffExpired)
+        } else {
+            ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false,
+                                 reason: .cancelled, cancelMessage: ChatSamples.matchCantMakeIt, youWereHere: myHereAt != nil)
+        }
+        callOff = nil
         endSeen = false
         return true
     }
@@ -619,14 +725,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
 
     func markTutorialSeen(dateId: String) async { tutorialSeen = true }
 
-    func endInChat(dateId: String) async -> EndResult {
-        await pause(latencyMs)
-        let outcome = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: true)
-        ended = outcome
-        endSeen = false
-        return .ended(outcome)
-    }
-
     func markEndSeen(dateId: String) async { endSeen = true }
 
     // ── DateEndStoring and CancelStoring: the server's refusals, then the outcome the next read reports ──
@@ -682,6 +780,67 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         let length = message.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
         if length < cancelNoteMin || length > cancelNoteMax { return .failed(.server) }
         return .cancelled(finish(.cancelled))
+    }
+
+    /// Date 07's cancel from a call-off card (entry `calloff_card`): no I'm here or link rule, only the first answer failing on 215H.
+    func cancel(dateId: String, message: String, entry: CancelEntry) async -> CancelResult {
+        guard entry == .calloffCard else { return await cancel(dateId: dateId, message: message) }
+        await pause(latencyMs)
+        _ = tick()
+        if over { return .refused(code: "date_not_active") }
+        let length = message.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+        if length < cancelNoteMin || length > cancelNoteMax { return .failed(.server) }
+        if failCallOffCancel {
+            failCallOffCancel = false
+            return .failed(.network)
+        }
+        let outcome = finish(.cancelled)
+        callOff = nil
+        return .cancelled(outcome)
+    }
+
+    // ── CallOffStoring (SHOWUP-215): the server's rules, mirrored loosely ───────────────────
+
+    func request(dateId: String) async -> CallOffRequestResult {
+        await pause(latencyMs)
+        let now = tick()
+        if over { return .refused(code: "date_not_active") }
+        if callOff != nil { return .refused(code: "call_off_exists") }
+        if now >= meetAt { return .refused(code: "call_off_closed") }
+        if !messages.contains(where: { $0.reason == .cantMakeIt && $0.fromYou }) { return .refused(code: "call_off_not_sender") }
+        let made = CallOff(sentAt: now, deadline: meetAt, requestedByYou: true)
+        callOff = made
+        return .requested(made)
+    }
+
+    func answer(dateId: String, choice: CallOffChoice, entry: CallOffEntry) async -> CallOffAnswerResult {
+        await pause(latencyMs)
+        let now = tick()
+        if over { return .refused(code: "date_not_active") }
+        guard let c = callOff else { return .refused(code: "call_off_not_found") }
+        if c.requestedByYou { return .refused(code: "call_off_requester") }
+        if c.status != .open { return .refused(code: "call_off_answered") }
+        if now >= meetAt { return .refused(code: "call_off_expired") }
+        switch choice {
+        case .keep:
+            let kept = CallOff(sentAt: c.sentAt, deadline: c.deadline, requestedByYou: false, status: .kept, answeredAt: now)
+            callOff = kept
+            return .kept(kept)
+        case .agree:
+            let outcome = calledOffOutcome(youHere: committed)
+            ended = outcome
+            endSeen = false
+            callOff = nil
+            return .agreed(outcome)
+        }
+    }
+
+    func matchAgain(dateId: String, answer: MatchAgainAnswer) async -> MatchAgainResult {
+        await pause(latencyMs / 3)
+        matchAgainAnswer = answer
+        // The outcome a later read returns carries the tap, as the server's does.
+        if var e = ended, e.reason == .calledOff { e.matchAgain = answer; ended = e }
+        return .stored
     }
 
     // ── ChangeStoring ───────────────────────────────────────────────────────────────────────

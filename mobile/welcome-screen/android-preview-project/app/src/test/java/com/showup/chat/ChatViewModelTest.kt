@@ -18,7 +18,19 @@ import com.showup.date.ActiveDate
 import com.showup.date.DateMatch
 import com.showup.date.DatePlace
 import com.showup.date.DateRead
+import com.showup.date.CallOff
+import com.showup.date.CallOffStatus
+import com.showup.date.CancelResult
+import com.showup.date.CancelStore
 import com.showup.date.EndedOutcome
+import com.showup.date.MatchAnswer
+import com.showup.date.OutcomeReason
+import com.showup.date.calloff.AnswerEntry
+import com.showup.date.calloff.CallOffAnswerKind
+import com.showup.date.calloff.CallOffResult
+import com.showup.date.calloff.CallOffStore
+import com.showup.date.calloff.CardMode
+import com.showup.date.calloff.InMemoryCallOffLedger
 import com.showup.date.FakeDateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
@@ -48,6 +60,9 @@ class ChatViewModelTest {
     private val analytics = RecordingAnalytics()
     private val store = FakeChatStore()
     private val dates = FakeDateStore()
+    private val callOffs = FakeCallOffStore()
+    private val cancels = FakeCancelFromCardStore()
+    private val ledger = InMemoryCallOffLedger()
 
     private val date = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = true,
@@ -66,8 +81,9 @@ class ChatViewModelTest {
 
     private val models = mutableListOf<ChatViewModel>()
 
-    private fun vm(ledger: ReceivedLedger = InMemoryReceivedLedger()) =
-        ChatViewModel(store, dates, analytics = analytics, clock = { now }, zone = { ZoneId.of("Europe/Berlin") }, received = ledger)
+    private fun vm(received: ReceivedLedger = InMemoryReceivedLedger()) =
+        ChatViewModel(store, dates, analytics = analytics, clock = { now }, zone = { ZoneId.of("Europe/Berlin") }, received = received,
+            callOffs = callOffs, cancels = cancels, callOffLedger = ledger)
             .also { models += it }
 
     /**
@@ -312,22 +328,6 @@ class ChatViewModelTest {
         stop(vm)
     }
 
-    @Test
-    fun `a failed I can't make it today message brings no end card, and no end sheet`() = chatTest {
-        val vm = opened()
-        store.sendFails = CallFailure.Network
-        vm.pick(ChatReason.CantMakeIt, ChipSurface.Dock)
-        vm.ackGuide()
-        vm.edit("So sorry Leonie")
-        vm.send()
-        runCurrent()
-        assertTrue(vm.ui.value.messages.single().failed)
-        assertFalse("nothing reaches the match until it sends", vm.ui.value.endCard)
-        vm.openEndSheet()
-        assertFalse(vm.ui.value.endSheet)
-        stop(vm)
-    }
-
     // ── polling ───────────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -471,61 +471,261 @@ class ChatViewModelTest {
         stop(vm)
     }
 
-    // ── ending the date ──────────────────────────────────────────────────────────────────────
+    // ── Call it off together (SHOWUP-215) ────────────────────────────────────────────────────────
 
-    @Test
-    fun `the end card waits while I can't make it today is selected`() = chatTest {
-        store.thread = Outcome.Ok(listOf(theirs("t1", ChatReason.CantMakeIt)))
-        val vm = opened()
-        assertTrue(vm.ui.value.endCard)
-        vm.pick(ChatReason.CantMakeIt, ChipSurface.Dock)
-        assertFalse(vm.ui.value.endCard)
-        vm.pick(ChatReason.OnMyWay, ChipSurface.Dock)
-        assertTrue(vm.ui.value.endCard)
-        stop(vm)
-    }
+    private fun withOffer() = date.copy(canCallOff = true)
 
-    @Test
-    fun `End date ends it - the sheet opens with cant_make_it_from, and the ender gets their outcome`() = chatTest {
-        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt)))
-        store.end = EndResult.Ended(EndedOutcome("d1", "Leonie", endedByYou = true))
-        val vm = opened()
-        vm.openEndSheet()
-        assertTrue(vm.ui.value.endSheet)
-        val opened = analytics.of("end_date_sheet_opened").single().properties
-        assertEquals("self", opened["cant_make_it_from"])
-        assertEquals(78, opened["minutes_before_start"])
-        assertEquals("d1", opened["date_id"])
-        vm.keepDate()
-        assertFalse(vm.ui.value.endSheet)
-        vm.openEndSheet()
-        vm.endDate()
+    private fun TestScope.openedWith(d: ActiveDate): ChatViewModel {
+        dates.read = Outcome.Ok(DateRead.Active(d))
+        val vm = vm()
+        vm.open(d, ChatEntry.OpenChat)
         runCurrent()
-        assertEquals(EndedOutcome("d1", "Leonie", endedByYou = true), vm.ui.value.outcome)
-        assertFalse(vm.ui.value.endSheet)
+        return vm
+    }
+
+    @Test
+    fun `the offer is the sender's, until the meet time, and a request turns it to waiting`() = chatTest {
+        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt)))
+        val vm = openedWith(withOffer())
+        assertEquals(CardMode.Offer, vm.ui.value.callOffMode)
+        vm.requestCallOff()
+        runCurrent()
+        assertEquals(listOf("request"), callOffs.calls)
+        dates.read = Outcome.Ok(DateRead.Active(date.copy(callOff = CallOff(now, meet, requestedByYou = true))))
+        advanceTimeBy(5_001)
+        assertEquals(CardMode.Waiting, vm.ui.value.callOffMode)
         stop(vm)
     }
 
     @Test
-    fun `no end sheet without an I can't make it today message`() = chatTest {
-        store.thread = Outcome.Ok(listOf(theirs("t1", ChatReason.RunningLate)))
-        val vm = opened()
-        vm.openEndSheet()
-        assertFalse(vm.ui.value.endSheet)
-        assertTrue(analytics.of("end_date_sheet_opened").isEmpty())
+    fun `no offer when the server says no or from the meet time on`() = chatTest {
+        val vm = openedWith(date)
+        assertNull(vm.ui.value.callOffMode)
+        now = meet
+        val late = openedWith(withOffer())
+        assertNull(late.ui.value.callOffMode)
         stop(vm)
     }
 
     @Test
-    fun `a poll that finds the date ended shows the outcome, closing the sheet and dropping the draft`() = chatTest {
+    fun `a failed request keeps the offer, shows the send error and retries`() = chatTest {
+        callOffs.result = CallOffResult.Failed(CallFailure.Network)
+        val vm = openedWith(withOffer())
+        vm.requestCallOff()
+        runCurrent()
+        assertTrue(vm.ui.value.callOffFailed)
+        assertFalse(vm.ui.value.callOffSending)
+        assertEquals(CardMode.Offer, vm.ui.value.callOffMode)
+        callOffs.result = CallOffResult.Request(CallOff(now, meet, requestedByYou = true))
+        vm.requestCallOff()
+        runCurrent()
+        assertEquals(listOf("request", "request"), callOffs.calls)
+        assertFalse(vm.ui.value.callOffFailed)
+        stop(vm)
+    }
+
+    @Test
+    fun `the buttons are inert while a request is on its way`() = chatTest {
+        val gate = CompletableDeferred<Unit>()
+        callOffs.gate = gate
+        val vm = openedWith(withOffer())
+        vm.requestCallOff()
+        runCurrent()
+        assertTrue(vm.ui.value.callOffSending)
+        vm.requestCallOff()
+        runCurrent()
+        assertEquals("a second tap sends nothing", listOf("request"), callOffs.calls)
+        gate.complete(Unit)
+        runCurrent()
+        assertFalse(vm.ui.value.callOffSending)
+        stop(vm)
+    }
+
+    @Test
+    fun `Agree ends the date for the answerer from the chat, entry chat`() = chatTest {
+        val received = date.copy(callOff = CallOff(now, meet))
+        callOffs.result = CallOffResult.Ended(EndedOutcome("d1", "Leonie", true, reason = OutcomeReason.CalledOff))
+        val vm = openedWith(received)
+        assertEquals(CardMode.Request, vm.ui.value.callOffMode)
+        vm.answerCallOff(CallOffAnswerKind.Agree)
+        runCurrent()
+        assertEquals(listOf("answer:agree:chat"), callOffs.calls)
+        assertEquals(OutcomeReason.CalledOff, vm.ui.value.outcome?.reason)
+        stop(vm)
+    }
+
+    @Test
+    fun `Keep the date on a received request re-reads, and a 409 shows what the server holds with no error`() = chatTest {
+        val received = date.copy(callOff = CallOff(now, meet))
+        callOffs.result = CallOffResult.Refused("call_off_answered")
+        val vm = openedWith(received)
+        dates.read = Outcome.Ok(DateRead.Active(date.copy(callOff = CallOff(now, meet, status = CallOffStatus.Kept))))
+        vm.answerCallOff(CallOffAnswerKind.Keep)
+        runCurrent()
+        assertFalse(vm.ui.value.callOffFailed)
+        assertEquals(CardMode.Kept, vm.ui.value.callOffMode)
+        stop(vm)
+    }
+
+    @Test
+    fun `declined shows F, Keep the date moves to I and is remembered, the offer never returns`() = chatTest {
+        val declined = date.copy(callOff = CallOff(now, meet, requestedByYou = true, status = CallOffStatus.Kept), canCallOff = true)
+        val vm = openedWith(declined)
+        assertEquals(CardMode.Declined, vm.ui.value.callOffMode)
+        vm.keepAfterDecline()
+        assertEquals(CardMode.Kept, vm.ui.value.callOffMode)
+        assertTrue(ledger.kept("d1"))
+        stop(vm)
+    }
+
+    @Test
+    fun `G opens from F with calloff_cancel_confirm_shown, and keep or the scrim closes it to I`() = chatTest {
+        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt)))
+        val declined = date.copy(callOff = CallOff(now, meet, requestedByYou = true, status = CallOffStatus.Kept))
+        val vm = openedWith(declined)
+        vm.openCancelSheet()
+        assertTrue(vm.ui.value.cancelSheet)
+        val shown = analytics.of("calloff_cancel_confirm_shown").single().properties
+        assertEquals("d1", shown["date_id"])
+        assertEquals(78, shown["minutes_before_start"])
+        assertTrue(analytics.of("cancel_guard_shown").isEmpty())
+        vm.keepFromSheet()
+        assertFalse(vm.ui.value.cancelSheet)
+        assertEquals(CardMode.Kept, vm.ui.value.callOffMode)
+        stop(vm)
+    }
+
+    @Test
+    fun `Cancel my date sends the requester's own message with calloff_card, both buttons inert while it runs`() = chatTest {
+        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt, "I can't make it tonight, so sorry about that.")))
+        val declined = date.copy(callOff = CallOff(now, meet, requestedByYou = true, status = CallOffStatus.Kept))
+        val gate = CompletableDeferred<Unit>()
+        cancels.gate = gate
+        val vm = openedWith(declined)
+        vm.openCancelSheet()
+        vm.confirmCancel()
+        runCurrent()
+        assertTrue(vm.ui.value.cancelling)
+        vm.keepFromSheet()
+        assertTrue("Keep my date is inert while the cancel runs", vm.ui.value.cancelSheet)
+        vm.confirmCancel()
+        runCurrent()
+        assertEquals(listOf("I can't make it tonight, so sorry about that."), cancels.messages)
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(OutcomeReason.Cancelled, vm.ui.value.outcome?.reason)
+        stop(vm)
+    }
+
+    @Test
+    fun `a 409 on Cancel my date closes the sheet and re-reads the date, never H`() = chatTest {
+        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt, "I can't make it tonight, so sorry about that.")))
+        val declined = date.copy(callOff = CallOff(now, meet, requestedByYou = true, status = CallOffStatus.Kept))
+        cancels.result = CancelResult.Refused("call_off_answered")
+        val vm = openedWith(declined)
+        vm.openCancelSheet()
+        // The server's date is the plain one: nothing is called off any more.
+        dates.read = Outcome.Ok(DateRead.Active(date))
+        vm.confirmCancel()
+        runCurrent()
+        assertFalse("the sheet closed", vm.ui.value.cancelSheet)
+        assertFalse("no H", vm.ui.value.cancelFailed)
+        assertFalse(vm.ui.value.cancelling)
+        assertNull("the date was re-read", vm.ui.value.date?.callOff)
+        assertEquals(1, cancels.messages.size)
+        stop(vm)
+    }
+
+    @Test
+    fun `a failed cancel shows H on the sheet and the retry sends again`() = chatTest {
+        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt, "I can't make it tonight, so sorry about that.")))
+        val declined = date.copy(callOff = CallOff(now, meet, requestedByYou = true, status = CallOffStatus.Kept))
+        cancels.result = CancelResult.Failed(CallFailure.Network)
+        val vm = openedWith(declined)
+        vm.openCancelSheet()
+        vm.confirmCancel()
+        runCurrent()
+        assertTrue(vm.ui.value.cancelFailed)
+        assertTrue(vm.ui.value.cancelSheet)
+        assertFalse(vm.ui.value.cancelling)
+        cancels.result = CancelResult.Cancelled(EndedOutcome("d1", "Leonie", true, reason = OutcomeReason.Cancelled))
+        vm.confirmCancel()
+        runCurrent()
+        assertEquals(2, cancels.messages.size)
+        assertEquals(OutcomeReason.Cancelled, vm.ui.value.outcome?.reason)
+        stop(vm)
+    }
+
+    @Test
+    fun `no card while the cant-make-it guide is up or that chip is picked`() = chatTest {
+        store.thread = Outcome.Ok(listOf(mine("m1", ChatReason.CantMakeIt)))
+        val vm = openedWith(withOffer())
+        assertEquals(CardMode.Offer, vm.ui.value.callOffMode)
+        vm.pick(ChatReason.CantMakeIt, ChipSurface.Dock)
+        assertNull(vm.ui.value.callOffMode)
+        vm.ackGuide()
+        assertNull("still the chip", vm.ui.value.callOffMode)
+        vm.pick(ChatReason.OnMyWay, ChipSurface.Dock)
+        assertEquals(CardMode.Offer, vm.ui.value.callOffMode)
+        stop(vm)
+    }
+
+    @Test
+    fun `the red line's retry sends the last answer again, and the request again`() = chatTest {
+        val received = date.copy(callOff = CallOff(now, meet))
+        callOffs.result = CallOffResult.Failed(CallFailure.Network)
+        val vm = openedWith(received)
+        vm.answerCallOff(CallOffAnswerKind.Keep)
+        runCurrent()
+        assertTrue(vm.ui.value.callOffFailed)
+        callOffs.result = CallOffResult.Refused("call_off_answered")
+        vm.retryCallOff()
+        runCurrent()
+        assertEquals(listOf("answer:keep:chat", "answer:keep:chat"), callOffs.calls)
+        assertFalse(vm.ui.value.callOffFailed)
+        stop(vm)
+    }
+
+    @Test
+    fun `the red line goes when the poll moves the card to another mode`() = chatTest {
+        val vm = openedWith(withOffer())
+        callOffs.result = CallOffResult.Failed(CallFailure.Network)
+        vm.requestCallOff()
+        runCurrent()
+        assertTrue(vm.ui.value.callOffFailed)
+        // The request had reached the server after all: the next read finds it stored.
+        dates.read = Outcome.Ok(DateRead.Active(date.copy(callOff = CallOff(now, meet, requestedByYou = true))))
+        advanceTimeBy(5_001)
+        assertEquals(CardMode.Waiting, vm.ui.value.callOffMode)
+        assertFalse("no red line on B", vm.ui.value.callOffFailed)
+        stop(vm)
+    }
+
+    @Test
+    fun `a stored request shows B at once and the buttons stay inert until the read settles`() = chatTest {
+        val vm = openedWith(withOffer())
+        val gate = CompletableDeferred<Outcome<DateRead>>()
+        dates.nextRead = gate
+        callOffs.result = CallOffResult.Request(CallOff(now, meet, requestedByYou = true))
+        vm.requestCallOff()
+        runCurrent()
+        assertEquals("no stale offer", CardMode.Waiting, vm.ui.value.callOffMode)
+        assertTrue("still sending until the refresh settles", vm.ui.value.callOffSending)
+        gate.complete(Outcome.Ok(DateRead.Active(date.copy(callOff = CallOff(now, meet, requestedByYou = true)))))
+        runCurrent()
+        assertFalse(vm.ui.value.callOffSending)
+        assertEquals(CardMode.Waiting, vm.ui.value.callOffMode)
+        stop(vm)
+    }
+
+    @Test
+    fun `a poll that finds the date ended shows the outcome, dropping the draft`() = chatTest {
         store.thread = Outcome.Ok(listOf(theirs("t1", ChatReason.CantMakeIt)))
         val vm = opened()
         vm.pick(ChatReason.OnMyWay, ChipSurface.Dock)
-        vm.openEndSheet()
         dates.read = Outcome.Ok(DateRead.Ended(EndedOutcome("d1", "Leonie", endedByYou = false)))
         advanceTimeBy(5_001)
         assertEquals(EndedOutcome("d1", "Leonie", endedByYou = false), vm.ui.value.outcome)
-        assertFalse(vm.ui.value.endSheet)
         assertEquals("", vm.ui.value.draft)
         assertNull(vm.ui.value.selected)
         val calls = store.calls.size
@@ -539,62 +739,12 @@ class ChatViewModelTest {
         val vm = opened()
         vm.pick(ChatReason.OnMyWay, ChipSurface.Dock)
         vm.edit("On my way, nearly there")
-        vm.openEndSheet()
         vm.discardForPartnerEnd()
         assertEquals("", vm.ui.value.draft)
         assertNull(vm.ui.value.selected)
         assertEquals(Guide.None, vm.ui.value.guide)
         assertFalse(vm.ui.value.sending)
-        assertFalse(vm.ui.value.endSheet)
         assertNull("the chat has not routed anything itself", vm.ui.value.outcome)
-    }
-
-    @Test
-    fun `a 409 on End date shows the outcome the next date read brings`() = chatTest {
-        store.thread = Outcome.Ok(listOf(theirs("t1", ChatReason.CantMakeIt)))
-        store.end = EndResult.AlreadyEnded
-        val vm = opened()
-        vm.openEndSheet()
-        dates.read = Outcome.Ok(DateRead.Ended(EndedOutcome("d1", "Leonie", endedByYou = false)))
-        vm.endDate()
-        runCurrent()
-        assertEquals(EndedOutcome("d1", "Leonie", endedByYou = false), vm.ui.value.outcome)
-        assertFalse(vm.ui.value.endSheet)
-        stop(vm)
-    }
-
-    @Test
-    fun `Keep the date and the scrim do nothing while the end is on its way`() = chatTest {
-        store.thread = Outcome.Ok(listOf(theirs("t1", ChatReason.CantMakeIt)))
-        store.end = EndResult.Ended(EndedOutcome("d1", "Leonie", endedByYou = true))
-        val gate = CompletableDeferred<Unit>()
-        store.endGate = gate
-        val vm = opened()
-        vm.openEndSheet()
-        vm.endDate()
-        runCurrent()
-        assertTrue(vm.ui.value.ending)
-        vm.keepDate()
-        assertTrue("the sheet stays while the end is on its way", vm.ui.value.endSheet)
-        gate.complete(Unit)
-        runCurrent()
-        assertEquals(EndedOutcome("d1", "Leonie", endedByYou = true), vm.ui.value.outcome)
-        stop(vm)
-    }
-
-    @Test
-    fun `a failed End date keeps the sheet open and says why`() = chatTest {
-        store.thread = Outcome.Ok(listOf(theirs("t1", ChatReason.CantMakeIt)))
-        store.end = EndResult.Failed(CallFailure.Network)
-        val vm = opened()
-        vm.openEndSheet()
-        vm.endDate()
-        runCurrent()
-        assertNull(vm.ui.value.outcome)
-        assertTrue(vm.ui.value.endSheet)
-        assertFalse(vm.ui.value.ending)
-        assertEquals(CallFailure.Network, vm.ui.value.endFailed)
-        stop(vm)
     }
 
     @Test
@@ -694,7 +844,6 @@ class FakeChatStore : ChatStore {
     /** While set, a send waits on it: the message is on its way. */
     var sendGate: CompletableDeferred<Unit>? = null
     val clientIds = mutableListOf<String>()
-    var end: EndResult = EndResult.Ended(EndedOutcome("d1", "Leonie", endedByYou = true))
     val calls = mutableListOf<String>()
     val sent = mutableListOf<Pair<ChatReason?, String>>()
     private var next = 0
@@ -728,16 +877,46 @@ class FakeChatStore : ChatStore {
         calls += "tutorial"
     }
 
-    /** While set, End date waits on it: the end is on its way. */
-    var endGate: CompletableDeferred<Unit>? = null
-
-    override suspend fun endInChat(dateId: String): EndResult {
-        calls += "end"
-        endGate?.await()
-        return end
-    }
-
     override suspend fun markEndSeen(dateId: String) {
         calls += "end-seen"
+    }
+}
+
+/** Date 11's answers from fields the test sets; records every call by name. */
+class FakeCallOffStore : CallOffStore {
+    var result: CallOffResult = CallOffResult.Request(CallOff(Instant.EPOCH, Instant.EPOCH, requestedByYou = true))
+    var gate: CompletableDeferred<Unit>? = null
+    val calls = mutableListOf<String>()
+
+    override suspend fun request(dateId: String): CallOffResult {
+        calls += "request"
+        gate?.await()
+        return result
+    }
+
+    override suspend fun answer(dateId: String, answer: CallOffAnswerKind, entry: AnswerEntry): CallOffResult {
+        calls += "answer:${answer.wire}:${entry.wire}"
+        gate?.await()
+        return result
+    }
+
+    override suspend fun matchAgain(dateId: String, answer: MatchAnswer): Boolean {
+        calls += "match-again:${answer.wire}"
+        return true
+    }
+}
+
+/** Date 07's cancel as the declined card's G calls it: records the messages it was given. */
+class FakeCancelFromCardStore : CancelStore {
+    var result: CancelResult = CancelResult.Cancelled(EndedOutcome("d1", "Leonie", endedByYou = true, reason = OutcomeReason.Cancelled))
+    var gate: CompletableDeferred<Unit>? = null
+    val messages = mutableListOf<String>()
+
+    override suspend fun cancel(dateId: String, message: String): CancelResult = error("the chat only cancels from the call-off card")
+
+    override suspend fun cancelFromCallOff(dateId: String, message: String): CancelResult {
+        messages += message
+        gate?.await()
+        return result
     }
 }

@@ -29,11 +29,11 @@ func hoisted(_ state: DateState, _ arrival: Date?, _ request: ChangeSuggestion? 
 }
 
 /// The call-off card shows: the server sent one and N, which outranks it, is not in the slot.
-func callOffShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.callOff != nil }
+func callOffShown(_ date: ActiveDate, arrival: Date?) -> Bool { arrival == nil && date.callOffForYou != nil }
 
 /// The request card shows: the server sent one and neither N nor a call-off, which outrank it, is in the slot.
 func requestShown(_ date: ActiveDate, arrival: Date?) -> Bool {
-    arrival == nil && date.callOff == nil && date.changeRequest != nil
+    arrival == nil && date.callOffForYou == nil && date.changeRequest != nil
 }
 
 /// Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). Android's
@@ -45,7 +45,7 @@ let changePillClosesMin = 45
 /// device clock is before meet - 0:45, so it hides in place as the clock passes. In B and C the chat's chip does the job.
 func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
     state == .locked
-        && date.changeRequest == nil && date.callOff == nil
+        && date.changeRequest == nil && date.callOffForYou == nil
         && timeChangePossible(date, now: now)
 }
 

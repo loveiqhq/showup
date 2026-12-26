@@ -37,7 +37,9 @@ export function dateRecordFor(
       // Only the canceller takes the miss; the other person was let down, not absent.
       return { counts: row.cancelledById === userId, confirmed: false };
     case DateStatus.EndedInChat:
-      // Called off together counts for neither.
+    case DateStatus.CalledOff:
+      // Called off together counts for neither (Date 11). Only an I'm here stored before the Agree
+      // keeps its confirmed date, and that was decided above ("Your I'm here stays").
       return { counts: false, confirmed: false };
     case DateStatus.Ended:
     case DateStatus.TimedOut:

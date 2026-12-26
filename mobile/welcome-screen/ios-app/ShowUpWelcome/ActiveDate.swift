@@ -51,11 +51,27 @@ enum CancelLinkGone: String, CaseIterable, Hashable, Sendable {
     }
 }
 
-/// The other person asked to call the date off together (Date 11, SHOWUP-215): when they asked and the time after which
-/// no answer counts as their cancel. Until Date 11 ships the server never sends one.
+/// Where a call-off request stands (Date 11): `open` waits for an answer; `kept` means the other person answered Keep the
+/// date. An agreed request is no longer an active date -- it is an outcome. The raw value is the wire value.
+enum CallOffStatus: String, CaseIterable, Hashable, Sendable {
+    case open, kept
+
+    static func fromWire(_ wire: String?) -> CallOffStatus? { wire.flatMap(CallOffStatus.init(rawValue:)) }
+}
+
+/// The date's call-off request (Date 11, SHOWUP-215), from either side: when it was sent and the time after which no answer
+/// counts as the requester's cancel. `requestedByYou` says whose it is. Android's `CallOff`.
 struct CallOff: Equatable, Sendable {
     var sentAt: Date
     var deadline: Date
+    /// The viewer sent the request (A, B, F, I) rather than received it (D, E).
+    var requestedByYou: Bool = false
+    var status: CallOffStatus = .open
+    /// When the other person answered Keep the date; set with `kept`.
+    var answeredAt: Date? = nil
+
+    /// The request waits for the viewer's answer: the Date screen's hoisted card (E) and the chat's D.
+    var awaitsYou: Bool { !requestedByYou && status == .open }
 }
 
 /// Everything the Date screen renders. Time and place are the latest AGREED values.
@@ -92,8 +108,11 @@ struct ActiveDate: Equatable, Sendable {
     var changeAllowed: Bool = false
     /// Date 01 update: Cancel my date is gone for good, and why. Nil while the link is there.
     var cancelLinkGone: CancelLinkGone? = nil
-    /// Date 11: the other person's call-off request, hoisted above the time + place card.
+    /// Date 11: the call-off request of this date, from either side, while it is `open` or `kept`.
     var callOff: CallOff? = nil
+    /// Date 11: the viewer may ask to call the date off together now (they sent "I can't make it today", it is before the
+    /// meet time, no request exists and the date is confirmed). Absent from an older server: false.
+    var canCallOff: Bool = false
 
     /// Date 03 I'm here (SHOWUP-211): the viewer's state, `met`, the window and whether the other person is here -- the
     /// one source for everything that used to read the arrival check-in (the footer, cancel, End date, the other
@@ -105,11 +124,15 @@ struct ActiveDate: Equatable, Sendable {
         set { imHereBlock = newValue }
     }
 
+    /// The other person's request, waiting for the viewer: what the Date screen hoists (E). The viewer's own request, and one
+    /// the other person answered Keep on, are the chat's alone.
+    var callOffForYou: CallOff? { callOff.flatMap { $0.awaitsYou ? $0 : nil } }
+
     /// The viewer's own I'm here is stored (a tap, a scan, or being confirmed): `imHere.state` is not `none`.
     var youHere: Bool { imHere.state != ImHereState.none }
 }
 
-/// A date that ended -- in the chat (Date 02), by a cancel (Date 07) or by an end (Date 06) -- that the viewer has
+/// A date that ended -- by a cancel (Date 07) or by an end (Date 06) -- that the viewer has
 /// not seen yet: the other person's first name and whether the viewer ended it. Shown once; after it is marked
 /// seen the read is `.none`. `reason` says how it ended; `partnerScreen` is set only for the match of a Date 06 end.
 struct EndedOutcome: Hashable, Sendable {
@@ -129,11 +152,25 @@ struct EndedOutcome: Hashable, Sendable {
     var cancelMessage: String? = nil
     /// Date 07: the viewer had their own I'm here when the date was cancelled on them, which picks H over G.
     var youWereHere: Bool = false
+    /// Date 11, reason `called_off`: the viewer's OWN stored Match again answer, so the toggle survives process death. Never
+    /// the other person's.
+    var matchAgain: MatchAgainAnswer? = nil
+    /// Date 11, reason `cancelled`: where the cancel started. `calloffExpired` with `endedByYou` is frame L.
+    var cancelEntry: CancelEntry? = nil
+}
+
+/// The Match again answer (registry Date 11). The raw value is the wire value.
+enum MatchAgainAnswer: String, CaseIterable, Hashable, Sendable {
+    case yes, no
+
+    static func fromWire(_ wire: String?) -> MatchAgainAnswer? { wire.flatMap(MatchAgainAnswer.init(rawValue:)) }
 }
 
 /// How an ended date ended, the server's `reason`. The raw value is the wire value.
 enum OutcomeReason: String, CaseIterable, Hashable, Sendable {
     case chat, cancelled, met, partnerNoShow = "partner_no_show", uncomfortable
+    /// Both agreed to call the date off together (Date 11): J, or K for the person with a stored I'm here.
+    case calledOff = "called_off"
     /// The +2 h switch closed the date; nobody ended it (Date 09).
     case timedOut = "timed_out"
 

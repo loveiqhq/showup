@@ -220,4 +220,16 @@ class DateEndRepositoryTest {
         val date = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Active).date
         assertEquals(true, date.endsEnabled)
     }
+
+    @Test
+    fun `an outcome with cancelEntry calloff_expired decodes, and called_off reads as the reason (SHOWUP-215)`() = runTest {
+        json("{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":true,\"reason\":\"cancelled\",\"cancelEntry\":\"calloff_expired\"}")
+        val expired = (cancels.cancel("d1", "I can't make it tonight, so sorry about that.") as CancelResult.Cancelled).outcome
+        assertEquals(CancelOrigin.CallOffExpired, expired.cancelEntry)
+        json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"called_off\",\"youWereHere\":true,\"matchAgain\":\"yes\"}}")
+        val read = (dates.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended
+        assertEquals(OutcomeReason.CalledOff, read.outcome.reason)
+        assertTrue(read.outcome.youWereHere)
+        assertEquals(MatchAnswer.Yes, read.outcome.matchAgain)
+    }
 }

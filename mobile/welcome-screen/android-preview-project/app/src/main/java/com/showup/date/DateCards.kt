@@ -481,9 +481,12 @@ internal fun CoordinateModule(
     changePill: Boolean = false,
     /** The pill was tapped: Date 05's time picker opens (the host's route). */
     onChangeMeetTime: () -> Unit = {},
-    /** The call-off card's answers (Date 11, SHOWUP-215): drawn, and the host wires them when it ships. */
+    /** The call-off card's answers (Date 11, SHOWUP-215): the host passes null while an answer is sending, and both buttons are then disabled. */
     onKeepDate: (() -> Unit)? = null,
     onAgreeCallOff: (() -> Unit)? = null,
+    /** The last answer got no server OK: the chat's send error under the buttons, and the tap that sends the answer again. */
+    callOffFailed: Boolean = false,
+    onRetryCallOff: () -> Unit = {},
     /** Date 05 L: `I agree` is on its way / got no server OK. The card holds neither: the Date screen's model does. */
     agreeing: Boolean = false,
     agreeFailed: Boolean = false,
@@ -513,8 +516,8 @@ internal fun CoordinateModule(
     }
     // Date 11 J: the other person's call-off request outranks a change request and a message, locked or not (R12).
     // The branch is chosen by the rule functions, not a second copy of the order here, so DateRulesTest guards the screen.
-    date.callOff?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
-        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, modifier)
+    date.callOffRequest?.takeIf { callOffShown(date, arrival) }?.let { callOff ->
+        CallOffCoordinate(date.match, callOff, now, zone, onKeepDate, onAgreeCallOff, callOffFailed, onRetryCallOff, modifier)
         return
     }
     // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
@@ -1000,6 +1003,7 @@ private fun ChangePill(onTap: () -> Unit) {
 
 const val DATE_CALLOFF_KEEP_TAG = "date:calloff-keep"
 const val DATE_CALLOFF_AGREE_TAG = "date:calloff-agree"
+const val DATE_CALLOFF_RETRY_TAG = "date:calloff-retry"
 const val DATE_CALLOFF_PANEL_TAG = "date:calloff-panel"
 const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
 
@@ -1008,7 +1012,7 @@ const val DATE_CALLOFF_PANEL_CONTENT_TAG = "date:calloff-panel-content"
  * hoisted card's frame in orange with a count of 1 and the pulse ring, the tag `Call it off?`, `needs your answer · {time}`;
  * the panel's `calendar` 17 / 2.2 in the tone over the sentence (14 / 600 / 1.4); the amber row, `clock` 15 / 2.4, with the
  * deadline bold; 14 below it two 48 pills, gap 8: `Keep the date` (white, a 1.5 border in the tone) and `Agree` (the tone's
- * fill, `check` 17 / 2.6, `--liq-shadow-cta`). Neither does anything until SHOWUP-215: the host passes null and they are drawn as they are, disabled for a screen reader.
+ * fill, `check` 17 / 2.6, `--liq-shadow-cta`). The host's answers; null while one is sending, and they are drawn as they are, disabled for a screen reader.
  */
 @Composable
 private fun CallOffCoordinate(
@@ -1018,6 +1022,8 @@ private fun CallOffCoordinate(
     zone: ZoneId,
     onKeep: (() -> Unit)?,
     onAgree: (() -> Unit)?,
+    failed: Boolean,
+    onRetry: () -> Unit,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
@@ -1030,6 +1036,10 @@ private fun CallOffCoordinate(
             CallOffDeadline(match.name, changeClock(callOff.deadline, zone))
             Spacer(Modifier.height(14.dp))
             CallOffButtons(tone, onKeep, onAgree)
+            if (failed) {
+                Spacer(Modifier.height(8.dp))
+                com.showup.change.ChangeRetryLine(com.showup.chat.ChatCopy.SEND_FAILED, onRetry, DATE_CALLOFF_RETRY_TAG)
+            }
         },
         panelTag = DATE_CALLOFF_PANEL_TAG,
     ) {
