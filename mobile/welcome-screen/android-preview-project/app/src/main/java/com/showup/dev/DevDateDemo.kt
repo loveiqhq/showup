@@ -186,9 +186,10 @@ val DEV_LIVE_FRAMES: Set<String> =
 /**
  * Frames drawn after both were already confirmed (a scan or "{name} is here" earlier on): "You're both here" was seen
  * then, so the frame's in-memory Q slot starts marked and the frame opens on its own sheet, not under Q (Esma, 23 Dec
- * 2026: 213J opened on Q instead of Report a problem). 211Q is not here: Leonie taps after the frame opens.
+ * 2026: 213J opened on Q instead of Report a problem). 217C-chat met by a scan too, before its chat opens. 211Q is not
+ * here: Leonie taps after the frame opens.
  */
-val BOTH_HERE_SEEN_FRAMES: Set<String> = setOf("213D", "213J")
+val BOTH_HERE_SEEN_FRAMES: Set<String> = setOf("213D", "213J", "217C-chat")
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
