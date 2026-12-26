@@ -206,7 +206,8 @@ private fun ScanButton(name: String, onScan: () -> Unit) {
             .testTag(IM_HERE_BAR_SCAN_TAG)
             .pressable(Role.Button, onClick = onScan)
             .background(Color.White.copy(alpha = 0.12f), pill)
-            // CSS draws the 1 px border inside the 46.
+            // CSS draws the 1 px border inside the 46. No side inset, unlike the sheet and card buttons: at 200 % on a
+            // 320 phone this label just fits one line, and an inset wraps it and lifts the bar off the TabBar (fit sweep).
             .border(1.dp, Color.White.copy(alpha = 0.28f), pill),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

@@ -81,7 +81,15 @@ function build(
   };
   const names: Record<string, string> = { [ME]: 'Max', [THEM]: 'Leonie' };
   const service = new DateEndService(
-    { transaction: (cb: (e: unknown) => unknown) => cb(em) } as never,
+    {
+      transaction: (cb: (e: unknown) => unknown) => cb(em),
+      manager: {
+        exists: jest.fn(
+          (_: unknown, { where }: { where: { userId: string } }) =>
+            Promise.resolve((opts.committed ?? []).includes(where.userId)),
+        ),
+      },
+    } as never,
     { findOne: jest.fn().mockResolvedValue(row) } as never,
     flags as never,
     {
@@ -509,7 +517,7 @@ describe('DateEndService.end', () => {
 
 describe('DateEndService.flagDiscomfort', () => {
   it('stores one row per call and fires problem_stay_flagged each time', async () => {
-    const { service, flags, analytics } = build();
+    const { service, flags, analytics } = build({ committed: [ME] });
     await service.flagDiscomfort('d1', ME, NOW);
     await service.flagDiscomfort('d1', ME, NOW);
     expect(flags.save).toHaveBeenCalledTimes(2);
@@ -531,5 +539,14 @@ describe('DateEndService.flagDiscomfort', () => {
       'date_not_active',
     );
     expect(over.flags.save).not.toHaveBeenCalled();
+  });
+
+  it('is a 409 not_checked_in without your own I’m here, and stores nothing', async () => {
+    const theirsOnly = build({ committed: [THEM] });
+    expect(
+      (await code(theirsOnly.service.flagDiscomfort('d1', ME, NOW))).code,
+    ).toBe('not_checked_in');
+    expect(theirsOnly.flags.save).not.toHaveBeenCalled();
+    expect(theirsOnly.analytics.trackServerEvent).not.toHaveBeenCalled();
   });
 });

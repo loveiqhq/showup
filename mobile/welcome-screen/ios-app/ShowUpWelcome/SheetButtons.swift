@@ -34,6 +34,8 @@ struct SheetPrimaryButton: View {
                 Text(label).font(F.manrope(16.5, .bold)).foregroundColor(.white)
                     .multilineTextAlignment(.center)
             }
+                // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+                .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                 .frame(maxWidth: .infinity, minHeight: minHeight)
                 // The glow behind, then the reference's 135deg sunset clipped to the radius-18 shape.
                 .background(SunsetFill(shape: RoundedRectangle(cornerRadius: 18), shadows: enabled ? glow : []))
@@ -95,6 +97,8 @@ struct SheetSecondaryButton: View {
                 Text(label).font(F.manrope(fontSize, .bold)).foregroundColor(ink)
                     .multilineTextAlignment(.center)
             }
+                // A label that wraps (a long name, the largest type) keeps clear of the rounded ends; one line never reaches them.
+                .padding(EdgeInsets(top: Spacing.xs, leading: Spacing.xxl, bottom: Spacing.xs, trailing: Spacing.xxl))
                 .frame(maxWidth: .infinity, minHeight: minHeight)
                 .background(shape.fill(locked ? Color.liqRaised : Color.liqElevated))
                 .overlay(shape.strokeBorder(Color.liqBorderSoft, lineWidth: 1))

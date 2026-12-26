@@ -264,7 +264,9 @@ export class DateEndService {
 
   /**
    * "Stay for now": an internal flag against the date, one row per tap (evidence for flow 10). The
-   * date stays active. 404 when the switch is off, 409 `date_not_active` once it is over.
+   * date stays active. 404 when the switch is off, 409 `date_not_active` once it is over, and 409
+   * `not_checked_in` without the caller's own I'm here: L is only reachable after it (K before), so
+   * without this anyone on a date could post unlimited flags past the app.
    */
   async flagDiscomfort(
     dateId: string,
@@ -275,6 +277,11 @@ export class DateEndService {
     const date = await this.participantDate(dateId, userId);
     if (date.status !== DateStatus.Confirmed) {
       throw refusalException('date_not_active', REFUSAL_TEXT.date_not_active);
+    }
+    if (
+      !(await this.db.manager.exists(DateImHere, { where: { dateId, userId } }))
+    ) {
+      throw refusalException('not_checked_in', REFUSAL_TEXT.not_checked_in);
     }
     await this.flags.save(this.flags.create({ dateId, userId }));
     void this.analytics.trackServerEvent({

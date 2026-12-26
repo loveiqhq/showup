@@ -162,9 +162,10 @@ final class CancelModel {
         revalidate()
     }
 
-    /// The link is gone (or the route is off): a sheet over a date that no longer allows it closes, silently.
+    /// The link is gone (or the route is off): a sheet over a date that no longer allows it closes, silently. Not while a
+    /// cancel is in flight (as Android): its own answer decides, and a failure must land on an open sheet to show E.
     private func revalidate() {
-        guard ui.open, let date = ui.date, !linkShows(date) else { return }
+        guard ui.open, !ui.cancelling, let date = ui.date, !linkShows(date) else { return }
         change { Self.closing(&$0) }
     }
 
@@ -222,9 +223,10 @@ final class CancelModel {
     /// suggestion; the link is gone for good. Nothing is cancelled.
     func changeSent() { exit(.changeSent) }
 
-    /// Typing and pasting: cut at 300 units, never inside a character.
+    /// Typing and pasting: cut at 300 units, never inside a character. Read-only while a cancel is in flight (as
+    /// Android), so E's retry sends the message the first attempt sent.
     func setNote(_ raw: String) {
-        guard ui.open else { return }
+        guard ui.open, !ui.cancelling else { return }
         let capped = cappedNote(raw)
         guard capped != ui.note else { return }
         change { $0.note = capped }

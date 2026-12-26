@@ -318,12 +318,11 @@ struct ProfileLocationView: View {
 
 /// One benefit row: the title and its sub-line read as one element; the pip is decorative.
 ///
-/// THE PIP IS CENTRED ON THE WHOLE TEXT BLOCK, AND THE ROW IS THE TALLER OF THE TWO (Esma, 20 December 2026).
-/// This is the reference's own row, `display: flex; gap: 14; alignItems: center`, and frame C of the 13 Dec spec
-/// sheet (03-addendum-1) draws it so: on row 2 and row 4, the two with a sub-line, the 40 pip sits halfway down
-/// title plus sub-line. Esma chose the sheet's layout over Philipp's 8 October 2026 rule (pip centred on the title
-/// and taking no height), chosen for even paragraph gaps. The sheet is the design of record for this step. On a
-/// one-line row the pip is taller than the text, so it sets the row's height, as in the reference.
+/// THE TITLE STARTS LEVEL WITH THE PIP (Esma, 23 December 2026, replacing her 20 December choice of the pip centred on
+/// the whole text block). The pip sits at the row's top. The text block is at least the pip's height and centred in
+/// that height, so a text shorter than the pip -- row 3's one line -- stays centred on it exactly as before, and a text
+/// taller than the pip -- rows 2 and 4, title plus sub-line, and row 1's two-line title -- starts on the pip's top line
+/// instead of the pip floating halfway down it. The row is the taller of the two.
 private struct LocationBenefitRow: View {
     let benefit: LocationBenefit
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
@@ -332,7 +331,7 @@ private struct LocationBenefitRow: View {
     static let pipGap: CGFloat = 14
 
     var body: some View {
-        HStack(alignment: .center, spacing: Self.pipGap) {
+        HStack(alignment: .top, spacing: Self.pipGap) {
             ZStack {
                 RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Gradients.lilac())
                 BrandIconView(icon: benefit.icon, size: IconSizes.sm, stroke: 1.8, tint: .liqPurple)
@@ -363,7 +362,8 @@ private struct LocationBenefitRow: View {
                         .padding(.top, 3)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // At least the pip's height, centred in it: a one-line text stays on the pip's middle.
+            .frame(maxWidth: .infinity, minHeight: Self.pip, alignment: .leading)
         }
         .fitAnchor(LocationFitAnchor.paragraph(benefit.title))
         .accessibilityElement(children: .combine)
