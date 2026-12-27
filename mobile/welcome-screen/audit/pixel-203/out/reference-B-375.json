@@ -1,0 +1,1312 @@
+{
+ "parts": {
+  "hero": {
+   "x": 16,
+   "y": 52,
+   "w": 343,
+   "h": 261
+  },
+  "badge": {
+   "x": 157.5,
+   "y": 77,
+   "w": 60,
+   "h": 60
+  },
+  "headline": {
+   "x": 35,
+   "y": 151,
+   "w": 305,
+   "h": 66
+  },
+  "sub": {
+   "x": 47.5,
+   "y": 227,
+   "w": 280,
+   "h": 63
+  },
+  "why": {
+   "x": 16,
+   "y": 327,
+   "w": 343,
+   "h": 48
+  },
+  "why.label": {
+   "x": 31,
+   "y": 342.5,
+   "w": 75.015625,
+   "h": 17
+  },
+  "why.chevron": {
+   "x": 326,
+   "y": 342,
+   "w": 18,
+   "h": 18
+  },
+  "seg.self": {
+   "x": 16,
+   "y": 389,
+   "w": 343,
+   "h": 109
+  },
+  "seg.self.eyebrow": {
+   "x": 31,
+   "y": 404,
+   "w": 172.09375,
+   "h": 15
+  },
+  "seg.self.tray": {
+   "x": 31,
+   "y": 429,
+   "w": 313,
+   "h": 54
+  },
+  "seg.self.opt0": {
+   "x": 36,
+   "y": 434,
+   "w": 97,
+   "h": 44
+  },
+  "seg.self.opt0.label": {
+   "x": 36,
+   "y": 434,
+   "w": 97,
+   "h": 44
+  },
+  "seg.self.opt1": {
+   "x": 139,
+   "y": 434,
+   "w": 97,
+   "h": 44
+  },
+  "seg.self.opt1.label": {
+   "x": 139,
+   "y": 434,
+   "w": 97,
+   "h": 44
+  },
+  "seg.self.opt2": {
+   "x": 242,
+   "y": 434,
+   "w": 97,
+   "h": 44
+  },
+  "seg.self.opt2.label": {
+   "x": 242,
+   "y": 434,
+   "w": 97,
+   "h": 44
+  },
+  "seg.partner": {
+   "x": 16,
+   "y": 512,
+   "w": 343,
+   "h": 109
+  },
+  "seg.partner.eyebrow": {
+   "x": 31,
+   "y": 527,
+   "w": 127.078125,
+   "h": 15
+  },
+  "seg.partner.tray": {
+   "x": 31,
+   "y": 552,
+   "w": 313,
+   "h": 54
+  },
+  "seg.partner.opt0": {
+   "x": 36,
+   "y": 557,
+   "w": 97,
+   "h": 44
+  },
+  "seg.partner.opt0.label": {
+   "x": 36,
+   "y": 557,
+   "w": 97,
+   "h": 44
+  },
+  "seg.partner.opt1": {
+   "x": 139,
+   "y": 557,
+   "w": 97,
+   "h": 44
+  },
+  "seg.partner.opt1.label": {
+   "x": 139,
+   "y": 557,
+   "w": 97,
+   "h": 44
+  },
+  "seg.partner.opt2": {
+   "x": 242,
+   "y": 557,
+   "w": 97,
+   "h": 44
+  },
+  "seg.partner.opt2.label": {
+   "x": 242,
+   "y": 557,
+   "w": 97,
+   "h": 44
+  },
+  "seg.place": {
+   "x": 16,
+   "y": 635,
+   "w": 343,
+   "h": 109
+  },
+  "seg.place.eyebrow": {
+   "x": 31,
+   "y": 650,
+   "w": 177.09375,
+   "h": 15
+  },
+  "seg.place.tray": {
+   "x": 31,
+   "y": 675,
+   "w": 313,
+   "h": 54
+  },
+  "seg.place.opt0": {
+   "x": 36,
+   "y": 680,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.place.opt0.label": {
+   "x": 36,
+   "y": 680,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.place.opt1": {
+   "x": 190.5,
+   "y": 680,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.place.opt1.label": {
+   "x": 190.5,
+   "y": 680,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.time": {
+   "x": 16,
+   "y": 758,
+   "w": 343,
+   "h": 109
+  },
+  "seg.time.eyebrow": {
+   "x": 31,
+   "y": 773,
+   "w": 137.859375,
+   "h": 15
+  },
+  "seg.time.tray": {
+   "x": 31,
+   "y": 798,
+   "w": 313,
+   "h": 54
+  },
+  "seg.time.opt0": {
+   "x": 36,
+   "y": 803,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.time.opt0.label": {
+   "x": 36,
+   "y": 803,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.time.opt1": {
+   "x": 190.5,
+   "y": 803,
+   "w": 148.5,
+   "h": 44
+  },
+  "seg.time.opt1.label": {
+   "x": 190.5,
+   "y": 803,
+   "w": 148.5,
+   "h": 44
+  },
+  "vibe": {
+   "x": 16,
+   "y": 881,
+   "w": 343,
+   "h": 338
+  },
+  "vibe.title": {
+   "x": 31,
+   "y": 896,
+   "w": 313,
+   "h": 21
+  },
+  "vibe.tile0": {
+   "x": 31,
+   "y": 929,
+   "w": 313,
+   "h": 85
+  },
+  "vibe.tile0.icon": {
+   "x": 48,
+   "y": 953.5,
+   "w": 36,
+   "h": 36
+  },
+  "vibe.tile0.radio": {
+   "x": 305,
+   "y": 960.5,
+   "w": 22,
+   "h": 22
+  },
+  "vibe.tile0.title": {
+   "x": 98,
+   "y": 944,
+   "w": 193,
+   "h": 21
+  },
+  "vibe.tile0.sub": {
+   "x": 98,
+   "y": 965,
+   "w": 193,
+   "h": 34
+  },
+  "vibe.tile1": {
+   "x": 31,
+   "y": 1022,
+   "w": 313,
+   "h": 106
+  },
+  "vibe.tile1.icon": {
+   "x": 48,
+   "y": 1057,
+   "w": 36,
+   "h": 36
+  },
+  "vibe.tile1.radio": {
+   "x": 305,
+   "y": 1064,
+   "w": 22,
+   "h": 22
+  },
+  "vibe.tile1.title": {
+   "x": 98,
+   "y": 1037,
+   "w": 193,
+   "h": 42
+  },
+  "vibe.tile1.sub": {
+   "x": 98,
+   "y": 1079,
+   "w": 193,
+   "h": 34
+  },
+  "vibe.tile2": {
+   "x": 31,
+   "y": 1136,
+   "w": 313,
+   "h": 68
+  },
+  "vibe.tile2.icon": {
+   "x": 48,
+   "y": 1152,
+   "w": 36,
+   "h": 36
+  },
+  "vibe.tile2.radio": {
+   "x": 305,
+   "y": 1159,
+   "w": 22,
+   "h": 22
+  },
+  "vibe.tile2.title": {
+   "x": 98,
+   "y": 1151,
+   "w": 193,
+   "h": 21
+  },
+  "vibe.tile2.sub": {
+   "x": 98,
+   "y": 1172,
+   "w": 193,
+   "h": 17
+  },
+  "charms": {
+   "x": 16,
+   "y": 1233,
+   "w": 343,
+   "h": 428
+  },
+  "charms.title": {
+   "x": 16,
+   "y": 1233,
+   "w": 343,
+   "h": 21
+  },
+  "charms.sub": {
+   "x": 16,
+   "y": 1258,
+   "w": 343,
+   "h": 17
+  },
+  "charms.grid": {
+   "x": 16,
+   "y": 1285,
+   "w": 343,
+   "h": 376
+  },
+  "charm00": {
+   "x": 16,
+   "y": 1285,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm00.icon": {
+   "x": 44.875,
+   "y": 1307.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm00.label": {
+   "x": 40.546875,
+   "y": 1337.671875,
+   "w": 30.65625,
+   "h": 12.640625
+  },
+  "charm01": {
+   "x": 103.75,
+   "y": 1285,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm01.icon": {
+   "x": 132.625,
+   "y": 1307.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm01.label": {
+   "x": 115.140625,
+   "y": 1337.671875,
+   "w": 56.953125,
+   "h": 12.640625
+  },
+  "charm02": {
+   "x": 191.5,
+   "y": 1285,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm02.icon": {
+   "x": 220.375,
+   "y": 1307.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm02.label": {
+   "x": 203.78125,
+   "y": 1337.671875,
+   "w": 55.1875,
+   "h": 12.640625
+  },
+  "charm03": {
+   "x": 279.25,
+   "y": 1285,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm03.icon": {
+   "x": 308.125,
+   "y": 1301.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm03.label": {
+   "x": 284.25,
+   "y": 1331.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm04": {
+   "x": 16,
+   "y": 1381,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm04.icon": {
+   "x": 44.875,
+   "y": 1397.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm04.label": {
+   "x": 21,
+   "y": 1427.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm05": {
+   "x": 103.75,
+   "y": 1381,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm05.icon": {
+   "x": 132.625,
+   "y": 1403.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm05.label": {
+   "x": 114.03125,
+   "y": 1433.671875,
+   "w": 59.171875,
+   "h": 12.640625
+  },
+  "charm06": {
+   "x": 191.5,
+   "y": 1381,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm06.icon": {
+   "x": 220.375,
+   "y": 1403.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm06.label": {
+   "x": 208.8125,
+   "y": 1433.671875,
+   "w": 45.125,
+   "h": 12.640625
+  },
+  "charm07": {
+   "x": 279.25,
+   "y": 1381,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm07.icon": {
+   "x": 308.125,
+   "y": 1397.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm07.label": {
+   "x": 284.25,
+   "y": 1427.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm08": {
+   "x": 16,
+   "y": 1477,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm08.icon": {
+   "x": 44.875,
+   "y": 1493.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm08.label": {
+   "x": 21,
+   "y": 1523.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm09": {
+   "x": 103.75,
+   "y": 1477,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm09.icon": {
+   "x": 132.625,
+   "y": 1493.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm09.label": {
+   "x": 108.75,
+   "y": 1523.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm10": {
+   "x": 191.5,
+   "y": 1477,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm10.icon": {
+   "x": 220.375,
+   "y": 1493.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm10.label": {
+   "x": 196.5,
+   "y": 1523.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm11": {
+   "x": 279.25,
+   "y": 1477,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm11.icon": {
+   "x": 308.125,
+   "y": 1493.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm11.label": {
+   "x": 284.25,
+   "y": 1523.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm12": {
+   "x": 16,
+   "y": 1573,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm12.icon": {
+   "x": 44.875,
+   "y": 1595.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm12.label": {
+   "x": 21.3125,
+   "y": 1625.671875,
+   "w": 69.109375,
+   "h": 12.640625
+  },
+  "charm13": {
+   "x": 103.75,
+   "y": 1573,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm13.icon": {
+   "x": 132.625,
+   "y": 1595.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm13.label": {
+   "x": 116.234375,
+   "y": 1625.671875,
+   "w": 54.78125,
+   "h": 12.640625
+  },
+  "charm14": {
+   "x": 191.5,
+   "y": 1573,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm14.icon": {
+   "x": 220.375,
+   "y": 1589.359375,
+   "w": 22,
+   "h": 22
+  },
+  "charm14.label": {
+   "x": 196.5,
+   "y": 1619.359375,
+   "w": 69.75,
+   "h": 25.28125
+  },
+  "charm15": {
+   "x": 279.25,
+   "y": 1573,
+   "w": 79.75,
+   "h": 88
+  },
+  "charm15.icon": {
+   "x": 308.125,
+   "y": 1595.671875,
+   "w": 22,
+   "h": 22
+  },
+  "charm15.label": {
+   "x": 292.0625,
+   "y": 1625.671875,
+   "w": 54.109375,
+   "h": 12.640625
+  },
+  "next": {
+   "x": 16,
+   "y": 1675,
+   "w": 343,
+   "h": 197
+  },
+  "next.label": {
+   "x": 55,
+   "y": 1690,
+   "w": 127.59375,
+   "h": 17
+  },
+  "next.line0": {
+   "x": 31,
+   "y": 1715,
+   "w": 313,
+   "h": 42
+  },
+  "next.line1": {
+   "x": 31,
+   "y": 1765,
+   "w": 313,
+   "h": 42
+  },
+  "next.line2": {
+   "x": 31,
+   "y": 1815,
+   "w": 313,
+   "h": 42
+  },
+  "error": {
+   "x": 16,
+   "y": 1886,
+   "w": 343,
+   "h": 61.78125
+  },
+  "send": {
+   "x": 16,
+   "y": 1961.78125,
+   "w": 343,
+   "h": 56
+  },
+  "send.label": {
+   "x": 140.546875,
+   "y": 1978.78125,
+   "w": 93.890625,
+   "h": 22
+  },
+  "spacer": {
+   "x": 16,
+   "y": 2031.78125,
+   "w": 343,
+   "h": 80
+  },
+  "column": {
+   "x": 0,
+   "y": 52,
+   "w": 375,
+   "h": 2075.78125
+  },
+  "tabbar": {
+   "x": 0,
+   "y": 2127.78125,
+   "w": 375,
+   "h": 66
+  },
+  "tab0": {
+   "x": 8,
+   "y": 2136.78125,
+   "w": 89.75,
+   "h": 57
+  },
+  "tab0.label": {
+   "x": 57.875,
+   "y": 2157.78125,
+   "w": 14,
+   "h": 14
+  },
+  "tab1": {
+   "x": 97.75,
+   "y": 2136.78125,
+   "w": 89.75,
+   "h": 57
+  },
+  "tab1.label": {
+   "x": 147.625,
+   "y": 2157.78125,
+   "w": 14,
+   "h": 14
+  },
+  "tab2": {
+   "x": 187.5,
+   "y": 2136.78125,
+   "w": 89.75,
+   "h": 57
+  },
+  "tab2.label": {
+   "x": 237.375,
+   "y": 2157.78125,
+   "w": 14,
+   "h": 14
+  },
+  "tab3": {
+   "x": 277.25,
+   "y": 2136.78125,
+   "w": 89.75,
+   "h": 57
+  },
+  "tab3.label": {
+   "x": 300.78125,
+   "y": 2171.78125,
+   "w": 42.6875,
+   "h": 14
+  }
+ },
+ "texts": {
+  "headline": {
+   "text": "You're amazing for showing up.",
+   "glyph": {
+    "x": 95.28125,
+    "y": 151,
+    "w": 184.421875,
+    "h": 66
+   }
+  },
+  "sub": {
+   "text": "Every real-life meeting is a step toward finding what you're looking for. Thank you for being real.",
+   "glyph": {
+    "x": 53.640625,
+    "y": 228,
+    "w": 267.703125,
+    "h": 61
+   }
+  },
+  "why.label": {
+   "text": "WHY WE ASK",
+   "glyph": {
+    "x": 31,
+    "y": 342.5,
+    "w": 75.015625,
+    "h": 17
+   }
+  },
+  "seg.self.eyebrow": {
+   "text": "DID YOU SHOW UP TO LEONIE?",
+   "glyph": {
+    "x": 31,
+    "y": 404,
+    "w": 172.09375,
+    "h": 15
+   }
+  },
+  "seg.self.opt0.label": {
+   "text": "On time",
+   "glyph": {
+    "x": 48.03125,
+    "y": 446.5,
+    "w": 72.9375,
+    "h": 19
+   }
+  },
+  "seg.self.opt1.label": {
+   "text": "Late",
+   "glyph": {
+    "x": 172.671875,
+    "y": 446.5,
+    "w": 29.640625,
+    "h": 19
+   }
+  },
+  "seg.self.opt2.label": {
+   "text": "No",
+   "glyph": {
+    "x": 281.140625,
+    "y": 446.5,
+    "w": 18.71875,
+    "h": 19
+   }
+  },
+  "seg.partner.eyebrow": {
+   "text": "DID LEONIE SHOW UP?",
+   "glyph": {
+    "x": 31,
+    "y": 527,
+    "w": 127.078125,
+    "h": 15
+   }
+  },
+  "seg.partner.opt0.label": {
+   "text": "On time",
+   "glyph": {
+    "x": 48.03125,
+    "y": 569.5,
+    "w": 72.9375,
+    "h": 19
+   }
+  },
+  "seg.partner.opt1.label": {
+   "text": "Late",
+   "glyph": {
+    "x": 172.671875,
+    "y": 569.5,
+    "w": 29.640625,
+    "h": 19
+   }
+  },
+  "seg.partner.opt2.label": {
+   "text": "No",
+   "glyph": {
+    "x": 281.140625,
+    "y": 569.5,
+    "w": 18.71875,
+    "h": 19
+   }
+  },
+  "seg.place.eyebrow": {
+   "text": "DID YOU MEET AT CAFE KRONE?",
+   "glyph": {
+    "x": 31,
+    "y": 650,
+    "w": 177.09375,
+    "h": 15
+   }
+  },
+  "seg.place.opt0.label": {
+   "text": "Yes",
+   "glyph": {
+    "x": 88.515625,
+    "y": 692.5,
+    "w": 43.453125,
+    "h": 19
+   }
+  },
+  "seg.place.opt1.label": {
+   "text": "No",
+   "glyph": {
+    "x": 255.390625,
+    "y": 692.5,
+    "w": 18.71875,
+    "h": 19
+   }
+  },
+  "seg.time.eyebrow": {
+   "text": "DID YOU MEET AT 19:00?",
+   "glyph": {
+    "x": 31,
+    "y": 773,
+    "w": 137.859375,
+    "h": 15
+   }
+  },
+  "seg.time.opt0.label": {
+   "text": "Yes",
+   "glyph": {
+    "x": 88.515625,
+    "y": 815.5,
+    "w": 43.453125,
+    "h": 19
+   }
+  },
+  "seg.time.opt1.label": {
+   "text": "No",
+   "glyph": {
+    "x": 255.390625,
+    "y": 815.5,
+    "w": 18.71875,
+    "h": 19
+   }
+  },
+  "seg.self": {
+   "text": "DID YOU SHOW UP TO LEONIE?",
+   "glyph": null
+  },
+  "seg.partner": {
+   "text": "DID LEONIE SHOW UP?",
+   "glyph": null
+  },
+  "seg.place": {
+   "text": "DID YOU MEET AT CAFE KRONE?",
+   "glyph": null
+  },
+  "seg.time": {
+   "text": "DID YOU MEET AT 19:00?",
+   "glyph": null
+  },
+  "vibe.title": {
+   "text": "How was your time with Leonie?",
+   "glyph": {
+    "x": 31,
+    "y": 896,
+    "w": 226.46875,
+    "h": 21
+   }
+  },
+  "vibe.tile0.title": {
+   "text": "I'd love to see Leonie again",
+   "glyph": {
+    "x": 98,
+    "y": 944,
+    "w": 191.875,
+    "h": 21
+   }
+  },
+  "vibe.tile0.sub": {
+   "text": "Positive impact: You can match again in the future.",
+   "glyph": {
+    "x": 98,
+    "y": 965,
+    "w": 170.734375,
+    "h": 34
+   }
+  },
+  "vibe.tile1.title": {
+   "text": "A nice meeting, but no spark",
+   "glyph": {
+    "x": 98,
+    "y": 1037,
+    "w": 162.03125,
+    "h": 42
+   }
+  },
+  "vibe.tile1.sub": {
+   "text": "Positive impact \u00b7 no rematch with this person",
+   "glyph": {
+    "x": 98,
+    "y": 1079,
+    "w": 181.09375,
+    "h": 34
+   }
+  },
+  "vibe.tile2.title": {
+   "text": "Not quite my vibe",
+   "glyph": {
+    "x": 98,
+    "y": 1151,
+    "w": 125.84375,
+    "h": 21
+   }
+  },
+  "vibe.tile2.sub": {
+   "text": "No impact \u00b7 no rematch",
+   "glyph": {
+    "x": 98,
+    "y": 1172,
+    "w": 126.234375,
+    "h": 17
+   }
+  },
+  "charms.title": {
+   "text": "Send Leonie a charm?",
+   "glyph": {
+    "x": 16,
+    "y": 1233,
+    "w": 155.765625,
+    "h": 21
+   }
+  },
+  "charms.sub": {
+   "text": "Leonie can add them to their profile. Pick as many as fit.",
+   "glyph": {
+    "x": 16,
+    "y": 1258,
+    "w": 303.53125,
+    "h": 17
+   }
+  },
+  "charm00.label": {
+   "text": "Spark",
+   "glyph": {
+    "x": 40.546875,
+    "y": 1335.671875,
+    "w": 30.65625,
+    "h": 15
+   }
+  },
+  "charm01.label": {
+   "text": "Butterflies",
+   "glyph": {
+    "x": 115.140625,
+    "y": 1335.671875,
+    "w": 56.953125,
+    "h": 15
+   }
+  },
+  "charm02.label": {
+   "text": "Green flag",
+   "glyph": {
+    "x": 203.78125,
+    "y": 1335.671875,
+    "w": 55.1875,
+    "h": 15
+   }
+  },
+  "charm03.label": {
+   "text": "Made me laugh",
+   "glyph": {
+    "x": 295.234375,
+    "y": 1329.359375,
+    "w": 47.78125,
+    "h": 27.640625
+   }
+  },
+  "charm04.label": {
+   "text": "Great listener",
+   "glyph": {
+    "x": 35.4375,
+    "y": 1425.359375,
+    "w": 40.859375,
+    "h": 27.640625
+   }
+  },
+  "charm05.label": {
+   "text": "Good vibes",
+   "glyph": {
+    "x": 114.03125,
+    "y": 1431.671875,
+    "w": 59.171875,
+    "h": 15
+   }
+  },
+  "charm06.label": {
+   "text": "Felt safe",
+   "glyph": {
+    "x": 208.8125,
+    "y": 1431.671875,
+    "w": 45.125,
+    "h": 15
+   }
+  },
+  "charm07.label": {
+   "text": "Curious mind",
+   "glyph": {
+    "x": 298.0625,
+    "y": 1425.359375,
+    "w": 42.125,
+    "h": 27.640625
+   }
+  },
+  "charm08.label": {
+   "text": "Easy to talk to",
+   "glyph": {
+    "x": 36.8125,
+    "y": 1521.359375,
+    "w": 38.125,
+    "h": 27.640625
+   }
+  },
+  "charm09.label": {
+   "text": "Made me feel seen",
+   "glyph": {
+    "x": 119.421875,
+    "y": 1521.359375,
+    "w": 48.390625,
+    "h": 27.640625
+   }
+  },
+  "charm10.label": {
+   "text": "Felt a connection",
+   "glyph": {
+    "x": 200.8125,
+    "y": 1521.359375,
+    "w": 61.125,
+    "h": 27.640625
+   }
+  },
+  "charm11.label": {
+   "text": "Genuinely kind",
+   "glyph": {
+    "x": 292.109375,
+    "y": 1521.359375,
+    "w": 54.015625,
+    "h": 27.640625
+   }
+  },
+  "charm12.label": {
+   "text": "Great energy",
+   "glyph": {
+    "x": 21.3125,
+    "y": 1623.671875,
+    "w": 69.109375,
+    "h": 15
+   }
+  },
+  "charm13.label": {
+   "text": "Easygoing",
+   "glyph": {
+    "x": 116.234375,
+    "y": 1623.671875,
+    "w": 54.78125,
+    "h": 15
+   }
+  },
+  "charm14.label": {
+   "text": "Felt romantic",
+   "glyph": {
+    "x": 207.1875,
+    "y": 1617.359375,
+    "w": 48.375,
+    "h": 27.640625
+   }
+  },
+  "charm15.label": {
+   "text": "Confident",
+   "glyph": {
+    "x": 292.0625,
+    "y": 1623.671875,
+    "w": 54.109375,
+    "h": 15
+   }
+  },
+  "next.label": {
+   "text": "WHAT HAPPENS NEXT",
+   "glyph": {
+    "x": 55,
+    "y": 1690,
+    "w": 127.59375,
+    "h": 17
+   }
+  },
+  "next.line0": {
+   "text": "We're happy to hear you had a great time. Tell your friends about Show Up.",
+   "glyph": {
+    "x": 31,
+    "y": 1716,
+    "w": 288.890625,
+    "h": 40
+   }
+  },
+  "next.line1": {
+   "text": "You and Leonie can match again if Leonie would also love to see you again.",
+   "glyph": {
+    "x": 31,
+    "y": 1766,
+    "w": 303.921875,
+    "h": 40
+   }
+  },
+  "next.line2": {
+   "text": "Send your review. Then check your Show-up Rate, and Search reopens.",
+   "glyph": {
+    "x": 31,
+    "y": 1816,
+    "w": 296.265625,
+    "h": 40
+   }
+  },
+  "send.label": {
+   "text": "Send review",
+   "glyph": {
+    "x": 140.546875,
+    "y": 1978.78125,
+    "w": 93.890625,
+    "h": 22
+   }
+  },
+  "tab0.label": {
+   "text": "",
+   "glyph": {
+    "x": 60.875,
+    "y": 2160.78125,
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tab1.label": {
+   "text": "",
+   "glyph": {
+    "x": 150.625,
+    "y": 2160.78125,
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tab2.label": {
+   "text": "",
+   "glyph": {
+    "x": 240.375,
+    "y": 2160.78125,
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tab3.label": {
+   "text": "Settings",
+   "glyph": {
+    "x": 300.78125,
+    "y": 2171.78125,
+    "w": 42.6875,
+    "h": 14
+   }
+  }
+ },
+ "baselines": {
+  "headline": 177,
+  "sub": 243,
+  "why.label": 355.5,
+  "seg.self.eyebrow": 416,
+  "seg.self.opt0.label": 461.5,
+  "seg.self.opt1.label": 461.5,
+  "seg.self.opt2.label": 461.5,
+  "seg.partner.eyebrow": 539,
+  "seg.partner.opt0.label": 584.5,
+  "seg.partner.opt1.label": 584.5,
+  "seg.partner.opt2.label": 584.5,
+  "seg.place.eyebrow": 662,
+  "seg.place.opt0.label": 707.5,
+  "seg.place.opt1.label": 707.5,
+  "seg.time.eyebrow": 785,
+  "seg.time.opt0.label": 830.5,
+  "seg.time.opt1.label": 830.5,
+  "vibe.title": 912,
+  "vibe.tile0.title": 960,
+  "vibe.tile0.sub": 978,
+  "vibe.tile1.title": 1053,
+  "vibe.tile1.sub": 1092,
+  "vibe.tile2.title": 1167,
+  "vibe.tile2.sub": 1185,
+  "charms.title": 1249,
+  "charms.sub": 1271,
+  "charm00.label": 1347.671875,
+  "charm01.label": 1347.671875,
+  "charm02.label": 1347.671875,
+  "charm03.label": 1341.359375,
+  "charm04.label": 1437.359375,
+  "charm05.label": 1443.671875,
+  "charm06.label": 1443.671875,
+  "charm07.label": 1437.359375,
+  "charm08.label": 1533.359375,
+  "charm09.label": 1533.359375,
+  "charm10.label": 1533.359375,
+  "charm11.label": 1533.359375,
+  "charm12.label": 1635.671875,
+  "charm13.label": 1635.671875,
+  "charm14.label": 1629.359375,
+  "charm15.label": 1635.671875,
+  "next.label": 1703,
+  "next.line0": 1731,
+  "next.line1": 1781,
+  "next.line2": 1831,
+  "send.label": 1995.78125,
+  "tab0.label": null,
+  "tab1.label": null,
+  "tab2.label": null,
+  "tab3.label": 2182.78125
+ },
+ "em": {
+  "x": 139.265625,
+  "y": 184,
+  "w": 133.078125,
+  "h": 33
+ },
+ "height": 2193.78125,
+ "width": 375,
+ "fonts": {
+  "h2": "Lora, \"Charis SIL\", Merriweather, Georgia, serif",
+  "body": "Manrope, \"Public Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "lora": true,
+  "manrope": true
+ },
+ "frame": "B",
+ "viewport_width": 375
+}

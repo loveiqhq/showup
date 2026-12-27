@@ -1,0 +1,506 @@
+{
+ "parts": {
+  "hero": {
+   "x": 16,
+   "y": 52,
+   "w": 398,
+   "h": 261
+  },
+  "badge": {
+   "x": 185,
+   "y": 77,
+   "w": 60,
+   "h": 60
+  },
+  "headline": {
+   "x": 35,
+   "y": 151,
+   "w": 360,
+   "h": 66
+  },
+  "sub": {
+   "x": 75,
+   "y": 227,
+   "w": 280,
+   "h": 63
+  },
+  "why": {
+   "x": 16,
+   "y": 327,
+   "w": 398,
+   "h": 48
+  },
+  "why.label": {
+   "x": 31,
+   "y": 342.5,
+   "w": 75.015625,
+   "h": 17
+  },
+  "why.chevron": {
+   "x": 381,
+   "y": 342,
+   "w": 18,
+   "h": 18
+  },
+  "seg.self": {
+   "x": 16,
+   "y": 389,
+   "w": 398,
+   "h": 109
+  },
+  "seg.self.eyebrow": {
+   "x": 31,
+   "y": 404,
+   "w": 172.09375,
+   "h": 15
+  },
+  "seg.self.tray": {
+   "x": 31,
+   "y": 429,
+   "w": 368,
+   "h": 54
+  },
+  "seg.self.opt0": {
+   "x": 36,
+   "y": 434,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.self.opt0.label": {
+   "x": 36,
+   "y": 434,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.self.opt1": {
+   "x": 157.328125,
+   "y": 434,
+   "w": 115.34375,
+   "h": 44
+  },
+  "seg.self.opt1.label": {
+   "x": 157.328125,
+   "y": 434,
+   "w": 115.34375,
+   "h": 44
+  },
+  "seg.self.opt2": {
+   "x": 278.671875,
+   "y": 434,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.self.opt2.label": {
+   "x": 278.671875,
+   "y": 434,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.partner": {
+   "x": 16,
+   "y": 512,
+   "w": 398,
+   "h": 109
+  },
+  "seg.partner.eyebrow": {
+   "x": 31,
+   "y": 527,
+   "w": 127.078125,
+   "h": 15
+  },
+  "seg.partner.tray": {
+   "x": 31,
+   "y": 552,
+   "w": 368,
+   "h": 54
+  },
+  "seg.partner.opt0": {
+   "x": 36,
+   "y": 557,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.partner.opt0.label": {
+   "x": 36,
+   "y": 557,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.partner.opt1": {
+   "x": 157.328125,
+   "y": 557,
+   "w": 115.34375,
+   "h": 44
+  },
+  "seg.partner.opt1.label": {
+   "x": 157.328125,
+   "y": 557,
+   "w": 115.34375,
+   "h": 44
+  },
+  "seg.partner.opt2": {
+   "x": 278.671875,
+   "y": 557,
+   "w": 115.328125,
+   "h": 44
+  },
+  "seg.partner.opt2.label": {
+   "x": 278.671875,
+   "y": 557,
+   "w": 115.328125,
+   "h": 44
+  },
+  "next": {
+   "x": 16,
+   "y": 635,
+   "w": 398,
+   "h": 247
+  },
+  "next.label": {
+   "x": 55,
+   "y": 650,
+   "w": 127.59375,
+   "h": 17
+  },
+  "next.line0": {
+   "x": 31,
+   "y": 675,
+   "w": 368,
+   "h": 21
+  },
+  "next.line1": {
+   "x": 31,
+   "y": 704,
+   "w": 368,
+   "h": 84
+  },
+  "next.line2": {
+   "x": 31,
+   "y": 796,
+   "w": 368,
+   "h": 21
+  },
+  "next.line3": {
+   "x": 31,
+   "y": 825,
+   "w": 368,
+   "h": 42
+  },
+  "send": {
+   "x": 16,
+   "y": 896,
+   "w": 398,
+   "h": 56
+  },
+  "send.label": {
+   "x": 168.046875,
+   "y": 913,
+   "w": 93.890625,
+   "h": 22
+  },
+  "spacer": {
+   "x": 16,
+   "y": 966,
+   "w": 398,
+   "h": 80
+  },
+  "column": {
+   "x": 0,
+   "y": 52,
+   "w": 430,
+   "h": 1010
+  },
+  "tabbar": {
+   "x": 0,
+   "y": 1062,
+   "w": 430,
+   "h": 66
+  },
+  "tab0": {
+   "x": 8,
+   "y": 1071,
+   "w": 103.5,
+   "h": 57
+  },
+  "tab0.label": {
+   "x": 64.75,
+   "y": 1092,
+   "w": 14,
+   "h": 14
+  },
+  "tab1": {
+   "x": 111.5,
+   "y": 1071,
+   "w": 103.5,
+   "h": 57
+  },
+  "tab1.label": {
+   "x": 168.25,
+   "y": 1092,
+   "w": 14,
+   "h": 14
+  },
+  "tab2": {
+   "x": 215,
+   "y": 1071,
+   "w": 103.5,
+   "h": 57
+  },
+  "tab2.label": {
+   "x": 271.75,
+   "y": 1092,
+   "w": 14,
+   "h": 14
+  },
+  "tab3": {
+   "x": 318.5,
+   "y": 1071,
+   "w": 103.5,
+   "h": 57
+  },
+  "tab3.label": {
+   "x": 348.90625,
+   "y": 1106,
+   "w": 42.6875,
+   "h": 14
+  }
+ },
+ "texts": {
+  "headline": {
+   "text": "You're amazing for showing up.",
+   "glyph": {
+    "x": 122.78125,
+    "y": 151,
+    "w": 184.421875,
+    "h": 66
+   }
+  },
+  "sub": {
+   "text": "Every real-life meeting is a step toward finding what you're looking for. Thank you for being real.",
+   "glyph": {
+    "x": 81.140625,
+    "y": 228,
+    "w": 267.703125,
+    "h": 61
+   }
+  },
+  "why.label": {
+   "text": "WHY WE ASK",
+   "glyph": {
+    "x": 31,
+    "y": 342.5,
+    "w": 75.015625,
+    "h": 17
+   }
+  },
+  "seg.self.eyebrow": {
+   "text": "DID YOU SHOW UP TO LEONIE?",
+   "glyph": {
+    "x": 31,
+    "y": 404,
+    "w": 172.09375,
+    "h": 15
+   }
+  },
+  "seg.self.opt0.label": {
+   "text": "On time",
+   "glyph": {
+    "x": 67.1875,
+    "y": 446.5,
+    "w": 52.9375,
+    "h": 19
+   }
+  },
+  "seg.self.opt1.label": {
+   "text": "Late",
+   "glyph": {
+    "x": 200.171875,
+    "y": 446.5,
+    "w": 29.640625,
+    "h": 19
+   }
+  },
+  "seg.self.opt2.label": {
+   "text": "No",
+   "glyph": {
+    "x": 316.96875,
+    "y": 446.5,
+    "w": 38.71875,
+    "h": 19
+   }
+  },
+  "seg.partner.eyebrow": {
+   "text": "DID LEONIE SHOW UP?",
+   "glyph": {
+    "x": 31,
+    "y": 527,
+    "w": 127.078125,
+    "h": 15
+   }
+  },
+  "seg.partner.opt0.label": {
+   "text": "On time",
+   "glyph": {
+    "x": 57.1875,
+    "y": 569.5,
+    "w": 72.9375,
+    "h": 19
+   }
+  },
+  "seg.partner.opt1.label": {
+   "text": "Late",
+   "glyph": {
+    "x": 200.171875,
+    "y": 569.5,
+    "w": 29.640625,
+    "h": 19
+   }
+  },
+  "seg.partner.opt2.label": {
+   "text": "No",
+   "glyph": {
+    "x": 326.96875,
+    "y": 569.5,
+    "w": 18.71875,
+    "h": 19
+   }
+  },
+  "seg.self": {
+   "text": "DID YOU SHOW UP TO LEONIE?",
+   "glyph": null
+  },
+  "seg.partner": {
+   "text": "DID LEONIE SHOW UP?",
+   "glyph": null
+  },
+  "next.label": {
+   "text": "WHAT HAPPENS NEXT",
+   "glyph": {
+    "x": 55,
+    "y": 650,
+    "w": 127.59375,
+    "h": 17
+   }
+  },
+  "next.line0": {
+   "text": "We will review your feedback.",
+   "glyph": {
+    "x": 31,
+    "y": 676,
+    "w": 186.4375,
+    "h": 19
+   }
+  },
+  "next.line1": {
+   "text": "Depending on the data from your date \u2014 your Check-In, and whether you reached out in Chat to let Leonie know and give them the chance to use their time differently \u2014 your Show-up Rate can drop.",
+   "glyph": {
+    "x": 31,
+    "y": 705,
+    "w": 357.25,
+    "h": 82
+   }
+  },
+  "next.line2": {
+   "text": "You and Leonie will not match again.",
+   "glyph": {
+    "x": 31,
+    "y": 797,
+    "w": 230.53125,
+    "h": 19
+   }
+  },
+  "next.line3": {
+   "text": "Send your review. Then check your Show-up Rate, and Search reopens.",
+   "glyph": {
+    "x": 31,
+    "y": 826,
+    "w": 362.578125,
+    "h": 40
+   }
+  },
+  "send.label": {
+   "text": "Send review",
+   "glyph": {
+    "x": 168.046875,
+    "y": 913,
+    "w": 93.890625,
+    "h": 22
+   }
+  },
+  "tab0.label": {
+   "text": "",
+   "glyph": {
+    "x": 67.75,
+    "y": 1095,
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tab1.label": {
+   "text": "",
+   "glyph": {
+    "x": 171.25,
+    "y": 1095,
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tab2.label": {
+   "text": "",
+   "glyph": {
+    "x": 274.75,
+    "y": 1095,
+    "w": 8,
+    "h": 8
+   }
+  },
+  "tab3.label": {
+   "text": "Settings",
+   "glyph": {
+    "x": 348.90625,
+    "y": 1106,
+    "w": 42.6875,
+    "h": 14
+   }
+  }
+ },
+ "baselines": {
+  "headline": 177,
+  "sub": 243,
+  "why.label": 355.5,
+  "seg.self.eyebrow": 416,
+  "seg.self.opt0.label": 461.5,
+  "seg.self.opt1.label": 461.5,
+  "seg.self.opt2.label": 461.5,
+  "seg.partner.eyebrow": 539,
+  "seg.partner.opt0.label": 584.5,
+  "seg.partner.opt1.label": 584.5,
+  "seg.partner.opt2.label": 584.5,
+  "next.label": 663,
+  "next.line0": 691,
+  "next.line1": 720,
+  "next.line2": 812,
+  "next.line3": 841,
+  "send.label": 930,
+  "tab0.label": null,
+  "tab1.label": null,
+  "tab2.label": null,
+  "tab3.label": 1117
+ },
+ "em": {
+  "x": 166.765625,
+  "y": 184,
+  "w": 133.078125,
+  "h": 33
+ },
+ "height": 1128,
+ "width": 430,
+ "fonts": {
+  "h2": "Lora, \"Charis SIL\", Merriweather, Georgia, serif",
+  "body": "Manrope, \"Public Sans\", system-ui, -apple-system, \"Segoe UI\", sans-serif",
+  "lora": true,
+  "manrope": true
+ },
+ "frame": "selfNo",
+ "viewport_width": 430
+}
