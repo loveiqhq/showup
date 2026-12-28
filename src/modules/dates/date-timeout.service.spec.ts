@@ -29,6 +29,7 @@ function build(
     committed?: string[];
     affected?: number;
     failOn?: string;
+    gone?: number;
   } = {},
 ) {
   const ids = opts.ids ?? ['d1'];
@@ -49,6 +50,8 @@ function build(
     find: jest
       .fn()
       .mockResolvedValue((opts.committed ?? []).map((userId) => ({ userId }))),
+    // Date 12: how many of the two accounts are gone.
+    count: jest.fn().mockResolvedValue(opts.gone ?? 0),
     update: jest.fn().mockResolvedValue({ affected: opts.affected ?? 1 }),
     create: jest.fn((_: unknown, v: unknown) => v),
     save: jest.fn().mockResolvedValue(undefined),
@@ -73,12 +76,17 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('with the switch off closes nothing and runs no query', async () => {
-    for (const flag of [undefined, 'false', '1']) {
+    for (const flag of ['false', 'FALSE']) {
       const t = build({ flag });
       await expect(t.service.closeDue(NOW)).resolves.toBe(0);
       expect(t.query).not.toHaveBeenCalled();
       expect(t.transaction).not.toHaveBeenCalled();
     }
+  });
+
+  it('is on when the switch is unset', async () => {
+    const t = build({ flag: undefined });
+    await expect(t.service.closeDue(NOW)).resolves.toBe(1);
   });
 
   it('reads the candidates by status, cutoff and limit, oldest first', async () => {
@@ -114,6 +122,9 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
         endedAt: NOW,
         endReason: EndReason.TimedOut,
         endEntry: EndEntry.AutoSwitch,
+        endMetConfirmed: false,
+        aEndCase: 'you',
+        bEndCase: 'other',
       },
     );
     expect(t.em.update).toHaveBeenCalledWith(
@@ -228,6 +239,13 @@ describe('DateTimeoutService.closeDue (SHOWUP-200)', () => {
       lost.service.closeOne('d1', NOW, { force: true }),
     ).resolves.toBe(false);
     expect(lost.analytics.trackServerEvent).not.toHaveBeenCalled();
+  });
+
+  it('leaves a date with a gone account to Date 12: never a missed date for the one who stayed', async () => {
+    const t = build({ gone: 1 });
+    await expect(t.service.closeOne('d1', NOW)).resolves.toBe(false);
+    expect(t.em.update).not.toHaveBeenCalled();
+    expect(t.analytics.trackServerEvent).not.toHaveBeenCalled();
   });
 
   it('closeOne unforced leaves an undue date alone', async () => {

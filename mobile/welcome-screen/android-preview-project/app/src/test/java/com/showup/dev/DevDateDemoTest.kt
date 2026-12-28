@@ -28,6 +28,7 @@ import com.showup.date.EndDateResult
 import com.showup.date.EndEntry
 import com.showup.date.EndReason
 import com.showup.date.OutcomeReason
+import com.showup.date.EndCase
 import com.showup.date.PartnerScreen
 import com.showup.date.DateRead
 import com.showup.date.DateSamples
@@ -76,7 +77,7 @@ class DevDateDemoTest {
             ChangeSamples.LETTERS.map { "196$it" to it } +
                 DateEndSamples.LETTERS.map { "213$it" to "213$it" } +
                 CancelSamples.LETTERS.map { "214$it" to "214$it" } +
-                listOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none").map { it to it } +
+                listOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "218A", "218B", "218C", "218D", "218E", "218C-chat", "219A", "219B", "219C", "201", "201-long", "201-three", "201-none").map { it to it } +
                 ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it } +
                 listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it } +
                 ('A'..'L').map { "215$it" }.plus(listOf("215-agree", "215-expire")).map { it to it } +
@@ -496,19 +497,35 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `200 frames are live, the switch landing at once on the Date screen and three seconds into the chat`() {
-        assertTrue("200" in DEV_LIVE_FRAMES && "200-chat" in DEV_LIVE_FRAMES)
-        assertTrue(demoPartnerEnd("200")!!.timesOut)
-        assertEquals(0L, demoPartnerEnd("200")!!.afterMs)
-        assertTrue(demoPartnerEnd("200-chat")!!.timesOut)
-        assertEquals(3_000L, demoPartnerEnd("200-chat")!!.afterMs)
+    fun `218 and 219 frames are live, each reaching its case by the facts, and C's chat frame three seconds in`() = runTest {
+        val cases = mapOf(
+            "218A" to EndCase.Met, "218B" to EndCase.Both, "218C" to EndCase.You, "218D" to EndCase.Other, "218E" to EndCase.None,
+            "218C-chat" to EndCase.You, "219A" to EndCase.GoneBeforeMeet, "219B" to EndCase.GoneHere, "219C" to EndCase.GoneNotHere,
+        )
+        for ((frame, case) in cases) {
+            val end = demoPartnerEnd(frame)!!
+            assertEquals(frame, if (frame == "218C-chat") 3_000L else 0L, end.afterMs)
+            assertEquals(frame, frame.startsWith("219"), end.accountGone)
+            assertEquals(frame, !end.accountGone, end.timesOut)
+            assertEquals(frame, if (frame == "218C-chat") DemoLanding.Chat else DemoLanding.DateScreen, demoLanding(frame))
+            assertEquals(emptyList<DemoStep>(), demoSteps(frame))
+            assertEquals(frame, devLiveFrame(DevState(frame, "t", "l")))
+            val d = demo(frame)
+            val meetAt = d.read().meetAt
+            assertTrue((if (end.accountGone) d.accountGone() else d.timesOut()).getOrThrow())
+            val o = ((d.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
+            assertEquals(frame, case, o.endCase)
+            assertEquals(frame, case.screen, o.partnerScreen)
+            assertEquals(frame, if (end.accountGone) OutcomeReason.AccountGone else OutcomeReason.TimedOut, o.reason)
+            assertFalse(o.endedByYou)
+            assertEquals(meetAt, o.meetAt)
+            // A second close does nothing, and a late action is refused with the shared code, so the sheets re-read.
+            assertFalse(d.timesOut().getOrThrow()); assertFalse(d.accountGone().getOrThrow())
+            assertEquals(EndDateResult.Refused("date_not_active"), d.end(o.dateId, EndReason.Met, EndEntry.EndDateBar))
+        }
         assertFalse(demoPartnerEnd("217A")!!.timesOut)
-        assertEquals(DemoLanding.DateScreen, demoLanding("200"))
-        assertEquals(DemoLanding.Chat, demoLanding("200-chat"))
-        assertEquals(emptyList<DemoStep>(), demoSteps("200"))
-        assertEquals(emptyList<DemoStep>(), demoSteps("200-chat"))
-        assertEquals("200", devLiveFrame(DevState("200", "SHOWUP-200 Your date has ended", "200 · Your date has ended")))
-        assertEquals("200-chat", devLiveFrame(DevState("200-chat", "SHOWUP-200 Your date has ended", "200-chat · In the chat when the switch lands")))
+        // The alert is a picture: Settings has no Delete account row yet.
+        assertNull(devLiveFrame(DevState("219-alert", "t", "l")))
     }
 
     @Test
@@ -545,22 +562,6 @@ class DevDateDemoTest {
         deck = com.showup.date.matchmate.next(deck, ids, kotlin.random.Random(7))
         assertEquals(0, deck.pos)
         assertTrue(deck.order[0] != "ib_003")
-    }
-
-    @Test
-    fun `the demo's switch ends the date for both with Date 09's payload, the meet time, and unseen`() = runTest {
-        val d = demo("200")
-        val meetAt = d.read().meetAt
-        assertTrue(d.timesOut().getOrThrow())
-        val o = ((d.active("Europe/Berlin") as Outcome.Ok).value as DateRead.Ended).outcome
-        assertEquals(OutcomeReason.TimedOut, o.reason)
-        assertEquals(PartnerScreen.DateTimedOut, o.partnerScreen)
-        assertFalse(o.endedByYou)
-        assertEquals(meetAt, o.meetAt)
-        // A second switch does nothing: the date is over.
-        assertFalse(d.timesOut().getOrThrow())
-        // Late actions are refused with the shared code, so the sheets re-read.
-        assertEquals(EndDateResult.Refused("date_not_active"), d.end(o.dateId, EndReason.Met, EndEntry.EndDateBar))
     }
 
     @Test

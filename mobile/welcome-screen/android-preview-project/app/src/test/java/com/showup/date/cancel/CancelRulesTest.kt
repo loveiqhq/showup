@@ -230,8 +230,9 @@ class CancelRulesTest {
     fun `Date 09's timeout keeps its own route, and a retired chat end lands`() {
         assertEquals(EndedRoute.Land, endedRoute(o(OutcomeReason.Chat, byYou = false)))
         assertEquals(EndedRoute.Land, endedRoute(o(OutcomeReason.Chat, byYou = true)))
-        assertEquals(EndedRoute.PartnerEnded, endedRoute(o(OutcomeReason.TimedOut, byYou = true)))
-        assertEquals(EndedRoute.PartnerEnded, endedRoute(o(OutcomeReason.TimedOut, byYou = false)))
+        for (byYou in listOf(true, false)) for (reason in listOf(OutcomeReason.TimedOut, OutcomeReason.AccountGone)) {
+            assertEquals(EndedRoute.PartnerEnded, endedRoute(o(reason, byYou = byYou).copy(endCase = com.showup.date.EndCase.You)))
+        }
     }
 
     @Test

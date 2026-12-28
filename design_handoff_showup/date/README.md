@@ -12,7 +12,8 @@ date/
   screen-cancel-my-date-reference.jsx ← Date 07 (rebuild, 10 Dec 2026): Cancel my date sheet, the required message, ProofOutcome (F · G · H)
   screen-partner-end-reference.jsx ← Date 08: the three screens B gets when A ends the date
   screen-match-mate-reference.jsx ← Date 10: MatchMateCard + the per-person deck
-  screen-timed-out-reference.jsx ← Date 09: Your date has ended (4th payload of Date 08's screen)
+  screen-auto-closed-reference.jsx ← Date 09 (rebuild, SHOWUP-218): closed at meet + 2 h, five cases on ProofOutcome
+  screen-account-gone-reference.jsx ← Date 12 (SHOWUP-219): the other account is gone, three cases on ProofOutcome + the refusal alert
   tickets/00-epic.md          ← flow shape, built-once inventory, flow-level rules
   tickets/01-date-screen.md   ← scope, copy strings, AC, tracking
   tickets/02-coordinate-chat.md
@@ -21,8 +22,9 @@ date/
   tickets/06-end-report.md
   tickets/07-cancel-my-date.md
   tickets/08-partner-end.md
-  tickets/09-timed-out.md
+  tickets/09-closed-at-meet-plus-2h.md
   tickets/10-match-mate.md
+  tickets/12-account-gone.md
   spec-sheets/01-date-screen.png
   spec-sheets/02-coordinate-chat.png
   spec-sheets/03-arrival-checkin.png
@@ -30,7 +32,6 @@ date/
   spec-sheets/06-end-report.png
   spec-sheets/07-cancel-my-date.png
   spec-sheets/08-partner-end.png
-  spec-sheets/09-timed-out.png
   spec-sheets/10-match-mate.png
   07a-decisions.md            ← check-in, time/place changes, auto-switch, retention (2 Nov 2026)
   ice-breakers.md             ← Date 10: the ice-breaker list, readable — edit wording here
@@ -49,8 +50,9 @@ Kit source: `ui_kits/show-up/screens-date-chat.jsx`, `screens-date-change.jsx`, 
 | 06 | End date and report a problem | A End Date bar · B How did it go? · C we met · D check in first (consumed) · E/F not here yet, before / after meet time · G thanks for waiting · H report · I not comfortable · J end failed | ticketed — not built (10 Nov 2026) |
 | 07 | Cancel this date | A link · B guard, chat locked · C chat open · D after a change request · E cancel failed · F after check-in, no link · G canceller → flow 10 (consumed) · H match sees | ticketed — not built (16 Nov 2026) |
 | 08 | What the other side sees | you didn't show up (claim) · ended (uncomfortable) · ended (We met) · + flow 10 claim headline `rating-claimed-noshow` | written 17 Nov 2026 · `tickets/08-partner-end.md` |
-| 09 | Your date has ended (+2 h switch) | one screen `date-timed-out` for both · the +2 h job | written 17 Nov 2026 · `tickets/09-timed-out.md` |
+| 09 | Closed at meet + 2 h | A met · B both tapped · C only you · D only the other · E nobody | rebuilt, SHOWUP-218 · `tickets/09-closed-at-meet-plus-2h.md` |
 | 10 | Match Mate | **MVP = Ice breakers only** (17 Nov 2026) — backend list, one at a time on the Date screen. Topics (AI) and Quick games → backlog · safety tips and "if it's awkward" dropped (not backlog) | written 17 Nov 2026 · `tickets/10-match-mate.md` |
+| 12 | Account gone during the date | A before the meet time · B you had tapped · C you had not · delete refused while a date is on | SHOWUP-219 · `tickets/12-account-gone.md` |
 | 00 | Epic | — | written 2 Nov 2026 · `tickets/00-epic.md` |
 
 Order: 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09.
@@ -145,6 +147,8 @@ Order: 01 → 02 → 03 and 05 in parallel → 06, 07, 08 → 09.
 - Kit: `MatchMateCard` replaces the 3-tab card everywhere (Date screen, Instant live); `coord-announce-full-ice` / `-games` artboards removed.
 
 ## Decided 17 Nov 2026 — Date 09
+
+⚠ *Superseded by SHOWUP-218 (`tickets/09-closed-at-meet-plus-2h.md`): five cases on `ProofOutcome`, each with its own rows and review.*
 
 - **09 has a screen:** `date-timed-out`, Your date has ended · Proceed to review. Shown to **both**, same for 0 / 1 / 2 check-ins, no verdict → normal review. Fourth payload of Date 08's `PartnerEndedScreen`.
 - First to the server wins (late end → this screen, no error) · a stored check-in with its done sheet open counts, match not notified · no last message · no warning before +2 h · push + review reminders → notifications pass.

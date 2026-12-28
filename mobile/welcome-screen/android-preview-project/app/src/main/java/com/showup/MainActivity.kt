@@ -94,6 +94,7 @@ import com.showup.date.EndedOutcome
 import com.showup.date.PartnerScreen
 import com.showup.date.partnerend.PartnerEndedRoute
 import com.showup.date.partnerend.meetClockOf
+import com.showup.date.partnerend.partnerEndedScreenId
 import com.showup.date.partnerend.showPartnerEnded
 import com.showup.date.OutcomeReason
 import com.showup.date.ApiCancelStore
@@ -196,6 +197,7 @@ import com.showup.analytics.NavAnalytics
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.showup.api.EncryptedTokenStore
 import com.showup.dev.DevMenu
@@ -204,6 +206,7 @@ import com.showup.dev.DevSection
 import com.showup.dev.DevTab
 import com.showup.dev.devSection
 import com.showup.profile.locationArrival
+import com.showup.api.Outcome
 import com.showup.api.SessionEnded
 import com.showup.api.ShowUpApi
 import com.showup.profile.NoConsentBackend
@@ -261,6 +264,9 @@ import com.showup.checkin.CheckInStep
 import com.showup.checkin.CheckInUpliftScreen
 import com.showup.checkin.CheckInVibeScreen
 import com.showup.checkin.CheckInViewModel
+import com.showup.account.DateStillOnAlert
+import com.showup.account.DeletionAnswer
+import com.showup.account.requestAccountDeletion
 import com.showup.checkin.SettingsPlaceholderScreen
 import com.showup.dev.DEV_GALLERY_ACTIVITY
 import com.showup.dev.DevCheckInLaunch
@@ -1558,7 +1564,11 @@ class MainActivity : ComponentActivity() {
                 demoPartnerEnd(frame)?.let { end ->
                     if (demoLanding(frame) == DemoLanding.Chat) openChat()
                     delay(end.afterMs)
-                    if (end.reason == null) dateDemo?.timesOut() else dateDemo?.partnerEnds(end.reason)
+                    when {
+                        end.accountGone -> dateDemo?.accountGone()
+                        end.reason == null -> dateDemo?.timesOut()
+                        else -> dateDemo?.partnerEnds(end.reason)
+                    }
                     date.foreground()
                     return@LaunchedEffect
                 }
@@ -1639,7 +1649,7 @@ class MainActivity : ComponentActivity() {
             }
 
             /**
-             * Date 08 -- and Date 09 (SHOWUP-200) -- over whatever is up. The Date 06 sheet and Date 07's guard are closed
+             * Date 08 -- and Dates 09 and 12 (SHOWUP-218, 219) -- over whatever is up. The Date 06 sheet and Date 07's guard are closed
              * here (and their saved state with them) because they live in models, not in the screens the pop removes: left
              * open they would be drawn again on the next Date screen, or restored after a process death. So are I'm here's
              * sheets and scanner and the chat's draft, and for the same reason: popping the stack hides the sheet but leaves
@@ -1690,6 +1700,7 @@ class MainActivity : ComponentActivity() {
                 if (!reviewStarted.first(outcome.dateId)) return
                 dateScope.launch { chatStore.markEndSeen(outcome.dateId) }
                 findNextDate()
+                nav.outcome = outcome.partnerScreen?.let(::partnerEndedScreenId)
             }
 
             /**
@@ -1707,6 +1718,42 @@ class MainActivity : ComponentActivity() {
                     EndedRoute.PartnerEnded -> if (partnerEndedOnce.first(outcome.dateId)) showPartnerEnded(outcome, partnerEndedReferrer(dateState.date, from))
                     EndedRoute.Land -> landAfterEnd(outcome)
                 }
+            }
+
+            // A DATE'S END REACHES WHATEVER IS UP (SHOWUP-218, 219): the date is read every 15 s while the Date screen is up, and
+            // also under what it opens over itself -- the match's profile, the chat's tutorial, the time picker -- and in Settings.
+            // Not under the chat, which has its own poll, nor under an outcome.
+            val topEntry by navController.currentBackStackEntryAsState()
+            val top = topEntry?.destination
+            val overDate = top != null &&
+                (top.hasRoute<AppRoute.DateProfile>() || top.hasRoute<AppRoute.ChatTutorial>() || top.hasRoute<AppRoute.ChangePicker>())
+            val inSettings = screen == FlowScreen.CheckInSettings && dateState.date != null && top?.hasRoute<AppRoute.Flow>() == true
+            val dateWatched = screen == FlowScreen.Date && (overDate || top?.hasRoute<AppRoute.Flow>() == true) || inSettings
+            LaunchedEffect(dateWatched, date) {
+                if (!dateWatched) return@LaunchedEffect
+                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    date.onScreen(true)
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        date.onScreen(false)
+                    }
+                }
+            }
+            // The Date screen routes its own ends while it is on top; under something it opened, this does, as iOS does. In
+            // Settings only the ends that replace whatever is up (Dates 08, 09, 12): the others wait for the Date screen.
+            LaunchedEffect(dateState.ended, overDate, inSettings) {
+                val ended = dateState.ended ?: return@LaunchedEffect
+                if (!overDate && !(inSettings && endedRoute(ended) == EndedRoute.PartnerEnded)) return@LaunchedEffect
+                val under = navController.previousBackStackEntry?.destination
+                routeEnded(
+                    ended,
+                    when {
+                        navController.currentDestination?.hasRoute<AppRoute.ChatTutorial>() == true -> ProfileScreen.DateChatTutorial
+                        under?.hasRoute<AppRoute.Chat>() == true -> ProfileScreen.DateChat
+                        else -> null
+                    },
+                )
             }
 
             // THE SYSTEM PICKER. No permission is requested and none is declared: it runs out of
@@ -1755,6 +1802,7 @@ class MainActivity : ComponentActivity() {
             // that touches it sits behind `BuildConfig.DEBUG`, a compile-time constant, so a
             // release build carries none of it.
             var devMenuOpen by rememberSaveable { mutableStateOf(false) }
+            var dateStillOnWith by rememberSaveable { mutableStateOf<String?>(null) }
             var devSignedIn by remember { mutableStateOf<Boolean?>(null) }
             val devScope = rememberCoroutineScope()
             if (BuildConfig.DEBUG) {
@@ -2540,7 +2588,7 @@ class MainActivity : ComponentActivity() {
                     // the outgoing step would visibly empty during its exit.
                     FlowScreen.CheckInGate -> {
                         LaunchedEffect(onTop) {
-                            if (onTop) checkIn.arrived(null, ProfileScreen.CheckinSearchUnavailable, profileScreenOf(cameFrom, searchState.layout))
+                            if (onTop) checkIn.arrived(null, ProfileScreen.CheckinSearchUnavailable, nav.outcome ?: profileScreenOf(cameFrom, searchState.layout))
                         }
                         CheckInGateScreen(
                             onCheckIn = { target ->
@@ -2679,7 +2727,7 @@ class MainActivity : ComponentActivity() {
                         val gate = gateState.blocked
                         if (gate != null) {
                             LaunchedEffect(onTop) {
-                                if (onTop) locationGate.mounted(profileScreenOf(cameFrom, searchState.layout)) else locationGate.left()
+                                if (onTop) locationGate.mounted(nav.outcome ?: profileScreenOf(cameFrom, searchState.layout)) else locationGate.left()
                             }
                             // Lifted in place, the gate leaves without its tab ever losing the top.
                             DisposableEffect(Unit) { onDispose { locationGate.left() } }
@@ -2727,7 +2775,7 @@ class MainActivity : ComponentActivity() {
                                 val demo = devCheckIn != null
                                 // Reached from the gate, which just lifted in place: its referrer.
                                 val referrer = if (locationGate.takeLift()) ProfileScreen.SearchLocationGate
-                                else profileScreenOf(cameFrom, searchState.layout)
+                                else nav.outcome ?: profileScreenOf(cameFrom, searchState.layout)
                                 // Worked out beside the queue read, never before it: the gender part
                                 // is a second request (SearchViewModel.filtersActiveLater).
                                 search.arrived(zone.id, {
@@ -2931,18 +2979,15 @@ class MainActivity : ComponentActivity() {
                                 goTo(searchTab())
                             }
                         }
-                        // THE MATCH'S END REACHES THIS PHONE (SHOWUP-194): while the screen is up and
-                        // the app in front, the date is read again every 15 s.
+                        // I'm here's 5 s re-read runs while this screen is up and the app in front (D1). The date's own
+                        // 15 s read is the host's (`dateWatched`): it also runs under what this screen opens.
                         LaunchedEffect(onTop) {
                             if (!onTop) return@LaunchedEffect
                             lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                                date.onScreen(true)
-                                // And I'm here's 5 s re-read with it (D1).
                                 dateScreenLive = true
                                 try {
                                     awaitCancellation()
                                 } finally {
-                                    date.onScreen(false)
                                     dateScreenLive = false
                                 }
                             }
@@ -3547,13 +3592,20 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // DATE 08 (SHOWUP-217): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to
+            // DATE 08 (SHOWUP-217): what the match of a Date 06 end sees; and a date the server closed, Date 09 (SHOWUP-218) and
+            // Date 12 (SHOWUP-219), by the route's `endCase`. No tab bar, no back, no swipe: `Proceed to
             // review` is the only way on, and until it is tapped every launch returns here.
             composable<AppRoute.PartnerEnded>(
                 enterTransition = { fadeIn(tween(if (motion.enabled) Motion.SCREEN else 0)) },
             ) { entry ->
                 val route = entry.toRoute<AppRoute.PartnerEnded>()
                 val screen = PartnerScreen.fromWire(route.screen) ?: return@composable
+                val endCase = com.showup.date.EndCase.fromWire(route.endCase)
+                // Unreachable through [endedRoute]; a route saved by an older build could still restore without its case.
+                if (endCase == null && (screen == PartnerScreen.DateTimedOut || screen == PartnerScreen.DatePartnerAccountGone)) {
+                    LaunchedEffect(Unit) { startReview(EndedOutcome(route.dateId, route.name, endedByYou = false)) }
+                    return@composable
+                }
                 PartnerEndedRoute(
                     screen = screen,
                     name = route.name,
@@ -3561,9 +3613,10 @@ class MainActivity : ComponentActivity() {
                     meetTime = meetClockOf(
                         route.meetAt, ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(LocalContext.current),
                     ),
+                    endCase = endCase,
                     onShown = { chatEvents.partnerEndedShown(screen, partnerEndedFrom) },
                     // The CTA leads where [partnerReviewRoute] says: Search until flow 10 ships (R1). FLOW 10 PLUGS IN
-                    // HERE with `partnerReviewRoute(screen, route.metConfirmed)`; metConfirmed rides the route for it.
+                    // HERE with `partnerReviewRoute(screen, route.metConfirmed, endCase = endCase)`; both ride the route for it.
                     onProceed = {
                         startReview(EndedOutcome(route.dateId, route.name, endedByYou = false, partnerScreen = screen, metConfirmed = route.metConfirmed))
                     },
@@ -3817,6 +3870,14 @@ class MainActivity : ComponentActivity() {
                                     DevDateAction.PartnerCancels -> dateStore.partnerCancels()
                                     is DevDateAction.PartnerEnds -> dateStore.partnerEnds(action.reason)
                                     DevDateAction.TimesOut -> dateStore.timesOut()
+                                    DevDateAction.AccountGone -> dateStore.accountGone()
+                                    // Only while the server says a date is on (an ended one stays held here until it is seen),
+                                    // so the menu can never delete a test account for real.
+                                    // The demo date has no server behind it, so its answer is the refusal itself.
+                                    DevDateAction.DeleteAccount -> dateState.date?.let { on ->
+                                        if (dateDemo != null) dateStillOnWith = on.match.name
+                                        else if (dateStore.active(ZoneId.systemDefault().id).activeDate() != null) ((requestAccountDeletion(api) as? Outcome.Ok)?.value as? DeletionAnswer.DateStillOn)?.let { dateStillOnWith = it.name }
+                                    }
                                     DevDateAction.PartnerCallsOff -> dateStore.partnerCallsOff()
                                     is DevDateAction.PartnerAnswersCallOff -> dateStore.partnerAnswersCallOff(action.agree)
                                     DevDateAction.ExpireCallOff -> dateStore.expireCallOff()
@@ -3832,6 +3893,8 @@ class MainActivity : ComponentActivity() {
                     // Back closes the menu, never the screen under it.
                     BackHandler { devMenuOpen = false }
                 }
+                // Date 12: the delete refusal (SHOWUP-219). Settings' Delete account sets the same state once it is built.
+                dateStillOnWith?.let { name -> DateStillOnAlert(name) { dateStillOnWith = null } }
             }
             }
         }

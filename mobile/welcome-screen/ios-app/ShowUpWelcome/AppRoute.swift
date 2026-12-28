@@ -43,8 +43,9 @@ enum AppRoute: Hashable, Sendable {
     /// has no way out but its one button (the path refuses a pop off it, `canGoBack`).
     /// `meetAt` is Date 09's `{time}` as an ISO instant (SHOWUP-200); the server sends it on every outcome, but only Date 09 draws it; nil from an older server.
     /// `metConfirmed` (SHOWUP-217): the two met for a fact when the date ended; flow 10 picks C's review by it.
+    /// `endCase` (SHOWUP-218, 219): Date 09's or 12's case; nil on Date 08.
     case partnerEnded(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?, meetAt: String? = nil,
-                      metConfirmed: Bool = false)
+                      metConfirmed: Bool = false, endCase: EndCase? = nil)
     /// The time or place picker (SHOWUP-196, Date 05 A, B, K, M, N), pushed over whatever opened it: the Date
     /// screen's locked card, or the chat. `kind` and the §42 `entry` ride in the route; back is Cancel.
     case changePicker(kind: ChangeKind, entry: ChangeEntry)

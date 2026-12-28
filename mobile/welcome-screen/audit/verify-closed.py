@@ -1,18 +1,17 @@
 """
-verify-timed-out.py -- Date 09, "Your date has ended" (SHOWUP-200) against its ticket, on both apps and the server.
+verify-closed.py -- a date the server closed, against its two tickets, on both apps and the server: Date 09, "Closed at
+meet + 2 h" (SHOWUP-218) and Date 12, "Account blocked or deleted during the date" (SHOWUP-219). It replaces
+verify-timed-out.py, whose ticket (SHOWUP-200) is retired.
 
-Reads the ticket's `## Copy -- final strings` section AT RUN TIME (design_handoff_showup/date/tickets/09-timed-out.md)
-and checks every backticked string of it, exactly, in the D section of the Kotlin and the Swift copy file, the
-literals read in file order and joined across adjacent literals. `{name}` / `{time}` match the app's own placeholder
-(`%s`, `$name`, `\\(name)`); the `*italic*` / `**bold**` marks are stripped, because the apps draw each run in its own style.
+Reads each ticket's `## Copy -- final strings` section AT RUN TIME (design_handoff_showup/date/tickets/) and checks every
+backticked string of it, exactly, in the apps' copy: PartnerEndedCopy, the shared rows of CancelCopy, and DeleteAccount for the
+refusal alert. `{name}` / `{meet}` match the app's own placeholder; the `*italic*` / `**bold**` marks are stripped.
 
-Then: D's copy holds no `no-show`, `uncomfortable`, gendered pronoun or digit (the 2 of the ticket's "2 hours" aside);
-one PartnerEndedScreen per platform; `date_timed_out` / `Date - Timed out` in both ProfileScreens, stamped with enums.json's
-registry_version (read, not typed: 1.4.40 when Date 09 shipped);
-no client fires date_ended, date_cancelled or date_ended_in_chat from the D code (MeetClock, the D copy, the whole of
-PartnerEndedScreen / Rules / Route and ActiveDate, and every timed-out branch of the routing); the server's EndDateDto
-and the dev partner-ends DTO cannot accept timed_out / auto_switch and share one DateEndReason list; DATE_TIMEOUT_ENABLED
-is on only for `true`.
+Then: the copy says no verdict word, no reason the account is gone and no pronoun about the other person; one PartnerEndedScreen
+per platform; the server's EndCase values are both apps' EndCase values; `date_timed_out` and `date_partner_account_gone` are in
+both ProfileScreens, stamped with enums.json's registry_version; no client fires date_ended, date_cancelled or
+date_ended_in_chat from this code; the server's EndDateDto and the dev partner-ends DTO cannot accept a system reason and share
+one DateEndReason list; DATE_TIMEOUT_ENABLED is on unless `false`; both apps' reviews switch is off until flow 10.
 
 Every group is run once more against a deliberately broken input and must report it.
 """
@@ -25,16 +24,15 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
-TICKET = os.path.join(ROOT, "design_handoff_showup", "date", "tickets", "09-timed-out.md")
+TICKETS = [os.path.join(ROOT, "design_handoff_showup", "date", "tickets", n) for n in ("09-closed-at-meet-plus-2h.md", "12-account-gone.md")]
 KT_ROOT = os.path.join(MOBILE, "android-preview-project", "app", "src", "main", "java", "com", "showup")
 SW = os.path.join(MOBILE, "ios-app", "ShowUpWelcome")
 KT_DIR = os.path.join(KT_ROOT, "date", "partnerend")
 SRV = os.path.join(ROOT, "src", "modules", "dates")
 
-PRONOUN = re.compile(r"\b(she|he|her|his|him|hers)\b", re.I)
-D_BANNED = ("no-show", "uncomfortable")
-# Read from enums.json, as verify-profile.py does: a literal here pinned 1.4.40 while I'm here (SHOWUP-211) moved the
-# registry to 1.4.44, and the check could only have been made to agree by typing the new number in again.
+PRONOUN = re.compile(r"\b(she|he|her|his|him|hers|they|them|their)\b", re.I)
+# A verdict on the other person, or why an account is gone: neither is ever said.
+D_BANNED = ("no-show", "uncomfortable", "waiting", "blocked", "deleted", "banned", "%")
 REGISTRY = json.load(io.open(os.path.join(ROOT, "design_handoff_showup", "tracking", "enums.json"),
                              encoding="utf-8"))["registry_version"]
 
@@ -118,13 +116,12 @@ def group_of(src, start, end):
 
 
 def d_rules(d_src):
-    """Both readings of a D region: literals apart (newline) and fused (as drawn). The sub's own '2 hours' is the ticket's."""
+    """Both readings of the region: literals apart (newline) and fused (as drawn)."""
     lits = copy_literals(d_src)
     hits = []
     for text in ("\n".join(lits), "".join(lits)):
         hits += [m.group(0).lower() for m in PRONOUN.finditer(text)]
         hits += [w for w in D_BANNED if w in text.lower()]
-        hits += re.findall(r"\d", text.replace("2 hours", ""))
     return hits
 
 
@@ -134,11 +131,14 @@ def decls(src, kind):
     return len(re.findall(pat, code))
 
 
+IDS = (("date_timed_out", "Date - Timed out"), ("date_partner_account_gone", "Date - Partner account gone"))
+
+
 def has_row(src, kind):
-    """`date_timed_out` and `Date - Timed out`, as the Kotlin enum writes them or the Swift case and its name table."""
+    """Each id and name, as the Kotlin enum writes them or the Swift case and its name table."""
     if kind == "kt":
-        return bool(re.search(r'"date_timed_out"\s*,\s*"Date - Timed out"', src))
-    return '"date_timed_out"' in src and '"Date - Timed out"' in src
+        return all(re.search(r'"%s"\s*,\s*"%s"' % row, src) for row in IDS)
+    return all('"%s"' % sid in src and '"%s"' % name in src for sid, name in IDS)
 
 
 def stamp_ok(src, kind):
@@ -181,7 +181,7 @@ def array_body(src, name):
     return m.group(1) if m else None
 
 
-TIMED = re.compile(r"timed_?out|auto_?switch", re.I)
+TIMED = re.compile(r"timed_?out|auto_?switch|account_?gone", re.I)
 
 
 def dto_accepts_system_values(dto_src, end_src):
@@ -219,74 +219,68 @@ def one_end_reason_list(sources):
     return found >= 2
 
 
-def switch_only_true(src):
+def switch_off_only_false(src):
     code = strip_comments(src)
     m = re.search(r"export function dateTimeoutEnabled\([^)]*\)[^{]*\{(.*?)\n\}", code, flags=re.S)
     if not m:
         return False
     body = " ".join(m.group(1).split())
-    return bool(re.fullmatch(r"return flag\?\.trim\(\)\.toLowerCase\(\) === 'true';", body))
+    return bool(re.fullmatch(r"return flag\?\.trim\(\)\.toLowerCase\(\) !== 'false';", body))
 
 
-def spec_pins_off(src):
-    """An array of off cases that holds the unset value (a bare `undefined`, not the string), 'false' and '1'."""
-    unset = re.search(r"\[[^\]]*(?<![\w'\"])undefined(?![\w'\"])[^\]]*\]", src)
-    return bool(unset) and all(re.search(r"\[[^\]]*%s[^\]]*\]" % re.escape(v), src) for v in ("'false'", "'1'")) \
-        and "toBe(false)" in src
+def case_values(src, kind):
+    """The EndCase wire values, in order, of the server enum, the Kotlin enum or the Swift enum."""
+    code = strip_comments(src)
+    m = re.search(r"enum (?:class )?EndCase\b[^{]*\{(.*?)\n\}", code, flags=re.S)
+    if not m:
+        return []
+    body = m.group(1)
+    if kind == "ts":
+        return re.findall(r"\w+\s*=\s*'(\w+)'", body)
+    if kind == "kt":
+        return re.findall(r'^\s*\w+\("(\w+)"', body, flags=re.M)
+    out = []
+    for name, value in re.findall(r'^\s*case (\w+)(?: = "(\w+)")?$', body, flags=re.M):
+        out.append(value or name)
+    return out
 
 
 # the sources
+MARK = "// Date 09 (SHOWUP-218)"
 kt_copy_src = read(os.path.join(KT_DIR, "PartnerEndedCopy.kt"))
 sw_copy_src = read(os.path.join(SW, "PartnerEndedCopy.swift"))
-kt_d = group_of(kt_copy_src, "// D ·", None)
-sw_d = group_of(sw_copy_src, "// D ·", None)
-kt_d_copy = literal_stream(kt_d)
-sw_d_copy = literal_stream(sw_d)
-check("both D sections were read (%d / %d literal characters)" % (len(kt_d_copy), len(sw_d_copy)),
-      len(kt_d_copy) > 150 and len(sw_d_copy) > 150)
-# the CTA is shared by all four flows, so it is read from the whole file
-kt_all_copy = literal_stream(kt_copy_src)
-sw_all_copy = literal_stream(sw_copy_src)
+kt_d = group_of(kt_copy_src, MARK, None)
+sw_d = group_of(sw_copy_src, MARK, None)
+check("both sections were read (%d / %d characters)" % (len(kt_d), len(sw_d)), len(kt_d) > 1000 and len(sw_d) > 1000)
+kt_all_copy = literal_stream(kt_copy_src) + literal_stream(read(os.path.join(KT_ROOT, "date", "cancel", "CancelCopy.kt"))) \
+    + literal_stream(read(os.path.join(KT_ROOT, "account", "DeleteAccount.kt")))
+sw_all_copy = literal_stream(sw_copy_src) + literal_stream(read(os.path.join(SW, "CancelCopy.swift"))) \
+    + literal_stream(read(os.path.join(SW, "DeleteAccount.swift")))
 
-# the ticket's copy, run by run
-ticket = read(TICKET)
-section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
+# the tickets' copy
+sections = [read(t).split("## Copy", 1)[1].split("\n## ", 1)[0] for t in TICKETS]
 
 
 def ticket_strings(sec):
-    """(every backticked string that is not a placeholder, the string of each `- Label: `string`` line)."""
-    quoted = re.findall(r"`([^`]+)`", sec)
-    every = [q for q in dict.fromkeys(quoted) if not HOLE.fullmatch(q)]
-    lines = list(dict.fromkeys(re.findall(r"^- [^:\n]+: `([^`]+)`", sec, flags=re.M)))
-    return every, lines
+    return [q for q in dict.fromkeys(re.findall(r"`([^`]+)`", sec)) if not HOLE.fullmatch(q)]
 
 
-strings, labelled = ticket_strings(section)
-check("the ticket's copy section was read (%d strings, one per labelled line)" % len(strings),
-      len(strings) > 0 and strings == labelled)
-for want in ("Your date has *ended.*", "Proceed to review",
-             "We closed your date with {name} automatically, 2 hours after the meet time ({time})."):
-    check("the ticket spells %r" % want, want in strings)
-
-d_strings = [s for s in strings if s != "Proceed to review"]
-kt_missing = missing_from(d_strings, kt_d_copy, "Android") + missing_from(["Proceed to review"], kt_all_copy, "Android")
-sw_missing = missing_from(d_strings, sw_d_copy, "iOS") + missing_from(["Proceed to review"], sw_all_copy, "iOS")
-check("every ticket string is in Android's copy file, exactly (%d strings)" % len(strings), not kt_missing)
-check("every ticket string is in iOS's copy file, exactly (%d strings)" % len(strings), not sw_missing)
+strings = list(dict.fromkeys(q for sec in sections for q in ticket_strings(sec)))
+check("both copy sections were read (%d strings)" % len(strings), [len(ticket_strings(x)) for x in sections] == [12, 11])
+for want in ("Your date has ended.", "Your date is off.", "Your date is still on", "OK",
+             "We closed your date with {name} automatically, 2 hours after the meet time ({meet})."):
+    check("the tickets spell %r" % want, want in strings)
+kt_missing = missing_from(strings, kt_all_copy, "Android")
+sw_missing = missing_from(strings, sw_all_copy, "iOS")
+check("every ticket string is in Android's copy, exactly (%d strings)" % len(strings), not kt_missing)
+check("every ticket string is in iOS's copy, exactly (%d strings)" % len(strings), not sw_missing)
 failures.extend(kt_missing + sw_missing)
-check("Android's no-time sub is the ticket's sub without the parenthesis",
-      "We closed your date with %s automatically, 2 hours after the meet time." in kt_d_copy)
-check("iOS's no-time sub is the ticket's sub without the parenthesis",
-      bool(re.search(r"We closed your date with " + PH + r" automatically, 2 hours after the meet time\.", sw_d_copy)))
+NO_TIME = r"We closed your date with " + PH + r" automatically, 2 hours after the meet time\."
+check("both apps drop the parenthesis when an older server sends no meet time",
+      bool(re.search(NO_TIME, kt_all_copy) and re.search(NO_TIME, sw_all_copy)))
 
-# word rules, on the ticket's strings and on the apps' D sections
-quoted_text = "\n".join(strings)
-check("D on the ticket holds no no-show, uncomfortable, gendered pronoun or digit (bar '2 hours')",
-      not d_rules("".join('"%s"\n' % s for s in strings)))
-check("D on Android holds no no-show, uncomfortable, gendered pronoun or digit (literals apart and fused)",
-      not d_rules(kt_d))
-check("D on iOS holds no no-show, uncomfortable, gendered pronoun or digit (literals apart and fused)",
-      not d_rules(sw_d))
+for label, region in (("the tickets", "".join('"%s"\n' % x for x in strings)), ("Android", kt_d), ("iOS", sw_d)):
+    check("the copy on %s holds no pronoun, no verdict and no reason the account is gone" % label, not d_rules(region))
 
 # one screen, the id and stamp, no server event
 kt_files = app_files(KT_ROOT, ".kt")
@@ -299,8 +293,8 @@ check("iOS: exactly one PartnerEndedScreen (found %d)" % decls(sw_all, "sw"), de
 
 kt_prof = read(os.path.join(KT_ROOT, "profile", "ProfileAnalytics.kt"))
 sw_prof = read(os.path.join(SW, "ProfileAnalytics.swift"))
-check("Android: date_timed_out / 'Date - Timed out' is in ProfileScreen", has_row(kt_prof, "kt"))
-check("iOS: date_timed_out / 'Date - Timed out' is in ProfileScreen", has_row(sw_prof, "sw"))
+check("Android: both screen ids and names are in ProfileScreen", has_row(kt_prof, "kt"))
+check("iOS: both screen ids and names are in ProfileScreen", has_row(sw_prof, "sw"))
 check("Android: the registry stamp is %s" % REGISTRY, stamp_ok(kt_prof, "kt"))
 check("iOS: the registry stamp is %s" % REGISTRY, stamp_ok(sw_prof, "sw"))
 
@@ -318,7 +312,7 @@ KT_LOGIC_FILES = [os.path.join(KT_DIR, n) for n in ("PartnerEndedScreen.kt", "Pa
     + [os.path.join(KT_ROOT, "date", "ActiveDate.kt")]
 SW_LOGIC_FILES = [os.path.join(SW, n) for n in ("PartnerEndedScreen.swift", "PartnerEndedRules.swift",
                                                 "PartnerEndedRoute.swift", "ActiveDate.swift")]
-KT_ROUTING_FILES = [os.path.join(KT_ROOT, "date", "cancel", "CancelRules.kt"), os.path.join(KT_ROOT, "chat", "ChatRouting.kt")]
+KT_ROUTING_FILES = [os.path.join(KT_ROOT, "date", "cancel", "CancelRules.kt")]
 SW_ROUTING_FILES = [os.path.join(SW, "CancelRules.swift")]
 kt_logic = {p: read(p) for p in KT_LOGIC_FILES}
 sw_logic = {p: read(p) for p in SW_LOGIC_FILES}
@@ -345,54 +339,50 @@ check("the dev partner-ends DTO takes only the three Date 06 reasons (CLIENT_END
 check("every DateEndReason in the server is declared with CLIENT_END_REASONS (one list, no scan-order contract)",
       one_end_reason_list([dto_src, dev_src]))
 to_src = read(os.path.join(SRV, "util", "date-timeout.ts"))
-to_spec = read(os.path.join(SRV, "util", "date-timeout.spec.ts"))
-check("dateTimeoutEnabled is true only for 'true', any case", switch_only_true(to_src))
-check("its spec asserts unset (undefined), 'false' and '1' are off", spec_pins_off(to_spec))
+check("dateTimeoutEnabled is off only for 'false', any case", switch_off_only_false(to_src))
+ts_case_src = read(os.path.join(SRV, "util", "date-close.ts"))
+kt_case_src = kt_logic[KT_LOGIC_FILES[3]]
+sw_case_src = sw_logic[SW_LOGIC_FILES[3]]
+cases = case_values(ts_case_src, "ts")
+check("the server, Android and iOS name the same eight end cases (%s)" % ", ".join(cases),
+      len(cases) == 8 and cases == case_values(kt_case_src, "kt") == case_values(sw_case_src, "sw"))
+
+
+def reviews_off(src):
+    return bool(re.search(r"\b(?:REVIEWS_SHIPPED|reviewsShipped)\b[^=\n]*=\s*false\b", strip_comments(src)))
+
+
+kt_rules = read(os.path.join(KT_ROOT, "date", "end", "DateEndRules.kt"))
+sw_rules = read(os.path.join(SW, "DateEndRules.swift"))
+check("both apps' reviews switch is off until flow 10 ships", reviews_off(kt_rules) and reviews_off(sw_rules))
 
 # it can fail: one negative self-test per group
-victim = "tell us how it went in the review."
-check("the mutation check has a string to remove", victim in kt_d_copy and victim in sw_d_copy)
-check("the copy check reports a string removed from the Android copy (mutation)",
-      any("how it went" in m for m in missing_from(d_strings, kt_d_copy.replace(victim, ""), "Android")))
-check("the copy check reports a string removed from the iOS copy (mutation)",
-      any("how it went" in m for m in missing_from(d_strings, sw_d_copy.replace(victim, ""), "iOS")))
+for victim in ("Tell us how your time together was.", "had to cancel your date", "Your date is still on"):
+    check("the copy check reports %r removed from either app (mutation)" % victim,
+          victim in kt_all_copy and victim in sw_all_copy
+          and any(victim in m for m in missing_from(strings, kt_all_copy.replace(victim, ""), "Android"))
+          and any(victim in m for m in missing_from(strings, sw_all_copy.replace(victim, ""), "iOS")))
 check("the copy check reports an apostrophe changed to typographic (mutation)",
-      any("you're free" in m for m in missing_from(d_strings, kt_d_copy.replace("you're", "you’re"), "Android")))
+      any("sorry" in m for m in missing_from(strings, kt_all_copy.replace("We're", "We\u2019re"), "Android")))
 check("the copy check reports a missing name placeholder (mutation)",
       any("closed your date with" in m for m in
-          missing_from(d_strings, kt_d_copy.replace("closed your date with $name", "closed your date with"), "Android")))
-check("the copy check reports a missing time placeholder (mutation)",
-      any("meet time (" in m for m in missing_from(d_strings, kt_d_copy.replace("($time)", "()"), "Android")))
-check("the copy check accepts both apps' placeholders and strips the marks (mutation)",
-      not missing_from(["We closed {name} at {time}."], "We closed %s at %s.", "x")
-      and not missing_from(["We closed {name} at {time}."], "We closed \\(name) at \\(time).", "x")
-      and not missing_from(["Hi *{name}* **now**"], "Hi $name now", "x"))
-check("the word rules report a pronoun, no-show, uncomfortable and a digit (mutation)",
+          missing_from(strings, re.sub(r"closed your date with " + PH, "closed your date with", kt_all_copy), "Android")))
+check("the word rules report a pronoun, a verdict and a reason, and ignore 'the' (mutation)",
       "she" in d_rules(kt_d + '\nconst val X = "so she said"\n')
+      and "blocked" in d_rules(sw_d + '\nstatic let x = "was blocked"\n')
       and "no-show" in d_rules(sw_d + '\nstatic let x = "a no-show"\n')
-      and "uncomfortable" in d_rules(sw_d + '\nstatic let x = "Uncomfortable"\n')
-      and "3" in d_rules(kt_d + '\nconst val X = "in 3 days"\n'))
-check("the word rules ignore 'the' and a digit in a test tag (mutation)",
-      not d_rules('const val X = "the other one"') and not d_rules(kt_d + '\nModifier.testTag("a1b2")\n'))
-check("a copy literal on a line that holds `id:` or `id =` is still read; only the identifier literal is dropped (mutation)",
-      copy_literals('Text("Your id: she said", id = "x1")') == ["Your id: she said"]
-      and copy_literals('val id = "she"') == [] and copy_literals('screenId: String = "date_timed_out"') == []
-      and copy_literals('Row(id = 3, label = "Some copy")') == ["Some copy"]
-      and "she" in d_rules('Text("Paid: so she said", id = "x1")')
-      and "she" in d_rules('Text("We have your id = she", modifier = Modifier.testTag("t"))'))
-extra = ticket_strings(section + "- Footer: `A sixth line.`\n")[0]
-check("the ticket check derives its string count from the ticket and reports an extra line the apps lack (mutation)",
-      ticket_strings(section)[0] == ticket_strings(section)[1]
-      and len(extra) == len(strings) + 1
-      and any("sixth line" in m for m in missing_from(extra, kt_d_copy, "Android"))
-      and ticket_strings(section + "Note: `stray`\n")[0] != ticket_strings(section + "Note: `stray`\n")[1])
-check("the pronoun rule reports a pronoun that sits across two literals (mutation)",
-      "he" in d_rules('listOf(p("t"), p("he"))') and "his" in d_rules('listOf(p("hi"), p("s"))'))
+      and "his" in d_rules('listOf(p("hi"), p("s"))')
+      and not d_rules('const val X = "the other one"'))
+check("the case check reports a renamed or missing value (mutation)",
+      case_values(kt_case_src.replace('"gone_here"', '"gone"'), "kt") != cases
+      and case_values(sw_case_src.replace("    case both\n", ""), "sw") != cases)
+check("the reviews check reports the switch turned on (mutation)",
+      not reviews_off(re.sub(r"=\s*false\b", "= true", kt_rules)) and not reviews_off(re.sub(r"=\s*false\b", "= true", sw_rules)))
 check("the single-screen check reports a second PartnerEndedScreen (mutation)",
       decls(kt_all + "\nfun PartnerEndedScreen(x: Int) {}\n", "kt") == 2
       and decls(sw_all + "\nstruct PartnerEndedScreen: View {}\n", "sw") == 2)
 check("the id check reports a missing row (mutation)",
-      not has_row(kt_prof.replace("date_timed_out", "x"), "kt")
+      not has_row(kt_prof.replace("date_partner_account_gone", "x"), "kt")
       and not has_row(sw_prof.replace("Date - Timed out", "x"), "sw"))
 check("the stamp check reports a different registry version (mutation)",
       not stamp_ok(kt_prof.replace('"%s"' % REGISTRY, '"1.4.39"'), "kt")
@@ -417,29 +407,38 @@ check("the DTO check reports timed_out in a client list or a changed validator (
       dto_accepts_system_values(dto_src, end_src.replace("EndReason.Uncomfortable,", "EndReason.Uncomfortable, 'timed_out',"))
       and dto_accepts_system_values(dto_src, end_src.replace("EndEntry.Report,", "EndEntry.Report, 'auto_switch',"))
       and dto_accepts_system_values(dto_src.replace("CLIENT_END_REASONS", "ALL_REASONS"), end_src))
-check("the switch check reports a switch that is on by default (mutation)",
-      not switch_only_true(to_src.replace("=== 'true'", "!== 'false'"))
-      and not switch_only_true(to_src.replace("flag?.trim()", "(flag ?? 'true').trim()")))
-check("the spec check reports a spec that dropped an off case (mutation)",
-      not spec_pins_off(to_spec.replace("'1',", "")) and not spec_pins_off(to_spec.replace("'false',", "")))
-check("the spec check reports a spec that dropped the unset case, or wrote it as a string (mutation)",
-      not spec_pins_off(to_spec.replace("undefined,", ""))
-      and not spec_pins_off(to_spec.replace("undefined,", "'undefined',"))
-      and not spec_pins_off(to_spec.replace("toBe(false)", "toBe(true)")))
+check("the switch check reports a switch that is off by default (mutation)",
+      not switch_off_only_false(to_src.replace("!== 'false'", "=== 'true'")))
 check("the event check finds an event injected into the real D logic and routing source (mutation)",
       d_logic_fires({**kt_logic, KT_LOGIC_FILES[0]: kt_logic[KT_LOGIC_FILES[0]] + '\nprivate const val X = "date_ended"\n'}, kt_routing)
       and d_logic_fires({**kt_logic, KT_LOGIC_FILES[3]: kt_logic[KT_LOGIC_FILES[3]] + '\nval e = "date_cancelled"\n'}, kt_routing)
       and d_logic_fires({**sw_logic, SW_LOGIC_FILES[2]: sw_logic[SW_LOGIC_FILES[2]] + '\nlet e = "date_ended_in_chat"\n'}, sw_routing)
       and d_logic_fires({**sw_logic, SW_LOGIC_FILES[1]: sw_logic[SW_LOGIC_FILES[1]] + '\nfunc f() { tracker.report(.dateEnded) }\n'}, sw_routing)
-      and d_logic_fires(kt_logic, {p: t.replace("PartnerScreen.DateTimedOut.takeIf", 'report("date_ended"); PartnerScreen.DateTimedOut.takeIf')
+      and d_logic_fires(kt_logic, {p: t.replace("OutcomeReason.TimedOut", 'report("date_ended"); OutcomeReason.TimedOut')
                                    for p, t in kt_routing.items()})
-      and d_logic_fires(sw_logic, {p: t.replace("return .partnerEnded(.dateTimedOut)",
-                                                'AppAnalytics.shared.report(.dateEnded); return .partnerEnded(.dateTimedOut)')
+      and d_logic_fires(sw_logic, {p: t.replace("outcome.reason == .timedOut", 'report("date_ended"); outcome.reason == .timedOut')
                                    for p, t in sw_routing.items()}))
 check("the event check ignores a route NAME outside the timed-out branches (mutation)",
       not d_logic_fires({}, {"x": "fun f() = AppRoute.DateEnded\nfun g() { if (r == OutcomeReason.TimedOut) go() }\n"}))
 
-print("timed-out conformance: %d checks" % count)
+# The end shows live over whatever is up (218 AC 1, 219 AC 3): both hosts keep reading the date under what the Date screen
+# opened and in Settings, and Search's screen_viewed names the outcome that led there. No unit test drives either host.
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+kt_host = strip_comments(read(os.path.join(HERE, "android-preview-project/app/src/main/java/com/showup/MainActivity.kt")))
+sw_host = strip_comments(read(os.path.join(HERE, "ios-app/ShowUpWelcome/ShowUpWelcomeApp.swift")))
+def live_everywhere(kt, sw):
+    return (all("top.hasRoute<AppRoute.%s>()" % r in kt for r in ("DateProfile", "ChatTutorial", "ChangePicker"))
+            and "LaunchedEffect(dateWatched, date)" in kt and "FlowScreen.CheckInSettings && dateState.date != null" in kt
+            and kt.count("date.onScreen(true)") == 1
+            and "onChange(of: dateIsWatched ? ObjectIdentifier(dateModel) : nil, initial: true)" in sw and "pollsDateUnder(chatPath.last)" in sw)
+def outcome_is_referrer(kt, sw):
+    return kt.count("nav.outcome ?: profileScreenOf(") == 3 and sw.count("outcomeReferrer ?? profileScreen(of: cameFrom)") == 3
+check("the end reaches the profile, the tutorial, the picker and Settings live, both apps", live_everywhere(kt_host, sw_host))
+check("Search's and the gate's referrer is the outcome screen after its button, both apps", outcome_is_referrer(kt_host, sw_host))
+check("the live check reports a host that stops reading under the picker (mutation)",
+      not live_everywhere(kt_host.replace("top.hasRoute<AppRoute.ChangePicker>()", "false"), sw_host))
+
+print("closed-date conformance: %d checks" % count)
 if failures:
     for name in failures:
         print("  x " + name)

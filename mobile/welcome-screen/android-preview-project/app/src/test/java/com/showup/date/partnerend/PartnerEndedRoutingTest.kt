@@ -41,6 +41,7 @@ import com.showup.date.DateMatch
 import com.showup.date.DatePlace
 import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
+import com.showup.date.EndCase
 import com.showup.date.PartnerScreen
 import com.showup.date.cancel.CancelViewModel
 import com.showup.date.proof.PROOF_CTA_TAG
@@ -400,16 +401,36 @@ class PartnerEndedRoutingTest {
         assertTrue(routes.last().contains("PartnerEnded"))
     }
 
-    // -- SHOWUP-200: Date 09 is this screen's fourth payload ---------------------------------
+    // -- SHOWUP-218, 219: a date the server closed ----------------------------------------------
 
     @Test
-    fun `a timed-out date is PartnerEnded for both people, whatever partnerScreen says, and never the chat's G`() {
-        for (byYou in listOf(true, false)) for (screen in listOf(null, PartnerScreen.DateTimedOut, PartnerScreen.EndedNotConfirmed)) {
-            assertEquals(
-                "byYou=$byYou screen=$screen", EndedRoute.PartnerEnded,
-                endedRoute(ended(OutcomeReason.TimedOut, byYou = byYou, screen = screen)),
-            )
+    fun `a date the server closed is PartnerEnded by its case, whatever partnerScreen says, and lands when no case is known`() {
+        for (reason in listOf(OutcomeReason.TimedOut, OutcomeReason.AccountGone))
+            for (byYou in listOf(true, false)) for (screen in listOf(null, PartnerScreen.DateTimedOut, PartnerScreen.EndedNotConfirmed)) {
+                val outcome = ended(reason, byYou = byYou, screen = screen)
+                for (case in EndCase.entries) assertEquals("$reason $byYou $screen $case", EndedRoute.PartnerEnded, endedRoute(outcome.copy(endCase = case)))
+                // The screen says whether the date counts: with no case it is never guessed.
+                assertEquals("$reason $byYou $screen", EndedRoute.Land, endedRoute(outcome))
+            }
+    }
+
+    @Test
+    fun `every case rides the route on its own screen, and survives a save and restore`() {
+        for (case in EndCase.entries) {
+            // A partnerScreen that disagrees never wins over the case.
+            val route = partnerEndedRoute(ended(OutcomeReason.TimedOut, byYou = false, screen = PartnerScreen.EndedMet).copy(endCase = case), null)
+            assertEquals(case.screen.wire, route.screen)
+            val saved: AppRoute = route
+            assertEquals(case, EndCase.fromWire((Json.decodeFromString<AppRoute>(Json.encodeToString(saved)) as AppRoute.PartnerEnded).endCase))
         }
+    }
+
+    @Test
+    fun `Date 12 reports date_partner_account_gone, each time it is shown`() {
+        val analytics = RecordingAnalytics()
+        repeat(2) { ChatHostEvents(analytics).partnerEndedShown(PartnerScreen.DatePartnerAccountGone, ProfileScreen.DateScreen) }
+        assertEquals(List(2) { "date_partner_account_gone" }, analytics.of("screen_viewed").map { it.properties["screen_id"] })
+        assertEquals(listOf("screen_viewed", "screen_viewed"), analytics.names())
     }
 
     @Test
@@ -439,14 +460,14 @@ class PartnerEndedRoutingTest {
     @Test
     fun `a timed-out outcome with no partnerScreen still gets a route, carrying the meet time`() {
         val at = Instant.parse("2026-11-28T18:00:00Z")
-        val route = partnerEndedRoute(ended(OutcomeReason.TimedOut, byYou = false).copy(meetAt = at), "https://x/held.jpg", null)
-        assertEquals(AppRoute.PartnerEnded("d1", "Leonie", "date_timed_out", "https://x/held.jpg", "2026-11-28T18:00:00Z"), route)
+        val route = partnerEndedRoute(ended(OutcomeReason.TimedOut, byYou = false).copy(meetAt = at, endCase = EndCase.You), "https://x/held.jpg", null)
+        assertEquals(AppRoute.PartnerEnded("d1", "Leonie", "date_timed_out", "https://x/held.jpg", "2026-11-28T18:00:00Z", endCase = "you"), route)
     }
 
     @Test
     fun `the meet time falls back to the held date's, and is absent when neither has one`() {
         val held = date(checkedIn = true)
-        val outcome = ended(OutcomeReason.TimedOut, byYou = false)
+        val outcome = ended(OutcomeReason.TimedOut, byYou = false).copy(endCase = EndCase.None)
         assertEquals(meet.toString(), partnerEndedRoute(outcome, "p", held).meetAt)
         assertEquals(
             "the outcome's own wins", "2026-11-28T18:00:00Z",
@@ -477,7 +498,7 @@ class PartnerEndedRoutingTest {
 
     @Test
     fun `a late Date 06 end answered date_not_active re-reads and routes to Date 09 with no error box`() = runTest(dispatcher) {
-        val timedOut = ended(OutcomeReason.TimedOut, byYou = false)
+        val timedOut = ended(OutcomeReason.TimedOut, byYou = false).copy(endCase = EndCase.None)
         val routed = mutableListOf<EndedRoute>()
         val endStore = FakeEndStore().also { it.answers += EndDateResult.Refused("date_not_active") }
         val end = DateEndViewModel(endStore, RecordingAnalytics(), SavedStateHandle(), reread = { routed += endedRoute(timedOut) })
@@ -494,7 +515,7 @@ class PartnerEndedRoutingTest {
 
     @Test
     fun `a late Date 07 cancel answered date_not_active re-reads and routes to Date 09 with no error`() = runTest(dispatcher) {
-        val timedOut = ended(OutcomeReason.TimedOut, byYou = false)
+        val timedOut = ended(OutcomeReason.TimedOut, byYou = false).copy(endCase = EndCase.None)
         val routed = mutableListOf<EndedRoute>()
         val store = FakeCancelStore().also { it.answers += CancelResult.Refused("date_not_active") }
         val cancel = CancelViewModel(store, RecordingAnalytics(), SavedStateHandle(), reread = { routed += endedRoute(timedOut) })

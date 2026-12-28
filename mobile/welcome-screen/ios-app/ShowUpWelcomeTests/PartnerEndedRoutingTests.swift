@@ -14,8 +14,22 @@ import SwiftUI
 @MainActor
 final class PartnerEndedRoutingTests: XCTestCase {
 
-    private func ended(_ reason: OutcomeReason, byYou: Bool, screen: PartnerScreen? = nil, id: String = "d1") -> EndedOutcome {
-        EndedOutcome(dateId: id, name: "Leonie", endedByYou: byYou, reason: reason, partnerScreen: screen)
+    private func ended(_ reason: OutcomeReason, byYou: Bool, screen: PartnerScreen? = nil, id: String = "d1",
+                       endCase: EndCase? = nil) -> EndedOutcome {
+        EndedOutcome(dateId: id, name: "Leonie", endedByYou: byYou, reason: reason, partnerScreen: screen, endCase: endCase)
+    }
+
+    // MARK: live over whatever is up
+
+    /// SHOWUP-218 / 219: the end shows live, so the date keeps being read under what the Date screen opened. Not under the
+    /// chat (its own poll) or an outcome (nothing left to read).
+    func testTheDateIsReadUnderWhatTheDateScreenOpens() {
+        XCTAssertTrue(pollsDateUnder(nil))
+        XCTAssertTrue(pollsDateUnder(.chatTutorial))
+        XCTAssertTrue(pollsDateUnder(.dateProfile))
+        XCTAssertTrue(pollsDateUnder(.changePicker(kind: .time, entry: .chatChip)))
+        XCTAssertFalse(pollsDateUnder(.chat(.openChat)))
+        XCTAssertFalse(pollsDateUnder(.partnerEnded(dateId: "d1", name: "Leonie", screen: .dateTimedOut, photoURL: nil)))
     }
 
     // MARK: endedRoute
@@ -344,15 +358,39 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertEqual(analytics.names(), [])
     }
 
-    // MARK: SHOWUP-200: Date 09 is this screen's fourth payload
+    // MARK: SHOWUP-218 and 219: a date the server closed
 
-    func testATimedOutDateIsPartnerEndedForBothPeopleWhateverPartnerScreenSaysAndNeverTheChatsG() {
-        for byYou in [true, false] {
-            for screen in [nil, PartnerScreen.dateTimedOut, .endedNotConfirmed] as [PartnerScreen?] {
-                XCTAssertEqual(endedRoute(ended(.timedOut, byYou: byYou, screen: screen)), .partnerEnded(.dateTimedOut),
-                               "byYou=\(byYou) screen=\(String(describing: screen))")
+    func testAClosedDateIsItsCasesScreenWhateverPartnerScreenSaysAndNeverTheChatsG() {
+        for reason in [OutcomeReason.timedOut, .accountGone] {
+            for endCase in EndCase.allCases {
+                for byYou in [true, false] {
+                    for screen in [nil, PartnerScreen.dateTimedOut, .endedNotConfirmed] as [PartnerScreen?] {
+                        XCTAssertEqual(endedRoute(ended(reason, byYou: byYou, screen: screen, endCase: endCase)),
+                                       .partnerEnded(endCase.screen), "\(endCase.rawValue) byYou=\(byYou)")
+                    }
+                }
             }
         }
+    }
+
+    func testAClosedDateWithNoCaseThisBuildKnowsLandsAndNeverGuessesWhetherItCounts() {
+        for reason in [OutcomeReason.timedOut, .accountGone] {
+            XCTAssertEqual(endedRoute(ended(reason, byYou: false, screen: .dateTimedOut)), .land, reason.rawValue)
+        }
+    }
+
+    func testTheRouteCarriesTheCase() {
+        for endCase in EndCase.allCases {
+            XCTAssertEqual(partnerEndedRoute(ended(.timedOut, byYou: false, endCase: endCase), screen: endCase.screen, photoURL: nil),
+                           .partnerEnded(dateId: "d1", name: "Leonie", screen: endCase.screen, photoURL: nil, endCase: endCase))
+        }
+    }
+
+    func testDate12ReportsItsOwnScreen() {
+        let analytics = RecordingAnalytics()
+        ChatHostEvents(analytics: analytics).partnerEndedShown(.datePartnerAccountGone, referrer: .dateChat)
+        XCTAssertEqual(analytics.of("screen_viewed").map(\.properties).map { $0["screen_id"] as? String }, ["date_partner_account_gone"])
+        XCTAssertEqual(analytics.names(), ["screen_viewed"])
     }
 
     func testEveryOtherReasonKeepsItsRoute() {
@@ -379,9 +417,9 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
     func testTheOnAppearGateShowsATimedOutEndOnceForEitherPerson() {
         var once = LandedOnce()
-        XCTAssertEqual(partnerEndedToShow(ended(.timedOut, byYou: false), once: &once), .dateTimedOut)
-        XCTAssertNil(partnerEndedToShow(ended(.timedOut, byYou: false), once: &once))
-        XCTAssertEqual(partnerEndedToShow(ended(.timedOut, byYou: true, id: "d2"), once: &once), .dateTimedOut)
+        XCTAssertEqual(partnerEndedToShow(ended(.timedOut, byYou: false, endCase: .other), once: &once), .dateTimedOut)
+        XCTAssertNil(partnerEndedToShow(ended(.timedOut, byYou: false, endCase: .other), once: &once))
+        XCTAssertEqual(partnerEndedToShow(ended(.timedOut, byYou: true, id: "d2", endCase: .you), once: &once), .dateTimedOut)
     }
 
     func testATimedOutOutcomeWithNoPartnerScreenStillGetsARouteCarryingTheMeetTime() throws {
@@ -397,7 +435,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         let held = date(checkedIn: true)
         let outcome = ended(.timedOut, byYou: false)
         func meetAt(_ route: AppRoute) -> String? {
-            if case .partnerEnded(_, _, _, _, let at, _) = route { return at }
+            if case .partnerEnded(_, _, _, _, let at, _, _) = route { return at }
             return "not a Date 08 route"
         }
         XCTAssertEqual(meetAt(partnerEndedRoute(outcome, screen: .dateTimedOut, photoURL: nil, heldDate: held)),
@@ -431,7 +469,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
     }
 
     func testALateDate06EndAnsweredDateNotActiveReReadsAndRoutesToDate09WithNoErrorBox() async {
-        let timedOut = ended(.timedOut, byYou: false)
+        let timedOut = ended(.timedOut, byYou: false, endCase: .other)
         var routed: [EndedRoute] = []
         let store = FakeEndStore()
         await store.queue(.refused(code: "date_not_active"))
@@ -447,7 +485,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
     }
 
     func testALateDate07CancelAnsweredDateNotActiveReReadsAndRoutesToDate09WithNoError() async {
-        let timedOut = ended(.timedOut, byYou: false)
+        let timedOut = ended(.timedOut, byYou: false, endCase: .other)
         var routed: [EndedRoute] = []
         let store = FakeCancelStore()
         await store.queue(.refused(code: "date_not_active"))

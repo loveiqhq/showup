@@ -3,9 +3,9 @@
 // `screen-cancel-my-date-reference.jsx`. Android's `ProofOutcome.kt`.
 //
 // Built once, here, for Date 07's F (you cancelled), G and H ({name} had to cancel): a hero card, an optional slot under
-// it (the quote), the rows, a flexible space, one CTA. Dates 06, 09, 11 and 12 reuse it when their own update stories
-// migrate them. Date 08's frames A to E are on it (SHOWUP-217); Date 09's `PartnerEndedScreen` keeps its own layout. The
-// rows held are only the ones the shared frames use; Date 08's review rows live in its own copy.
+// it (the quote), the rows, a flexible space, one CTA. Date 08 (SHOWUP-217), Date 09
+// (SHOWUP-218), Date 11 (SHOWUP-215) and Date 12 (SHOWUP-219) reuse it. The rows held are only the ones the shared frames use;
+// the rows of one screen live in its own copy.
 //
 // The hero, the top slot and the rows scroll, and only when they overflow; the 14 floor and the CTA are pinned under them,
 // so a tall phone sees the CTA at the foot and a short one never loses it (SHOWUP-217). No absolute Y.

@@ -1381,7 +1381,10 @@ export class SearchService {
         WHERE ("user_a_id" = $1 AND "user_b_id" = ANY($2::uuid[])
             OR "user_b_id" = $1 AND "user_a_id" = ANY($2::uuid[]))
           AND (
-            ("scheduled_at" < $3 AND "status"::text <> ALL($4::text[]))
+            ("scheduled_at" < $3 AND "status"::text <> ALL($4::text[])
+              -- Date 12: the other account went before the meet time, so the date never happened.
+              AND NOT ("a_end_case" IS NOT DISTINCT FROM 'gone_before_meet'
+                    OR "b_end_case" IS NOT DISTINCT FROM 'gone_before_meet'))
             -- Date 11: a called-off date hides the pair whatever its meet time, unless BOTH answered
             -- Match again with Yes (Yes + No, No + No and no answer all keep them apart).
             OR ("status" = 'called_off' AND NOT EXISTS (
@@ -1408,7 +1411,8 @@ export class SearchService {
 
   /**
    * Reliability's inputs per person: dates booked whose time has passed (not cancelled, called off or ended in
-   * the chat -- cancellations and no-shows are not inputs yet, and ending in the chat costs nobody)
+   * the chat -- cancellations and no-shows are not inputs yet, and ending in the chat costs nobody; nor one whose
+   * other account was blocked or deleted, Date 12)
    * and dates both people confirmed happened.
    */
   private async pastDatesOf(
@@ -1420,13 +1424,14 @@ export class SearchService {
       Array<{ user_id: string; booked: number; attended: number }>
     >(
       `SELECT u AS "user_id",
-              count(*) FILTER (WHERE "scheduled_at" < $2 AND "status"::text <> ALL($3::text[]))::int AS "booked",
+              count(*) FILTER (WHERE "scheduled_at" < $2 AND "status"::text <> ALL($3::text[])
+                                 AND "end_reason" IS DISTINCT FROM 'account_gone')::int AS "booked",
               count(*) FILTER (WHERE "a_confirmed_happened" AND "b_confirmed_happened")::int AS "attended"
          FROM (
-           SELECT "user_a_id" AS u, "scheduled_at", "status", "a_confirmed_happened", "b_confirmed_happened"
+           SELECT "user_a_id" AS u, "scheduled_at", "status", "end_reason", "a_confirmed_happened", "b_confirmed_happened"
              FROM "dates" WHERE "user_a_id" = ANY($1::uuid[])
            UNION ALL
-           SELECT "user_b_id" AS u, "scheduled_at", "status", "a_confirmed_happened", "b_confirmed_happened"
+           SELECT "user_b_id" AS u, "scheduled_at", "status", "end_reason", "a_confirmed_happened", "b_confirmed_happened"
              FROM "dates" WHERE "user_b_id" = ANY($1::uuid[])
          ) d GROUP BY u`,
       [ids, now, NEVER_HAPPENED],

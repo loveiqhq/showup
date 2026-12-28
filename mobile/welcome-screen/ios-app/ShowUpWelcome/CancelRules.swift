@@ -88,14 +88,17 @@ func cancelledOnYou(_ outcome: EndedOutcome) -> Bool { outcome.reason == .cancel
 enum EndedRoute: Equatable { case cancelledByYou, partnerCancelled, calledOff, callOffExpired, partnerEnded(PartnerScreen), land }
 
 /// ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read).
-/// The +2 h switch is Date 09, for both people. Then: both agreed to call it off is J / K, the requester's expired request is L, a
+/// A date the SERVER closed is Date 09's or 12's screen by its case. Then: both agreed to call it off is J / K, the requester's expired request is L, a
 /// cancel by you is F, a cancel by the other person is G or H, a Date 06 end by the other person is Date 08 (the server sends
 /// `EndedOutcome.partnerScreen` only to the match; an older server sends none, so that end lands), everything else -- Date 06's
 /// own end, and an old date that ended in the chat (retired, SHOWUP-215: nothing to show) -- lands (flow 10 plugs in there).
 func endedRoute(_ outcome: EndedOutcome) -> EndedRoute {
-    // The +2 h switch comes FIRST (Date 09, SHOWUP-200): nobody ended it, so both people land on Date 08's screen, whatever
-    // `endedByYou` or `partnerScreen` say.
-    if outcome.reason == .timedOut { return .partnerEnded(.dateTimedOut) }
+    // A date the server closed comes FIRST (Date 09, SHOWUP-218; Date 12, SHOWUP-219): nobody on it ended it, so its screen shows
+    // whatever `endedByYou` or `partnerScreen` say. One with no case this build knows lands: the screen states whether the date
+    // counts, and that is never guessed.
+    if outcome.reason == .timedOut || outcome.reason == .accountGone {
+        return outcome.endCase.map { EndedRoute.partnerEnded($0.screen) } ?? .land
+    }
     if outcome.reason == .calledOff { return .calledOff }
     if isCallOffExpired(outcome) { return .callOffExpired }
     if outcome.reason == .cancelled { return outcome.endedByYou ? .cancelledByYou : .partnerCancelled }

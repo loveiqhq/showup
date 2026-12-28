@@ -23,7 +23,7 @@ func demoLanding(_ frame: String) -> DemoLanding {
     switch frame {
     case "A", "K": return .timePicker
     case "B", "M", "N": return .placePicker
-    case "C", "F", "H", "217C-chat", "200-chat": return .chat
+    case "C", "F", "H", "217C-chat", "218C-chat": return .chat
     // SHOWUP-215: A to D and F to I are the chat; E is the Date screen, J to L land on their outcome by the app's own routing.
     case "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire": return .chat
     default: return .dateScreen
@@ -35,14 +35,17 @@ func demoLanding(_ frame: String) -> DemoLanding {
 /// developer menu's. `217C-chat` waits in the chat and lets her end it three seconds later: the chat's poll finds it and
 /// the screen switches live, as it would for a real match. Android's `DemoPartnerEnd`.
 struct DemoPartnerEnd: Equatable, Sendable {
-    /// Nil: nobody ends it, the +2 h switch does (SHOWUP-200, Date 09).
+    /// Nil: nobody ends it, the +2 h switch (SHOWUP-218, Date 09) or Leonie's blocked account (SHOWUP-219, Date 12) does.
     let reason: EndReason?
     let afterMs: Int
+    var accountGone = false
 
-    var timesOut: Bool { reason == nil }
+    var timesOut: Bool { reason == nil && !accountGone }
 }
 
-let partnerEndFrames: Set<String> = ["217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat"]
+/// 218: Date 09's A to E, and C landing in the chat. 219: Date 12's A to C. The demo date holds the facts; the case follows.
+let partnerEndFrames: Set<String> = ["217A", "217B", "217C", "217D", "217E", "217C-chat",
+                                     "218A", "218B", "218C", "218D", "218E", "218C-chat", "219A", "219B", "219C"]
 
 func demoPartnerEnd(_ frame: String) -> DemoPartnerEnd? {
     switch frame {
@@ -52,9 +55,11 @@ func demoPartnerEnd(_ frame: String) -> DemoPartnerEnd? {
     case "217C", "217D": return DemoPartnerEnd(reason: .met, afterMs: 0)
     case "217E": return DemoPartnerEnd(reason: .uncomfortable, afterMs: 0)
     case "217C-chat": return DemoPartnerEnd(reason: .met, afterMs: 3_000)
-    // SHOWUP-200: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
-    case "200": return DemoPartnerEnd(reason: nil, afterMs: 0)
-    case "200-chat": return DemoPartnerEnd(reason: nil, afterMs: 3_000)
+    // SHOWUP-218: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
+    case "218A", "218B", "218C", "218D", "218E": return DemoPartnerEnd(reason: nil, afterMs: 0)
+    case "218C-chat": return DemoPartnerEnd(reason: nil, afterMs: 3_000)
+    // SHOWUP-219: Leonie's account is blocked.
+    case "219A", "219B", "219C": return DemoPartnerEnd(reason: nil, afterMs: 0, accountGone: true)
     default: return nil
     }
 }
@@ -106,7 +111,7 @@ let matchMateFrames: Set<String> = ["201", "201-long", "201-three", "201-none"]
 /// 2026: 213J opened on Q instead of Report a problem). 217C-chat met by a scan too, before its chat opens. 211Q is not
 /// here: Leonie taps after the frame opens.
 /// Android's `BOTH_HERE_SEEN_FRAMES`.
-let bothHereSeenFrames: Set<String> = ["213D", "213J", "217C-chat"]
+let bothHereSeenFrames: Set<String> = ["213D", "213J", "217C-chat", "218A", "218B"]
 
 /// The deck a frame starts with, or nil for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in the
 /// frame's own in-memory ledger, so the phone's real `su.icebreakers` slot is never touched by a demo. Android's `demoDeck`.
@@ -153,9 +158,9 @@ func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
 /// stay pictures. 196's frames are named by their letter alone; 213's and 214's keep the ticket number, which says which
 /// is which. Android's `devLiveFrame`.
 func devLiveFrame(_ state: DevState) -> String? {
-    // 217's frames are the real thing: the demo date is opened, then Leonie ends it and the app's own routing shows the
+    // 217's to 219's frames are the real thing: the demo date is opened, then Leonie, the switch or her blocked account ends it and the app's own routing shows the
     // screen.
-    if state.id.hasPrefix("217") || state.id.hasPrefix("200") { return partnerEndFrames.contains(state.id) ? state.id : nil }
+    if state.id.hasPrefix("217") || state.id.hasPrefix("218") || state.id.hasPrefix("219") { return partnerEndFrames.contains(state.id) ? state.id : nil }
     // 201's frames are live too: the card's Next card works on the demo date.
     if state.id.hasPrefix("201") { return matchMateFrames.contains(state.id) ? state.id : nil }
     // 212's frames are live too: the pill, the call-off card and the link's quiet lines all answer on the demo date.
@@ -262,6 +267,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         // SHOWUP-212: A, H and D at 15:55 (chat locked), B and G at 18:56 (window open), I and J at 17:42 (the default).
         case "212A", "212H", "212D-end": kitNow = DateSamples.aNow
         case "212B", "212G", "216A", "216A-partner": kitNow = Self.kitMeet.addingTimeInterval(-4 * Self.minute)
+        // SHOWUP-218: the switch's own moment, meet + 2 h. SHOWUP-219 B and C: from the meet time (A keeps the default, before it).
+        case "218A", "218B", "218C", "218D", "218E", "218C-chat": kitNow = Self.kitMeet.addingTimeInterval(120 * Self.minute)
+        case "219B", "219C": kitNow = Self.kitMeet.addingTimeInterval(4 * Self.minute)
         // SHOWUP-216 B: 19:34, four minutes past the window's close (meet + 30).
         case "216B": kitNow = Self.kitMeet.addingTimeInterval(34 * Self.minute)
         default: kitNow = DateSamples.bNow
@@ -284,7 +292,8 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         failCancel = frame == "214E"
         failCallOffCancel = frame == "215H"
         leonieActsAt = (frame == "215-agree" || frame == "215-expire") ? start.addingTimeInterval(5) : nil
-        if (frame.hasPrefix("213") && frame != "213K") || frame == "212G" || frame == "214H" || frame == "217B" || frame == "217D" || frame == "217C-chat" {
+        if (frame.hasPrefix("213") && frame != "213K") || frame == "212G" || frame == "214H" || frame == "217B" || frame == "217D" || frame == "217C-chat"
+            || ["218A", "218B", "218C", "218C-chat", "219B"].contains(frame) {
             myHereAt = start
         }
         if frame == "217D" {
@@ -297,6 +306,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             partnerArrivedAt = start
             met = true
         }
+        // 218: both here (A, by a scan; B, each on their own), or only Leonie (D).
+        if ["218A", "218B", "218D"].contains(frame) { partnerArrivedAt = start }
+        if frame == "218A" { met = true }
         // H: your own 19:30 is waiting, so the link is gone already. I: your own "I can't make it today" is sent.
         if frame == "212H" { cancelGone = .suggestedTime }
         if frame == "212I" { cancelGone = .cantMakeIt }
@@ -661,9 +673,27 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
 
     func timesOut() async -> Bool {
         if over { return false }
-        // What the server's +2 h switch writes: no ender, the payload for both, the meet time for `{time}`.
+        // What the server's +2 h switch writes: no ender, the case from the two facts, the meet time for `{meet}`.
+        let endCase: EndCase
+        switch (myHereAt != nil, partnerArrivedAt != nil) {
+        case _ where met: endCase = .met
+        case (true, true): endCase = .both
+        case (true, false): endCase = .you
+        case (false, true): endCase = .other
+        case (false, false): endCase = .nobody
+        }
         ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false,
-                             reason: .timedOut, partnerScreen: .dateTimedOut, meetAt: meetAt)
+                             reason: .timedOut, partnerScreen: .dateTimedOut, meetAt: meetAt, endCase: endCase)
+        endSeen = false
+        return true
+    }
+
+    func accountGone() async -> Bool {
+        let now = tick()
+        if over { return false }
+        let endCase: EndCase = now < meetAt ? .goneBeforeMeet : myHereAt != nil ? .goneHere : .goneNotHere
+        ended = EndedOutcome(dateId: Self.demoDateId, name: DateSamples.date.match.name, endedByYou: false,
+                             reason: .accountGone, partnerScreen: .datePartnerAccountGone, meetAt: meetAt, endCase: endCase)
         endSeen = false
         return true
     }

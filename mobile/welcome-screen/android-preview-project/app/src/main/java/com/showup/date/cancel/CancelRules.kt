@@ -102,14 +102,16 @@ enum class EndedRoute { CancelledByYou, PartnerCancelled, PartnerEnded, CalledOf
 
 /**
  * ONE decision for every way an end reaches a person (the Date screen's read, the chat's poll and its 409 re-read).
- * The +2 h switch comes FIRST (Date 09, SHOWUP-200): nobody ended it, so both people land on Date 08's screen, whatever
- * [EndedOutcome.endedByYou] or [EndedOutcome.partnerScreen] say. Then: a date called off together is Date 11's J or K, an unanswered call-off is its L (an end in the chat is retired and lands), a cancel is
+ * A date the SERVER closed comes FIRST (Date 09, SHOWUP-218; Date 12, SHOWUP-219): nobody on it ended it, so its screen shows
+ * whatever [EndedOutcome.endedByYou] or [EndedOutcome.partnerScreen] say. One with no case this build knows lands: the
+ * screen states whether the date counts, and that is never guessed. Then: a date called off together is Date 11's J or K, an unanswered call-off is its L (an end in the chat is retired and lands), a cancel is
  * F for the canceller and G or H for the other person, a Date 06 end by the other person is Date 08 (the server sends
  * [EndedOutcome.partnerScreen] only to the match; an older server sends none, so that end lands), everything else --
  * Date 06's own end -- lands (flow 10 plugs in there).
  */
 fun endedRoute(outcome: EndedOutcome): EndedRoute = when {
-    outcome.reason == OutcomeReason.TimedOut -> EndedRoute.PartnerEnded
+    outcome.reason == OutcomeReason.TimedOut || outcome.reason == OutcomeReason.AccountGone ->
+        if (outcome.endCase != null) EndedRoute.PartnerEnded else EndedRoute.Land
     // Date 11: both people agreed (J or K), or the requester's call-off went unanswered (L, ahead of the plain cancel it counts as).
     outcome.reason == OutcomeReason.CalledOff -> EndedRoute.CalledOff
     cancelledByYou(outcome) && outcome.cancelEntry == CancelOrigin.CallOffExpired -> EndedRoute.CallOffExpired

@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AnalyticsModule } from '../analytics/analytics.module';
+import { DatesModule } from '../dates/dates.module';
 import { UsersModule } from '../users/users.module';
 import { AccountController } from './account.controller';
 import { AccountService } from './account.service';
@@ -30,6 +31,7 @@ import { parseDurationMs } from './util/duration';
 
 @Module({
   imports: [
+    DatesModule,
     UsersModule,
     ConfigModule,
     JwtModule.registerAsync({

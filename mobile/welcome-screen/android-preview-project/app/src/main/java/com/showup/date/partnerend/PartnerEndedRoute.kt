@@ -1,6 +1,6 @@
 /*
  * PartnerEndedRoute.kt
- * ShowUp · Date 08 as a destination: one view per showing, and no way out but `Proceed to review` (SHOWUP-199, R6, R7; frames A to E, SHOWUP-217)
+ * ShowUp · Dates 08, 09 and 12 as a destination: one view per showing, and no way out but the one CTA (SHOWUP-199, R6, R7; SHOWUP-217 to 219)
  */
 package com.showup.date.partnerend
 
@@ -19,8 +19,8 @@ import com.showup.date.PartnerScreen
 internal var partnerEndedProcessId: String = java.util.UUID.randomUUID().toString()
 
 /**
- * The screen with its destination's duties. Back is consumed, predictive back included: the date is over and the
- * person owes a review, so there is nothing to go back to and nowhere else to go. There is no tab bar either.
+ * The screen with its destination's duties. Back is consumed, predictive back included: the date is over,
+ * so there is nothing to go back to and nowhere else to go. There is no tab bar either.
  *
  * [onShown] runs once per showing. A rotation does not count as a second view, while a new showing (another route
  * entry) or the same screen after the process was killed and restored does ("each time the screen is shown, including
@@ -34,10 +34,12 @@ fun PartnerEndedRoute(
     photoUrl: String?,
     onShown: () -> Unit,
     onProceed: () -> Unit,
-    /** Date 09's `{time}`, already in the device's clock; null drops it from the sub. */
+    /** Date 09's `{meet}`, already in the device's clock; null drops it from the body. */
     meetTime: String? = null,
     /** Flow 10's switch ([com.showup.date.end.REVIEWS_SHIPPED]); false draws `Find your next date` on every frame. */
     reviews: Boolean = com.showup.date.end.REVIEWS_SHIPPED,
+    /** Date 09's or 12's case (SHOWUP-218, 219); null on Date 08. */
+    endCase: com.showup.date.EndCase? = null,
 ) {
     var reportedBy by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
@@ -47,7 +49,7 @@ fun PartnerEndedRoute(
         }
     }
     BackHandler(enabled = true) {}
-    PartnerEndedScreen(screen, name, photoUrl, meetTime, reviews = reviews, onProceed = onProceed)
+    PartnerEndedScreen(screen, name, photoUrl, meetTime, reviews = reviews, endCase = endCase, onProceed = onProceed)
 }
 
 /**

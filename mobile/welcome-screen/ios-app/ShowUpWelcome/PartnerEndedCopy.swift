@@ -1,12 +1,12 @@
 // PartnerEndedCopy.swift
-// ShowUp · Date 08's strings (SHOWUP-217, the 14 Dec 2026 rebuild), exactly the ticket's `## Copy`, and Date 09's
-// (SHOWUP-200). Android's `PartnerEndedCopy.kt`.
+// ShowUp · the strings of Date 08 (SHOWUP-217), Date 09 (SHOWUP-218) and Date 12 (SHOWUP-219), exactly each ticket's
+// `## Copy`. Android's `PartnerEndedCopy.kt`.
 //
 // A template is a function of the other person's first name, the live value. The apostrophes are the ticket's own,
 // straight, and are not normalised. A headline is a list of parts, the `true` one italic with the orange wash. The runs the
 // reference draws as `<strong>` are split into `Run`s so the screen styles them without re-typing a word. The literals sit
 // in the ticket's order, so a verifier reading them in file order reads the ticket's sentences. Rows the shared frames take
-// from Date 07 (`notConfirmed`, `searchOpen`, `confirmed`) are `ProofRows`'.
+// from Date 07 (`notConfirmed`, `searchOpen`, `confirmed`, `doesntCount`) are `ProofRows`'.
 
 import Foundation
 
@@ -61,20 +61,34 @@ enum PartnerEndedCopy {
     static let eRowReviewEvery: [Run] = [
         partnerPlain("We "), partnerBold("review every report"), partnerPlain(" and "), partnerBold("act on it where it's needed.")]
 
-    // D · Your date has ended (Date 09, SHOWUP-200; its own layout, untouched by the 14 Dec rebuild)
-    static let d9HeadlineLead = "Your date has "
-    static let d9HeadlineItalic = "ended."
+    // Date 09 (SHOWUP-218), one title and body for its five cases, and Date 12 (SHOWUP-219)
+    static let closedTitle: [(String, Bool)] = [("Your date has ", false), ("ended.", true)]
 
-    /// `time` is the meet time already formatted for the device's clock (see `meetClock`).
-    static func d9Sub(_ name: String, time: String) -> String {
-        "We closed your date with \(name) automatically, 2 hours after the meet time (\(time))."
+    /// `time` is the meet time already formatted for the device's clock (see `meetClock`); an older server sends none, and the
+    /// parenthesis goes with it.
+    static func timedOutBody(_ name: String, time: String?) -> String {
+        if let time { return "We closed your date with \(name) automatically, 2 hours after the meet time (\(time))." }
+        return "We closed your date with \(name) automatically, 2 hours after the meet time."
     }
 
-    /// An older server sends no meet time: the ticket's parenthesis goes with it.
-    static func d9SubNoTime(_ name: String) -> String { "We closed your date with \(name) automatically, 2 hours after the meet time." }
+    static func rowMet(_ name: String) -> [Run] { [partnerPlain("You and \(name) met. "), partnerBold("Tell us how your time together was.")] }
+    static let rowBoth: [Run] = [partnerPlain("You both tapped I'm here. "), partnerBold("Tell us in the review whether you met.")]
+    static func rowDidYouMeet(_ name: String) -> [Run] {
+        [partnerPlain("Did you meet \(name)? "), partnerBold("Tell us in the review"),
+         partnerPlain(" — if you did, \(name)'s date counts as confirmed too.")]
+    }
+    static func rowOther(_ name: String) -> [Run] {
+        [partnerPlain("You didn't tap I'm here, so "), partnerBold("this date counts as not confirmed"),
+         partnerPlain(" — unless \(name) confirms in the review that you met.")]
+    }
+    static let rowNobody: [Run] = [partnerPlain("You didn't tap I'm here, so "), partnerBold("this date counts as not confirmed.")]
 
-    static let d9Rows: [[Run]] = [
-        [partnerPlain("If you met, we hope you had a great time. "), partnerBold("Either way, tell us how it went in the review.")],
-        [partnerPlain("Once the review is done, you're free to "), partnerBold("search for your next date.")],
-    ]
+    // Date 12: {name}'s account is gone. Never says why (blocked or deleted).
+    static let goneOffTitle: [(String, Bool)] = [("Your date is ", false), ("off.", true)]
+    static func goneOffBody(_ name: String) -> String {
+        "We're sorry to tell you that \(name)'s account is no longer active, so we had to cancel your date."
+    }
+    static func goneBody(_ name: String) -> String {
+        "We're sorry to tell you that \(name)'s account is no longer active, so we had to close your date."
+    }
 }

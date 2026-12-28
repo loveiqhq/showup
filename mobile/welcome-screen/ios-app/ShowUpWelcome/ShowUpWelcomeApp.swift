@@ -407,8 +407,14 @@ private struct TutorialFlow: View {
     //
     /// Where Date 08 was reached from, for its `screen_viewed` referrer: none on a launch, when nothing led there.
     @State private var partnerEndedFrom: ProfileScreen?
+    /// The outcome screen (Dates 08, 09, 12) whose button led to the screen on display: Search's `referrer_screen_id`
+    /// then, which is what measures that button. A route, not a `FlowScreen`, so `cameFrom` cannot say it. Any later
+    /// navigation clears it.
+    @State private var outcomeReferrer: ProfileScreen?
     /// Date 08 shows once per ended date: the chat's poll and the Date screen's read can both see one end.
     @State private var partnerEndedOnce = LandedOnce()
+    /// The other person's name while the delete refusal is up (SHOWUP-219). Settings' Delete account sets it once it is built.
+    @State private var dateStillOnWith: String?
     /// `Proceed to review` starts the review (flow 10's slot) once per date.
     @State private var reviewStarted = LandedOnce()
     /// The share sheet's sentence while it is up, and the calendar sheet's event.
@@ -417,6 +423,13 @@ private struct TutorialFlow: View {
     @Environment(\.openURL) private var openURL
     /// A date is active: the Date screen is home, and Search, Likes and Instant are locked.
     private var dated: Bool { dateModel.state.date != nil && !dateModel.state.left }
+    /// The date is read again every 15 s while the Date screen is up, and also under what it opens over itself -- the
+    /// match's profile, the chat's tutorial, the time picker -- and in Settings. Not under the chat, which has its own
+    /// poll, nor under an outcome (`pollsDateUnder`), nor in the background.
+    private var dateIsWatched: Bool {
+        guard isForeground(scenePhase) else { return false }
+        return screen == .date ? pollsDateUnder(chatPath.last) : screen == .checkInSettings && chatPath.isEmpty && dated
+    }
     /// Whether Embrace 2's confetti has started for this showing — so a scene restore onto the
     /// bridge does not replay it. Cleared by the push, never by the way out.
     @SceneStorage private var confettiPlayed: Bool
@@ -542,6 +555,7 @@ private struct TutorialFlow: View {
     /// state change that triggers it.
     private func go(to next: FlowScreen) {
         cameFromRaw = screen.rawValue
+        outcomeReferrer = nil
         forward = next > screen
         if reduceMotion {
             screenRaw = next.rawValue
@@ -1161,16 +1175,10 @@ private struct TutorialFlow: View {
         // THE QUESTIONS: asked for whenever the Date screen comes up, so a failed list retries on the next visit.
         .onAppear { loadMatchMate() }
         .onChange(of: dateModel.state.date?.id) { _, _ in loadMatchMate() }
-        // THE MATCH'S END REACHES THIS PHONE (SHOWUP-194): the date is read again every 15 s while the screen
-        // is up, and an outcome not yet seen is shown before anything else.
-        .onAppear {
-            dateModel.onScreen(true)
-            dateScreenLive = true
-        }
-        .onDisappear {
-            dateModel.onScreen(false)
-            dateScreenLive = false
-        }
+        // I'm here's 5 s re-read runs while this screen is up. The date's own 15 s read is the host's (`dateIsWatched`):
+        // it also runs under what this screen opens.
+        .onAppear { dateScreenLive = true }
+        .onDisappear { dateScreenLive = false }
     }
 
     /// The Date screen's end as it is read, and the end and guard sheets following every read and the clock.
@@ -1596,7 +1604,7 @@ private struct TutorialFlow: View {
         findNextDate()
     }
 
-    /// Date 08 -- and Date 09 (SHOWUP-200) -- over whatever is up (R6). The Date 06 sheet and Date 07's guard live in models, not in the routes the
+    /// Date 08 -- and Dates 09 and 12 (SHOWUP-218, 219) -- over whatever is up (R6). The Date 06 sheet and Date 07's guard live in models, not in the routes the
     /// replaced path removes: left open they would be drawn again under the next Date screen, and their scene-stored
     /// drafts would restore after a process death -- so each is discarded and its storage cleared. So are I'm here's sheets
     /// and scanner (it has no scene storage): the stack replaced, the model would stay on its sheet over a date that has
@@ -1616,6 +1624,9 @@ private struct TutorialFlow: View {
         chatModel = nil
         chatDateId = nil
         dateProfileModel.close()
+        // The system sheets would stay over the pushed screen.
+        sharingText = nil
+        calendarSheetEvent = nil
         let route = partnerEndedRoute(outcome, screen: screen, photoURL: dateModel.state.date?.match.photoUrl,
                                       heldDate: dateModel.state.date)
         chatPath = pathAfterPartnerEnd(chatPath, showing: route)
@@ -1631,6 +1642,7 @@ private struct TutorialFlow: View {
         let id = outcome.dateId
         Task { await store.markEndSeen(dateId: id) }
         findNextDate()
+        outcomeReferrer = outcome.partnerScreen.map(partnerEndedScreenID)
     }
 
     /// `Open chat` (B) or `Read & reply` (C): the tutorial until it has been seen, then the chat. The chat model
@@ -1916,20 +1928,22 @@ private struct TutorialFlow: View {
             }
     }
 
-    /// DATE 08 (SHOWUP-217): what the match of a Date 06 end sees. No tab bar, no back, no swipe: `Proceed to review` is
+    /// DATE 08 (SHOWUP-217): what the match of a Date 06 end sees; and a date the server closed, Date 09 (SHOWUP-218) and
+    /// Date 12 (SHOWUP-219), by `endCase`. No tab bar, no back, no swipe: `Proceed to review` is
     /// the only way on, and until it is tapped the end stays unseen, so every launch returns here. One view per showing,
     /// with the referrer the routing recorded.
     private func partnerEndedView(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?,
-                                  meetAt: String?, metConfirmed: Bool) -> some View {
+                                  meetAt: String?, metConfirmed: Bool, endCase: EndCase?) -> some View {
         PartnerEndedRoute(
             screen: screen,
             name: name,
             photoURL: photoURL,
             // Date 09's `{time}` in the device's zone and 12 / 24 h setting; nil (none, or one that does not parse) drops it.
             meetTime: meetClockOf(meetAt, timeZone: .current, is24h: deviceUses24h()),
+            endCase: endCase,
             onShown: { chatEvents.partnerEndedShown(screen, referrer: partnerEndedFrom) },
             // The CTA leads where `partnerReviewRoute` says: Search until flow 10 ships (R1). FLOW 10 PLUGS IN HERE with
-            // `partnerReviewRoute(screen, metConfirmed:)`; `metConfirmed` rides the route for it.
+            // `partnerReviewRoute(screen, metConfirmed:, endCase:)`; both ride the route for it.
             onProceed: {
                 startReview(EndedOutcome(dateId: dateId, name: name, endedByYou: false, partnerScreen: screen,
                                          metConfirmed: metConfirmed))
@@ -2137,7 +2151,7 @@ private struct TutorialFlow: View {
                 },
                 likes: likesOpen)
                 .onAppear {
-                    checkIn.arrived(nil, screen: .checkinSearchUnavailable, referrer: profileScreen(of: cameFrom))
+                    checkIn.arrived(nil, screen: .checkinSearchUnavailable, referrer: outcomeReferrer ?? profileScreen(of: cameFrom))
                 }
         case .checkInIntro:
             // No back on the intro (story 01): no swipe, and the close is the only way out.
@@ -2249,7 +2263,7 @@ private struct TutorialFlow: View {
                     onAllow: { Task { await locationGate.allowPressed() } },
                     onOpenSettings: { locationGate.openSettingsPressed() },
                     requesting: locationGate.ui.requesting)
-                .onAppear { locationGate.mounted(referrer: profileScreen(of: cameFrom)) }
+                .onAppear { locationGate.mounted(referrer: outcomeReferrer ?? profileScreen(of: cameFrom)) }
                 .onDisappear { locationGate.left() }
             } else {
             // One view whatever the layout, so the arrival below fires once a visit: the plan is read
@@ -2295,7 +2309,7 @@ private struct TutorialFlow: View {
                 // Worked out beside the queue read, never before it: the gender part is a second
                 // request (SearchModel.filtersActiveLater).
                 // Reached from the gate, which just lifted in place: its referrer.
-                let referrer: ProfileScreen? = locationGate.takeLift() ? .searchLocationGate : profileScreen(of: cameFrom)
+                let referrer: ProfileScreen? = locationGate.takeLift() ? .searchLocationGate : outcomeReferrer ?? profileScreen(of: cameFrom)
                 search.arrived(zone: TimeZone.current.identifier,
                                filtersActive: { [demo] in await Self.searchFiltersActive(filters, demo: demo) },
                                referrer: referrer)
@@ -2520,7 +2534,9 @@ private struct TutorialFlow: View {
             let store = dateStore
             if demoLanding(frame) == .chat { openChat() }
             if end.afterMs > 0 { try? await Task.sleep(nanoseconds: UInt64(end.afterMs) * 1_000_000) }
-            if let reason = end.reason { _ = await store.partnerEnds(reason: reason) } else { _ = await store.timesOut() }
+            if end.accountGone { _ = await store.accountGone() }
+            else if let reason = end.reason { _ = await store.partnerEnds(reason: reason) }
+            else { _ = await store.timesOut() }
             if demoLanding(frame) != .chat { dateModel.foreground() }
             return
         }
@@ -2638,6 +2654,15 @@ private struct TutorialFlow: View {
                         case .partnerEndsNoShow: _ = await store.partnerEnds(reason: .partnerNoShow)
                         case .partnerEndsUncomfortable: _ = await store.partnerEnds(reason: .uncomfortable)
                         case .timesOut: _ = await store.timesOut()
+                        case .accountGone: _ = await store.accountGone()
+                        case .deleteAccount:
+                            // Only while the server says a date is on (an ended one stays held here until it is seen), so the
+                            // menu can never delete a test account for real. The demo date has
+                            // no server behind it, so its answer is the refusal itself.
+                            guard let on = dateModel.state.date else { break }
+                            if devDate != nil { dateStillOnWith = on.match.name }
+                            else if activeDate(await dateStore.active(zone: TimeZone.current.identifier)) != nil,
+                                    case .dateStillOn(let name) = await requestAccountDeletion(api: APIAccess.client) { dateStillOnWith = name }
                         case .end: _ = await store.endTestDate()
                         }
                         // The Date screen's own read shows the result: a new date or message lands in place,
@@ -2730,13 +2755,14 @@ private struct TutorialFlow: View {
                     case .chatTutorial: chatTutorialView
                     case .chat(let entry): chatView(entry)
                     case .dateEnded(let outcome, let photoURL): dateEndedView(outcome, photoURL: photoURL)
-                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt, let metConfirmed):
+                    case .partnerEnded(let dateId, let name, let screen, let photoURL, let meetAt, let metConfirmed, let endCase):
                         partnerEndedView(dateId: dateId, name: name, screen: screen, photoURL: photoURL, meetAt: meetAt,
-                                         metConfirmed: metConfirmed)
+                                         metConfirmed: metConfirmed, endCase: endCase)
                     case .changePicker: changePickerView
                     }
                 }
         }
+        .dateStillOnAlert($dateStillOnWith)
         .onChange(of: search.state.opened) { _, now in
             if let now { heldOpened = now } else { locationGate.backToProfile() }
         }
@@ -3096,6 +3122,17 @@ private struct TutorialFlow: View {
         // lands in place, and a date that ended elsewhere leaves.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active && (screen == .date || screen == .checkInSettings) { dateModel.foreground() }
+        }
+        // A DATE'S END REACHES WHATEVER IS UP (SHOWUP-218, 219): the date is read every 15 s, see `dateIsWatched`.
+        // Keyed on the model too: a model made while the screen is up (another account, a demo date) starts its own read.
+        .onChange(of: dateIsWatched ? ObjectIdentifier(dateModel) : nil, initial: true) { _, watched in
+            dateModel.onScreen(watched != nil)
+        }
+        // The Date screen routes its own ends, also under what it opened over itself. In Settings it is not there, so this
+        // does, for the ends that replace whatever is up (Dates 08, 09, 12): the others wait for the Date screen.
+        .onChange(of: dateModel.state.ended) { _, ended in
+            guard screen == .checkInSettings, let ended, case .partnerEnded = endedRoute(ended) else { return }
+            routeEnded(ended, from: nil)
         }
         // SEARCH, LEFT FOR ANOTHER APP AND COME BACK TO. Backgrounding is the profile leaving the
         // screen: its card view reported with the dwell it had, its voice note or video stopped. The

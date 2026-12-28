@@ -2,6 +2,7 @@ import { Controller, Get, HttpCode, Post, UseGuards } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -12,6 +13,7 @@ import { User } from '../users/entities/user.entity';
 import { AccountService } from './account.service';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { RequiresFreshAuth } from './decorators/fresh-auth.decorator';
+import { DateActiveRefusalDto } from './dto/date-active-refusal.dto';
 import { FreshAuthGuard } from './guards/fresh-auth.guard';
 
 @ApiTags('account')
@@ -35,6 +37,10 @@ export class AccountController {
   @RequiresFreshAuth()
   @UseGuards(FreshAuthGuard)
   @ApiAcceptedResponse({ description: 'Deletion requested; no response body.' })
+  @ApiConflictResponse({
+    type: DateActiveRefusalDto,
+    description: 'Refused while a date is on.',
+  })
   requestDeletion(@CurrentUser() user: User): Promise<void> {
     return this.account.requestDeletion(user);
   }

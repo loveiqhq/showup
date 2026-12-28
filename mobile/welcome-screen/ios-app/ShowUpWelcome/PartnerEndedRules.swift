@@ -1,20 +1,19 @@
 // PartnerEndedRules.swift
-// ShowUp · Date 08: which frame each `PartnerScreen` draws, where Proceed leads, the screen ids, Date 09's payload, and
-// where the screen sits in the app's stack (SHOWUP-217). Android's `PartnerEndedRules.kt`, with the routing helpers of its
+// ShowUp · Dates 08, 09 and 12: which frame each `PartnerScreen` or `EndCase` draws, where Proceed leads, the screen ids, and
+// where the screen sits in the app's stack (SHOWUP-217 to 219). Android's `PartnerEndedRules.kt`, with the routing helpers of its
 // `ChatRouting.kt` that are Date 08's alone.
 //
-// Frames A to E are `ProofOutcomeScreen`'s (Date 07's shared screen): this file holds only what differs between them. The
+// Every frame is `ProofOutcomeScreen`'s (Date 07's shared screen): this file holds only what differs between them. The
 // tests pin each so a payload cannot drift into another's frame. Until flow 10 ships (`DateEndRules.reviewsShipped`),
-// every CTA reads `Find your next date`, C and D's two review rows become the one `Search is open again.`, and Search
-// opens; E keeps its four rows. Both variants are drawn, so the shipped one is proven too. The frame is built here, not in
+// every CTA reads `Find your next date`, the rows about a review become the one `Search is open again.`, and Search
+// opens; Date 08's E keeps its four rows. Both variants are drawn, so the shipped one is proven too. The frame is built here, not in
 // the view, because a SwiftUI test cannot read text back out of a hosted view: what the tests compare with the ticket is
 // what the screen draws.
 
 import CoreGraphics
 import Foundation
-import SwiftUI
 
-/// What one of frames A to E draws on `ProofOutcomeScreen`.
+/// What one frame draws on `ProofOutcomeScreen`.
 struct PartnerFrame {
     let tone: ProofTone
     let badge: BrandIcon
@@ -27,9 +26,6 @@ struct PartnerFrame {
     /// The hero's side padding: E's own 22 in the reference, 24 on the others.
     let heroPadH: CGFloat
 }
-
-/// Frames A to E (the server's choice); Date 09's is drawn by its own layout.
-func isOutcomeFrame(_ screen: PartnerScreen) -> Bool { screen != .dateTimedOut }
 
 /// E's four rows, always (the ticket keeps them whether or not flow 10 ships).
 private func uncomfortableRows() -> [ProofRow] {
@@ -46,7 +42,7 @@ private func reviewRows(_ reviews: Bool) -> [ProofRow] {
         : [ProofRows.searchOpen]
 }
 
-/// The frame for `screen` (A to E) with the other person's first `name`.
+/// Date 08's frame for `screen` (A to E) with the other person's first `name`.
 func partnerFrame(_ screen: PartnerScreen, name: String, reviews: Bool = DateEndRules.reviewsShipped) -> PartnerFrame {
     let review = reviews && screen != .endedNotConfirmed && screen != .endedDidntFind
     let cta = review ? PartnerEndedCopy.cta : PartnerEndedCopy.ctaSearch
@@ -67,32 +63,68 @@ func partnerFrame(_ screen: PartnerScreen, name: String, reviews: Bool = DateEnd
     case .endedUncomfortable:
         return PartnerFrame(tone: .blush, badge: .hand, title: PartnerEndedCopy.eTitle(name), body: PartnerEndedCopy.eBody(name),
                             rows: uncomfortableRows(), cta: cta, ctaIcon: ctaIcon, heroPadH: 22)
-    case .dateTimedOut:
-        preconditionFailure("Date 09's screen is drawn by its own layout")
+    case .dateTimedOut, .datePartnerAccountGone:
+        preconditionFailure("a date the server closed is drawn by its case: closedFrame")
+    }
+}
+
+/// The frame for a date the server closed. Date 09 (SHOWUP-218): one title and body, the rows and the CTA by `endCase`;
+/// `meetTime` is its `{meet}`. Date 12 (SHOWUP-219): no review ever. D, E and Date 12 are the same whether or not flow 10 ships.
+func closedFrame(_ endCase: EndCase, name: String, meetTime: String?, reviews: Bool = DateEndRules.reviewsShipped) -> PartnerFrame {
+    func frame(_ body: String, _ rows: [ProofRow], tone: ProofTone = .lilac, review: Bool = false,
+               title: [(String, Bool)] = PartnerEndedCopy.closedTitle) -> PartnerFrame {
+        PartnerFrame(tone: tone, badge: .clock, title: title, body: body, rows: rows,
+                     cta: review ? PartnerEndedCopy.cta : PartnerEndedCopy.ctaSearch, ctaIcon: review ? nil : .search, heroPadH: 24)
+    }
+    let timedOut = PartnerEndedCopy.timedOutBody(name, time: meetTime)
+    func review(_ row: ProofRow) -> [ProofRow] {
+        reviews ? [row, ProofRow(icon: .search, runs: PartnerEndedCopy.rowAfterReview)] : [ProofRows.searchOpen]
+    }
+    switch endCase {
+    case .met:
+        return frame(timedOut, review(ProofRow(icon: .heart, runs: PartnerEndedCopy.rowMet(name), good: true)), review: reviews)
+    case .both:
+        return frame(timedOut, review(ProofRow(icon: .heart, runs: PartnerEndedCopy.rowBoth)), review: reviews)
+    case .you:
+        return frame(timedOut, [ProofRows.confirmed] + review(ProofRow(icon: .heart, runs: PartnerEndedCopy.rowDidYouMeet(name))),
+                     review: reviews)
+    case .other:
+        return frame(timedOut, [ProofRow(icon: .calendar, runs: PartnerEndedCopy.rowOther(name)), ProofRows.searchOpen], tone: .blush)
+    case .nobody:
+        return frame(timedOut, [ProofRow(icon: .calendar, runs: PartnerEndedCopy.rowNobody), ProofRows.searchOpen], tone: .blush)
+    case .goneBeforeMeet:
+        return frame(PartnerEndedCopy.goneOffBody(name), [ProofRows.doesntCount, ProofRows.searchOpen], title: PartnerEndedCopy.goneOffTitle)
+    case .goneHere:
+        return frame(PartnerEndedCopy.goneBody(name), [ProofRows.confirmed, ProofRows.searchOpen])
+    case .goneNotHere:
+        return frame(PartnerEndedCopy.goneBody(name), [ProofRows.doesntCount, ProofRows.searchOpen])
     }
 }
 
 /// Where `Proceed to review` / `Find your next date` leads.
 enum PartnerReview: Equatable, Sendable {
-    /// Search: A and B always, and every frame until flow 10 ships.
+    /// Search: Date 08 A and B, Date 09 D and E and Date 12 always, and every frame until flow 10 ships.
     case search
-    /// Flow 10's met review: D, and C when the two met for a fact.
+    /// Flow 10's met review: Date 08 D, and C when the two met for a fact; Date 09 A.
     case metReview
-    /// Flow 10's "Did you meet {name}?" review: C when they did not.
+    /// Flow 10's "Did you meet {name}?" review: Date 08 C when they did not; Date 09 B and C.
     case didYouMeet
     /// Flow 10's "Tell us your side": E, required, never shown to the other person.
     case tellUsYourSide
 }
 
-/// The review `screen` opens. `metConfirmed` is the server's flag on C. Pure; the host sends every value but `.search`
-/// to flow 10 once it exists. Until `reviews`, everything goes to Search.
-func partnerReviewRoute(_ screen: PartnerScreen, metConfirmed: Bool, reviews: Bool = DateEndRules.reviewsShipped) -> PartnerReview {
+/// The review `screen` opens. `metConfirmed` is the server's flag on Date 08's C, `endCase` Date 09's or 12's case. Pure; the
+/// host sends every value but `.search` to flow 10 once it exists. Until `reviews`, everything goes to Search.
+func partnerReviewRoute(_ screen: PartnerScreen, metConfirmed: Bool, reviews: Bool = DateEndRules.reviewsShipped,
+                        endCase: EndCase? = nil) -> PartnerReview {
     if !reviews { return .search }
+    if endCase == .met { return .metReview }
+    if endCase == .both || endCase == .you { return .didYouMeet }
     switch screen {
     case .endedMet: return metConfirmed ? .metReview : .didYouMeet
     case .confirmedYou: return .metReview
     case .endedUncomfortable: return .tellUsYourSide
-    case .endedNotConfirmed, .endedDidntFind, .dateTimedOut: return .search
+    case .endedNotConfirmed, .endedDidntFind, .dateTimedOut, .datePartnerAccountGone: return .search
     }
 }
 
@@ -105,69 +137,8 @@ func partnerEndedScreenID(_ screen: PartnerScreen) -> ProfileScreen {
     case .confirmedYou: return .datePartnerConfirmedYou
     case .endedUncomfortable: return .datePartnerEndedUncomfortable
     case .dateTimedOut: return .dateTimedOut
+    case .datePartnerAccountGone: return .datePartnerAccountGone
     }
-}
-
-// MARK: Date 09's payload: its own layout, unchanged
-
-enum HeroTone: Equatable, Sendable { case blush, lilac }
-
-/// The row accent: violet for Date 09's thank-you rows.
-enum RowAccent: Equatable, Sendable { case orange, violet }
-
-/// The badge disc's colour. Named apart from `StatusBadge`'s own `BadgeTone`.
-enum PartnerBadgeTone: Equatable, Sendable { case orange, success, violet }
-
-/// The badge disc's fill for `tone`: orange, the success green, or violet (`liqPurple`).
-func partnerBadgeColor(_ tone: PartnerBadgeTone) -> Color {
-    switch tone {
-    case .orange: return .liqOrange
-    case .success: return .liqSuccessFg
-    case .violet: return .liqPurple
-    }
-}
-
-/// What Date 09's layout holds.
-enum PartnerEndedLayout {
-    static let heroRadius: CGFloat = 28
-    static let avatarSize: CGFloat = 76
-    static let badgeSize: CGFloat = 30
-    static let tileSize: CGFloat = 36
-    static let tileRadius: CGFloat = 12
-    static let rowGap: CGFloat = 10
-}
-
-struct PartnerEndedPayload: Equatable {
-    let tone: HeroTone
-    let heroPadH: CGFloat
-    let heroPadV: CGFloat
-    let avatarGap: CGFloat
-    let badgeIcon: BrandIcon
-    let badgeIconSize: CGFloat
-    let badgeStroke: CGFloat
-    let badgeTone: PartnerBadgeTone
-    let rowsTop: CGFloat
-    let rowIcons: [BrandIcon]
-    let rows: [[Run]]
-    let accent: RowAccent
-}
-
-/// Date 09: C's rows and anatomy with the match's photo and a violet clock (spec R8).
-let timedOutPayload = PartnerEndedPayload(
-    tone: .lilac, heroPadH: 24, heroPadV: 30, avatarGap: 18,
-    badgeIcon: .clock, badgeIconSize: 15, badgeStroke: 2.6, badgeTone: .violet,
-    rowsTop: 18, rowIcons: [.heart, .search],
-    rows: PartnerEndedCopy.d9Rows, accent: .violet)
-
-/// Date 09's headline's runs, `(text, isTheWashedRun)`, for `WashHeadline`.
-func timedOutHeadline() -> [(String, Bool)] {
-    [(PartnerEndedCopy.d9HeadlineLead, false), (PartnerEndedCopy.d9HeadlineItalic, true)]
-}
-
-/// Date 09's line under the headline. `meetTime` is its `{time}`, already in the device's clock: nil drops it (an older
-/// server sent none).
-func timedOutSub(name: String, meetTime: String? = nil) -> [Run] {
-    [Run(text: meetTime.map { PartnerEndedCopy.d9Sub(name, time: $0) } ?? PartnerEndedCopy.d9SubNoTime(name))]
 }
 
 // MARK: routing
@@ -175,12 +146,12 @@ func timedOutSub(name: String, meetTime: String? = nil) -> [Run] {
 /// Date 08, for the match of a Date 06 end: everything it draws rides in the route, so a relaunch draws the same screen.
 /// The outcome's own photo first, as H's: at the next launch no date is held.
 ///
-/// With Date 09 (SHOWUP-200) the screen is also the timed-out date's, for both people. A timed-out outcome may carry no
-/// `partnerScreen`, so the caller passes the `screen` `endedRoute` chose. `meetAt` rides the route as an ISO string so
+/// It is also the screen of a date the server closed (Date 09, SHOWUP-218; Date 12, SHOWUP-219); the caller passes the `screen`
+/// `endedRoute` chose, which there is the case's own. `meetAt` rides the route as an ISO string so
 /// Date 09's `{time}` survives with the route: the outcome's own, else `heldDate`'s, else none.
 func partnerEndedRoute(_ outcome: EndedOutcome, screen: PartnerScreen, photoURL: URL?, heldDate: ActiveDate? = nil) -> AppRoute {
     .partnerEnded(dateId: outcome.dateId, name: outcome.name, screen: screen, photoURL: outcome.photoUrl ?? photoURL,
-                  meetAt: (outcome.meetAt ?? heldDate?.meetAt)?.formatted(.iso8601), metConfirmed: outcome.metConfirmed)
+                  meetAt: (outcome.meetAt ?? heldDate?.meetAt)?.formatted(.iso8601), metConfirmed: outcome.metConfirmed, endCase: outcome.endCase)
 }
 
 /// The stack once Date 08 is up: Date 08 alone over the flow. The chat, a Date 05 picker, G or H leave it, so no back

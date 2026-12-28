@@ -12,3 +12,7 @@ import { testDatabaseName } from './e2e-database';
 
 loadEnv({ quiet: true });
 process.env.DB_NAME = testDatabaseName(process.env);
+
+// The live once-a-minute + 2 h sweep would close a spec's stale date mid-assertion; `date-timeout.e2e-spec.ts`
+// turns the switch on for its own calls.
+process.env.DATE_TIMEOUT_ENABLED = 'false';

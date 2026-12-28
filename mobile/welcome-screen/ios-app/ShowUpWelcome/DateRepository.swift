@@ -40,9 +40,12 @@ protocol DateStoring: Sendable {
     /// Debug only (Date 06, whose match sees Date 08): the test match ends the viewer's date with `reason`. The server has her
     /// check in first for the two problem reasons. Android's `partnerEnds`.
     func partnerEnds(reason: EndReason) async -> Bool
-    /// Debug only (Date 09, SHOWUP-200): the +2 h switch closes the viewer's test date now, through the server's own
+    /// Debug only (Date 09, SHOWUP-218): the +2 h switch closes the viewer's test date now, through the server's own
     /// close (`POST /dev/date/time-out`). Android's `timesOut`. The default refuses, for the fakes that carry no dev calls.
     func timesOut() async -> Bool
+    /// Debug only (Date 12, SHOWUP-219): the test match's account is blocked, which closes the date
+    /// (`POST /dev/date/account-gone`). Android's `accountGone`.
+    func accountGone() async -> Bool
     /// Debug only (Date 11, SHOWUP-215): the test match sends "I can't make it today" and asks to call the date off together
     /// (`POST /dev/date/partner-calls-off`), through the real paths: refused outside meet - 1:30 to meet. The viewer sees D / E.
     func partnerCallsOff() async -> Bool
@@ -56,6 +59,7 @@ extension DateStoring {
     func partnerCancels() async -> Bool { false }
     func partnerEnds(reason: EndReason) async -> Bool { false }
     func timesOut() async -> Bool { false }
+    func accountGone() async -> Bool { false }
     func partnerCallsOff() async -> Bool { false }
     func partnerAnswersCallOff(_ answer: CallOffChoice) async -> Bool { false }
     func expireCallOff() async -> Bool { false }
@@ -156,6 +160,11 @@ struct DateRepository: DateStoring {
 
     func timesOut() async -> Bool {
         guard case .noContent? = try? await api.client.timeOutDevDate() else { return false }
+        return true
+    }
+
+    func accountGone() async -> Bool {
+        guard case .noContent? = try? await api.client.accountGoneDevDate() else { return false }
         return true
     }
 

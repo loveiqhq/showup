@@ -430,17 +430,25 @@ final class EvidenceShots: XCTestCase {
         XCTAssertEqual(written.count, 6, "the card at the three sizes, ib_024 at 375 x 667 and 320 x 686, the card at 440 x 956")
     }
 
-    /// SHOWUP-200's evidence: Date 09, "Your date has ended", at the three frames the ticket names -- 3 images -- and again
-    /// at 375 x 667 scrolled to the end, where the CTA is the last item (1 more). Its sub carries the meet time. Android's
-    /// `SHOWUP-200` block, shot for shot.
-    func testTimedOutEvidence() throws {
-        let dir = try folder("200-timed-out")
+    /// SHOWUP-218's evidence: Date 09's A to E at the three frames the ticket names, as shipped (15) and with flow 10, the
+    /// variant the design draws (15); and SHOWUP-219's: Date 12's A to C at 390 x 844 (3). Android's block, shot for shot. The
+    /// delete refusal is a system alert, which a hosted view does not draw: it is seen on a phone from the States page.
+    func testClosedDateEvidence() throws {
+        let nine = try folder("218-closed-at-plus-2h")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
+        let cases: [(String, EndCase)] = [("A-met", .met), ("B-both-tapped", .both), ("C-only-you", .you), ("D-only-other", .other), ("E-nobody", .nobody)]
         for device in frames {
-            try shoot(PartnerEndedSamples.frame(.dateTimedOut), "timed-out", on: device, into: dir)
+            for (name, endCase) in cases {
+                try shoot(PartnerEndedSamples.closed(endCase, reviews: false), name, on: device, into: nine)
+                try shoot(PartnerEndedSamples.closed(endCase, reviews: true), "\(name)-with-reviews", on: device, into: nine)
+            }
         }
-        for device in frames where (device.width, device.height) == (375, 667) {
-            try shoot(PartnerEndedSamples.frame(.dateTimedOut, scrollToEnd: true), "timed-out-scrolled-end", on: device, into: dir)
+        let twelve = try folder("219-account-gone")
+        let gone: [(String, EndCase)] = [("A-before-meet", .goneBeforeMeet), ("B-was-here", .goneHere), ("C-was-not", .goneNotHere)]
+        for device in frames where (device.width, device.height) == (390, 844) {
+            for (name, endCase) in gone {
+                try shoot(PartnerEndedSamples.closed(endCase), name, on: device, into: twelve)
+            }
         }
     }
 

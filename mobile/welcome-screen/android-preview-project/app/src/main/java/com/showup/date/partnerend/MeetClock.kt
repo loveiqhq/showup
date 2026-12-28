@@ -1,6 +1,6 @@
 /*
  * MeetClock.kt
- * ShowUp · Date 09's `{time}`: the latest agreed meet time in the device's 12 / 24 h setting (SHOWUP-200, R9)
+ * ShowUp · Date 09's `{meet}`: the latest agreed meet time in the device's 12 / 24 h setting (SHOWUP-200, R9)
  */
 package com.showup.date.partnerend
 

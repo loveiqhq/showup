@@ -8,6 +8,7 @@ import {
 } from 'typeorm';
 
 import { CancelEntry } from '../util/date-cancel';
+import { EndCase } from '../util/date-close';
 import { EndEntry, EndReason } from '../util/date-end';
 import { DateStatus } from '../util/date-lifecycle';
 
@@ -85,7 +86,7 @@ export class DateEntity {
   })
   coordinateUnlockedAt: Date | null;
 
-  /** Who ended the date from the chat, and when (Date 02); null unless `ended_in_chat`. */
+  /** Who ended the date, and when; for `account_gone` (Date 12) the account that is gone. Null when nobody did. */
   @Column({ name: 'ended_by_id', type: 'uuid', nullable: true })
   endedById: string | null;
 
@@ -132,6 +133,28 @@ export class DateEntity {
    */
   @Column({ name: 'end_confirmed_partner', type: 'boolean', nullable: true })
   endConfirmedPartner: boolean | null;
+
+  /**
+   * What a date the server closed is for each person (Date 09 A to E, Date 12 A to C), fixed at the
+   * close. Null on a date a person ended, and for the account that is gone.
+   */
+  @Column({
+    name: 'a_end_case',
+    type: 'enum',
+    enum: EndCase,
+    enumName: 'date_end_case_enum',
+    nullable: true,
+  })
+  aEndCase: EndCase | null;
+
+  @Column({
+    name: 'b_end_case',
+    type: 'enum',
+    enum: EndCase,
+    enumName: 'date_end_case_enum',
+    nullable: true,
+  })
+  bEndCase: EndCase | null;
 
   /**
    * Date 07 (SHOWUP-214): where the cancel started (registry §55), and the canceller's message the

@@ -113,6 +113,18 @@ describe('Date 09 (timed out)', () => {
     expect(EndReason.TimedOut).toBe('timed_out');
     expect(EndEntry.AutoSwitch).toBe('auto_switch');
   });
+  it('maps an account-gone end to the Date 12 screen', () => {
+    expect(
+      partnerScreenFor({
+        reason: EndReason.AccountGone,
+        viewerCheckedIn: true,
+        viewerMethod: null,
+        confirmedByThisEnd: null,
+      }),
+    ).toBe('date_partner_account_gone');
+    expect(EndReason.AccountGone).toBe('account_gone');
+    expect(EndEntry.AccountClosed).toBe('account_closed');
+  });
   it('keeps the system values and the retired checkin_bar_link out of what a client may post', () => {
     expect([...CLIENT_END_REASONS]).toEqual([
       'met',

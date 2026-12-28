@@ -1405,22 +1405,21 @@ class EvidenceScreenshots {
     }
 
     /**
-     * SHOWUP-200's evidence: Date 09, "Your date has ended", at the three frames the ticket names -- 3 images -- and
-     * again at 375 x 667 scrolled to the end, where the CTA is the last item (1 more). Its sub carries the meet time.
+     * SHOWUP-218's evidence: Date 09's five cases at the three frames the ticket names (15), in the variant that ships, and A to
+     * C again as flow 10 will draw them (9). SHOWUP-219's: Date 12's three cases at 390 x 844 (the harness's three sizes, 9).
      */
     @Test
-    fun `SHOWUP-200 Your date has ended`() {
-        val tight = DEVICES.filter { it.width == 375 && it.height == 667 }
+    fun `SHOWUP-218 and 219, a date the server closed`() {
         val before = written.size
-        shoot("SHOWUP-200", "timed-out") {
-            com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateTimedOut)
+        for ((letter, case) in "ABCDE".toList().zip(com.showup.date.EndCase.entries)) {
+            shoot("SHOWUP-218", "$letter-${case.wire}") { com.showup.date.partnerend.PartnerEndedSamples.closed(case, reviews = false) }
+            if (letter < 'D') shoot("SHOWUP-218", "$letter-${case.wire}-with-reviews") { com.showup.date.partnerend.PartnerEndedSamples.closed(case, reviews = true) }
         }
-        val end = ScrollState(0)
-        shoot("SHOWUP-200", "timed-out-scrolled-end", devices = tight, scrolled = end) {
-            com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateTimedOut, scroll = end)
+        for ((letter, case) in "ABC".toList().zip(com.showup.date.EndCase.entries.drop(5))) {
+            shoot("SHOWUP-219", "$letter-${case.wire}") { com.showup.date.partnerend.PartnerEndedSamples.closed(case) }
         }
         val images = written.drop(before)
-        assertEquals("the payload at the three sizes, once scrolled to the end", 4, images.size)
+        assertEquals("218: 15 shipped and 9 with reviews; 219: 9", 33, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 

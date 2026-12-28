@@ -69,6 +69,7 @@ import com.showup.date.DateUnread
 import com.showup.date.EndDateResult
 import com.showup.date.EndEntry
 import com.showup.date.EndReason
+import com.showup.date.EndCase
 import com.showup.date.PartnerScreen
 import com.showup.date.EndedOutcome
 import com.showup.date.OutcomeReason
@@ -120,12 +121,16 @@ fun demoSteps(frame: String): List<DemoStep> = when (frame) {
  * developer menu's. `217C-chat` waits in the chat and lets her end it three seconds later: the poll finds it and the
  * screen switches live, as it would for a real match.
  */
-class DemoPartnerEnd(val reason: EndReason?, val afterMs: Long) {
-    /** No reason: nobody ends it, the +2 h switch does (SHOWUP-200, Date 09). */
-    val timesOut: Boolean get() = reason == null
+class DemoPartnerEnd(val reason: EndReason?, val afterMs: Long, val accountGone: Boolean = false) {
+    /** No reason: nobody ends it, the +2 h switch does (SHOWUP-218, Date 09). */
+    val timesOut: Boolean get() = reason == null && !accountGone
 }
 
-val PARTNER_END_FRAMES: Set<String> = setOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat")
+/** 218: Date 09's A to E, and C landing in the chat. 219: Date 12's A to C. The demo date holds the facts; the case follows from them. */
+val PARTNER_END_FRAMES: Set<String> = setOf(
+    "217A", "217B", "217C", "217D", "217E", "217C-chat",
+    "218A", "218B", "218C", "218D", "218E", "218C-chat", "219A", "219B", "219C",
+)
 
 fun demoPartnerEnd(frame: String): DemoPartnerEnd? = when (frame) {
     // A: you never tapped. B: you had tapped. C: Yes, we met. D: Leonie confirmed you ("Leonie is here"), then ended it. E: uncomfortable.
@@ -133,9 +138,11 @@ fun demoPartnerEnd(frame: String): DemoPartnerEnd? = when (frame) {
     "217C", "217D" -> DemoPartnerEnd(EndReason.Met, 0)
     "217E" -> DemoPartnerEnd(EndReason.Uncomfortable, 0)
     "217C-chat" -> DemoPartnerEnd(EndReason.Met, 3_000)
-    // SHOWUP-200: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
-    "200" -> DemoPartnerEnd(null, 0)
-    "200-chat" -> DemoPartnerEnd(null, 3_000)
+    // SHOWUP-218: the switch lands on the Date screen at once, or three seconds into the chat (the draft goes).
+    "218A", "218B", "218C", "218D", "218E" -> DemoPartnerEnd(null, 0)
+    "218C-chat" -> DemoPartnerEnd(null, 3_000)
+    // SHOWUP-219: Leonie's account is blocked.
+    "219A", "219B", "219C" -> DemoPartnerEnd(null, 0, accountGone = true)
     else -> null
 }
 
@@ -189,7 +196,7 @@ val DEV_LIVE_FRAMES: Set<String> =
  * 2026: 213J opened on Q instead of Report a problem). 217C-chat met by a scan too, before its chat opens. 211Q is not
  * here: Leonie taps after the frame opens.
  */
-val BOTH_HERE_SEEN_FRAMES: Set<String> = setOf("213D", "213J", "217C-chat")
+val BOTH_HERE_SEEN_FRAMES: Set<String> = setOf("213D", "213J", "217C-chat", "218A", "218B")
 
 /**
  * The deck a frame starts with, or null for a fresh shuffle. Only `201-long` is positioned: on ib_024. It goes in
@@ -210,7 +217,7 @@ fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
 fun demoLanding(frame: String): DemoLanding = when (frame) {
     "A", "K" -> DemoLanding.TimePicker
     "B", "M", "N" -> DemoLanding.PlacePicker
-    "C", "F", "H", "217C-chat", "200-chat" -> DemoLanding.Chat
+    "C", "F", "H", "217C-chat", "218C-chat" -> DemoLanding.Chat
     "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire" -> DemoLanding.Chat
     else -> DemoLanding.DateScreen
 }
@@ -257,6 +264,9 @@ class DevDateDemo(
         // SHOWUP-212: A, H and D at 15:55 (chat locked), B and G at 18:56 (window open), I and J at 17:42 (the default).
         "212A", "212H", "212D-end" -> DateSamples.A_NOW
         "212B", "212G", "216A", "216A-partner" -> KIT_MEET.minusSeconds(4 * 60)
+        // SHOWUP-218: the switch's own moment, meet + 2 h. SHOWUP-219 B and C: from the meet time (A keeps the default, before it).
+        "218A", "218B", "218C", "218D", "218E", "218C-chat" -> KIT_MEET.plusSeconds(2 * 3600)
+        "219B", "219C" -> KIT_MEET.plusSeconds(4 * 60)
         // SHOWUP-216 B: 19:34, four minutes after the window closed.
         "216B" -> KIT_MEET.plusSeconds(34 * 60)
         else -> DateSamples.B_NOW
@@ -288,13 +298,15 @@ class DevDateDemo(
     private var tutorialSeen = true
     /** Date 06's frames except K and Date 07's F are drawn after this person's own I'm here (SHOWUP-211). */
     private var myHereAt: Instant? =
-        if (frame.startsWith("213") && frame != "213K" || frame in setOf("211K", "211L", "211Q", "212G", "217B", "217D", "217C-chat")) start else null
+        if (frame.startsWith("213") && frame != "213K" || frame in setOf("211K", "211L", "211Q", "212G", "217B", "217D", "217C-chat", "218A", "218B", "218C", "218C-chat", "219B")) start else null
     /** 217D: the tap on this phone is Leonie's "Leonie is here" (method `partner`), so a Yes from her draws D, not C. */
     private val myHereByPartner = frame == "217D"
     private var partnerArrivedAt: Instant? = when (frame) {
         "211M" -> start
         // SHOWUP-213 D and J: they met for a fact (a scan), so both are here.
         "213D", "213J", "217C-chat" -> start
+        // SHOWUP-218: both here (A, B), or only Leonie (D).
+        "218A", "218B", "218D" -> start
         // 216: Leonie's I'm here was stored at 18:52 (A-partner, as the 211 sheet's N) or 18:58 (B).
         "216A-partner" -> kit(KIT_MEET.minusSeconds(8 * 60))
         "216B" -> kit(KIT_MEET.minusSeconds(2 * 60))
@@ -310,7 +322,7 @@ class DevDateDemo(
         else -> null
     }
     /** A scan or "Yes, {name} is here": they met for a fact. */
-    private var met = frame == "213D" || frame == "213J" || frame == "217D" || frame == "217C-chat"
+    private var met = frame == "213D" || frame == "213J" || frame == "217D" || frame == "217C-chat" || frame == "218A"
     /** 214G and 214H: the match cancelled on this person, so the first read is the outcome, with her message; H had tapped I'm here. */
     private var ended: EndedOutcome? =
         if (frame == "215J" || frame == "215K") {
@@ -640,10 +652,30 @@ class DevDateDemo(
     override suspend fun timesOut(): Result<Boolean> = Result.success(
         locked {
             if (over) return@locked false
-            // What the server's +2 h switch writes: no ender, the payload for both, the meet time for `{time}`.
+            // What the server's +2 h switch writes: no ender, the case from the two facts, the meet time for `{meet}`.
+            val case = when {
+                met -> EndCase.Met
+                myHereAt != null && partnerArrivedAt != null -> EndCase.Both
+                myHereAt != null -> EndCase.You
+                partnerArrivedAt != null -> EndCase.Other
+                else -> EndCase.None
+            }
             ended = EndedOutcome(
                 DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = false,
-                reason = OutcomeReason.TimedOut, partnerScreen = PartnerScreen.DateTimedOut, meetAt = meetAt,
+                reason = OutcomeReason.TimedOut, partnerScreen = PartnerScreen.DateTimedOut, meetAt = meetAt, endCase = case,
+            )
+            endSeen = false
+            true
+        },
+    )
+
+    override suspend fun accountGone(): Result<Boolean> = Result.success(
+        locked { now ->
+            if (over) return@locked false
+            val case = if (now.isBefore(meetAt)) EndCase.GoneBeforeMeet else if (myHereAt != null) EndCase.GoneHere else EndCase.GoneNotHere
+            ended = EndedOutcome(
+                DEMO_DATE_ID, DateSamples.DATE.match.name, endedByYou = false,
+                reason = OutcomeReason.AccountGone, partnerScreen = PartnerScreen.DatePartnerAccountGone, meetAt = meetAt, endCase = case,
             )
             endSeen = false
             true

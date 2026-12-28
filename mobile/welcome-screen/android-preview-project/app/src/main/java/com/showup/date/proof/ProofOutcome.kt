@@ -3,9 +3,8 @@
  * ShowUp · the ONE outcome screen of the proof rework: hero, optional top slot, rows, flexible space, one CTA (SHOWUP-214)
  *
  * Built here for Date 07's F, G and H from `ProofOutcome` and `proofRow` in `screen-cancel-my-date-reference.jsx`, and
- * reused by Dates 06, 08, 09, 11 and 12 once their own update stories move onto it. Date 08's frames A to E are on it
- * (SHOWUP-217); Date 09's `PartnerEndedScreen` keeps its own layout until its story. [ProofRows] holds only the rows
- * the shared frames use; Date 08's review rows live in its own copy object.
+ * reused by Date 08 (SHOWUP-217), Date 09 (SHOWUP-218), Date 11 (SHOWUP-215) and Date 12 (SHOWUP-219). [ProofRows] holds only the rows
+ * the shared frames use; the rows of one screen live in its own copy object.
  *
  * LAYOUT. One column under the system bars: hero, the top slot and the rows in a region that takes the free height,
  * then a 14 floor and the CTA (6 below), pinned. No absolute Y. A tall phone sees the rows top-anchored and the CTA at the

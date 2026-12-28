@@ -99,6 +99,7 @@ internal fun EndedOutcomeDto.toOutcome(api: ShowUpApi) = EndedOutcome(
     // Date 11: by wire value, so a value this build does not know is no value rather than a wrong one.
     matchAgain = MatchAnswer.fromWire(matchAgain?.value),
     cancelEntry = CancelOrigin.fromWire(cancelEntry?.value),
+    endCase = EndCase.fromWire(endCase?.value),
 )
 
 /** The refusal code of a 404 or 409, from the body's `code` (the `error` field carries the same). */

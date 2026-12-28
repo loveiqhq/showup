@@ -196,14 +196,14 @@ failures.extend(kt_missing + sw_missing)
 
 # The word rules, on the ticket's copy and on the apps' own frame sections
 t_copy = section.split("**Until flow 10 ships:**", 1)[0]
-FR = ("// Frame A:", "// Frame B:", "// Frame C:", "// Frame D:", "// Frame E:", "// D ·")
+FR = ("// Frame A:", "// Frame B:", "// Frame C:", "// Frame D:", "// Frame E:", "// Date 09 (SHOWUP-218)")
 kt_frames = [group_of(kt_copy_src, FR[i], FR[i + 1]) for i in range(5)]
 sw_frames = [group_of(sw_copy_src, FR[i], FR[i + 1]) for i in range(5)]
 kt_e, sw_e = kt_frames[4], sw_frames[4]
-check("E ends at the // D · marker on both apps, so Date 09's copy is not swept into it",
+check("E ends at the // Date 09 marker on both apps, so Date 09's copy is not swept into it",
       all("Respect is non-negotiable" in x and "Your date has" not in x and "automatically" not in x
           for x in (kt_e, sw_e)))
-check("E cut at // D · is shorter than E cut at end-of-file (mutation)",
+check("E cut at // Date 09 is shorter than E cut at end-of-file (mutation)",
       len(kt_e) < len(group_of(kt_copy_src, "// Frame E:", None)) and len(sw_e) < len(group_of(sw_copy_src, "// Frame E:", None)))
 check("every frame section was found in every source", all(len(x) > 60 for x in kt_frames + sw_frames))
 check("the ticket's copy holds no pronoun, no 'unsafe', no claim", not banned_in(MARKS.sub("", t_copy), "A"))

@@ -1,12 +1,12 @@
 /*
  * PartnerEndedCopy.kt
- * ShowUp · Date 08's strings, exactly the ticket's `## Copy` (SHOWUP-217, the 14 Dec 2026 rebuild), and Date 09's
+ * ShowUp · the strings of Date 08 (SHOWUP-217), Date 09 (SHOWUP-218) and Date 12 (SHOWUP-219), exactly each ticket's `## Copy`
  *
  * `{name}` is the other person's first name, the live value. The apostrophes are the ticket's own, straight, and are
  * not normalised. A headline is a list of parts, the `true` one italic with the orange wash. The runs the reference
  * draws as `<strong>` are split into [Run]s so a screen styles them without re-typing a word;
- * `audit/verify-partner-end.py` compares the plain strings with the ticket. Rows the three shared frames take from
- * Date 07 (`notConfirmed`, `searchOpen`, `confirmed`) are [com.showup.date.proof.ProofRows]'.
+ * `audit/verify-partner-end.py` and `audit/verify-closed.py` compare the plain strings with the tickets. Rows the three shared frames take from
+ * Date 07 (`notConfirmed`, `searchOpen`, `confirmed`, `doesntCount`) are [com.showup.date.proof.ProofRows]'.
  */
 package com.showup.date.partnerend
 
@@ -58,18 +58,26 @@ object PartnerEndedCopy {
     )
     val E_ROW_REVIEW_EVERY: List<Run> = listOf(p("We "), b("review every report"), p(" and "), b("act on it where it's needed."))
 
-    // D · Your date has ended (Date 09, SHOWUP-200; its own layout, untouched by the 14 Dec rebuild)
-    const val D9_HEADLINE_LEAD = "Your date has "
-    const val D9_HEADLINE_ITALIC = "ended."
+    // Date 09 (SHOWUP-218), one title and body for its five cases, and Date 12 (SHOWUP-219)
+    val CLOSED_TITLE: List<Pair<String, Boolean>> = listOf("Your date has " to false, "ended." to true)
 
-    /** `time` is the meet time already formatted for the device's clock (see [meetClock]). */
-    fun d9Sub(name: String, time: String): String = "We closed your date with $name automatically, 2 hours after the meet time ($time)."
+    /** `time` is the meet time already formatted for the device's clock (see [meetClock]); an older server sends none, and the parenthesis goes with it. */
+    fun timedOutBody(name: String, time: String?): String =
+        if (time != null) "We closed your date with $name automatically, 2 hours after the meet time ($time)."
+        else "We closed your date with $name automatically, 2 hours after the meet time."
 
-    /** An older server sends no meet time: the ticket's parenthesis goes with it (`%s` is the name). */
-    const val D9_SUB_NO_TIME = "We closed your date with %s automatically, 2 hours after the meet time."
-
-    val D9_ROWS: List<List<Run>> = listOf(
-        listOf(p("If you met, we hope you had a great time. "), b("Either way, tell us how it went in the review.")),
-        listOf(p("Once the review is done, you're free to "), b("search for your next date.")),
+    fun rowMet(name: String): List<Run> = listOf(p("You and $name met. "), b("Tell us how your time together was."))
+    val ROW_BOTH: List<Run> = listOf(p("You both tapped I'm here. "), b("Tell us in the review whether you met."))
+    fun rowDidYouMeet(name: String): List<Run> =
+        listOf(p("Did you meet $name? "), b("Tell us in the review"), p(" — if you did, $name's date counts as confirmed too."))
+    fun rowOther(name: String): List<Run> = listOf(
+        p("You didn't tap I'm here, so "), b("this date counts as not confirmed"),
+        p(" — unless $name confirms in the review that you met."),
     )
+    val ROW_NONE: List<Run> = listOf(p("You didn't tap I'm here, so "), b("this date counts as not confirmed."))
+
+    // Date 12: {name}'s account is gone. Never says why (blocked or deleted).
+    val GONE_OFF_TITLE: List<Pair<String, Boolean>> = listOf("Your date is " to false, "off." to true)
+    fun goneOffBody(name: String): String = "We're sorry to tell you that $name's account is no longer active, so we had to cancel your date."
+    fun goneBody(name: String): String = "We're sorry to tell you that $name's account is no longer active, so we had to close your date."
 }

@@ -1,6 +1,6 @@
 /*
  * PartnerEndPixelProbe.kt
- * ShowUp · Android half of the Date 08 pixel audit (SHOWUP-217; audit/pixel-217)
+ * ShowUp · Android half of the Date 08, 09 and 12 pixel audit (SHOWUP-217 to 219; audit/pixel-217)
  *
  * AddendumPixelProbe's harness (audit/pixel-216) pointed at Date 08's frames A to E: the shared outcome screen drawn in the
  * 390 x 762 area under the status bar (the reference's scroll area), once with flow 10 shipped (`Proceed to review`, the two
@@ -30,7 +30,6 @@ import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import com.showup.date.PartnerScreen
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -69,6 +68,10 @@ class PartnerEndPixelProbe {
         Box(Modifier.requiredSize(390.dp, 762.dp).testTag("origin")) { PartnerEndedSamples.frame(screen, null, reviews) }
     }
 
+    private fun closed(case: EndCase, reviews: Boolean = true) = Case(390, 762, "origin") {
+        Box(Modifier.requiredSize(390.dp, 762.dp).testTag("origin")) { PartnerEndedSamples.closed(case, null, reviews) }
+    }
+
     private val cases: Map<String, Case> = linkedMapOf(
         "A" to frame(PartnerScreen.EndedNotConfirmed, true),
         "B" to frame(PartnerScreen.EndedDidntFind, true),
@@ -78,6 +81,10 @@ class PartnerEndPixelProbe {
         "C-shipped" to frame(PartnerScreen.EndedMet, false),
         "D-shipped" to frame(PartnerScreen.ConfirmedYou, false),
         "E-shipped" to frame(PartnerScreen.EndedUncomfortable, false),
+        "218A" to closed(EndCase.Met), "218B" to closed(EndCase.Both), "218C" to closed(EndCase.You),
+        "218D" to closed(EndCase.Other), "218E" to closed(EndCase.None),
+        "218A-shipped" to closed(EndCase.Met, false), "218C-shipped" to closed(EndCase.You, false),
+        "219A" to closed(EndCase.GoneBeforeMeet), "219B" to closed(EndCase.GoneHere), "219C" to closed(EndCase.GoneNotHere),
     )
 
     private fun settle() {

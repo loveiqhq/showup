@@ -1,8 +1,7 @@
 // PartnerEndedRulesTests.swift
-// ShowUp · Date 08: each PartnerScreen draws its own frame, where Proceed leads, the screen ids, and Date 09's payload
-// (SHOWUP-217, SHOWUP-200). Android's `PartnerEndedRulesTest.kt`, case for case.
+// ShowUp · Dates 08, 09 and 12: each PartnerScreen and EndCase draws its own frame, where Proceed leads, the screen ids
+// (SHOWUP-217 to 219). Android's `PartnerEndedRulesTest.kt`, case for case.
 
-import SwiftUI
 import XCTest
 @testable import ShowUpWelcome
 
@@ -94,34 +93,80 @@ final class PartnerEndedRulesTests: XCTestCase {
         XCTAssertEqual(ProfileScreen.datePartnerConfirmedYou.screenName, "Date - Partner confirmed you")
     }
 
-    func testOnlyDate09IsNotAnOutcomeFrame() {
-        for screen in PartnerScreen.allCases { XCTAssertEqual(isOutcomeFrame(screen), screen != .dateTimedOut) }
+    // MARK: Date 09 (SHOWUP-218) and Date 12 (SHOWUP-219)
+
+    private let reviewed: Set<EndCase> = [.met, .both, .you]
+    private func c(_ endCase: EndCase, _ reviews: Bool) -> PartnerFrame {
+        closedFrame(endCase, name: "Leonie", meetTime: "19:00", reviews: reviews)
     }
 
-    func testDate09PayloadIsUnchanged() {
-        let d = timedOutPayload
-        XCTAssertEqual(d.tone, .lilac)
-        XCTAssertEqual(d.heroPadV, 30)
-        XCTAssertEqual(d.heroPadH, 24)
-        XCTAssertEqual(d.avatarGap, 18)
-        XCTAssertEqual(d.rowsTop, 18)
-        XCTAssertEqual(d.badgeIcon, .clock)
-        XCTAssertEqual(d.badgeIconSize, 15)
-        XCTAssertEqual(d.badgeStroke, 2.6)
-        XCTAssertEqual(d.badgeTone, .violet)
-        XCTAssertEqual(d.rowIcons, [.heart, .search])
-        XCTAssertEqual(d.rows.count, 2)
-        XCTAssertEqual(d.accent, .violet)
+    func testAClosedDateHasTheClockBadgeOneWashedWordAndHero24BlushOnlyWhenItCountsAgainstYou() {
+        for reviews in [false, true] {
+            for endCase in EndCase.allCases {
+                let f = c(endCase, reviews)
+                XCTAssertEqual(f.badge, .clock, endCase.rawValue)
+                XCTAssertEqual(f.heroPadH, 24, endCase.rawValue)
+                XCTAssertEqual(f.tone, endCase == .other || endCase == .nobody ? .blush : .lilac, endCase.rawValue)
+                XCTAssertEqual(f.title.filter(\.1).map(\.0), [endCase == .goneBeforeMeet ? "off." : "ended."], endCase.rawValue)
+            }
+        }
     }
 
-    func testLayoutValuesAreOneSet() {
-        XCTAssertEqual(PartnerEndedLayout.heroRadius, 28)
-        XCTAssertEqual(PartnerEndedLayout.avatarSize, 76)
-        XCTAssertEqual(PartnerEndedLayout.badgeSize, 30)
-        XCTAssertEqual(PartnerEndedLayout.tileSize, 36)
-        XCTAssertEqual(PartnerEndedLayout.tileRadius, 12)
-        XCTAssertEqual(PartnerEndedLayout.rowGap, 10)
-        XCTAssertEqual(timedOutPayload.rowIcons.count, timedOutPayload.rows.count)
+    func testWithFlow10Date09AToCHaveTheirRowsIconsAndTilesAndProceedToReviewWithNoIcon() {
+        let want: [(EndCase, [BrandIcon], [Bool])] = [
+            (.met, [.heart, .search], [true, false]), (.both, [.heart, .search], [false, false]),
+            (.you, [.shieldCheck, .heart, .search], [true, false, false]),
+        ]
+        for (endCase, iconsWanted, good) in want {
+            let f = c(endCase, true)
+            XCTAssertEqual(icons(f), iconsWanted, endCase.rawValue)
+            XCTAssertEqual(f.rows.map(\.good), good, endCase.rawValue)
+            XCTAssertEqual(f.cta, "Proceed to review", endCase.rawValue)
+            XCTAssertNil(f.ctaIcon, endCase.rawValue)
+        }
+    }
+
+    func testUntilFlow10ShipsAAndBHaveOnlySearchIsOpenAgainAndCKeepsItsConfirmedRow() {
+        XCTAssertEqual(c(.met, false).rows, [ProofRows.searchOpen])
+        XCTAssertEqual(c(.both, false).rows, [ProofRows.searchOpen])
+        XCTAssertEqual(c(.you, false).rows, [ProofRows.confirmed, ProofRows.searchOpen])
+        for endCase in EndCase.allCases {
+            XCTAssertEqual(c(endCase, false).cta, "Find your next date", endCase.rawValue)
+            XCTAssertEqual(c(endCase, false).ctaIcon, .search, endCase.rawValue)
+        }
+    }
+
+    func testDAndEAndDate12NeverOfferAReviewAndAreTheSameWhetherOrNotFlow10Ships() {
+        for endCase in EndCase.allCases where !reviewed.contains(endCase) {
+            XCTAssertEqual(c(endCase, true).rows, c(endCase, false).rows, endCase.rawValue)
+            XCTAssertEqual(c(endCase, true).cta, "Find your next date", endCase.rawValue)
+            XCTAssertEqual(c(endCase, true).ctaIcon, .search, endCase.rawValue)
+            XCTAssertEqual(partnerReviewRoute(endCase.screen, metConfirmed: true, reviews: true, endCase: endCase), .search, endCase.rawValue)
+        }
+        for endCase in [EndCase.other, .nobody] { XCTAssertEqual(icons(c(endCase, true)), [.calendar, .search], endCase.rawValue) }
+        XCTAssertEqual(c(.goneBeforeMeet, true).rows, [ProofRows.doesntCount, ProofRows.searchOpen])
+        XCTAssertEqual(c(.goneHere, true).rows, [ProofRows.confirmed, ProofRows.searchOpen])
+        XCTAssertEqual(c(.goneNotHere, true).rows, [ProofRows.doesntCount, ProofRows.searchOpen])
+    }
+
+    func testAOpensTheMetReviewBAndCDidYouMeetAndNothingUntilFlow10Ships() {
+        XCTAssertEqual(partnerReviewRoute(.dateTimedOut, metConfirmed: false, reviews: true, endCase: .met), .metReview)
+        XCTAssertEqual(partnerReviewRoute(.dateTimedOut, metConfirmed: false, reviews: true, endCase: .both), .didYouMeet)
+        XCTAssertEqual(partnerReviewRoute(.dateTimedOut, metConfirmed: false, reviews: true, endCase: .you), .didYouMeet)
+        for endCase in EndCase.allCases {
+            XCTAssertEqual(partnerReviewRoute(endCase.screen, metConfirmed: true, reviews: false, endCase: endCase), .search, endCase.rawValue)
+        }
+    }
+
+    func testTheCaseWiresAreTheServersEachOnItsOwnScreen() {
+        XCTAssertEqual(EndCase.allCases.map(\.rawValue),
+                       ["met", "both", "you", "other", "none", "gone_before_meet", "gone_here", "gone_not_here"])
+        XCTAssertEqual(EndCase.allCases.map(\.screen),
+                       Array(repeating: PartnerScreen.dateTimedOut, count: 5) + Array(repeating: .datePartnerAccountGone, count: 3))
+        XCTAssertNil(EndCase.fromWire("something_new"))
+        XCTAssertNil(EndCase.fromWire(nil))
+        XCTAssertEqual(partnerEndedScreenID(.datePartnerAccountGone).rawValue, "date_partner_account_gone")
+        XCTAssertEqual(ProfileScreen.datePartnerAccountGone.screenName, "Date - Partner account gone")
     }
 
     func testMeetClockOfGivesNilForNoneOrGarbageAndTheFormattedClockForAnISOInstant() {
@@ -132,11 +177,5 @@ final class PartnerEndedRulesTests: XCTestCase {
         XCTAssertEqual(meetClockOf("2026-11-28T18:00:00Z", timeZone: zone, is24h: true), "19:00")
         XCTAssertEqual(meetClockOf("2026-11-28T18:00:00Z", timeZone: zone, is24h: false), "7:00 PM")
         XCTAssertEqual(meetClockOf("2026-11-28T18:00:00.000Z", timeZone: zone, is24h: true), "19:00")
-    }
-
-    func testTheBadgeDiscTakesItsColourFromTheToneOneTokenEach() {
-        XCTAssertEqual(partnerBadgeColor(.orange), Color.liqOrange)
-        XCTAssertEqual(partnerBadgeColor(.success), Color.liqSuccessFg)
-        XCTAssertEqual(partnerBadgeColor(.violet), Color.liqPurple)
     }
 }

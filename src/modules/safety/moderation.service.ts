@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { AccountGoneService } from '../dates/account-gone.service';
 import { Profile } from '../profiles/entities/profile.entity';
 import { ProfilePhoto } from '../profiles/entities/profile-photo.entity';
 import { User } from '../users/entities/user.entity';
@@ -30,6 +31,7 @@ export class ModerationService {
     private readonly photos: Repository<ProfilePhoto>,
     @InjectRepository(ModerationStatusChange)
     private readonly changes: Repository<ModerationStatusChange>,
+    private readonly gone: AccountGoneService,
   ) {}
 
   async setUserStanding(
@@ -51,6 +53,10 @@ export class ModerationService {
       changedByUserId,
       reason,
     );
+    // Date 12: a blocked account's open dates close at once for the other person.
+    if (standing === ModerationStanding.Banned) {
+      await this.gone.closeDatesOf(userId);
+    }
     return {
       subjectType: ModerationSubjectType.User,
       subjectId: userId,

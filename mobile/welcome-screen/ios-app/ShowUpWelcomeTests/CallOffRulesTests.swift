@@ -125,7 +125,9 @@ final class CallOffRulesTests: XCTestCase {
         XCTAssertEqual(endedRoute(outcome(.cancelled, entry: .calloffCard)), .cancelledByYou)
         XCTAssertEqual(endedRoute(outcome(.cancelled, byYou: false, entry: .calloffCard)), .partnerCancelled)
         XCTAssertNil(calledOffScreenID(outcome(.cancelled, entry: .calloffCard)))
-        XCTAssertEqual(endedRoute(outcome(.timedOut)), .partnerEnded(.dateTimedOut), "the +2 h switch still comes first")
+        var timedOut = outcome(.timedOut)
+        timedOut.endCase = .you
+        XCTAssertEqual(endedRoute(timedOut), .partnerEnded(.dateTimedOut), "the +2 h switch still comes first")
     }
 
     func testRowsFollowWhetherTheViewersImHereStands() {

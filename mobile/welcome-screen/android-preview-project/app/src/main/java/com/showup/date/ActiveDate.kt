@@ -146,6 +146,8 @@ data class EndedOutcome(
     val matchAgain: MatchAnswer? = null,
     /** Date 11: where a cancel started. [CancelOrigin.CallOffExpired] with [endedByYou] is frame L. Null from an older server. */
     val cancelEntry: CancelOrigin? = null,
+    /** Set when the server closed the date (Date 09, Date 12): which case this person sees. */
+    val endCase: EndCase? = null,
 )
 
 /** The Match again answer (registry `match_again_answered.answer`). */
@@ -183,7 +185,10 @@ enum class OutcomeReason(val wire: String) {
     Uncomfortable("uncomfortable"),
 
     /** The +2 h switch closed the date; nobody ended it (Date 09). */
-    TimedOut("timed_out");
+    TimedOut("timed_out"),
+
+    /** The other person's account was blocked or deleted while the date was on (Date 12). Never says which. */
+    AccountGone("account_gone");
 
     companion object {
         /** A payload with no reason is an older server's, from when the chat was the only way a date ended. */
@@ -210,10 +215,47 @@ enum class PartnerScreen(val wire: String) {
 
     /** E: the other person did not feel comfortable. */
     EndedUncomfortable("ended_uncomfortable"),
-    DateTimedOut("date_timed_out");
+    DateTimedOut("date_timed_out"),
+
+    /** Date 12: the other person's account is gone. Only the person left on the date gets it. */
+    DatePartnerAccountGone("date_partner_account_gone");
 
     companion object {
         fun fromWire(wire: String?): PartnerScreen? = entries.firstOrNull { it.wire == wire }
+    }
+}
+
+/**
+ * What a date the SERVER closed is for this person, fixed at the close from the facts (never derived here). Date 09's five
+ * cases (SHOWUP-218) and Date 12's three (SHOWUP-219), each with the [screen] it belongs to.
+ */
+enum class EndCase(val wire: String, val screen: PartnerScreen) {
+    /** 09 A: met for a fact. */
+    Met("met", PartnerScreen.DateTimedOut),
+
+    /** 09 B: both tapped I'm here, no scan. */
+    Both("both", PartnerScreen.DateTimedOut),
+
+    /** 09 C: only this person tapped. */
+    You("you", PartnerScreen.DateTimedOut),
+
+    /** 09 D: only the other person tapped. */
+    Other("other", PartnerScreen.DateTimedOut),
+
+    /** 09 E: nobody tapped. */
+    None("none", PartnerScreen.DateTimedOut),
+
+    /** 12 A: the account went before the meet time. */
+    GoneBeforeMeet("gone_before_meet", PartnerScreen.DatePartnerAccountGone),
+
+    /** 12 B: from the meet time, with this person's own I'm here. */
+    GoneHere("gone_here", PartnerScreen.DatePartnerAccountGone),
+
+    /** 12 C: from the meet time, without it. */
+    GoneNotHere("gone_not_here", PartnerScreen.DatePartnerAccountGone);
+
+    companion object {
+        fun fromWire(wire: String?): EndCase? = entries.firstOrNull { it.wire == wire }
     }
 }
 

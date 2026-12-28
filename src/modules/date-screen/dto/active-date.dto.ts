@@ -9,6 +9,7 @@ import {
   type MatchAgainAnswer,
 } from '../../dates/util/call-off';
 import { CancelLinkGoneCause } from '../../dates/util/cancel-link';
+import { EndCase } from '../../dates/util/date-close';
 import { CancelEntry } from '../../dates/util/date-cancel';
 import { ChatReason } from '../../dates/util/pre-date-chat';
 
@@ -21,10 +22,11 @@ export const ENDED_REASONS = [
   'partner_no_show',
   'uncomfortable',
   'timed_out',
+  'account_gone',
 ] as const;
 export type EndedReason = (typeof ENDED_REASONS)[number];
 
-/** The Date 08 screen (A to E) the match of a Date 06 end lands on, or Date 09's `date_timed_out`. */
+/** The Date 08 screen (A to E) the match of a Date 06 end lands on, Date 09's `date_timed_out` or Date 12's `date_partner_account_gone`. */
 export const PARTNER_SCREENS = [
   'ended_not_confirmed',
   'ended_didnt_find',
@@ -32,6 +34,7 @@ export const PARTNER_SCREENS = [
   'confirmed_you',
   'ended_uncomfortable',
   'date_timed_out',
+  'date_partner_account_gone',
 ] as const;
 export type PartnerScreenName = (typeof PARTNER_SCREENS)[number];
 
@@ -315,7 +318,7 @@ export class EndedOutcomeDto {
     enum: PARTNER_SCREENS,
     enumName: 'PartnerScreen',
     description:
-      "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`), picked from both people's facts at the moment of the end (end_reason, and whether and how the viewer had tapped I'm here), not from `end_reason` alone",
+      "Set for the match of a Date 06 end (Date 08's screen) and for both people of a timed-out date (Date 09's `date_timed_out`) and for the person left on a date whose other account is gone (Date 12's `date_partner_account_gone`), picked from both people's facts at the moment of the end (end_reason, and whether and how the viewer had tapped I'm here), not from `end_reason` alone",
   })
   partnerScreen?: PartnerScreenName;
 
@@ -324,6 +327,20 @@ export class EndedOutcomeDto {
       "Set with `partnerScreen` for a Date 06 end: the two met for a fact when the date ended (`end_met_confirmed`). Flow 10 uses it to pick frame C's review.",
   })
   metConfirmed?: boolean;
+
+  @ApiPropertyOptional({
+    enum: EndCase,
+    enumName: 'EndCase',
+    description:
+      "Set when the server closed the date: what it is for the viewer, fixed at the close. Reason `timed_out` (Date 09): `met` (A) | `both` (B) | `you` (C, only the viewer tapped I'm here) | `other` (D, only the other person did) | `none` (E). Reason `account_gone` (Date 12): `gone_before_meet` (A) | `gone_here` (B) | `gone_not_here` (C).",
+  })
+  endCase?: EndCase;
+
+  @ApiPropertyOptional({
+    description:
+      'Set with `endCase`: the viewer owes a review (Date 09 A to C). Flow 10 opens it; never true for D, E or an `account_gone` date.',
+  })
+  reviewPending?: boolean;
 
   @ApiPropertyOptional({
     description:

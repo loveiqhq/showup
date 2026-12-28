@@ -1,3 +1,4 @@
+import { EndReason } from './date-end';
 import { DateStatus } from './date-lifecycle';
 
 /** The record is the last 5 counted dates (proof rules §2, §8; Date 01 update R10). */
@@ -11,6 +12,10 @@ export interface RecordDateRow {
   /** The latest agreed meet time: the record is ordered by it. */
   scheduledAt: Date;
   cancelledById: string | null;
+  /** Date 12: with `account_gone`, `endedById` is the account that is gone. */
+  endReason?: EndReason | null;
+  endedById?: string | null;
+  endedAt?: Date | null;
   aConfirmedHappened: boolean;
   bConfirmedHappened: boolean;
   /** Everyone with a stored I'm here on this date (any method). */
@@ -29,6 +34,16 @@ export function dateRecordFor(
   if (row.status === DateStatus.Confirmed) {
     return { counts: false, confirmed: false };
   }
+  const gone = row.endReason === EndReason.AccountGone;
+  // Date 12: the blocked or deleted account's own facts for that date are not used.
+  if (gone && row.endedById === userId) {
+    return { counts: false, confirmed: false };
+  }
+  // Date 12 A: the other account went before the meet time, so the date never happened: an early
+  // I'm here (from meet - 10) does not count either (proof rules §8, "doesn't count for you").
+  if (gone && row.endedAt && row.endedAt < row.scheduledAt) {
+    return { counts: false, confirmed: false };
+  }
   if (row.hereUserIds.includes(userId)) {
     return { counts: true, confirmed: true };
   }
@@ -43,7 +58,8 @@ export function dateRecordFor(
       return { counts: false, confirmed: false };
     case DateStatus.Ended:
     case DateStatus.TimedOut:
-      return { counts: true, confirmed: false };
+      // Never a miss when the other account went (Date 12): it was not this person's fault.
+      return { counts: !gone, confirmed: false };
     case DateStatus.Completed:
     case DateStatus.NoShowReported:
     case DateStatus.Disputed: {

@@ -183,8 +183,17 @@ let devStates: [DevState] = [
     DevState(id: "217D", ticket: "SHOWUP-217 What the other side sees", label: "D · Confirmed you were there"),
     DevState(id: "217E", ticket: "SHOWUP-217 What the other side sees", label: "E · Didn't feel comfortable"),
     DevState(id: "217C-chat", ticket: "SHOWUP-217 What the other side sees", label: "C · B in the chat when A ends"),
-    DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended"),
-    DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended", label: "200-chat · In the chat when the switch lands"),
+    DevState(id: "218A", ticket: "SHOWUP-218 Closed at meet + 2 h", label: "A · Met for a fact"),
+    DevState(id: "218B", ticket: "SHOWUP-218 Closed at meet + 2 h", label: "B · Both tapped I'm here"),
+    DevState(id: "218C", ticket: "SHOWUP-218 Closed at meet + 2 h", label: "C · Only you tapped"),
+    DevState(id: "218D", ticket: "SHOWUP-218 Closed at meet + 2 h", label: "D · Only {name} tapped"),
+    DevState(id: "218E", ticket: "SHOWUP-218 Closed at meet + 2 h", label: "E · Nobody tapped"),
+    DevState(id: "218C-chat", ticket: "SHOWUP-218 Closed at meet + 2 h", label: "C · In the chat when it closes"),
+    DevState(id: "219A", ticket: "SHOWUP-219 Account gone", label: "A · Before the meet time"),
+    DevState(id: "219B", ticket: "SHOWUP-219 Account gone", label: "B · You had tapped I'm here"),
+    DevState(id: "219C", ticket: "SHOWUP-219 Account gone", label: "C · You had not"),
+    // A picture: Settings has no Delete account row yet. The real refusal is the developer menu's Delete my account.
+    DevState(id: "219-alert", ticket: "SHOWUP-219 Account gone", label: "Alert · Your date is still on"),
     DevState(id: "201", ticket: "SHOWUP-201 Match Mate", label: "201 · Ice breakers on the Date screen"),
     DevState(id: "201-long", ticket: "SHOWUP-201 Match Mate", label: "201-long · The longest question (ib_024)"),
     DevState(id: "201-three", ticket: "SHOWUP-201 Match Mate", label: "201-three · A list of 3, through the reshuffle"),
@@ -266,7 +275,8 @@ enum DevFrame: Equatable, CaseIterable {
     case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ, endK, endL
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelG, cancelH
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedD, partnerEndedE, partnerEndedCChat
-    case timedOut, timedOutChat
+    case closedMet, closedBoth, closedYou, closedOther, closedNobody, closedYouChat
+    case goneBeforeMeet, goneHere, goneNotHere, dateStillOnAlert
     case callOffA, callOffB, callOffC, callOffD, callOffE, callOffF, callOffG, callOffH, callOffI, callOffJ, callOffK, callOffL
     case callOffAgree, callOffExpire
     case matchMate, matchMateLong, matchMateThree, matchMateNone
@@ -356,8 +366,16 @@ enum DevFrame: Equatable, CaseIterable {
         case "217D": return .partnerEndedD
         case "217E": return .partnerEndedE
         case "217C-chat": return .partnerEndedCChat
-        case "200": return .timedOut
-        case "200-chat": return .timedOutChat
+        case "218A": return .closedMet
+        case "218B": return .closedBoth
+        case "218C": return .closedYou
+        case "218D": return .closedOther
+        case "218E": return .closedNobody
+        case "218C-chat": return .closedYouChat
+        case "219A": return .goneBeforeMeet
+        case "219B": return .goneHere
+        case "219C": return .goneNotHere
+        case "219-alert": return .dateStillOnAlert
         case "201": return .matchMate
         case "201-long": return .matchMateLong
         case "201-three": return .matchMateThree
@@ -506,7 +524,17 @@ struct CheckInGalleryFrame: View {
         case .partnerEndedC?, .partnerEndedCChat?: PartnerEndedSamples.frame(.endedMet)
         case .partnerEndedD?: PartnerEndedSamples.frame(.confirmedYou)
         case .partnerEndedE?: PartnerEndedSamples.frame(.endedUncomfortable)
-        case .timedOut?, .timedOutChat?: PartnerEndedSamples.frame(.dateTimedOut)
+        case .closedMet?: PartnerEndedSamples.closed(.met)
+        case .closedBoth?: PartnerEndedSamples.closed(.both)
+        case .closedYou?, .closedYouChat?: PartnerEndedSamples.closed(.you)
+        case .closedOther?: PartnerEndedSamples.closed(.other)
+        case .closedNobody?: PartnerEndedSamples.closed(.nobody)
+        case .goneBeforeMeet?: PartnerEndedSamples.closed(.goneBeforeMeet)
+        case .goneHere?: PartnerEndedSamples.closed(.goneHere)
+        case .goneNotHere?: PartnerEndedSamples.closed(.goneNotHere)
+        case .dateStillOnAlert?:
+            SettingsPlaceholderView(disabled: dateLockedTabs, disabledHint: DateCopy.tabHint)
+                .dateStillOnAlert(Binding(get: { "Leonie" }, set: { if $0 == nil { leave() } }))
         // 201's rows open live; the picture is the fallback: the card on the Date screen, the longest question for 201-long.
         case .matchMate?, .matchMateThree?: MatchMateSamples.dateFrame(question: MatchMateSamples.all[0].text)
         case .matchMateLong?: MatchMateSamples.dateFrame(question: MatchMateSamples.longest.text)

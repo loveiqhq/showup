@@ -1,5 +1,9 @@
 {
-  "taxonomy_version": "1.4.42",
+  "taxonomy_version": "1.4.43",
+  "changed_in_1_4_43": [
+    "Date 12 — account blocked or deleted during the date, 16 Dec 2026.",
+    "date_ended — also fired with end_reason account_gone, entry account_closed (server). No new events; event_count 310."
+  ],
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
   "event_count": 310,
@@ -5444,7 +5448,7 @@
               "type": "int — from the latest AGREED meet time; negative = before"
             }
           ],
-          "trigger": "NEW 1.4.29 (Date 06), RESPECIFIED 1.4.32 (Date 09) and 1.4.40 (Date 06 rebuild, 9 Dec 2026). The server ended the date — from a Date 06 path: End date and review (met: Yes, we met, or met for a fact), End date after Thanks for waiting (partner_no_show: No, we didn't meet or My date isn't showing up, from meet + 10), Head out now (uncomfortable); or by the +2 h switch (timed_out, entry auto_switch). Fires once per date, on success only — a failed end fires nothing; the first end to reach the server wins. What each person sees next follows showup-proof-rules.md §6 and the 07a epic's Every ending table (Date 08 draws the other side). NOT fired for Cancel my date (Date 07) or Call it off together (Date 11)."
+          "trigger": "NEW 1.4.29 (Date 06), RESPECIFIED 1.4.32 (Date 09) and 1.4.40 (Date 06 rebuild, 9 Dec 2026). The server ended the date — from a Date 06 path: End date and review (met: Yes, we met, or met for a fact), End date after Thanks for waiting (partner_no_show: No, we didn't meet or My date isn't showing up, from meet + 10), Head out now (uncomfortable); or by the +2 h switch (timed_out, entry auto_switch). Fires once per date, on success only — a failed end fires nothing; the first end to reach the server wins. What each person sees next follows showup-proof-rules.md §6 and the 07a epic's Every ending table (Date 08 draws the other side). NOT fired for Cancel my date (Date 07) or Call it off together (Date 11). Also fired by the server with end_reason account_gone / entry account_closed when the other account is blocked or deleted while the date is on (Date 12, 1.4.43, 16 Dec 2026): no ender_checked_in; partner_checked_in = the remaining person's I'm here."
         },
         {
           "name": "problem_report_opened",

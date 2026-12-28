@@ -188,10 +188,11 @@ final class DateEndRepositoryTests: XCTestCase {
         }
     }
 
-    func testTheSixPartnerScreensAndTheMetFlagReadOffTheWire() async {
+    func testTheSevenPartnerScreensAndTheMetFlagReadOffTheWire() async {
         let wires: [(String, PartnerScreen)] = [
             ("ended_not_confirmed", .endedNotConfirmed), ("ended_didnt_find", .endedDidntFind), ("ended_met", .endedMet),
             ("confirmed_you", .confirmedYou), ("ended_uncomfortable", .endedUncomfortable), ("date_timed_out", .dateTimedOut),
+            ("date_partner_account_gone", .datePartnerAccountGone),
         ]
         XCTAssertEqual(PartnerScreen.allCases.count, wires.count)
         for (wire, screen) in wires {
@@ -214,7 +215,7 @@ final class DateEndRepositoryTests: XCTestCase {
     }
 
     func testATimedOutDateOnTheWireReadsAsDate09ForBothPeopleWithItsMeetTime() async {
-        // The shape the server sends (SHOWUP-200): `meetAt` is `toISOString()`, with fractional seconds.
+        // The shape the server sends (SHOWUP-218): `meetAt` is `toISOString()`, with fractional seconds.
         let body = "{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,"
             + "\"reason\":\"timed_out\",\"partnerScreen\":\"date_timed_out\",\"meetAt\":\"2026-11-03T18:00:00.000Z\"}}"
         let read = await DateRepository(api: api(status: 200, body: body)).active(zone: "Europe/Berlin")
@@ -225,6 +226,43 @@ final class DateEndRepositoryTests: XCTestCase {
         XCTAssertEqual(ended.meetAt, Date(timeIntervalSince1970: 1_793_728_800))
     }
 
+    func testEveryCaseOfAClosedDateReadsOffTheWire() async {
+        for endCase in EndCase.allCases {
+            let reason = endCase.screen == .dateTimedOut ? "timed_out" : "account_gone"
+            let body = "{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"\(reason)\","
+                + "\"partnerScreen\":\"\(endCase.screen.rawValue)\",\"endCase\":\"\(endCase.rawValue)\",\"reviewPending\":true}}"
+            let read = await DateRepository(api: api(status: 200, body: body)).active(zone: "Europe/Berlin")
+            guard case .success(.ended(let ended)) = read else { return XCTFail("expected an ended outcome for \(endCase.rawValue)") }
+            XCTAssertEqual(ended.endCase, endCase)
+            XCTAssertEqual(ended.reason.rawValue, reason)
+            XCTAssertEqual(endedRoute(ended), .partnerEnded(endCase.screen))
+        }
+    }
+
+    // MARK: deleting the account while a date is on (Date 12, SHOWUP-219)
+
+    func testARefusedDeletionCarriesTheOtherPersonsNameAndEveryOtherAnswerNeverTheAlert() async {
+        func answer(_ status: Int, _ body: String) async -> DeletionAnswer { await requestAccountDeletion(api: api(status: status, body: body)) }
+        let on = await answer(409, "{\"statusCode\":409,\"code\":\"date_active\",\"error\":\"date_active\",\"message\":\"x\",\"name\":\"Leonie\"}")
+        XCTAssertEqual(on, .dateStillOn(name: "Leonie"))
+        let accepted = await answer(202, "")
+        XCTAssertEqual(accepted, .requested)
+        let other = await answer(409, "{\"code\":\"other\",\"name\":\"Leonie\"}")
+        XCTAssertEqual(other, .failed)
+        let garbage = await answer(409, "not json")
+        XCTAssertEqual(garbage, .failed)
+        let broken = await answer(500, "")
+        XCTAssertEqual(broken, .failed)
+        let offline = await requestAccountDeletion(api: dead())
+        XCTAssertEqual(offline, .failed)
+    }
+
+    func testTheRefusalAlertReadsTheTicket() {
+        XCTAssertEqual(DateStillOnCopy.title, "Your date is still on")
+        XCTAssertEqual(DateStillOnCopy.body("Leonie"), "You can delete your account once your date with Leonie has ended.")
+        XCTAssertEqual(DateStillOnCopy.ok, "OK")
+    }
+
     func testTheRealDevStoresTimesOutCallsTheTimeOutDevDateOperation() async {
         let operations = Operations()
         let repository = DateRepository(api: ShowUpAPI(tokens: InMemoryTokenStore(accessToken: "t"),
@@ -233,6 +271,10 @@ final class DateEndRepositoryTests: XCTestCase {
         XCTAssertTrue(switched)
         let ids = await operations.ids
         XCTAssertEqual(ids, ["timeOutDevDate"])
+        let gone = await repository.accountGone()
+        XCTAssertTrue(gone)
+        let both = await operations.ids
+        XCTAssertEqual(both, ["timeOutDevDate", "accountGoneDevDate"])
     }
 
     func testAReasonFromAnOlderServerOrNoneReadsAsChat() {

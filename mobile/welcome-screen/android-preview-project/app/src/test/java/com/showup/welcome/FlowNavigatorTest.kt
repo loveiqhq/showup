@@ -12,6 +12,7 @@ package com.showup.welcome
 import android.os.Bundle
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
+import com.showup.profile.ProfileScreen
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -74,5 +75,16 @@ class FlowNavigatorTest {
 
         assertEquals(FlowScreen.ProfilePolitics, restored.screen)
         assertEquals(FlowScreen.ProfileReligion, restored.cameFrom)
+    }
+
+    @Test
+    fun `the outcome screen that led to Search is its referrer until the next navigation (SHOWUP-218)`() {
+        val nav = FlowNavigator(SavedStateHandle())
+        nav.goTo(FlowScreen.CheckInGate)
+        nav.outcome = ProfileScreen.DateTimedOut
+        nav.goTo(FlowScreen.CheckInGate)
+        assertEquals(ProfileScreen.DateTimedOut, nav.outcome)
+        nav.goTo(FlowScreen.CheckInSettings)
+        assertNull(nav.outcome)
     }
 }

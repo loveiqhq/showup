@@ -165,9 +165,10 @@ enum ProfileScreen: String {
     case datePartnerEndedUncomfortable = "date_partner_ended_uncomfortable"
     case datePartnerEndedMet = "date_partner_ended_met"
     case datePartnerConfirmedYou = "date_partner_confirmed_you"
-    /// Date 09, "Your date has ended": the +2 h switch closed the date for both people (SHOWUP-200, §11 row added
-    /// 28 Nov 2026, registry 1.4.40).
+    /// Date 09, closed at meet + 2 h: one id, five cases (SHOWUP-218, §11 respecified in 1.4.51).
     case dateTimedOut = "date_timed_out"
+    /// Date 12, the other account blocked or deleted: one id, three cases (SHOWUP-219, registry 1.4.52).
+    case datePartnerAccountGone = "date_partner_account_gone"
     /// Date 11, J and K: both people after Agree (SHOWUP-215, registry 1.4.48).
     case dateCalledOff = "date_called_off"
     /// Date 11, L: the requester when nobody answered by the meet time.
@@ -225,6 +226,7 @@ enum ProfileScreen: String {
         case .datePartnerEndedUncomfortable: return "Date - Partner ended uncomfortable"
         case .datePartnerEndedMet: return "Date - Partner ended met"
         case .dateTimedOut: return "Date - Timed out"
+        case .datePartnerAccountGone: return "Date - Partner account gone"
         case .dateCalledOff: return "Date - Called off together"
         case .dateCalloffExpired: return "Date - Call-off not answered"
         }
@@ -403,6 +405,7 @@ enum Stamp {
     /// §47–§51), which nothing here sends yet.
     /// 1.4.45 (8 December 2026): §42 `change_entry` `coordinate_tile` respecified to the one Change meet time pill (Date 01 update, SHOWUP-212); no value changes.
     /// 1.4.46–1.4.50 (9–19 December 2026): Date 06 / 07 / 11 vocabulary (§43/§45 respecified, `checkin_bar_link` retired, §46 `change_sent`, §55–§57, §11 rows) and, in 1.4.49, §53 `arrival_check_failed.reason` gains `approximate` (Date 03 addendum 1, SHOWUP-216); 1.4.50 is Date 06's rebuild (SHOWUP-213: `met_confirmed` on the end events) and Date 08's two screen ids.
+    /// 1.4.51–1.4.52 (15–16 December 2026): §11 `date_timed_out` respecified to five cases (Date 09, SHOWUP-218); §11 `date_partner_account_gone`, §43 `account_gone` and §45 `account_closed` new (Date 12, SHOWUP-219).
     ///
     /// 1.4.34 (10 November 2026): §41 `arrival_entry` (Date 03).
     ///
@@ -417,7 +420,7 @@ enum Stamp {
     ///
     /// 1.4.29 (21 October 2026) is the Date search registry (SHOWUP-184 to 186). No value an event
     /// here sends moved between 1.4.25 and 1.4.29 - the stamp follows the file the code reads.
-    static let fieldRegistryVersion = "1.4.50"
+    static let fieldRegistryVersion = "1.4.52"
 
     static func of(_ sensitivityClass: Int) -> [String: any Sendable] {
         ["sensitivity_class": sensitivityClass, "field_registry_version": fieldRegistryVersion]

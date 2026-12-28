@@ -2,6 +2,7 @@ import { ChangePendingDto, ChangeStateDto } from '../../dates/dto/change.dto';
 import { cancelLinkGoneCause } from '../../dates/util/cancel-link';
 import { changeAllowedOf } from '../../dates/util/change-rules';
 import { CancelEntry } from '../../dates/util/date-cancel';
+import { EndCase, reviewPendingFor } from '../../dates/util/date-close';
 import { EndReason, partnerScreenFor } from '../../dates/util/date-end';
 import type { ImHereBlock, ImHereMethod } from '../../dates/util/im-here';
 import { DateStatus } from '../../dates/util/date-lifecycle';
@@ -89,6 +90,9 @@ export interface EndedRow {
   endConfirmedPartner?: boolean | null;
   /** Date 06: the two met for a fact when the date ended. */
   endMetConfirmed?: boolean | null;
+  /** Date 09 / 12: each person's case, set when the server closed the date. */
+  aEndCase?: EndCase | null;
+  bEndCase?: EndCase | null;
   aEndSeenAt: Date | null;
   bEndSeenAt: Date | null;
   /** Date 11: the request of a `called_off` date, with both I'm heres at the Agree and the Match again answers. */
@@ -173,6 +177,8 @@ export function endedOutcomeOf(
   const seen = row.userAId === viewerId ? row.aEndSeenAt : row.bEndSeenAt;
   if (seen) return null;
   const endedByYou = row.endedById === viewerId;
+  // Date 12 is the remaining person's screen; the account that is gone gets none.
+  if (row.endReason === EndReason.AccountGone && endedByYou) return null;
   const out: EndedOutcomeDto = {
     dateId: row.id,
     name: partnerName,
@@ -180,7 +186,8 @@ export function endedOutcomeOf(
     reason: row.status === DateStatus.EndedInChat ? 'chat' : row.endReason!,
     meetAt: row.scheduledAt.toISOString(),
   };
-  // Date 06: only the match of an end gets Date 08. Date 09: nobody ended it, so both get it.
+  // Date 06: only the match of an end gets Date 08. Date 09: nobody ended it, so both get it, each with
+  // their own case. Date 12: the person left on the date.
   if (
     (row.status === DateStatus.Ended && !endedByYou) ||
     row.status === DateStatus.TimedOut
@@ -191,8 +198,11 @@ export function endedOutcomeOf(
       viewerMethod: row.viewerImHereMethod,
       confirmedByThisEnd: row.endConfirmedPartner,
     });
-    if (row.status === DateStatus.Ended) {
-      out.metConfirmed = row.endMetConfirmed === true;
+    out.metConfirmed = row.endMetConfirmed === true;
+    const endCase = row.userAId === viewerId ? row.aEndCase : row.bEndCase;
+    if (endCase) {
+      out.endCase = endCase;
+      out.reviewPending = reviewPendingFor(endCase);
     }
   }
   return out;
