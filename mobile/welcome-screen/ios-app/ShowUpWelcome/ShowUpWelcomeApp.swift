@@ -2667,6 +2667,7 @@ private struct TutorialFlow: View {
                         }
                         // The Date screen's own read shows the result: a new date or message lands in place,
                         // an ended one leaves, and a called-off one shows J.
+                        if action == .createIn180 || action == .createIn60 { dateModel.outcomeShown() }
                         dateModel.foreground()
                         if action != .end { toDate() }
                     }
@@ -2774,7 +2775,13 @@ private struct TutorialFlow: View {
         }
         // A DATE MADE FROM SEARCH (SHOWUP-193): a like the server answered `matched`, or a won Confirm.
         // Only a rise: a new account's model starts again at 0, which is not a date.
-        .onChange(of: search.datesMade) { old, new in if new > old { toDate() } }
+        // An older end still held (its `seen` never reached the server) must not cover the new date: it is dropped here and
+        // the server tells it again once no date is on.
+        .onChange(of: search.datesMade) { old, new in
+            guard new > old else { return }
+            dateModel.outcomeShown()
+            toDate()
+        }
         // The profile closed onto its list: the pop runs, and the list settles once it has.
         .onChange(of: search.state.opened == nil) { _, closed in
             guard closed else { return }

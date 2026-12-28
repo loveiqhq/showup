@@ -1204,7 +1204,14 @@ class MainActivity : ComponentActivity() {
             }
 
             // A DATE MADE FROM SEARCH: a like the server answered `matched`, or a won Confirm date.
-            LaunchedEffect(search) { search.matched.collect { toDate() } }
+            // An older end still held (its `seen` never reached the server) must not cover the new date: it is dropped here
+            // and the server tells it again once no date is on.
+            LaunchedEffect(search) {
+                search.matched.collect {
+                    date.outcomeShown()
+                    toDate()
+                }
+            }
 
             /**
              * A date made from the OTHER side -- their Confirm on this user's like -- while the app was
@@ -3885,6 +3892,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 // The Date screen's own read shows the result: a new date or message
                                 // lands in place, an ended one leaves.
+                                if (action is DevDateAction.CreateIn) date.outcomeShown()
                                 date.foreground()
                                 if (action != DevDateAction.End) toDate()
                             }

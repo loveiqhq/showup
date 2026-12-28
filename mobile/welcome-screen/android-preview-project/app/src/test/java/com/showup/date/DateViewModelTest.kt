@@ -86,6 +86,17 @@ class DateViewModelTest {
     }
 
     @Test
+    fun `a date found after an older end replaces that end, so its outcome never covers the new date`() = runTest(dispatcher) {
+        val vm = callOffVm()
+        store.read = Outcome.Ok(DateRead.Ended(EndedOutcome("d0", "Mia", false)))
+        vm.foreground()
+        advanceUntilIdle()
+        assertEquals("d0", vm.state.value.ended?.dateId)
+        vm.seed(date())
+        assertEquals(null, vm.state.value.ended)
+    }
+
+    @Test
     fun `a refusal re-reads with no error, and Keep turns the card to I at once`() = runTest(dispatcher) {
         val vm = callOffVm()
         vm.seed(received())
