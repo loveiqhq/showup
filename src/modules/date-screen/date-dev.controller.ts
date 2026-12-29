@@ -27,7 +27,6 @@ import {
 } from 'class-validator';
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { ChangeKind } from '../dates/entities/date-change-suggestion.entity';
 import { CALL_OFF_ANSWERS, type CallOffAnswer } from '../dates/util/call-off';
 import { CLIENT_END_REASONS, EndReason } from '../dates/util/date-end';
 import {
@@ -74,17 +73,13 @@ export class DevDateMessageDto {
 
 /** The test match's change suggestion (Date 05). */
 export class DevDateChangeDto {
-  @ApiProperty({ enum: ChangeKind, enumName: 'ChangeKind' })
-  @IsEnum(ChangeKind)
-  kind: ChangeKind;
-
   @ApiPropertyOptional({
     type: 'integer',
     minimum: 1,
     maximum: 720,
     default: 30,
     description:
-      'kind `time`: minutes after the meet time, moved to a listed slot when there is one',
+      'Minutes after the meet time, moved to a listed slot when there is one',
   })
   @IsOptional()
   @IsInt()
@@ -247,7 +242,7 @@ export class DateDevController {
   }
 
   /**
-   * The test match suggests a new time or place for the caller's test date (Date 05), through the real
+   * The test match suggests a new time for the caller's test date (Date 05), through the real
    * path, so the push, the event and the replacement of an open one behave as in production.
    */
   @Post('change')
@@ -259,7 +254,7 @@ export class DateDevController {
     @Body() dto: DevDateChangeDto,
   ): Promise<void> {
     this.refuseInProduction();
-    await this.dev.suggestChange(user.id, dto.kind, dto.minutesLater ?? 30);
+    await this.dev.suggestChange(user.id, dto.minutesLater ?? 30);
   }
 
   /** The test match agrees to the caller's open suggestion (Date 05). 404 when there is none. */
@@ -270,6 +265,16 @@ export class DateDevController {
   async agreeChange(@CurrentUser() user: User): Promise<void> {
     this.refuseInProduction();
     await this.dev.agreeChange(user.id);
+  }
+
+  /** The test match keeps the original (SHOWUP-221). 404 when the caller has no open suggestion. */
+  @Post('change/keep')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'keepDevDateOriginal' })
+  @ApiNoContentResponse()
+  async keepOriginal(@CurrentUser() user: User): Promise<void> {
+    this.refuseInProduction();
+    await this.dev.keepOriginal(user.id);
   }
 
   /** Makes the test date's open suggestions due now and runs the expiry once (Date 05). */

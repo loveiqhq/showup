@@ -18,6 +18,9 @@
  * the server answers with the first copy if it already has it -- the match receives it once. A poll
  * that finds it sent anyway takes it out of the outbox. `message_sent` fires once, when it is sent.
  *
+ * ONE EXCEPTION: A CHIP THAT CAN DO NOTHING ANY MORE (SHOWUP-220). When the clock, a read or this person's own I'm here
+ * hides the selected chip, the selection goes with it, and its guide; the field keeps its text ([withoutHiddenChip]).
+ *
  * NEW MESSAGES ARRIVE BY POLLING, while the chat is on screen: the date and the thread every
  * [CHAT_POLL_MS], and at once on showing, after a send and on retry. A read that brings the match's
  * messages marks the thread read; so does opening the chat.
@@ -34,12 +37,12 @@ package com.showup.chat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.showup.analytics.AnalyticsTracker
-import com.showup.change.AgreeResult
+import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeStatus
 import com.showup.change.ChangeStore
 import com.showup.change.ChangeSuggestion
-import com.showup.change.changeKindOf
+import com.showup.change.visibleReasons
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
 import com.showup.date.ActiveDate
@@ -109,11 +112,18 @@ data class ChatUi(
      * messages: they send no `message_sent`, arrive with no `message_received` and are not unread.
      */
     val suggestions: List<ChangeSuggestion> = emptyList(),
-    /** `I agree` in the thread is on its way, by suggestion id: both buttons are inert. */
+    /** `I agree` in the thread is on its way, by suggestion id: every button is inert. */
     val agreeing: Set<String> = emptySet(),
     /** L: the last `I agree` got no server OK, by suggestion id; the card shows the red line. */
     val agreeFailed: Set<String> = emptySet(),
+    /** The same two for `Keep the original` (SHOWUP-221). */
+    val keeping: Set<String> = emptySet(),
+    val keepFailed: Set<String> = emptySet(),
 ) {
+    /** The selection dropped once its chip is hidden; the field keeps its text. */
+    fun withoutHiddenChip(): ChatUi =
+        if (selected == null || selected in visibleReasons(date, now)) this else copy(selected = null, guide = Guide.None)
+
     val locked: Boolean get() = fieldLocked(selected, guide)
     val canSend: Boolean get() = !sending && com.showup.chat.canSend(draft, locked)
 
@@ -178,7 +188,8 @@ class ChatViewModel(
         val prefillEdited: Boolean?,
         val at: Instant,
     ) {
-        fun shown() = ChatMessage("unsent:$clientId", reason, body, fromYou = true, sentAt = at, read = null, clientId = clientId, failed = true)
+        /** Under its chip only while that chip is still there: once it has closed, a resend goes as an ordinary message. */
+        fun shown(open: List<ChatReason>) = ChatMessage("unsent:$clientId", reason?.takeIf { it in open }, body, fromYou = true, sentAt = at, read = null, clientId = clientId, failed = true)
     }
 
     /**
@@ -188,7 +199,7 @@ class ChatViewModel(
     fun open(date: ActiveDate, entry: ChatEntry) {
         if (_ui.value.date?.id.let { it != null && it != date.id }) reset()
         val now = clock()
-        _ui.update { it.copy(date = date, now = now, left = false, callOffKept = callOffLedger.kept(date.id)) }
+        _ui.update { it.copy(date = date, now = now, left = false, callOffKept = callOffLedger.kept(date.id)).withoutHiddenChip() }
         visit = Visit(now, entry)
         // A thread already on screen from an earlier visit is loaded; otherwise the first read reports it.
         if (!_ui.value.loading && _ui.value.failed == null) reportOpened()
@@ -207,15 +218,29 @@ class ChatViewModel(
         val id = ui.date?.id ?: return
         if (poll?.isActive == true || ui.outcome != null || ui.left) return
         poll = viewModelScope.launch {
+            // The clock moves on its own, whether or not the reads land: offline near the meet time the countdown
+            // kept `in 0h 3m` after it (the SHOWUP-194 review), and a slow read kept a chip that could do nothing.
+            launch {
+                while (true) {
+                    // Only a change is written: a write redraws the whole chat, and this runs every second.
+                    if (shownAt(clock()) != shownAt(_ui.value.now)) tick()
+                    delay(CHAT_CLOCK_MS)
+                }
+            }
             while (true) {
-                // The countdown moves with the clock whether or not the reads land: offline near the
-                // meet time it kept `in 0h 3m` after it (the SHOWUP-194 review).
-                _ui.update { it.copy(now = clock()) }
                 refresh(id)
                 delay(CHAT_POLL_MS)
             }
         }
     }
+
+    /** What the clock moves on screen: the countdown's minute, and the chips. */
+    private fun shownAt(now: Instant): Pair<Long?, List<ChatReason>> {
+        val date = _ui.value.date
+        return date?.let { Math.floorDiv(Duration.between(now, it.meetAt).toMillis(), 60_000L) } to visibleReasons(date, now)
+    }
+
+    private fun tick() = _ui.update { it.copy(now = clock()).withoutHiddenChip() }
 
     /** `Try again` on a failed first read. The failure stays on screen until the read answers. */
     fun retry() {
@@ -244,9 +269,9 @@ class ChatViewModel(
         val now = clock()
         analytics?.report(ChatAnalytics.actionChipUsed(date, reason, surface, now))
         // Gated (Date 03): I'm here answers the tap; nothing is selected, drafted or sent.
-        // Date 05's two change chips are the same: a tap opens the picker (the host's route), it is not a
+        // Change meet time is the same: a tap opens the picker (the host's route), it is not a
         // draft -- a suggestion is not a message, and the field and the selected chip stay as they were.
-        if (gated || changeKindOf(reason) != null) return
+        if (gated || reason == ChatReason.ChangeTime) return
         if (reason == ChatReason.CantMakeIt) {
             guideShownAt = now
             _ui.update { it.copy(selected = reason, draft = "", guide = Guide.Locked) }
@@ -273,6 +298,9 @@ class ChatViewModel(
 
     /** Send: the trimmed text with the selected chip's reason, or none. */
     fun send() {
+        // A chip the clock has just closed goes before it is sent (SHOWUP-220): `can't make it` after the meet time would
+        // take the red link while Call it off together is already closed.
+        tick()
         val ui = _ui.value
         val date = ui.date ?: return
         if (!ui.canSend) return
@@ -298,7 +326,8 @@ class ChatViewModel(
             }
             _ui.update { now ->
                 // Text typed while it was sending is the person's: only what was sent is cleared.
-                val untouched = now.draft == draft && now.selected == reason
+                // A chip hidden while it was sending dropped the selection, not the text that went.
+                val untouched = now.draft == draft && (now.selected == reason || now.selected == null)
                 now.copy(
                     messages = shown(),
                     sending = false,
@@ -307,30 +336,31 @@ class ChatViewModel(
                     guide = if (untouched) Guide.None else now.guide,
                 )
             }
-            if (landed) reportSent(date, reason, body, prefillEdited(reason, body), isFirst)
+            if (landed) reportSent(date, clientId, reason, body, prefillEdited(reason, body), isFirst)
             if (sent is Outcome.Ok) refresh(date.id)
         }
     }
 
     /**
-     * A tap on a failed message's line: sends it again with the same reason and id. Once at a time --
-     * a second tap while it is on its way sends nothing.
+     * A tap on a failed message's line: sends it again with the same id, and the same reason unless its chip has closed
+     * since (as [send]). Once at a time -- a second tap while it is on its way sends nothing.
      */
     fun resend(clientId: String) {
         val ui = _ui.value
         val date = ui.date ?: return
         val unsent = outbox.firstOrNull { it.clientId == clientId } ?: return
         if (clientId in ui.resending) return
+        val reason = unsent.reason?.takeIf { it in visibleReasons(date, clock()) }
         val isFirst = sentNone(ui)
         _ui.update { it.copy(resending = it.resending + clientId) }
         viewModelScope.launch {
-            val sent = store.send(date.id, unsent.reason, unsent.body, clientId)
+            val sent = store.send(date.id, reason, unsent.body, clientId)
             if (sent is Outcome.Failed && !readDate(date.id)) return@launch
             // Sent -- or failed, but a poll meanwhile brought it (see [send]).
             val landed = sent is Outcome.Ok || read.any { it.clientId == clientId }
             if (landed && outbox.remove(unsent)) {
                 if (sent is Outcome.Ok) unconfirmed += sent.value
-                reportSent(date, unsent.reason, unsent.body, unsent.prefillEdited, isFirst)
+                reportSent(date, clientId, reason, unsent.body, unsent.prefillEdited, isFirst)
             }
             _ui.update { it.copy(messages = shown(), resending = it.resending - clientId) }
             if (sent is Outcome.Ok) refresh(date.id)
@@ -349,16 +379,36 @@ class ChatViewModel(
         val date = ui.date ?: return
         val changes = changes ?: return
         val card = ui.suggestions.firstOrNull { it.id == suggestionId } ?: return
-        if (card.byYou || card.status != ChangeStatus.Pending || suggestionId in ui.agreeing) return
-        _ui.update { it.copy(agreeing = it.agreeing + suggestionId, agreeFailed = it.agreeFailed - suggestionId) }
+        if (card.byYou || card.status != ChangeStatus.Pending || suggestionId in ui.agreeing + ui.keeping) return
+        _ui.update { it.copy(agreeing = it.agreeing + suggestionId, agreeFailed = it.agreeFailed - suggestionId, keepFailed = it.keepFailed - suggestionId) }
         viewModelScope.launch {
             when (changes.agree(date.id, suggestionId, AgreeSurface.Thread)) {
-                is AgreeResult.Agreed, AgreeResult.Stale -> refresh(date.id)
-                is AgreeResult.Failed -> _ui.update { it.copy(agreeFailed = it.agreeFailed + suggestionId) }
+                is AnswerResult.Done, AnswerResult.Stale -> refresh(date.id)
+                is AnswerResult.Failed -> _ui.update { it.copy(agreeFailed = it.agreeFailed + suggestionId) }
             }
             _ui.update { it.copy(agreeing = it.agreeing - suggestionId) }
         }
     }
+
+    /** `Keep the original` on a theirs-pending card (SHOWUP-221): as [agree], and the original time stays. */
+    fun keep(suggestionId: String) {
+        val ui = _ui.value
+        val date = ui.date ?: return
+        val changes = changes ?: return
+        val card = ui.suggestions.firstOrNull { it.id == suggestionId } ?: return
+        if (card.byYou || card.status != ChangeStatus.Pending || suggestionId in ui.agreeing + ui.keeping) return
+        _ui.update { it.copy(keeping = it.keeping + suggestionId, agreeFailed = it.agreeFailed - suggestionId, keepFailed = it.keepFailed - suggestionId) }
+        viewModelScope.launch {
+            when (changes.keep(date.id, suggestionId)) {
+                is AnswerResult.Done, AnswerResult.Stale -> refresh(date.id)
+                is AnswerResult.Failed -> _ui.update { it.copy(keepFailed = it.keepFailed + suggestionId) }
+            }
+            _ui.update { it.copy(keeping = it.keeping - suggestionId) }
+        }
+    }
+
+    /** The date with what this phone already knows of the I'm heres (`imHereView`), ahead of the next read. */
+    fun hold(date: ActiveDate) = _ui.update { if (it.date?.id == date.id) it.copy(date = date).withoutHiddenChip() else it }
 
     // ── Date 11, Call it off together (SHOWUP-215) ───────────────────────────────────────────────
 
@@ -483,10 +533,10 @@ class ChatViewModel(
                 // Not yet reported on this phone, in an earlier launch either: once per message.
                 val reported = received.reported(id)
                 val arrived = messages.filter { !it.fromYou && it.id !in reported }
-                _ui.update { it.copy(messages = messages, loading = false, failed = null, now = clock()) }
+                _ui.update { it.copy(messages = messages, loading = false, failed = null, now = clock()).withoutHiddenChip() }
                 reportOpened()
                 val date = _ui.value.date
-                if (date != null) landed.forEach { reportSent(date, it.reason, it.body, it.prefillEdited, isFirst = null) }
+                if (date != null) landed.forEach { reportSent(date, it.clientId, it.reason, it.body, it.prefillEdited, isFirst = null) }
                 arrived.forEach { analytics?.report(ChatAnalytics.messageReceived(id, it.reason, it.body.length)) }
                 received.record(id, arrived.map { it.id })
                 if (arrived.isNotEmpty()) store.markRead(id)
@@ -502,7 +552,7 @@ class ChatViewModel(
         val read = changes?.suggestions(id) as? Outcome.Ok ?: return
         _ui.update { ui ->
             val pending = read.value.filter { it.status == ChangeStatus.Pending }.map { it.id }.toSet()
-            ui.copy(suggestions = read.value, agreeFailed = ui.agreeFailed intersect pending)
+            ui.copy(suggestions = read.value, agreeFailed = ui.agreeFailed intersect pending, keepFailed = ui.keepFailed intersect pending)
         }
     }
 
@@ -516,7 +566,7 @@ class ChatViewModel(
             when (val found = read.value) {
                 is DateRead.Active -> if (found.date.id == id) {
                     _ui.update {
-                        val next = it.copy(date = found.date, now = clock(), callOffKept = callOffLedger.kept(found.date.id))
+                        val next = it.copy(date = found.date, now = clock(), callOffKept = callOffLedger.kept(found.date.id)).withoutHiddenChip()
                         // A failure belongs to the mode it happened in: the server moved the card on, so the red line goes.
                         if (next.callOffMode != it.callOffMode) next.copy(callOffFailed = false) else next
                     }
@@ -562,20 +612,22 @@ class ChatViewModel(
 
     /** What the thread shows: the last read, what was sent since, then the failed sends. */
     private fun shown(): List<ChatMessage> =
-        read + unconfirmed.filter { sent -> read.none { it.id == sent.id } } + outbox.map { it.shown() }
+        read + unconfirmed.filter { sent -> read.none { it.id == sent.id } } + outbox.map { it.shown(visibleReasons(_ui.value.date, clock())) }
 
     /** No message of this person's has been sent yet: `is_first` for the next. */
     private fun sentNone(ui: ChatUi): Boolean = ui.messages.none { it.fromYou && !it.failed }
 
     /**
      * `message_sent`, once per message, when it was actually sent. [isFirst] null: worked out now, for a
-     * failed send a read found landed -- the first of this person's if it is the only one.
+     * failed send a read found landed -- the first of this person's if it is the only one. The reason is the one the
+     * server stored: a late `can't make it` it kept as an ordinary message is reported as one.
      */
-    private fun reportSent(date: ActiveDate, reason: ChatReason?, body: String, edited: Boolean?, isFirst: Boolean?) {
+    private fun reportSent(date: ActiveDate, clientId: String, reason: ChatReason?, body: String, edited: Boolean?, isFirst: Boolean?) {
         visit?.let { it.sent++ }
         val latest = _ui.value.date ?: date
+        val stored = (unconfirmed + read).firstOrNull { it.clientId == clientId }
         val first = isFirst ?: (read.count { it.fromYou } <= 1)
-        analytics?.report(ChatAnalytics.messageSent(latest, reason, body.length, edited, first, clock()))
+        analytics?.report(ChatAnalytics.messageSent(latest, if (stored != null) stored.reason else reason, body.length, edited, first, clock()))
     }
 
     /** `chat_opened`, once per visit, once the chat has loaded -- never for a failed first load. */

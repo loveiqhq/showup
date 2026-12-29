@@ -16,16 +16,17 @@ export enum ChatReason {
   CantFind = 'cant_find',
   WhenArrive = 'when_arrive',
   ChangeTime = 'change_time',
+  /** Retired (registry 1.4.53): the place never changes. Stored rows from before Date 02 can still hold it. */
   ChangePlace = 'change_place',
   RunningLate = 'running_late',
   CantMakeIt = 'cant_make_it',
 }
 
 /**
- * The reasons a message may carry. `change_time` / `change_place` never produce a message: those chips
- * open the Date 05 picker (Date 02's chip table). `arrived` (registry §40) stays sendable: the chip
- * itself runs I'm here on the phone (Date 03, `entry: chat_chip`), and what it sends after that is
- * Date 02's update to decide. Nothing on the server reads a message's reason as an I'm here.
+ * The reasons a message may carry. `change_time` never produces a message: the chip opens
+ * the Date 05 picker; `change_place` is retired. `arrived` (registry §40) stays sendable: inside the I'm
+ * here window, before your own I'm here, the chip runs that and sends nothing; otherwise it is an ordinary
+ * chip. Nothing on the server reads a message's reason as an I'm here.
  */
 export const SENDABLE_REASONS: ReadonlySet<ChatReason> = new Set([
   ChatReason.OnMyWay,

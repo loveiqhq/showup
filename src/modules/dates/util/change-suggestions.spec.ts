@@ -6,7 +6,8 @@ import {
   agreeRefusal,
   changeStateOf,
   clockLabel,
-  isBindingVenue,
+  keepRefusal,
+  messagingOpenedAt,
   pickChangeRequest,
   replacesOf,
   suggestRefusal,
@@ -36,6 +37,7 @@ const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   deadline: at('2026-11-17T18:15:00Z'),
   createdAt: at('2026-11-17T17:00:00Z'),
   answeredAt: null,
+  replacedAt: null,
   expiredAt: null,
   expiredBindingTime: null,
   expiredBindingPlaceName: null,
@@ -112,43 +114,66 @@ describe('replacesOf', () => {
   });
 });
 
-describe('isBindingVenue', () => {
-  const venue = {
-    placeId: 'g1',
-    name: 'Cafe Krone',
-    location: { lat: 52.5016, lng: 13.4186 },
+describe('keepRefusal', () => {
+  const base = {
+    status: ChangeStatus.Pending,
+    senderId: THEM,
+    viewerId: ME,
+    deadline: at('2026-11-17T18:15:00Z'),
+    now: at('2026-11-17T17:00:00Z'),
   };
-  const candidate = {
-    placeId: 'g2',
-    name: 'Cafe Krone',
-    location: { lat: 52.5016, lng: 13.4186 },
-  };
-  it('matches by place id when the venue has one', () => {
-    expect(isBindingVenue(venue, { ...candidate, placeId: 'g1' })).toBe(true);
-    // Same name and spot but a different id: two places.
-    expect(isBindingVenue(venue, candidate)).toBe(false);
-  });
-  it('without an id matches the same name within 50 m', () => {
-    const bare = { ...venue, placeId: null };
-    expect(isBindingVenue(bare, candidate)).toBe(true);
-    expect(
-      isBindingVenue(bare, {
-        ...candidate,
-        location: { lat: 52.5019, lng: 13.4186 },
-      }),
-    ).toBe(true);
-    expect(
-      isBindingVenue(bare, {
-        ...candidate,
-        location: { lat: 52.503, lng: 13.4186 },
-      }),
-    ).toBe(false);
-    expect(isBindingVenue(bare, { ...candidate, name: 'Bar Lenz' })).toBe(
-      false,
+  it('lets the receiver keep the original on a pending one, until its deadline', () => {
+    expect(keepRefusal(base)).toBeNull();
+    expect(keepRefusal({ ...base, now: at('2026-11-17T18:15:00Z') })).toBe(
+      'expired',
     );
   });
-  it('is never the binding place when there is none', () => {
-    expect(isBindingVenue(null, candidate)).toBe(false);
+  it('refuses the sender and every settled one, agreed included', () => {
+    expect(keepRefusal({ ...base, senderId: ME })).toBe('sender');
+    for (const status of Object.values(ChangeStatus)) {
+      if (status === ChangeStatus.Pending) continue;
+      expect(keepRefusal({ ...base, status })).toBe('not_pending');
+    }
+  });
+});
+
+describe('messagingOpenedAt', () => {
+  // The chat opens at 17:30 for a 19:00 date.
+  const early = { createdAt: at('2026-11-17T16:02:00Z') };
+  const now = at('2026-11-17T17:40:00Z');
+  const opened = at('2026-11-17T17:30:00Z');
+  it('is meet - 1:30 for a suggestion made before it and still open then', () => {
+    expect(messagingOpenedAt(row(early), null, now)).toEqual(opened);
+    // Answered after messaging opened: the card and its line stay where they were.
+    expect(
+      messagingOpenedAt(
+        row({ ...early, status: ChangeStatus.Kept, answeredAt: now }),
+        null,
+        now,
+      ),
+    ).toEqual(opened);
+  });
+  it('is null before messaging opens, and for one made after it', () => {
+    expect(
+      messagingOpenedAt(row(early), null, at('2026-11-17T17:29:59Z')),
+    ).toBeNull();
+    expect(messagingOpenedAt(row({ createdAt: opened }), null, now)).toBeNull();
+  });
+  it('is null when it was settled before messaging opened, whichever way', () => {
+    const before = at('2026-11-17T17:00:00Z');
+    for (const key of ['answeredAt', 'replacedAt', 'expiredAt'] as const) {
+      expect(
+        messagingOpenedAt(row({ ...early, [key]: before }), null, now),
+      ).toBeNull();
+    }
+  });
+  it('is null in a chat that was already open when it was made (an agreed later time)', () => {
+    expect(
+      messagingOpenedAt(row(early), at('2026-11-17T16:00:00Z'), now),
+    ).toBeNull();
+  });
+  it('is null for a place', () => {
+    expect(messagingOpenedAt(place(early), null, now)).toBeNull();
   });
 });
 
@@ -206,7 +231,6 @@ describe('toPendingDto / toSuggestionDto', () => {
     expect(dto.answeredAt).toBe('2026-11-17T17:10:00.000Z');
     expect(dto.expiredAt).toBeUndefined();
     expect(dto.expiredBindingTime).toBeUndefined();
-    expect(dto.expiredBindingPlace).toBeUndefined();
   });
 
   it('an expired one carries the binding that stayed', () => {
@@ -221,7 +245,6 @@ describe('toPendingDto / toSuggestionDto', () => {
     );
     expect(dto.expiredAt).toBe('2026-11-17T18:30:00.000Z');
     expect(dto.expiredBindingTime).toBe('2026-11-17T19:00:00.000Z');
-    expect(dto.expiredBindingPlace).toEqual({ name: 'Cafe Krone' });
   });
 });
 
@@ -234,23 +257,12 @@ describe('pickChangeRequest', () => {
     ).toBeNull();
   });
 
-  it('takes the earliest deadline', () => {
-    const early = place({ deadline: at('2026-11-17T18:00:00Z') });
-    const late = row({ deadline: at('2026-11-17T18:30:00Z') });
-    expect(pickChangeRequest([late, early], ME)?.id).toBe(early.id);
-  });
-
-  it('puts time first on a tie', () => {
-    const p = place();
-    const t = row();
-    expect(pickChangeRequest([p, t], ME)?.id).toBe(t.id);
-    expect(pickChangeRequest([t, p], ME)?.id).toBe(t.id);
-  });
-
-  it('ignores my own suggestions even when earlier', () => {
-    const mine = row({ senderId: ME, deadline: at('2026-11-17T10:00:00Z') });
-    const theirs = place();
-    expect(pickChangeRequest([mine, theirs], ME)?.id).toBe(theirs.id);
+  it('is the match’s open time, never mine and never a place', () => {
+    const theirs = row();
+    expect(
+      pickChangeRequest([row({ senderId: ME }), place(), theirs], ME)?.id,
+    ).toBe(theirs.id);
+    expect(pickChangeRequest([place()], ME)).toBeNull();
   });
 });
 
@@ -259,34 +271,24 @@ describe('changeStateOf', () => {
     viewerId: ME,
     bindingAt: BINDING,
     slots: [at('2026-11-17T19:15:00Z'), at('2026-11-17T19:30:00Z')],
-    anyConfirmed: false,
-    placeWas: null,
   };
 
-  it('carries the cutoff, allowed, the slots and the pending list', () => {
+  it('carries the cutoff, the slots and the pending list', () => {
     const pending = row({ senderId: ME });
     const state = changeStateOf({
       ...base,
       rows: [pending, row({ status: ChangeStatus.Replaced })],
     });
     expect(state.cutoffAt).toBe('2026-11-17T18:15:00.000Z');
-    expect(state.allowed).toBe(true);
     expect(state.slots).toEqual([
       '2026-11-17T19:15:00.000Z',
       '2026-11-17T19:30:00.000Z',
     ]);
     expect(state.pending.map((p) => p.id)).toEqual([pending.id]);
     expect(state.timeWas).toBeUndefined();
-    expect(state.placeWas).toBeUndefined();
   });
 
-  it('allowed is false once anyone has a stored I’m here', () => {
-    expect(
-      changeStateOf({ ...base, rows: [], anyConfirmed: true }).allowed,
-    ).toBe(false);
-  });
-
-  it('timeWas and placeWas come from the FIRST agreed suggestion of that kind', () => {
+  it('timeWas comes from the FIRST agreed time, never from an old agreed place', () => {
     const first = row({
       status: ChangeStatus.Agreed,
       answeredAt: at('2026-11-17T16:00:00Z'),
@@ -304,22 +306,7 @@ describe('changeStateOf', () => {
     const state = changeStateOf({
       ...base,
       rows: [second, agreedPlace, first],
-      placeWas: { name: 'Cafe Krone', address: 'Oranienstrasse 42' },
     });
     expect(state.timeWas).toBe('2026-11-17T18:00:00.000Z');
-    expect(state.placeWas).toEqual({
-      name: 'Cafe Krone',
-      address: 'Oranienstrasse 42',
-    });
-  });
-
-  it('no placeWas without an agreed place, even when one is offered', () => {
-    expect(
-      changeStateOf({
-        ...base,
-        rows: [],
-        placeWas: { name: 'Cafe Krone' },
-      }).placeWas,
-    ).toBeUndefined();
   });
 });

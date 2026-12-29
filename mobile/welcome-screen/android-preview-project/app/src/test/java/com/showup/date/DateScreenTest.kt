@@ -136,14 +136,6 @@ class DateScreenTest {
         onAllNodesWithText("Open chat").assertCountEquals(0)
     }
 
-    private fun withChange(slots: Int = 1, allowed: Boolean = true, cutoff: Instant = meet.minusSeconds(1800)) = ui().let {
-        it.copy(
-            date = it.date!!.copy(
-                change = com.showup.change.DateChange(cutoff, allowed, List(slots) { n -> meet.plusSeconds(900L * (n + 1)) }, null, null, emptyList()),
-            ),
-        )
-    }
-
     private fun allowed(now: Instant = locked, change: Boolean = true) =
         ui(now).let { it.copy(date = it.date!!.copy(changeAllowed = change)) }
 

@@ -47,7 +47,7 @@ class ImHereRoutingTest {
         place = DatePlace("Cafe Krone", null), match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = imHere,
-        change = DateChange(meet.minusSeconds(1800), allowed, listOf(meet.plusSeconds(900)), null, null, emptyList()),
+        change = DateChange(listOf(meet.plusSeconds(900)), null, emptyList()), changeAllowed = allowed,
     )
 
     private fun ui(state: ImHereState = ImHereState.None, met: Boolean = false, partnerAt: Instant? = null) = ImHereUi(
@@ -64,7 +64,7 @@ class ImHereRoutingTest {
         val shown = imHereView(read, ui(ImHereState.You))
         assertTrue(shown.youHere)
         assertFalse(cancelLinkShown(shown))
-        assertFalse(shown.change!!.allowed)
+        assertFalse(shown.changeAllowed)
     }
 
     @Test
@@ -85,7 +85,7 @@ class ImHereRoutingTest {
     @Test
     fun `the other person's I'm here alone closes new suggestions, as the server's block does`() {
         val shown = imHereView(date(), ui(partnerAt = inside))
-        assertFalse(shown.change!!.allowed)
+        assertFalse(shown.changeAllowed)
         assertFalse("not your own", shown.youHere)
         assertTrue("the link stays for the other's", cancelLinkShown(shown))
     }

@@ -291,7 +291,7 @@ private struct TutorialFlow: View {
                                             analytics: AppAnalytics.shared, players: sharedMediaPlayer)
     /// An open like sheet and its message, so a process the system ended reopens them (`attachSearch`).
     @SceneStorage private var searchLikeStored: String
-    /// The open picker's selection, field and send id (`ChangePickerDraft`), epoch-scoped like every key here. The
+    /// The open picker's selection and send id (`ChangePickerDraft`), epoch-scoped like every key here. The
     /// pushed destination is not restored after the process dies; opening the same picker again finds this.
     @SceneStorage private var changeStored: String
     /// The open Date 06 sheet and its step (`DateEndDraft`), epoch-scoped like every key here.
@@ -350,7 +350,7 @@ private struct TutorialFlow: View {
         return apiChatStore
     }
     @State private var chatModel: ChatModel?
-    // The time or place picker (SHOWUP-196, Date 05), over the Date screen or the chat: one model per showing,
+    // The time picker (SHOWUP-196, Date 05), over the Date screen or the chat: one model per showing,
     // made when a chip, a tile or Suggest another opens it. Android's route-scoped `ChangePickerViewModel`.
     private let apiChangeStore = ChangeRepository(api: APIAccess.client)
     private var changeStore: any ChangeStoring {
@@ -1210,7 +1210,7 @@ private struct TutorialFlow: View {
         .onChange(of: dateCancel.ui.openPicker) { _, asked in
             guard asked else { return }
             dateCancel.consumePicker()
-            openChangePicker(.changePicker(kind: .time, entry: .cancelSheet))
+            openChangePicker(.changePicker(entry: .cancelSheet, answers: nil))
         }
         // Message {name}: the sheet is closed, nothing is cancelled, the chat opens.
         .onChange(of: dateCancel.ui.openChat) { _, asked in
@@ -1461,7 +1461,7 @@ private struct TutorialFlow: View {
             onRetryCallOff: { dateModel.retryCallOff() },
             onAgree: { dateModel.agreeRequest() },
             // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
-            onSuggestAnother: { kind in openChangePicker(counterCardRoute(kind)) },
+            onSuggestAnother: { answered in openChangePicker(counterCardRoute(answered)) },
             // N's two buttons: the one tap from the card, and the scanner.
             onImHere: { _ = imHereModel?.tap(.coordinateCard) },
             onScan: { _ = imHereModel?.openScanner() },
@@ -1704,26 +1704,23 @@ private struct TutorialFlow: View {
     /// The picker for `route`, pushed over whatever is up (the Date screen, or the chat above it). Suggest another
     /// (Date 05 cards) calls this with `counter_card` / `counter_thread`, which fires only `change_picker_opened`.
     func openChangePicker(_ route: AppRoute) {
-        guard case .changePicker(let kind, let entry) = route, let dateId = dateModel.state.date?.id else { return }
+        guard case .changePicker(let entry, let answers) = route, let dateId = dateModel.state.date?.id else { return }
         let stored = $changeStored
-        let restored = ChangePickerDraft.decode(changeStored).flatMap { $0.dateId == dateId && $0.kind == kind.rawValue ? $0 : nil }
-        changeModel = ChangePickerModel(kind: kind, entry: entry, store: changeStore, analytics: AppAnalytics.shared,
+        let restored = ChangePickerDraft.decode(changeStored).flatMap { $0.dateId == dateId ? $0 : nil }
+        changeModel = ChangePickerModel(entry: entry, store: changeStore, analytics: AppAnalytics.shared, answersId: answers,
                                         restoring: restored, persist: { stored.wrappedValue = $0 })
         chatPath.append(route)
     }
 
-    /// A time or place picker: the model's `done` closes it with the date read again, `closed` closes it as Cancel.
+    /// The time picker: the model's `done` closes it with the date read again, `closed` closes it as Cancel.
     @ViewBuilder private var changePickerView: some View {
         if let model = changeModel, let date = dateModel.state.date {
             ChangePickerScreen(
                 ctx: ChangeSheetContext(name: date.match.name, bindingTime: date.meetAt,
-                                        bindingPlace: date.place?.name ?? "", slots: date.change?.slots ?? [],
+                                        slots: date.change?.slots ?? [],
                                         zone: .current),
                 ui: model.ui,
-                onSelectSlot: { model.selectSlot($0) },
-                onSelectPlace: { model.selectPlace($0) },
-                onQuery: { model.setQuery($0) },
-                onRetry: { model.retryPlaces() },
+                onSelect: { model.selectSlot($0) },
                 onSuggest: { model.suggest() },
                 onCancel: { model.cancel() })
                 .toolbar(.hidden, for: .navigationBar)
@@ -1779,6 +1776,11 @@ private struct TutorialFlow: View {
         }
     }
 
+    /// The chat's date with this phone's own I'm here merged forward.
+    private func holdImHere(_ model: ChatModel) {
+        if let date = model.ui.date, let here = imHereModel?.ui { model.hold(imHereView(date, here)) }
+    }
+
     /// Back, or an undo, off the chat: the visit ends and the Date screen is what is left.
     private func leaveChat(_ model: ChatModel) {
         model.close()
@@ -1809,9 +1811,12 @@ private struct TutorialFlow: View {
                         model.pick(reason, surface: surface)
                         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
                                                         to: nil, from: nil, for: nil)
+                        if let read = model.ui.date { dateModel.hold(read) }
                         openChangePicker(route)
                         return
                     }
+                    // The window on this tap's clock: under the chat nothing else moves it between reads.
+                    imHereModel?.tick()
                     // The check's sheet opens over the composer: the keyboard goes away first.
                     routeChatChip(reason, ui: imHereModel?.ui,
                                   pick: { gated in model.pick(reason, surface: surface, gated: gated) },
@@ -1835,11 +1840,13 @@ private struct TutorialFlow: View {
                 onRetry: { model.retry() },
                 onResend: { model.resend($0) },
                 onAgree: { model.agree($0) },
+                onKeep: { model.keep($0) },
                 // Suggest another on a card in the thread: change_picker_opened only, entry counter_thread.
-                onCounter: { kind in
+                onCounter: { answered in
                     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),
                                                     to: nil, from: nil, for: nil)
-                    openChangePicker(counterThreadRoute(kind))
+                    if let read = model.ui.date { dateModel.hold(read) }
+                    openChangePicker(counterThreadRoute(answered))
                 })
                 })
                 .toolbar(.hidden, for: .navigationBar)
@@ -1855,7 +1862,11 @@ private struct TutorialFlow: View {
                 // The chat's reads are the freshest while it is up (the Date model does not poll then).
                 .onChange(of: model.ui.date, initial: true) { _, read in
                     if let read { imHereModel?.bind(read) }
+                    holdImHere(model)
                 }
+                // What this phone just stored (an I'm here from the chip) reaches the chat at once, before its next read:
+                // the chips it closes hide in place (SHOWUP-220).
+                .onChange(of: imHereModel?.ui) { _, _ in holdImHere(model) }
                 // Ended from anywhere -- this phone, the match, a second tap -- or gone some other way.
                 .onChange(of: model.ui.outcome) { _, outcome in
                     if let outcome {
@@ -2559,7 +2570,7 @@ private struct TutorialFlow: View {
                 case .typeNote: dateCancel.setNote(demoTypedNote)
                 case .confirmCancel: dateCancel.cancel()
                 // SHOWUP-215's G and H are on the chat's own sheet: run once the chat is up (below).
-                case .openCallOffCancel, .confirmCallOffCancel: break
+                case .openCallOffCancel, .confirmCallOffCancel, .pickCantMakeIt: break
                 }
             }
         }
@@ -2584,18 +2595,16 @@ private struct TutorialFlow: View {
                 chatModel?.openCancelSheet()
                 if steps.contains(.confirmCallOffCancel) { chatModel?.confirmCancel() }
             }
+            // SHOWUP-220 C and D: the tap on the chip, so the guide is up.
+            if steps.contains(.pickCantMakeIt) {
+                for _ in 0..<50 where chatModel?.ui.loading != false {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                chatModel?.pick(.cantMakeIt, surface: .entry)
+            }
         case .timePicker:
             openChat()
-            openChangePicker(.changePicker(kind: .time, entry: .chatChip))
-        case .placePicker:
-            openChat()
-            // N opens on its search: the picker restores a draft's query as it does after the process died.
-            if let query = demoQuery(frame) {
-                changeStored = ChangePickerDraft(dateId: DevDateDemo.demoDateId, kind: ChangeKind.place.rawValue, slot: nil,
-                                                 place: nil, query: query, fromSearch: false, attemptValue: nil,
-                                                 attemptId: nil).encoded
-            }
-            openChangePicker(.changePicker(kind: .place, entry: .chatChip))
+            openChangePicker(.changePicker(entry: .chatChip, answers: nil))
         }
     }
 
@@ -2645,8 +2654,8 @@ private struct TutorialFlow: View {
                         case .matchKeepsCallOff: _ = await store.partnerAnswersCallOff(.keep)
                         case .expireCallOff: _ = await store.expireCallOff()
                         case .partnerChecksIn: _ = await store.partnerChecksIn()
-                        case .matchSuggestsTime: _ = await store.matchSuggests(kind: .time)
-                        case .matchSuggestsPlace: _ = await store.matchSuggests(kind: .place)
+                        case .matchSuggestsTime: _ = await store.matchSuggests()
+                        case .matchKeeps: _ = await store.matchKeeps()
                         case .matchAgrees: _ = await store.matchAgrees()
                         case .expireSuggestions: _ = await store.expireSuggestions()
                         case .partnerCancels: _ = await store.partnerCancels()

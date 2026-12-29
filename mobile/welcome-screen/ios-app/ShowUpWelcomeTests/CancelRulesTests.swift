@@ -54,7 +54,7 @@ final class CancelRulesTests: XCTestCase {
         XCTAssertFalse(cancelTimeTileShown(d, now: meet.addingTimeInterval(-45 * 60)))
         XCTAssertFalse(cancelTimeTileShown(date(timeChange: false), now: meet.addingTimeInterval(-3600)))
         XCTAssertEqual(cancelTimeTileShown(d, now: meet.addingTimeInterval(-3600)),
-                       timeChangePossible(d, now: meet.addingTimeInterval(-3600)))
+                       changeOpen(d, now: meet.addingTimeInterval(-3600)))
     }
 
     func testTheChatFollowsTheClockAndNotAnythingElse() {

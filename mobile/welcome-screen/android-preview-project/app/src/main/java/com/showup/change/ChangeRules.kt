@@ -2,7 +2,7 @@
  * ChangeRules.kt
  * ShowUp · Date 05's rules, as plain functions (SHOWUP-196)
  *
- * When the change tiles and chips show, the deadline, the distance line, the labels. No view, so each
+ * When Change meet time shows, the chat's chips, the deadline, the labels. No view, so each
  * is tested without one (`ChangeRulesTest`); Swift has the same functions under the same names.
  */
 package com.showup.change
@@ -10,7 +10,7 @@ package com.showup.change
 import com.showup.AppRoute
 import com.showup.chat.ChatReason
 import com.showup.chat.ChipSurface
-import com.showup.chat.SHOWN_REASONS
+import com.showup.date.ActiveDate
 import com.showup.search.meetTime
 import java.time.Instant
 import java.time.ZoneId
@@ -31,78 +31,46 @@ fun latestSlot(slots: List<Instant>): Instant? = slots.maxOrNull()
 fun changeClock(at: Instant, zone: ZoneId): String = meetTime(at, zone)
 
 /**
- * Whether the entry for [kind] shows, for the locked card's tiles and the chat's two chips alike (R7, one
- * check). Hidden for both people when the server says no (a committed check-in), from the cutoff on, and --
- * for the time only -- while there is no later slot. Evaluated with the screens' clock tick, so they hide in
- * place. A server before Date 05 sends no block: neither shows.
+ * Whether a new meet time can still be suggested: the one check behind Date 01's pill, the chat's chip and its cancel
+ * guide, Date 07's sheet and the card's `Suggest another`. The answer is the SERVER's ([ActiveDate.changeAllowed]: before
+ * the cutoff, nobody here yet, a later slot exists); the phone only lets it lapse as the clock passes meet - 0:45, so
+ * every one of them hides in place between two reads.
  */
-fun changeKindAvailable(change: DateChange?, kind: ChangeKind, now: Instant): Boolean {
-    if (!changeWindowOpen(change, now)) return false
-    return kind != ChangeKind.Time || change!!.slots.isNotEmpty()
+fun changeOpen(date: ActiveDate?, now: Instant): Boolean =
+    date != null && date.changeAllowed && now < changeDeadline(date.meetAt)
+
+/**
+ * The chips the start grid and the dock show (SHOWUP-220): one that can do nothing any more is hidden, never dead.
+ * `Change meet time` while [changeOpen]; `I can't make it today` until the meet time and the viewer's own I'm here (after
+ * either, sending it would take Cancel my date away and leave no way out); every other chip always.
+ */
+fun visibleReasons(date: ActiveDate?, now: Instant): List<ChatReason> = ChatReason.entries.filter {
+    when (it) {
+        ChatReason.ChangeTime -> changeOpen(date, now)
+        ChatReason.CantMakeIt -> date != null && now < date.meetAt && !date.youHere
+        else -> true
+    }
 }
 
 /**
- * The first half of [changeKindAvailable]: a new time or place can still be agreed at [now] -- the server says so
- * (no committed check-in), and the cutoff has not passed. Date 07's cancel sheet reads this same function (R12),
- * so its body line, its tiles and its `Message {name} instead` follow Date 05's gate and never a copy of it.
- */
-fun changeWindowOpen(change: DateChange?, now: Instant): Boolean =
-    change != null && change.allowed && now < change.cutoffAt
-
-/** The locked card's tiles, in the chips' order. */
-fun changeTilesFor(change: DateChange?, now: Instant): List<ChatReason> = buildList {
-    if (changeKindAvailable(change, ChangeKind.Time, now)) add(ChatReason.ChangeTime)
-    if (changeKindAvailable(change, ChangeKind.Place, now)) add(ChatReason.ChangePlace)
-}
-
-/** The chips the start grid and the dock show: the shipped ones, the two changes only while [changeTilesFor] has them. */
-fun visibleReasons(change: DateChange?, now: Instant): List<ChatReason> {
-    val changes = changeTilesFor(change, now).toSet()
-    return SHOWN_REASONS.filter { it !in setOf(ChatReason.ChangeTime, ChatReason.ChangePlace) || it in changes }
-}
-
-/** The kind a change chip or tile opens; null for any other chip. */
-fun changeKindOf(reason: ChatReason): ChangeKind? = when (reason) {
-    ChatReason.ChangeTime -> ChangeKind.Time
-    ChatReason.ChangePlace -> ChangeKind.Place
-    else -> null
-}
-
-/**
- * The picker a chip or tile opens: its kind, and the §42 entry -- `coordinate_tile` for the locked card's
- * tiles, `chat_chip` for the grid and the dock. Null for a chip that opens no picker.
+ * The picker a chip or the Date screen's pill opens, with its §42 entry -- `coordinate_tile` for the pill, `chat_chip` for
+ * the grid and the dock. Null for a chip that opens no picker.
  */
 fun changePickerRoute(reason: ChatReason, surface: ChipSurface): AppRoute.ChangePicker? {
-    val kind = changeKindOf(reason) ?: return null
+    if (reason != ChatReason.ChangeTime) return null
     val entry = if (surface == ChipSurface.CoordinateCard) ChangeEntry.CoordinateTile else ChangeEntry.ChatChip
-    return AppRoute.ChangePicker(kind.wire, entry.wire)
+    return AppRoute.ChangePicker(entry.wire)
 }
 
-/** `Suggest another` on a card in the thread: the picker of the same kind, entry `counter_thread` (§42). */
-fun counterThreadRoute(kind: ChangeKind): AppRoute.ChangePicker = AppRoute.ChangePicker(kind.wire, ChangeEntry.CounterThread.wire)
+/** `Suggest another` on the card [answersId] in the thread: the picker, entry `counter_thread` (§42). */
+fun counterThreadRoute(answersId: String) = AppRoute.ChangePicker(ChangeEntry.CounterThread.wire, answersId)
 
-/** `Suggest another` on the request card while the chat is locked: the picker of the request's kind, entry `counter_card` (§42). */
-fun counterCardRoute(kind: ChangeKind): AppRoute.ChangePicker = AppRoute.ChangePicker(kind.wire, ChangeEntry.CounterCard.wire)
+/** `Suggest another` on the request card while the chat is locked: the picker, entry `counter_card` (§42). */
+fun counterCardRoute(answersId: String) = AppRoute.ChangePicker(ChangeEntry.CounterCard.wire, answersId)
 
-/**
- * `350 m` under a kilometre, rounded to the nearest 50; `1.1 km` from it, one decimal (R3). Integer maths
- * so a half rounds up on every phone: 349 is 350 m, 999 reads `1.0 km` (50 m steps reach a full kilometre),
- * 1049 is `1.0 km`, 1050 is `1.1 km`. Never in analytics.
- */
-fun formatDistance(meters: Int): String {
-    val m = meters.coerceAtLeast(0)
-    val stepped = (m + 25) / 50 * 50
-    if (m < 1000 && stepped < 1000) return "$stepped m"
-    val tenths = (m + 50) / 100
-    return "${tenths / 10}.${tenths % 10} km"
-}
-
-/** `Café`, `Bar`, `Restaurant`: the card and request card read `{Type} · {address}`. */
+/** `Café`, `Bar`, `Restaurant`: a retired place card reads `{Type} · {address}`. */
 fun placeTypeLabel(type: PlaceType): String = when (type) {
     PlaceType.Cafe -> "Café"
     PlaceType.Bar -> "Bar"
     PlaceType.Restaurant -> "Restaurant"
 }
-
-/** The row's tag, uppercased as the kit draws it. */
-fun placeTypeTag(type: PlaceType): String = placeTypeLabel(type).uppercase()

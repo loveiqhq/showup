@@ -330,21 +330,27 @@ final class EvidenceShots: XCTestCase {
         }
     }
 
-    /// SHOWUP-196's evidence: A to N at the three frames the acceptance criteria name -- 42 images, named
-    /// `<letter>-<name>-<w>x<h>.png`. Android's `SHOWUP-196` block, frame for frame (the frames are `ChangeSamples`).
+    /// Date 05's and the Date 02 update's evidence at the three ticket frames, named `<letter>-<name>-<w>x<h>.png` as
+    /// Android's: the SHOWUP-196 frames SHOWUP-221 left as built, SHOWUP-220 A to F, SHOWUP-221 A to H.
     func testChangeTimeAndPlaceEvidence() throws {
-        let dir = try folder("196-change-time-place")
         XCTAssertEqual(frames.count, 3, "the three ticket frames")
-        let names: [(String, String)] = [
-            ("A", "time-picker"), ("B", "place-picker"), ("C", "sent-waiting"), ("D", "date-yours-waiting"),
-            ("E", "request-chat-open"), ("F", "answer-in-chat"), ("G", "agreed"), ("H", "expired"),
-            ("I", "locked-tiles"), ("J", "request-chat-locked"), ("K", "suggest-failed"), ("L", "agree-failed"),
-            ("M", "places-failed"), ("N", "no-place-found"),
+        let kept: [(String, String)] = [
+            ("C", "sent-waiting"), ("D", "date-yours-waiting"), ("E", "request-chat-open"), ("G", "agreed"),
+            ("I", "locked-pill"), ("K", "suggest-failed"), ("L", "agree-failed"), ("L-thread", "agree-failed-in-chat"),
         ]
+        let chat: [(String, String)] = [
+            ("A", "start-seven-chips"), ("B", "arrived-runs-im-here"), ("C", "guide-time-open"), ("D", "guide-time-closed"),
+            ("E", "call-off-card"), ("F", "after-meet-time"),
+        ]
+        let change: [(String, String)] = [
+            ("A", "time-picker"), ("B", "received"), ("C", "you-kept"), ("D", "they-kept"), ("E", "expired"),
+            ("F", "request-chat-locked"), ("G", "early-card-first"), ("H", "retired-place"),
+        ]
+        let dir196 = try folder("196-change-time"), dir220 = try folder("220-coordinate-chat"), dir221 = try folder("221-change-time")
         for device in frames {
-            for (letter, name) in names {
-                try shoot(ChangeSamples.frame(letter), "\(letter)-\(name)", on: device, into: dir)
-            }
+            for (letter, name) in kept { try shoot(ChangeSamples.frame(letter), "\(letter)-\(name)", on: device, into: dir196) }
+            for (letter, name) in chat { try shoot(ChatUpdateSamples.frame("220\(letter)"), "\(letter)-\(name)", on: device, into: dir220) }
+            for (letter, name) in change { try shoot(ChangeSamples.frame("221\(letter)"), "\(letter)-\(name)", on: device, into: dir221) }
         }
     }
 

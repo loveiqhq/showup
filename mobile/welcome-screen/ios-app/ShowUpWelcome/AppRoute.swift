@@ -46,7 +46,8 @@ enum AppRoute: Hashable, Sendable {
     /// `endCase` (SHOWUP-218, 219): Date 09's or 12's case; nil on Date 08.
     case partnerEnded(dateId: String, name: String, screen: PartnerScreen, photoURL: URL?, meetAt: String? = nil,
                       metConfirmed: Bool = false, endCase: EndCase? = nil)
-    /// The time or place picker (SHOWUP-196, Date 05 A, B, K, M, N), pushed over whatever opened it: the Date
-    /// screen's locked card, or the chat. `kind` and the §42 `entry` ride in the route; back is Cancel.
-    case changePicker(kind: ChangeKind, entry: ChangeEntry)
+    /// The time picker (SHOWUP-196, Date 05 A and K), pushed over whatever opened it: the Date
+    /// screen's locked card, or the chat. The §42 `entry` and, for Suggest another, the suggestion it `answers` ride in the
+    /// route; back is Cancel.
+    case changePicker(entry: ChangeEntry, answers: String?)
 }

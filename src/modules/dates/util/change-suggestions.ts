@@ -1,8 +1,6 @@
-import { haversineMeters, type LatLng } from '../../location/location.geo';
 import { localParts } from '../../search/util/search';
 import {
   ChangePendingDto,
-  ChangePlaceWasDto,
   ChangeStateDto,
   ChangeSuggestionDto,
 } from '../dto/change.dto';
@@ -11,6 +9,7 @@ import {
   ChangeStatus,
 } from '../entities/date-change-suggestion.entity';
 import { changeDeadline, cutoffPassed, type PlaceType } from './change-rules';
+import { chatOpensAt } from './pre-date-chat';
 
 /** A suggestion row as far as the payload, the thread and the rules read it (no coordinates). */
 export interface ChangeRow {
@@ -28,6 +27,7 @@ export interface ChangeRow {
   deadline: Date;
   createdAt: Date;
   answeredAt: Date | null;
+  replacedAt: Date | null;
   expiredAt: Date | null;
   expiredBindingTime: Date | null;
   expiredBindingPlaceName: string | null;
@@ -80,6 +80,39 @@ export function agreeRefusal(input: {
   return null;
 }
 
+/**
+ * Why `Keep the original` is refused with 409 (SHOWUP-221); null when the viewer may keep. The same rules
+ * as `I agree`, but a second keep is refused like any settled one: the phone re-reads and shows the kept card.
+ */
+export function keepRefusal(
+  input: Parameters<typeof agreeRefusal>[0],
+): 'sender' | 'not_pending' | 'expired' | null {
+  const refusal = agreeRefusal(input);
+  return refusal === 'already_agreed' ? 'not_pending' : refusal;
+}
+
+/**
+ * When messaging opened, for a time suggestion made BEFORE that and still open at that moment (SHOWUP-221,
+ * frame G): its card is the first item in the thread. Null for every other one.
+ *
+ * Read from the row alone, so it never moves: while a time suggestion is open its `wasTime` IS the binding
+ * time. `unlockedAt` rules out a chat already open when the suggestion was made (an agreed later time keeps
+ * an open chat open, and the new meet time's own − 1:30 is then still ahead).
+ */
+export function messagingOpenedAt(
+  row: ChangeRow,
+  unlockedAt: Date | null,
+  now: Date,
+): Date | null {
+  if (row.kind !== ChangeKind.Time) return null;
+  const opens = chatOpensAt(row.wasTime);
+  const made = row.createdAt.getTime();
+  if (made >= opens.getTime() || now.getTime() < opens.getTime()) return null;
+  if (unlockedAt && unlockedAt.getTime() <= made) return null;
+  const settled = row.answeredAt ?? row.replacedAt ?? row.expiredAt;
+  return settled && settled.getTime() < opens.getTime() ? null : opens;
+}
+
 /** `change_suggested.replaces`: whose open same-kind suggestion this one replaced. */
 export function replacesOf(
   replacedSenderId: string | null,
@@ -87,33 +120,6 @@ export function replacesOf(
 ): 'none' | 'own' | 'theirs' {
   if (replacedSenderId === null) return 'none';
   return replacedSenderId === senderId ? 'own' : 'theirs';
-}
-
-/** A place as the binding-venue check reads it. */
-export interface VenueIdentity {
-  placeId: string | null;
-  name: string;
-  location: LatLng;
-}
-
-/** The distance within which a same-named venue without a place id is the same place. */
-const SAME_PLACE_METERS = 50;
-
-/**
- * Whether a candidate place IS the date's current meet place: by `place_id` when the venue has one,
- * otherwise by the same name within 50 m (a seeded venue has no id). A suggestion of it is refused,
- * and the places list leaves it out.
- */
-export function isBindingVenue(
-  venue: VenueIdentity | null,
-  candidate: VenueIdentity,
-): boolean {
-  if (!venue) return false;
-  if (venue.placeId) return venue.placeId === candidate.placeId;
-  return (
-    venue.name.trim().toLowerCase() === candidate.name.trim().toLowerCase() &&
-    haversineMeters(venue.location, candidate.location) <= SAME_PLACE_METERS
-  );
 }
 
 /** Local `HH:mm` of an instant in a zone, as a push or a clock reads it. */
@@ -154,50 +160,47 @@ export function toPendingDto(
 export function toSuggestionDto(
   row: ChangeRow,
   viewerId: string,
+  openedAt: Date | null = null,
 ): ChangeSuggestionDto {
   const dto: ChangeSuggestionDto = {
     ...toPendingDto(row, viewerId),
     status: row.status,
   };
+  if (openedAt) dto.messagingOpenedAt = openedAt.toISOString();
   if (row.answeredAt) dto.answeredAt = row.answeredAt.toISOString();
   if (row.expiredAt) dto.expiredAt = row.expiredAt.toISOString();
   if (row.expiredBindingTime) {
     dto.expiredBindingTime = row.expiredBindingTime.toISOString();
   }
-  if (row.expiredBindingPlaceName) {
-    dto.expiredBindingPlace = { name: row.expiredBindingPlaceName };
-  }
   return dto;
 }
 
 /**
- * The match's pending suggestion with the earliest deadline, time first on a tie (R8): what the
- * hoisted request card shows. Only the MATCH's own; null when there is none.
+ * The match's pending suggestion (R8): what the hoisted request card shows. Only the MATCH's own, and a
+ * time (at most one is ever open); null when there is none.
  */
 export function pickChangeRequest(
   rows: readonly ChangeRow[],
   viewerId: string,
 ): ChangeRow | null {
-  const open = rows
-    .filter((r) => r.status === ChangeStatus.Pending && r.senderId !== viewerId)
-    .sort(
-      (a, b) =>
-        a.deadline.getTime() - b.deadline.getTime() ||
-        Number(a.kind === ChangeKind.Place) -
-          Number(b.kind === ChangeKind.Place),
-    );
-  return open[0] ?? null;
+  return (
+    rows.find(
+      (r) =>
+        r.kind === ChangeKind.Time &&
+        r.status === ChangeStatus.Pending &&
+        r.senderId !== viewerId,
+    ) ?? null
+  );
 }
 
-/** The first suggestion of a kind that was agreed: its was-values are the original (R13). */
-function firstAgreed(
-  rows: readonly ChangeRow[],
-  kind: ChangeKind,
-): ChangeRow | undefined {
+/** The first time that was agreed: its `wasTime` is the original (R13). */
+function firstAgreed(rows: readonly ChangeRow[]): ChangeRow | undefined {
   return rows
     .filter(
       (r) =>
-        r.kind === kind && r.status === ChangeStatus.Agreed && r.answeredAt,
+        r.kind === ChangeKind.Time &&
+        r.status === ChangeStatus.Agreed &&
+        r.answeredAt,
     )
     .sort(
       (a, b) =>
@@ -205,30 +208,23 @@ function firstAgreed(
     )[0];
 }
 
-/**
- * `change` on the Date screen payload (R7, R13). `placeWas` is the venue the first agreed place
- * change replaced, looked up by the caller; it is only used when a place change was agreed.
- */
+/** `change` on the Date screen payload (R7, R13). */
 export function changeStateOf(input: {
   rows: readonly ChangeRow[];
   viewerId: string;
   bindingAt: Date;
   slots: readonly Date[];
-  anyConfirmed: boolean;
-  placeWas: ChangePlaceWasDto | null;
 }): ChangeStateDto {
   const state: ChangeStateDto = {
     cutoffAt: changeDeadline(input.bindingAt).toISOString(),
-    allowed: !input.anyConfirmed,
     slots: input.slots.map((s) => s.toISOString()),
     pending: input.rows
-      .filter((r) => r.status === ChangeStatus.Pending)
+      .filter(
+        (r) => r.kind === ChangeKind.Time && r.status === ChangeStatus.Pending,
+      )
       .map((r) => toPendingDto(r, input.viewerId)),
   };
-  const time = firstAgreed(input.rows, ChangeKind.Time);
+  const time = firstAgreed(input.rows);
   if (time) state.timeWas = time.wasTime.toISOString();
-  if (firstAgreed(input.rows, ChangeKind.Place) && input.placeWas) {
-    state.placeWas = input.placeWas;
-  }
   return state;
 }

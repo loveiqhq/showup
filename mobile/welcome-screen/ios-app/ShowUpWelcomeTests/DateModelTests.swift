@@ -46,8 +46,12 @@ actor FakeDateStore: DateStoring {
         partnerCheckIns += 1
         return true
     }
-    func matchSuggests(kind: ChangeKind) async -> Bool {
-        devChangeCalls.append("suggest:\(kind.rawValue)")
+    func matchSuggests() async -> Bool {
+        devChangeCalls.append("suggest")
+        return true
+    }
+    func matchKeeps() async -> Bool {
+        devChangeCalls.append("keep")
         return true
     }
     func matchAgrees() async -> Bool {
@@ -418,6 +422,25 @@ final class DateModelTests: XCTestCase {
         await settle(0.2)
         XCTAssertFalse(m.state.copied)
         XCTAssertEqual(Motion.copied, 1.6)
+    }
+
+    func testTheChatsNewerDateIsHeldForThePickerAndAnOlderReadInFlightDoesNotUndoIt() async {
+        let store = FakeDateStore()
+        let m = model(store, RecordingAnalytics(), TestClock(meet))
+        m.seed(date())
+        await store.pauseNextRead()
+        m.foreground()
+        await settle()
+        var moved = date()
+        moved.meetAt = moved.meetAt.addingTimeInterval(1800)
+        m.hold(moved)
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertEqual(m.state.date?.meetAt, moved.meetAt)
+        var other = date()
+        other.id = "other"
+        m.hold(other)
+        XCTAssertEqual(m.state.date?.id, moved.id, "another date is not taken")
     }
 
     func testADateSeededFromTheLaunchReadDrawsAtOnceAndTheVisitReportsFromTheReRead() async {

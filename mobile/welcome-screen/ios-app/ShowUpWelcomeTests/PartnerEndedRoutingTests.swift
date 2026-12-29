@@ -27,7 +27,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertTrue(pollsDateUnder(nil))
         XCTAssertTrue(pollsDateUnder(.chatTutorial))
         XCTAssertTrue(pollsDateUnder(.dateProfile))
-        XCTAssertTrue(pollsDateUnder(.changePicker(kind: .time, entry: .chatChip)))
+        XCTAssertTrue(pollsDateUnder(.changePicker(entry: .chatChip, answers: nil)))
         XCTAssertFalse(pollsDateUnder(.chat(.openChat)))
         XCTAssertFalse(pollsDateUnder(.partnerEnded(dateId: "d1", name: "Leonie", screen: .dateTimedOut, photoURL: nil)))
     }
@@ -151,9 +151,9 @@ final class PartnerEndedRoutingTests: XCTestCase {
     func testAnEndTheDateScreensReadFindsUnderTheChatIsTheChatsWhicheverReadWins() {
         XCTAssertNil(endFoundFrom([]), "the Date screen on top")
         XCTAssertEqual(endFoundFrom([.chat(.openChat)]), .dateChat)
-        XCTAssertEqual(endFoundFrom([.chat(.readReply), .changePicker(kind: .time, entry: .chatChip)]), .dateChat)
+        XCTAssertEqual(endFoundFrom([.chat(.readReply), .changePicker(entry: .chatChip, answers: nil)]), .dateChat)
         XCTAssertEqual(endFoundFrom([.chatTutorial]), .dateChatTutorial)
-        XCTAssertNil(endFoundFrom([.changePicker(kind: .place, entry: .coordinateTile)]), "a picker over the Date screen")
+        XCTAssertNil(endFoundFrom([.changePicker(entry: .coordinateTile, answers: nil)]), "a picker over the Date screen")
         // The Date screen's read with the chat up and the chat's own poll report the same referrer...
         let held = date(checkedIn: true)
         XCTAssertEqual(partnerEndedReferrer(heldDate: held, from: endFoundFrom([.chat(.openChat)])),
@@ -228,7 +228,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         XCTAssertFalse(canGoBack(from: route), "a back off Date 08 must be refused: the path stays")
         // The routes it replaces still go back as they did.
         XCTAssertTrue(canGoBack(from: .chat(.openChat)))
-        XCTAssertTrue(canGoBack(from: .changePicker(kind: .time, entry: .chatChip)))
+        XCTAssertTrue(canGoBack(from: .changePicker(entry: .chatChip, answers: nil)))
         XCTAssertTrue(canGoBack(from: .dateEnded(ended(.chat, byYou: false), photoURL: nil)))
         XCTAssertTrue(canGoBack(from: nil))
     }
@@ -296,7 +296,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
     func testPartnerEndedPopsTheDate05PickerTheChatAndTheDateScreenOffTheStack() {
         let route = AppRoute.partnerEnded(dateId: "d1", name: "Leonie", screen: .endedNotConfirmed, photoURL: nil)
         // The Date screen is the stack's root, the flow: nothing is left over it but Date 08.
-        XCTAssertEqual(pathAfterPartnerEnd([.chat(.openChat), .changePicker(kind: .time, entry: .chatChip)], showing: route),
+        XCTAssertEqual(pathAfterPartnerEnd([.chat(.openChat), .changePicker(entry: .chatChip, answers: nil)], showing: route),
                        [route])
         XCTAssertEqual(pathAfterPartnerEnd([.chatTutorial], showing: route), [route])
         XCTAssertEqual(pathAfterPartnerEnd([], showing: route), [route])
@@ -331,10 +331,9 @@ final class PartnerEndedRoutingTests: XCTestCase {
 
         // Date 05: a time picked, not yet sent.
         let changeDraft = Draft()
-        changeDraft.value = ChangePickerDraft(dateId: "d1", kind: ChangeKind.time.rawValue,
-                                              slot: meet.addingTimeInterval(1800).timeIntervalSince1970, place: nil,
-                                              query: "", fromSearch: false, attemptValue: nil, attemptId: nil).encoded
-        let picker = ChangePickerModel(kind: .time, entry: .chatChip, store: FakeChangeStore(), analytics: analytics,
+        changeDraft.value = ChangePickerDraft(dateId: "d1", slot: meet.addingTimeInterval(1800).timeIntervalSince1970,
+                                              attemptValue: nil, attemptId: nil).encoded
+        let picker = ChangePickerModel(entry: .chatChip, store: FakeChangeStore(), analytics: analytics,
                                        restoring: ChangePickerDraft.decode(changeDraft.value),
                                        persist: { changeDraft.value = $0 })
         XCTAssertNotNil(picker.ui.slot, "the draft restored")
@@ -350,7 +349,7 @@ final class PartnerEndedRoutingTests: XCTestCase {
         cancelAgain.attach(stored: cancelDraft.value) { _ in }
         XCTAssertFalse(cancelAgain.ui.open)
         XCTAssertNil(ChangePickerDraft.decode(changeDraft.value))
-        let pickerAgain = ChangePickerModel(kind: .time, entry: .chatChip, store: FakeChangeStore(),
+        let pickerAgain = ChangePickerModel(entry: .chatChip, store: FakeChangeStore(),
                                             restoring: ChangePickerDraft.decode(changeDraft.value))
         XCTAssertNil(pickerAgain.ui.slot)
 

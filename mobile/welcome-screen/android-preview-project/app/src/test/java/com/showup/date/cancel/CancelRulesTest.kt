@@ -9,9 +9,7 @@ package com.showup.date.cancel
 import com.showup.designsystem.ShowUpRecord
 
 import com.showup.imhere.hereAt
-import com.showup.change.DateChange
-import com.showup.change.ChangeKind
-import com.showup.change.changeKindAvailable
+import com.showup.change.changeOpen
 import com.showup.date.ActiveDate
 import com.showup.date.CancelLinkGone
 import com.showup.date.DateMatch
@@ -33,18 +31,15 @@ class CancelRulesTest {
     private val meet = Instant.parse("2026-11-21T18:00:00Z")
     private val cutoff = meet.minusSeconds(45 * 60)
 
-    private fun change(allowed: Boolean = true, slots: List<Instant> = listOf(meet.plusSeconds(900))) =
-        DateChange(cutoffAt = cutoff, allowed = allowed, slots = slots, timeWas = null, placeWas = null, pending = emptyList())
-
     private fun date(
         checkedIn: Boolean = false, endsEnabled: Boolean = true, chatOpen: Boolean = false, place: DatePlace? = DatePlace("Cafe Krone", null),
-        change: DateChange? = change(), gone: CancelLinkGone? = null,
+        changeAllowed: Boolean = true, gone: CancelLinkGone? = null,
     ) = ActiveDate(
         id = "d1", meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
         place = place, match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
-        change = change, cancelLinkGone = gone,
+        changeAllowed = changeAllowed, cancelLinkGone = gone,
     )
 
     // ── the message: 20 trimmed, 300 raw, 280 warns ─────────────────────────────────────────────
@@ -99,7 +94,7 @@ class CancelRulesTest {
     // ── the tile: Date 05's gate, the same function ─────────────────────────────────────────────
 
     @Test
-    fun `the tile shows before meet minus 0 45 with a later slot and nobody here`() {
+    fun `the tile shows before meet minus 0 45 while the server allows a change`() {
         assertTrue(changeTileShown(date(), cutoff.minusSeconds(1)))
     }
 
@@ -111,25 +106,19 @@ class CancelRulesTest {
 
     @Test
     fun `the tile is gone once either person has an I'm here, before the cutoff`() {
-        // The server's `allowed` is false once either I'm here is stored.
-        assertFalse(changeTileShown(date(change = change(allowed = false)), cutoff.minusSeconds(3600)))
+        // The server's `changeAllowed` is false once either I'm here is stored, and with no later slot.
+        assertFalse(changeTileShown(date(changeAllowed = false), cutoff.minusSeconds(3600)))
     }
 
     @Test
-    fun `the tile is gone with no later slot`() {
-        assertFalse(changeTileShown(date(change = change(slots = emptyList())), cutoff.minusSeconds(60)))
-    }
-
-    @Test
-    fun `no change block from the server is no tile`() {
-        assertFalse(changeTileShown(date(change = null), cutoff.minusSeconds(3600)))
+    fun `no date is no tile`() {
         assertFalse(changeTileShown(null, cutoff.minusSeconds(3600)))
     }
 
     @Test
     fun `the tile is Date 05's own check, not a copy`() {
-        for (now in listOf(cutoff.minusSeconds(1), cutoff, meet)) for (c in listOf(change(), change(false), change(slots = emptyList()), null)) {
-            assertEquals(changeKindAvailable(c, ChangeKind.Time, now), changeTileShown(date(change = c), now))
+        for (now in listOf(cutoff.minusSeconds(1), cutoff, meet)) for (d in listOf(date(), date(changeAllowed = false))) {
+            assertEquals(changeOpen(d, now), changeTileShown(d, now))
         }
     }
 

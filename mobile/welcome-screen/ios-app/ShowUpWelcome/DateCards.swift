@@ -172,7 +172,7 @@ struct TimePlaceCard: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.bottom, 13)
-            let timeTag = changeTagFor(date, kind: .time, now: now, zone: zone)
+            let timeTag = changeTagFor(date, now: now, zone: zone)
             HStack(alignment: .top, spacing: 12) {
                 IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .clock, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                 VStack(alignment: .leading, spacing: 0) {
@@ -188,7 +188,6 @@ struct TimePlaceCard: View {
             }
             if let place = date.place {
                 Rectangle().fill(Color.liqFg.opacity(0.10)).frame(height: 1).padding(.vertical, 10)
-                let placeTag = changeTagFor(date, kind: .place, now: now, zone: zone)
                 HStack(alignment: .top, spacing: 12) {
                     IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .mapPin, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                     VStack(alignment: .leading, spacing: 0) {
@@ -213,19 +212,13 @@ struct TimePlaceCard: View {
                             }
                         }
                         .padding(.top, 3)
-                        if let tag = placeTag, !tag.isWaiting {
-                            ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
-                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let tag = placeTag, tag.isWaiting {
-                    ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
                 }
             }
             // ONE compact note while the viewer has any own suggestion waiting, with the CURRENT binding values.
             if let note = bindingNoteFor(date, zone: zone) {
-                BindingNote(name: date.match.name, time: note.time, place: note.place, deadline: note.deadline, compact: true)
+                BindingNote(name: date.match.name, time: note.time, deadline: note.deadline, compact: true)
                     .padding(.top, 12)
                     .fitAnchor("date:binding-note")
             }
@@ -413,8 +406,8 @@ struct CoordinateModule: View {
     var agreeing = false
     var agreeFailed = false
     var onAgree: () -> Void = {}
-    /// `Suggest another` while the chat is locked: the picker of the request's kind (the host's route).
-    var onSuggestAnother: (ChangeKind) -> Void = { _ in }
+    /// `Suggest another` while the chat is locked: the picker (the host's route), with the id of the request it answers.
+    var onSuggestAnother: (String) -> Void = { _ in }
     /// Date 03 N: when the other person's I'm here was stored, while this phone has not cleared the card
     /// (`DateUi.arrival`); nil draws no N.
     var arrival: Date? = nil
@@ -441,7 +434,7 @@ struct CoordinateModule: View {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
             RequestCoordinate(date: date, request: request, locked: state == .locked, now: now, zone: zone,
                               agreeing: agreeing, agreeFailed: agreeFailed, onOpenChat: onOpenChat, onAgree: onAgree,
-                              onSuggestAnother: { onSuggestAnother(request.kind) })
+                              onSuggestAnother: { onSuggestAnother(request.id) })
         } else if state == .unread, let unread = date.unread {
             UnreadCoordinate(match: date.match, unread: unread, now: now, zone: zone, onOpenChat: onOpenChat)
         } else {
@@ -613,10 +606,10 @@ private struct UnreadCoordinate: View {
     }
 }
 
-/// Date 05 E and J: the match suggested a new time or place. The hoisted card's frame in orange whatever the reason (one
+/// Date 05 E and J: the match suggested a new time. The hoisted card's frame in orange whatever the reason (one
 /// look for every "needs a reaction" card; the badge inside keeps its own tone), count 1 with the pulse, the 4 rail.
-/// Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its baseline,
-/// a place's `{Type} · {address}`. Under it the amber deadline box, then two 48 pills, gap 8: the first `Open chat`
+/// Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its baseline.
+/// Under it the amber deadline box, then two 48 pills, gap 8: the first `Open chat`
 /// (the chat is open, E) or `Suggest another` (locked, J), the second `I agree` -- the binding action sits second, so a
 /// quick tap on the first never agrees. L's red line retries; J adds `Messaging opens at {opensAt}`. Android's
 /// `RequestCoordinate`.
@@ -638,7 +631,7 @@ private struct RequestCoordinate: View {
         HoistedCoordinate(match: date.match, count: 1, tone: tone, tag: ChangeCopy.requestTag, line: text.needs,
                           footer: {
             VStack(alignment: .leading, spacing: 0) {
-                DeadlineBox(deadline: text.deadline, time: text.bindingTime, place: text.bindingPlace)
+                DeadlineBox(deadline: text.deadline, time: text.bindingTime)
                     .padding(.top, 10)
                 RequestButtons(tone: tone, locked: locked, agreeing: agreeing,
                                onFirst: locked ? onSuggestAnother : onOpenChat, onAgree: onAgree)
@@ -659,13 +652,10 @@ private struct RequestCoordinate: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }) {
-            ReasonBadge(reason: text.reason, onLight: true)
+            ReasonBadge(reason: .changeTime, onLight: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(ChangeCopy.cardThey(date.match.name)).font(F.manrope(13, .regular)).foregroundColor(.liqMuted)
                 valueRow(text)
-                if let line = text.placeLine {
-                    Text(line).font(F.manrope(12.5, .regular)).foregroundColor(.liqMuted)
-                }
             }
         }
     }

@@ -2,30 +2,23 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  Inject,
   Injectable,
   Logger,
   NotFoundException,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import {
   changeAgreedEvent,
   changeExpiredEvent,
+  changeKeptEvent,
   changeSuggestedEvent,
   coordinateUnlockedEvent,
 } from '../analytics/events/date-events';
 import { NotificationDispatchService } from '../notifications/services/notification-dispatch.service';
 import { NotificationsScheduler } from '../notifications/services/notifications.scheduler';
-import {
-  PLACES_PROVIDER,
-  type Place,
-  type PlacesProvider,
-  PlacesUnavailableError,
-} from '../places/places.provider';
 import { Profile } from '../profiles/entities/profile.entity';
 import { isTimeZone } from '../search/util/search';
 import { firstName } from '../search/util/search-profile';
@@ -45,13 +38,13 @@ import {
 } from './entities/date-change-suggestion.entity';
 import { DateEntity } from './entities/date.entity';
 import { sentTimeSuggestion } from './util/cancel-link';
-import { PLACE_TYPES, changeDeadline } from './util/change-rules';
+import { changeDeadline } from './util/change-rules';
 import {
-  type VenueIdentity,
   agreeRefusal,
   changeStateOf,
   clockLabel,
-  isBindingVenue,
+  keepRefusal,
+  messagingOpenedAt,
   pickChangeRequest,
   replacesOf,
   suggestRefusal,
@@ -85,10 +78,6 @@ class AlreadyAgreed extends Error {
   }
 }
 
-interface BindingVenue extends VenueIdentity {
-  id: string;
-}
-
 /** Test seams for the dev routes; never set by a real request. */
 export interface SuggestOptions {
   /** Dev only: the test match suggests a time that is not in the caller's free hours. */
@@ -96,13 +85,13 @@ export interface SuggestOptions {
 }
 
 /**
- * Suggest, agree and expire a change of a date's meet time or place (Date 05, SHOWUP-196).
+ * Suggest, agree, keep and expire a change of a date's meet time (Date 05, SHOWUP-196, SHOWUP-221). The
+ * place never changes after the match.
  *
- * THE BINDING VALUES NEVER MOVE UNTIL AGREED. A suggestion is a row; `dates.scheduled_at` and
- * `dates.venue_id` change only in `agree`. Both writes lock the date row (`SELECT ... FOR UPDATE`)
- * so two phones, or a suggestion and an agree, serialise: the later suggestion of a kind replaces the
- * earlier, and `I agree` on a replaced one is a 409. Nothing here logs, tracks or pushes a place
- * name, address, coordinate or distance.
+ * THE BINDING TIME NEVER MOVES UNTIL AGREED. A suggestion is a row; `dates.scheduled_at` changes only in
+ * `agree`. All three writes lock the date row (`SELECT ... FOR UPDATE`) so two phones, or a suggestion
+ * and an agree, serialise: the later suggestion replaces the earlier, and `I agree` on a replaced one is
+ * a 409. Nothing here logs, tracks or pushes a place name, address, coordinate or distance.
  */
 @Injectable()
 export class ChangeSuggestionsService {
@@ -116,7 +105,6 @@ export class ChangeSuggestionsService {
     private readonly dates: Repository<DateEntity>,
     @InjectRepository(Profile)
     private readonly profiles: Repository<Profile>,
-    @Inject(PLACES_PROVIDER) private readonly provider: PlacesProvider,
     private readonly changes: DateChangeService,
     private readonly analytics: AnalyticsService,
     private readonly dispatch: NotificationDispatchService,
@@ -125,9 +113,8 @@ export class ChangeSuggestionsService {
 
   /**
    * Store a suggestion. 409 when the date is over, past meet - 0:45, once either person is here,
-   * for a time that is not one of the match's slots or for the date's current place; 400 for a
-   * missing value or a place that is not a public café, bar or restaurant; 503 when places cannot be
-   * fetched. A repeat of a `clientId` answers with the stored row and fires nothing.
+   * for a time that is not one of the match's slots, or for a counter (`answersId`) to a suggestion
+   * that is no longer open; 400 for a missing time. A repeat of a `clientId` answers with the stored row and fires nothing.
    */
   async suggest(
     dateId: string,
@@ -148,16 +135,7 @@ export class ChangeSuggestionsService {
     }
 
     const tz = isTimeZone(dto.tz) ? dto.tz : 'UTC';
-    const time =
-      dto.kind === ChangeKind.Time ? this.parsedTime(dto.time) : null;
-    if (dto.kind === ChangeKind.Place && !dto.placeId) {
-      throw new BadRequestException('A place suggestion needs a place');
-    }
-    // Outside the transaction: a slow provider must not hold the date row locked.
-    const place =
-      dto.kind === ChangeKind.Place && dto.placeId
-        ? await this.publicPlace(dto.placeId)
-        : null;
+    const time = this.parsedTime(dto.time);
 
     const created = await this.db
       .transaction(async (em) => {
@@ -166,6 +144,16 @@ export class ChangeSuggestionsService {
           lock: { mode: 'pessimistic_write' },
         });
         if (!locked) throw new NotFoundException('Date not found');
+        // The same tap sent twice at once: the first landed while this one waited for the lock. A counter's twin would
+        // else be refused by the `answersId` check, which its first send has just settled.
+        const twin = await em.findOne(DateChangeSuggestion, {
+          where: {
+            senderId: userId,
+            clientId: dto.clientId,
+            dateId: locked.id,
+          },
+        });
+        if (twin) return { stored: twin };
         const refusal = suggestRefusal({
           status: locked.status,
           bindingAt: locked.scheduledAt,
@@ -184,60 +172,48 @@ export class ChangeSuggestionsService {
           throw new ConflictException('Someone has already arrived');
         }
 
-        const venue = await this.bindingVenue(em, locked.venueId);
-        if (time && !opts.skipSlotCheck) {
+        // `Suggest another` answers one suggestion. Settled or replaced a moment earlier: rejected, so it
+        // never silently replaces a newer one the person has not seen.
+        if (dto.answersId) {
+          const answered = await em.findOne(DateChangeSuggestion, {
+            where: { id: dto.answersId, dateId: locked.id },
+          });
+          if (answered?.status !== ChangeStatus.Pending) {
+            throw new ConflictException('This suggestion is no longer open');
+          }
+        }
+        if (!opts.skipSlotCheck) {
           const slots = await this.changes.matchSlots(locked, userId, tz);
           if (!slots.some((s) => s.getTime() === time.getTime())) {
             throw new ConflictException('That time is not one of the slots');
-          }
-        }
-        if (place && venue) {
-          const candidate = {
-            placeId: place.placeId,
-            name: place.name,
-            location: place.location,
-          };
-          if (isBindingVenue(venue, candidate)) {
-            throw new ConflictException('That is already the meeting place');
           }
         }
 
         const replaced = rowsOf<{ sender_id: string }>(
           await em.query(
             `UPDATE "date_change_suggestions"
-              SET "status" = 'replaced', "replaced_at" = $3
-            WHERE "date_id" = $1 AND "kind" = $2::change_kind AND "status" = 'pending'
+              SET "status" = 'replaced', "replaced_at" = $2
+            WHERE "date_id" = $1 AND "kind" = 'time' AND "status" = 'pending'
         RETURNING "sender_id"`,
-            [locked.id, dto.kind, now],
+            [locked.id, now],
           ),
         );
         const deadline = changeDeadline(locked.scheduledAt);
         const [{ id }] = await em.query<Array<{ id: string }>>(
           `INSERT INTO "date_change_suggestions"
-           ("date_id", "sender_id", "kind", "value_time", "place_id", "place_name", "place_type",
-            "place_address", "place_location", "was_time", "was_venue_id", "was_place_name",
-            "deadline", "entry", "from_search", "client_id", "created_at")
-         VALUES ($1, $2, $3::change_kind, $4, $5, $6, $7, $8,
-                 ST_SetSRID(ST_MakePoint($9::float8, $10::float8), 4326)::geography,
-                 $11, $12, $13, $14, $15::change_entry, $16, $17, $18)
+           ("date_id", "sender_id", "kind", "value_time", "was_time", "was_venue_id", "was_place_name",
+            "deadline", "entry", "client_id", "created_at")
+         VALUES ($1, $2, 'time', $3, $4, $5, (SELECT "name" FROM "venues" WHERE "id" = $5),
+                 $6, $7::change_entry, $8, $9)
          RETURNING "id"`,
           [
             locked.id,
             userId,
-            dto.kind,
             time,
-            place?.placeId ?? null,
-            place?.name ?? null,
-            place?.type ?? null,
-            place?.address ?? null,
-            place?.location.lng ?? null,
-            place?.location.lat ?? null,
             locked.scheduledAt,
             locked.venueId,
-            venue?.name ?? null,
             deadline,
             dto.entry,
-            dto.kind === ChangeKind.Place ? (dto.fromSearch ?? false) : null,
             dto.clientId,
             now,
           ],
@@ -263,7 +239,7 @@ export class ChangeSuggestionsService {
         throw error;
       });
 
-    if ('stored' in created) return toSuggestionDto(created.stored, userId);
+    if (created.stored) return toSuggestionDto(created.stored, userId);
 
     const { row, bindingAt } = created;
     void this.analytics.trackServerEvent({
@@ -271,14 +247,9 @@ export class ChangeSuggestionsService {
       ...changeSuggestedEvent({
         dateId: date.id,
         suggestionId: row.id,
-        kind: dto.kind,
         entry: dto.entry,
         replaces: created.replaces,
-        offsetMin:
-          time === null
-            ? null
-            : Math.round((time.getTime() - bindingAt.getTime()) / 60_000),
-        fromSearch: dto.kind === ChangeKind.Place ? row.fromSearch : null,
+        offsetMin: Math.round((time.getTime() - bindingAt.getTime()) / 60_000),
         minutesToDeadline: Math.trunc(
           (row.deadline.getTime() - now.getTime()) / 60_000,
         ),
@@ -290,10 +261,10 @@ export class ChangeSuggestionsService {
   }
 
   /**
-   * `I agree` (R11, R12, R22): only the receiver of a pending suggestion. A time moves
-   * `dates.scheduled_at`, a place upserts the venue by its place id and moves `dates.venue_id`.
-   * 404 unknown, 403 not a participant, 409 when it is not pending any more (replaced, expired,
-   * replaced, expired), is the caller's own or is past its deadline. Someone having arrived does
+   * `I agree` (R11, R12, R22): only the receiver of a pending suggestion. It moves
+   * `dates.scheduled_at`, the one binding time everything reads.
+   * 404 unknown, 403 not a participant, 409 when it is not pending any more (kept, replaced,
+   * expired), is the caller's own or is past its deadline. Someone having arrived does
    * not refuse it: an open suggestion stays answerable until its deadline. The receiver agreeing
    * again to one they already agreed answers 200 with it (a lost response), firing nothing.
    */
@@ -314,7 +285,7 @@ export class ChangeSuggestionsService {
         });
         if (!locked) throw new NotFoundException('Date not found');
         const row = await em.findOne(DateChangeSuggestion, {
-          where: { id: suggestionId, dateId },
+          where: { id: suggestionId, dateId, kind: ChangeKind.Time },
         });
         if (!row) throw new NotFoundException('Suggestion not found');
         if (locked.status !== DateStatus.Confirmed) {
@@ -339,43 +310,23 @@ export class ChangeSuggestionsService {
         }
 
         const oldTime = locked.scheduledAt;
+        const newTime = row.valueTime as Date;
+        await em.update(DateEntity, { id: dateId }, { scheduledAt: newTime });
         let unlockedNow = false;
-        if (row.kind === ChangeKind.Time) {
-          const newTime = row.valueTime as Date;
-          await em.update(DateEntity, { id: dateId }, { scheduledAt: newTime });
-          // The place suggestion still open now answers to the NEW meet time - 0:45.
-          await em.query(
-            `UPDATE "date_change_suggestions" SET "deadline" = $2
-            WHERE "date_id" = $1 AND "kind" = 'place' AND "status" = 'pending'`,
-            [dateId, changeDeadline(newTime)],
-          );
-          // The chat was open by the old time and is unstamped: stamp it now. Without that, a later
-          // meet time would shut a chat the two people were already writing in (R11).
-          if (
-            locked.coordinateUnlockedAt === null &&
-            chatOpensAt(oldTime).getTime() <= now.getTime()
-          ) {
-            unlockedNow =
-              rowsOf(
-                await em.query(
-                  `UPDATE "dates" SET "coordinate_unlocked_at" = $2
+        // The chat was open by the old time and is unstamped: stamp it now. Without that, a later
+        // meet time would shut a chat the two people were already writing in (R11).
+        if (
+          locked.coordinateUnlockedAt === null &&
+          chatOpensAt(oldTime).getTime() <= now.getTime()
+        ) {
+          unlockedNow =
+            rowsOf(
+              await em.query(
+                `UPDATE "dates" SET "coordinate_unlocked_at" = $2
                   WHERE "id" = $1 AND "coordinate_unlocked_at" IS NULL RETURNING "id"`,
-                  [dateId, now],
-                ),
-              ).length > 0;
-          }
-        } else {
-          const [venue] = await em.query<Array<{ id: string }>>(
-            `INSERT INTO "venues" ("name", "address", "location", "place_id", "place_type")
-           SELECT "place_name", "place_address", "place_location", "place_id", "place_type"
-             FROM "date_change_suggestions" WHERE "id" = $1
-           ON CONFLICT ("place_id") WHERE "place_id" IS NOT NULL DO UPDATE
-             SET "name" = EXCLUDED."name", "address" = EXCLUDED."address",
-                 "location" = EXCLUDED."location", "place_type" = EXCLUDED."place_type"
-           RETURNING "id"`,
-            [row.id],
-          );
-          await em.update(DateEntity, { id: dateId }, { venueId: venue.id });
+                [dateId, now],
+              ),
+            ).length > 0;
         }
 
         // Conditional, so a concurrent expiry that got there first leaves this a 409, not two answers.
@@ -409,7 +360,6 @@ export class ChangeSuggestionsService {
       ...changeAgreedEvent({
         dateId,
         suggestionId: row.id,
-        kind: row.kind,
         surface: dto.surface,
         secondsSinceSuggested: Math.trunc(
           (now.getTime() - row.createdAt.getTime()) / 1000,
@@ -419,37 +369,105 @@ export class ChangeSuggestionsService {
         ),
       }),
     });
-    if (row.kind === ChangeKind.Time) {
+    if (done.unlockedNow) {
       const event = coordinateUnlockedEvent(
         minutesBeforeStart(oldTime, now),
         'time',
       );
-      if (done.unlockedNow) {
-        for (const id of done.users) {
-          void this.analytics.trackServerEvent({ userId: id, ...event });
-        }
+      for (const id of done.users) {
+        void this.analytics.trackServerEvent({ userId: id, ...event });
       }
-      await this.rescheduleReminder(
-        dateId,
-        (row.valueTime as Date).getTime() - oldTime.getTime(),
-      );
     }
+    await this.rescheduleReminder(
+      dateId,
+      (row.valueTime as Date).getTime() - oldTime.getTime(),
+    );
     await this.pushAgreed(row.senderId, userId, dateId);
     const fresh = await this.rows.findOneOrFail({ where: { id: row.id } });
     return toSuggestionDto(fresh, userId);
   }
 
   /**
+   * `Keep the original` (SHOWUP-221): only the receiver of a pending suggestion. It closes as `kept`, the
+   * binding time stays, and nothing else moves. `change_kept` once, on the accepted write; no push.
+   * 404 unknown, 403 not a participant, 409 the date is over, it is the caller's own, or it is not
+   * pending any more (agreed, kept, replaced, expired): the phone re-reads and shows its real state.
+   */
+  async keep(
+    dateId: string,
+    suggestionId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<ChangeSuggestionDto> {
+    await this.participantDate(dateId, userId);
+    const row = await this.db.transaction(async (em) => {
+      const locked = await em.findOne(DateEntity, {
+        where: { id: dateId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!locked) throw new NotFoundException('Date not found');
+      const found = await em.findOne(DateChangeSuggestion, {
+        where: { id: suggestionId, dateId, kind: ChangeKind.Time },
+      });
+      if (!found) throw new NotFoundException('Suggestion not found');
+      if (locked.status !== DateStatus.Confirmed) {
+        throw new ConflictException('This date is over');
+      }
+      const refusal = keepRefusal({
+        status: found.status,
+        senderId: found.senderId,
+        viewerId: userId,
+        deadline: found.deadline,
+        now,
+      });
+      if (refusal !== null) {
+        throw new ConflictException(
+          {
+            not_pending: 'This suggestion is no longer open',
+            sender: 'You cannot answer your own suggestion',
+            expired: 'The time to answer has passed',
+          }[refusal],
+        );
+      }
+      // Conditional, as in `agree`: the expiry job does not take the date's lock.
+      const kept = await em.update(
+        DateChangeSuggestion,
+        { id: found.id, status: ChangeStatus.Pending },
+        { status: ChangeStatus.Kept, answeredAt: now },
+      );
+      if (!kept.affected) {
+        throw new ConflictException('This suggestion is no longer open');
+      }
+      return em.findOneOrFail(DateChangeSuggestion, {
+        where: { id: found.id },
+      });
+    });
+    void this.analytics.trackServerEvent({
+      userId,
+      ...changeKeptEvent({
+        dateId,
+        suggestionId: row.id,
+        secondsSinceSuggested: Math.trunc(
+          (now.getTime() - row.createdAt.getTime()) / 1000,
+        ),
+        minutesToDeadline: Math.trunc(
+          (row.deadline.getTime() - now.getTime()) / 60_000,
+        ),
+      }),
+    });
+    return toSuggestionDto(row, userId);
+  }
+
+  /**
    * Expires every pending suggestion past its deadline (R10, run once a minute). One conditional
    * UPDATE, so however many workers run it each row expires, and is reported, once; it snapshots the
-   * binding that stayed. A replaced or agreed row never matches. One `change_expired` per row (keyed
+   * binding that stayed. A replaced, agreed or kept row never matches. One `change_expired` per row (keyed
    * to its sender) and a push to both people. Returns how many expired.
    */
   async expireDue(now: Date = new Date()): Promise<number> {
     const expired = rowsOf<{
       id: string;
       date_id: string;
-      kind: ChangeKind;
       sender_id: string;
       user_a_id: string;
       user_b_id: string;
@@ -462,15 +480,15 @@ export class ChangeSuggestionsService {
                   (SELECT v."name" FROM "venues" v WHERE v."id" = d."venue_id")
            FROM "dates" d
           WHERE d."id" = s."date_id" AND d."status" = 'confirmed'
-            AND s."status" = 'pending' AND s."deadline" <= $1
-      RETURNING s."id", s."date_id", s."kind", s."sender_id", d."user_a_id", d."user_b_id"`,
+            AND s."kind" = 'time' AND s."status" = 'pending' AND s."deadline" <= $1
+      RETURNING s."id", s."date_id", s."sender_id", d."user_a_id", d."user_b_id"`,
         [now],
       ),
     );
     for (const r of expired) {
       void this.analytics.trackServerEvent({
         userId: r.sender_id,
-        ...changeExpiredEvent(r.date_id, r.id, r.kind),
+        ...changeExpiredEvent(r.date_id, r.id),
       });
       for (const id of [r.user_a_id, r.user_b_id]) {
         await this.safely(r.date_id, () =>
@@ -486,17 +504,30 @@ export class ChangeSuggestionsService {
     return expired.length;
   }
 
-  /** The date's suggestions with their history, oldest first, for the chat thread (R9). */
+  /**
+   * The date's suggestions with their history, oldest first, for the chat thread (R9). Of the place
+   * suggestions stored before SHOWUP-221 only a retired one shows (frame H); the rest are evidence.
+   */
   async listFor(
     dateId: string,
     userId: string,
   ): Promise<ChangeSuggestionDto[]> {
-    await this.participantDate(dateId, userId);
+    const date = await this.participantDate(dateId, userId);
+    const now = new Date();
     const rows = await this.rows.find({
-      where: { dateId },
+      where: [
+        { dateId, kind: ChangeKind.Time },
+        { dateId, status: ChangeStatus.Retired },
+      ],
       order: { createdAt: 'ASC' },
     });
-    return rows.map((r) => toSuggestionDto(r, userId));
+    return rows.map((r) =>
+      toSuggestionDto(
+        r,
+        userId,
+        messagingOpenedAt(r, date.coordinateUnlockedAt, now),
+      ),
+    );
   }
 
   /**
@@ -507,7 +538,6 @@ export class ChangeSuggestionsService {
     date: DateEntity,
     viewerId: string,
     tz: string,
-    anyConfirmed: boolean,
   ): Promise<{
     change: ChangeStateDto;
     changeRequest: ChangePendingDto | null;
@@ -520,24 +550,11 @@ export class ChangeSuggestionsService {
       }),
       this.changes.matchSlots(date, viewerId, tz),
     ]);
-    const firstPlace = rows
-      .filter(
-        (r) =>
-          r.kind === ChangeKind.Place &&
-          r.status === ChangeStatus.Agreed &&
-          r.answeredAt,
-      )
-      .sort(
-        (a, b) =>
-          (a.answeredAt as Date).getTime() - (b.answeredAt as Date).getTime(),
-      )[0];
     const change = changeStateOf({
       rows,
       viewerId,
       bindingAt: date.scheduledAt,
       slots,
-      anyConfirmed,
-      placeWas: firstPlace ? await this.placeWas(firstPlace) : null,
     });
     const request = pickChangeRequest(rows, viewerId);
     return {
@@ -547,24 +564,6 @@ export class ChangeSuggestionsService {
       // replacement or expiry. Use the same rows that supplied the pending card.
       suggestedTime: sentTimeSuggestion(rows, viewerId),
     };
-  }
-
-  /** The venue the first agreed place change replaced: its row when it still has one, else the name. */
-  private async placeWas(
-    first: DateChangeSuggestion,
-  ): Promise<{ name: string; address?: string } | null> {
-    if (first.wasVenueId) {
-      const [v] = await this.db.query<
-        Array<{ name: string; address: string | null }>
-      >(`SELECT "name", "address" FROM "venues" WHERE "id" = $1`, [
-        first.wasVenueId,
-      ]);
-      if (v)
-        return v.address
-          ? { name: v.name, address: v.address }
-          : { name: v.name };
-    }
-    return first.wasPlaceName ? { name: first.wasPlaceName } : null;
   }
 
   private async sentBy(
@@ -580,51 +579,6 @@ export class ChangeSuggestionsService {
       throw new BadRequestException('A time suggestion needs a time');
     }
     return time;
-  }
-
-  /** The provider's own record of a place: unknown or not a café, bar or restaurant is a 400. */
-  private async publicPlace(placeId: string): Promise<Place> {
-    let place: Place | null;
-    try {
-      place = await this.provider.details(placeId);
-    } catch (err) {
-      if (err instanceof PlacesUnavailableError) {
-        throw new ServiceUnavailableException('Places are unavailable');
-      }
-      throw err;
-    }
-    if (!place || !(PLACE_TYPES as readonly string[]).includes(place.type)) {
-      throw new BadRequestException('That is not a public place to meet');
-    }
-    return place;
-  }
-
-  private async bindingVenue(
-    em: EntityManager,
-    venueId: string | null,
-  ): Promise<BindingVenue | null> {
-    if (!venueId) return null;
-    const [v] = await em.query<
-      Array<{
-        id: string;
-        name: string;
-        place_id: string | null;
-        lat: number | null;
-        lng: number | null;
-      }>
-    >(
-      `SELECT "id", "name", "place_id",
-              ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng"
-         FROM "venues" WHERE "id" = $1`,
-      [venueId],
-    );
-    if (!v) return null;
-    return {
-      id: v.id,
-      name: v.name,
-      placeId: v.place_id,
-      location: { lat: Number(v.lat), lng: Number(v.lng) },
-    };
   }
 
   private async participantDate(

@@ -1,7 +1,7 @@
 // ChangeRules.swift
 // ShowUp · Date 05's rules, as plain functions (SHOWUP-196)
 //
-// When the change tiles and chips show, the deadline, the distance line, the labels. No view, so each is tested
+// When Change meet time shows, the chat's chips, the deadline, the labels. No view, so each is tested
 // without one (`ChangeRulesTests`). Android's `ChangeRules.kt`, name for name.
 
 import Foundation
@@ -19,76 +19,42 @@ func latestSlot(_ slots: [Date]) -> Date? { slots.max() }
 /// `HH:mm` on the phone's clock: every `{time}`, `{deadline}`, `{latest}` and slot (R19), as `meetTime` reads it.
 func changeClock(_ at: Date, zone: TimeZone) -> String { meetTime(at, zone: zone) }
 
-/// Whether the entry for `kind` shows, for the locked card's tiles and the chat's two chips alike (R7, one check).
-/// Hidden for both people when the server says no (a committed check-in), from the cutoff on, and -- for the time
-/// only -- while there is no later slot. Evaluated with the screens' clock tick, so they hide in place. A server
-/// before Date 05 sends no block: neither shows.
-func changeKindAvailable(_ change: DateChange?, kind: ChangeKind, now: Date) -> Bool {
-    guard changeWindowOpen(change, now: now), let change else { return false }
-    return kind != .time || !change.slots.isEmpty
+/// Whether a new meet time can still be suggested: the one check behind Date 01's pill, the chat's chip and its cancel
+/// guide, Date 07's sheet and the card's `Suggest another`. The answer is the SERVER's (`ActiveDate.changeAllowed`: before
+/// the cutoff, nobody here yet, a later slot exists); the phone only lets it lapse as the clock passes meet - 0:45, so
+/// every one of them hides in place between two reads.
+func changeOpen(_ date: ActiveDate?, now: Date) -> Bool {
+    guard let date else { return false }
+    return date.changeAllowed && now < changeDeadline(binding: date.meetAt)
 }
 
-/// The first half of `changeKindAvailable`: a new time or place can still be agreed at `now` -- the server says so (no
-/// committed check-in), and the cutoff has not passed. Date 07's cancel sheet reads this same function (R12), so its
-/// body line, its tiles and its `Message {name} instead` follow Date 05's gate and never a copy of it. A server before
-/// Date 05 sends no block: nothing can be agreed.
-func changeWindowOpen(_ change: DateChange?, now: Date) -> Bool {
-    guard let change else { return false }
-    return change.allowed && now < change.cutoffAt
-}
-
-/// The locked card's tiles, in the chips' order.
-func changeTilesFor(_ change: DateChange?, now: Date) -> [ChatReason] {
-    var tiles: [ChatReason] = []
-    if changeKindAvailable(change, kind: .time, now: now) { tiles.append(.changeTime) }
-    if changeKindAvailable(change, kind: .place, now: now) { tiles.append(.changePlace) }
-    return tiles
-}
-
-/// The chips the start grid and the dock show: the shipped ones, the two changes only while `changeTilesFor` has them.
-func visibleReasons(_ change: DateChange?, now: Date) -> [ChatReason] {
-    let changes = changeTilesFor(change, now: now)
-    return shownReasons.filter { ($0 != .changeTime && $0 != .changePlace) || changes.contains($0) }
-}
-
-/// The kind a change chip or tile opens; nil for any other chip.
-func changeKindOf(_ reason: ChatReason) -> ChangeKind? {
-    switch reason {
-    case .changeTime: return .time
-    case .changePlace: return .place
-    default: return nil
+/// The chips the start grid and the dock show (SHOWUP-220): one that can do nothing any more is hidden, never dead.
+/// `Change meet time` while `changeOpen`; `I can't make it today` until the meet time and the viewer's own I'm here (after
+/// either, sending it would take Cancel my date away and leave no way out); every other chip always.
+func visibleReasons(_ date: ActiveDate?, now: Date) -> [ChatReason] {
+    ChatReason.allCases.filter { reason in
+        switch reason {
+        case .changeTime: return changeOpen(date, now: now)
+        case .cantMakeIt: return date.map { now < $0.meetAt && !$0.youHere } ?? false
+        default: return true
+        }
     }
 }
 
-/// The picker a chip or tile opens: its kind, and the §42 entry -- `coordinate_tile` for the locked card's tiles,
-/// `chat_chip` for the grid and the dock. Nil for a chip that opens no picker.
+/// The picker a chip or the Date screen's pill opens, with its §42 entry -- `coordinate_tile` for the pill, `chat_chip` for
+/// the grid and the dock. Nil for a chip that opens no picker.
 func changePickerRoute(_ reason: ChatReason, surface: ChipSurface) -> AppRoute? {
-    guard let kind = changeKindOf(reason) else { return nil }
-    return .changePicker(kind: kind, entry: surface == .coordinateCard ? .coordinateTile : .chatChip)
+    guard reason == .changeTime else { return nil }
+    return .changePicker(entry: surface == .coordinateCard ? .coordinateTile : .chatChip, answers: nil)
 }
 
-/// `Suggest another` on a card in the thread: the picker of the same kind, entry `counter_thread` (§42).
-func counterThreadRoute(_ kind: ChangeKind) -> AppRoute {
-    .changePicker(kind: kind, entry: .counterThread)
-}
+/// `Suggest another` on the card `answersId` in the thread: the picker, entry `counter_thread` (§42).
+func counterThreadRoute(_ answersId: String) -> AppRoute { .changePicker(entry: .counterThread, answers: answersId) }
 
-/// `Suggest another` on the request card while the chat is locked: the picker of the request's kind, entry `counter_card` (§42).
-func counterCardRoute(_ kind: ChangeKind) -> AppRoute {
-    .changePicker(kind: kind, entry: .counterCard)
-}
+/// `Suggest another` on the request card while the chat is locked: the picker, entry `counter_card` (§42).
+func counterCardRoute(_ answersId: String) -> AppRoute { .changePicker(entry: .counterCard, answers: answersId) }
 
-/// `350 m` under a kilometre, rounded to the nearest 50; `1.1 km` from it, one decimal (R3). Integer maths so a half
-/// rounds up on every phone: 349 is 350 m, 999 reads `1.0 km` (50 m steps reach a full kilometre), 1049 is `1.0 km`,
-/// 1050 is `1.1 km`. Never in analytics.
-func formatDistance(_ meters: Int) -> String {
-    let m = max(meters, 0)
-    let stepped = (m + 25) / 50 * 50
-    if m < 1000 && stepped < 1000 { return "\(stepped) m" }
-    let tenths = (m + 50) / 100
-    return "\(tenths / 10).\(tenths % 10) km"
-}
-
-/// `Café`, `Bar`, `Restaurant`: the card and request card read `{Type} · {address}`.
+/// `Café`, `Bar`, `Restaurant`: a retired place card reads `{Type} · {address}`.
 func placeTypeLabel(_ type: PlaceType) -> String {
     switch type {
     case .cafe: return "Café"
@@ -96,6 +62,3 @@ func placeTypeLabel(_ type: PlaceType) -> String {
     case .restaurant: return "Restaurant"
     }
 }
-
-/// The row's tag, uppercased as the kit draws it.
-func placeTypeTag(_ type: PlaceType) -> String { placeTypeLabel(type).uppercased() }

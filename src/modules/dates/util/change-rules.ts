@@ -1,4 +1,4 @@
-/** Date 05 (SHOWUP-196): the pure rules for changing a date's meet time or place. */
+/** Date 05 (SHOWUP-196, SHOWUP-221): the pure rules for changing a date's meet time. */
 
 import type { ChangeStateDto } from '../dto/change.dto';
 
@@ -11,7 +11,7 @@ const MINUTE_MS = 60_000;
  */
 export const CHANGE_CUTOFF_MINUTES = 45;
 
-/** The meet time (or place) in force when the suggestion is made: the last agreed one, else the date's own. */
+/** Counted from the BINDING time (the last agreed one, else the date's own), never the suggested one. */
 export function changeDeadline(bindingAt: Date): Date {
   return new Date(bindingAt.getTime() - CHANGE_CUTOFF_MINUTES * MINUTE_MS);
 }
@@ -21,51 +21,14 @@ export function cutoffPassed(bindingAt: Date, now: Date): boolean {
   return now.getTime() >= changeDeadline(bindingAt).getTime();
 }
 
-/** The only kinds of place a date can move to (R4). */
+/** The kinds of place a stored place suggestion can hold: places can no longer change (SHOWUP-221). */
 export const PLACE_TYPES = ['cafe', 'bar', 'restaurant'] as const;
 export type PlaceType = (typeof PLACE_TYPES)[number];
 
 /**
- * Google's type names that mean one of ours. Google has many finer ones (`coffee_shop`, `pub`,
- * `italian_restaurant`...), so the broad three and the common narrow ones are listed; anything else
- * (a street address, a park, a shop) is not a place to meet and maps to null.
- */
-const TYPE_ALIASES: Record<string, PlaceType> = {
-  cafe: 'cafe',
-  coffee_shop: 'cafe',
-  bar: 'bar',
-  pub: 'bar',
-  wine_bar: 'bar',
-  cocktail_bar: 'bar',
-  restaurant: 'restaurant',
-};
-
-/**
- * The type of a place from Google's `primaryType` and `types` (R4): the primary type wins, then the
- * list in its own order. Null when none of them is a café, bar or restaurant.
- */
-export function mapPlaceType(
-  primaryType: string | null | undefined,
-  types: readonly string[] | null | undefined,
-): PlaceType | null {
-  for (const candidate of [primaryType, ...(types ?? [])]) {
-    if (!candidate) continue;
-    const mapped = TYPE_ALIASES[candidate];
-    if (mapped) return mapped;
-  }
-  return null;
-}
-
-/**
- * The Date screen's `Change meet time` pill closes at the same cutoff as a suggestion (Date 01 update,
- * R3; meet - 0:45), so a request is never started that the other person has no time to answer.
- */
-export const CHANGE_CLOSES_BEFORE_MEET_MS = CHANGE_CUTOFF_MINUTES * MINUTE_MS;
-
-/**
- * Whether the Date screen offers `Change meet time` (R3, R11): a change block with a later slot,
- * nobody with a stored I'm here, and the clock before meet − 0:45. A server with no change block
- * answers false.
+ * `change_allowed` (SHOWUP-221), the one value the Date screen's pill, the chat's chip and guide and the
+ * Cancel my date sheet read: a later slot that still fits the 30-minute date, nobody with a stored
+ * I'm here, and the clock before meet - 0:45. The phones never compute it. No change block: false.
  */
 export function changeAllowedOf(
   change: ChangeStateDto | undefined,
@@ -74,5 +37,5 @@ export function changeAllowedOf(
   now: Date,
 ): boolean {
   if (!change || anyHere || change.slots.length === 0) return false;
-  return now.getTime() < meetAt.getTime() - CHANGE_CLOSES_BEFORE_MEET_MS;
+  return !cutoffPassed(meetAt, now);
 }

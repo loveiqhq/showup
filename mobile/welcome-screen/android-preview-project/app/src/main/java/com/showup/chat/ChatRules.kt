@@ -25,6 +25,9 @@ const val MESSAGE_MAX = 1000
  */
 const val CHAT_POLL_MS = 5_000L
 
+/** How often the open chat's clock moves: the countdown and the chips that close (SHOWUP-220). */
+const val CHAT_CLOCK_MS = 1_000L
+
 /** The cancel guide: not shown, shown with the field locked, or acknowledged and collapsed to one line. */
 enum class Guide { None, Locked, Acked }
 

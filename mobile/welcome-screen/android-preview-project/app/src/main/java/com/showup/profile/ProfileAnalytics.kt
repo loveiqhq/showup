@@ -420,6 +420,7 @@ object Stamp {
      * 1.4.45 (8 December 2026): §42 `change_entry` `coordinate_tile` respecified to the one Change meet time pill (Date 01 update, SHOWUP-212); no value changes.
      * 1.4.46–1.4.50 (9–19 December 2026): Date 06 / 07 / 11 vocabulary (§43/§45 respecified, `checkin_bar_link` retired, §46 `change_sent`, §55–§57, §11 rows) and, in 1.4.49, §53 `arrival_check_failed.reason` gains `approximate` (Date 03 addendum 1, SHOWUP-216); 1.4.50 is Date 06's rebuild (SHOWUP-213: `met_confirmed` on the end events) and Date 08's two screen ids.
      * 1.4.51–1.4.52 (15–16 December 2026): §11 `date_timed_out` respecified to five cases (Date 09, SHOWUP-218); §11 `date_partner_account_gone`, §43 `account_gone` and §45 `account_closed` new (Date 12, SHOWUP-219).
+     * 1.4.53 (18 December 2026): §40 `change_place` and §11 `date_ended_in_chat` retired (Date 02 update, SHOWUP-220).
      *
      * 1.4.34 (10 November 2026): §41 `arrival_entry` (Date 03).
      *
@@ -459,7 +460,7 @@ object Stamp {
      * READ IT FROM HERE AND NOWHERE ELSE -- a payload stamped with a version the values did not
      * come from is worse than an unstamped one, because it looks checked.
      */
-    const val FIELD_REGISTRY_VERSION = "1.4.52"
+    const val FIELD_REGISTRY_VERSION = "1.4.53"
 
     fun of(sensitivityClass: Int): Map<String, Any> = mapOf(
         "sensitivity_class" to sensitivityClass,

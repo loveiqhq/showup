@@ -1,5 +1,10 @@
 {
-  "registry_version": "1.4.52",
+  "registry_version": "1.4.53",
+  "changed_in_1_4_53": [
+    "Date 02 — Coordinate chat update, 18 Dec 2026.",
+    "§40 chat_reason — change_place RETIRED.",
+    "§11 date_ended_in_chat RETIRED."
+  ],
   "changed_in_1_4_52": [
     "Date 12 — account blocked or deleted during the date, 16 Dec 2026.",
     "§43 date_end_reason gains account_gone · §45 end_entry gains account_closed · §11 date_partner_account_gone NEW row."
@@ -1365,8 +1370,8 @@
               "screen_name": "Date - Ended in chat",
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 02",
-              "status": "ticketed — not built",
-              "notes": "Shown to BOTH people after date_ended_in_chat: the one who ended it (“You ended the date”) and the match (“{name} had to cancel the date”). One screen_id; who is who is date_ended_in_chat.cant_make_it_from. Exit: Find your next date → Search. Added 5 Nov 2026 (registry 1.4.33)."
+              "status": "RETIRED",
+              "notes": "RETIRED 1.4.53, Date 02 update, 18 Dec 2026: End the date in the chat no longer exists (Call it off together, Date 11, replaces it: date_called_off). Do not send this screen_id."
             },
             {
               "screen_id": "date_partner_cancelled",
@@ -2080,14 +2085,13 @@
       "id": "e40",
       "num": "40",
       "name": "chat_reason",
-      "note": "THE CHAT ACTION CHIPS (action_chip_used.reason, message_sent.reason, message_received.reason), in grid order. Kit keys: onway · arrived · find · when · time · place · late · cancel. change_time / change_place never produce a message here — they open the Date 05 picker; cant_make_it has NO prefill and is the only reason that shows the cancel guide and, once sent, the End the date card. Created 5 Nov 2026 with Date 02.",
+      "note": "THE CHAT ACTION CHIPS (action_chip_used.reason, message_sent.reason, message_received.reason), in grid order. Kit keys: onway · arrived · find · when · time · place · late · cancel. change_time / change_place never produce a message here — they open the Date 05 picker; cant_make_it has NO prefill and is the only reason that shows the cancel guide and, once sent, the End the date card. Created 5 Nov 2026 with Date 02. · UPDATED 1.4.53, Date 02 update, 18 Dec 2026: change_place RETIRED (no place change; the chip is gone). cant_make_it hidden from the meet time on and after your own I'm here; change_time hidden when no time change is possible.",
       "values": [
         "on_my_way",
         "arrived",
         "cant_find",
         "when_arrive",
         "change_time",
-        "change_place",
         "running_late",
         "cant_make_it"
       ]

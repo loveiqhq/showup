@@ -37,7 +37,6 @@ const TZ =
       : `Etc/GMT+${-shift}`;
 const VENUE_NAME = 'E2E Timeout Cafe';
 const BINDING_PLACE_ID = 'e2e:date-timeout';
-const OTHER_PLACE_ID = 'fixture:bar-lenz';
 const KRONE = { lat: 52.5028, lng: 13.4223 };
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -240,9 +239,8 @@ describe('Date 09 the +2 h switch (e2e)', () => {
         new Date(Date.now() + 10 * HOUR),
       );
     }
-    await db.query(`DELETE FROM venues WHERE place_id IN ($1, $2)`, [
+    await db.query(`DELETE FROM venues WHERE place_id = $1`, [
       BINDING_PLACE_ID,
-      OTHER_PLACE_ID,
     ]);
     const [venue] = await db.query<Array<{ id: string }>>(
       `INSERT INTO venues (name, address, location, place_id, place_type)
@@ -294,9 +292,8 @@ describe('Date 09 the +2 h switch (e2e)', () => {
     await app
       .get<Repository<User>>(getRepositoryToken(User), { strict: false })
       .delete({ phone: In([...Object.values(PHONES), DEV_PARTNER_PHONE]) });
-    await db.query(`DELETE FROM venues WHERE place_id IN ($1, $2)`, [
+    await db.query(`DELETE FROM venues WHERE place_id = $1`, [
       BINDING_PLACE_ID,
-      OTHER_PLACE_ID,
     ]);
     await app.close();
   });
@@ -480,17 +477,16 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       expect(named('date_ended')[0].properties?.minutes_vs_start).toBe(120);
     });
 
-    it('a pending time suggestion and an agreed place change leave the due time alone', async () => {
+    it('a pending suggestion and a kept original leave the due time alone', async () => {
       const [, slot] = await slotsFor('you');
-      await suggest('you', { kind: 'time', time: slot }).expect(201);
-      const place: ChangeSuggestionDto = (
-        await suggest('you', {
-          kind: 'place',
-          placeId: OTHER_PLACE_ID,
-          fromSearch: false,
-        }).expect(201)
+      const kept: ChangeSuggestionDto = (
+        await suggest('you', { kind: 'time', time: slot }).expect(201)
       ).body;
-      await agree('leonie', place.id).expect(200);
+      await request(server)
+        .post(`/dates/${dateId}/suggestions/${kept.id}/keep`)
+        .set('Authorization', as('leonie'))
+        .expect(200);
+      await suggest('you', { kind: 'time', time: slot }).expect(201);
 
       expect((await dateRow()).scheduledAt.toISOString()).toBe(
         meetAt.toISOString(),

@@ -104,6 +104,7 @@ NOT_COPY |= {"NSCalendarsUsageDescription", "Show Up only adds your date to your
 RETIRED_OLD = [
     "Meeting place:",
     "Request to change the location or meet time.",
+    "Change location",
     "Cancel this date",
     "A public place — a café, bar or restaurant.",
     "Check in when you arrive",
@@ -113,7 +114,7 @@ RETIRED_OLD = [
 # `(was `Meeting place:`)` names a superseded string beside its replacement; it is not copy to draw.
 update_quoted = [q for q in update_quoted if q not in RETIRED_OLD]
 # The absent check looks for these literal runs in the Date screen's own code.
-RETIRED_RUNS = ["Meeting place:", "Request to change the location or meet time.", "Cancel this date",
+RETIRED_RUNS = ["Meeting place:", "Change location", "Request to change the location or meet time.", "Cancel this date",
                 "A public place — a café, bar or restaurant.", "Check in when you arrive", "Tap Check-in at the spot",
                 "then a short review", "dates attended"]
 UPDATE_NAMES = ["Meeting place:", "Request to change the location or meet time.", "Cancel this date",

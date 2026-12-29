@@ -1,5 +1,5 @@
 """
-verify-chat.py -- the coordinate chat (SHOWUP-194) against its ticket, on both apps.
+verify-chat.py -- the coordinate chat (SHOWUP-194, updated by SHOWUP-220) against its tickets, on both apps.
 
 Reads the ticket's `## Copy -- final strings` section AT RUN TIME (design_handoff_showup/date/tickets/
 02-coordinate-chat.md) and checks every quoted string in the Kotlin and the Swift, so an edit to the ticket
@@ -9,8 +9,9 @@ beside it (`Must read` in `Must read -- how messaging works`) is held in the app
 as those runs. Apostrophes compare as one character.
 
 Then the rules a reading can check:
-  - the six chips shown today, in the vocabulary's order, on both apps (`arrived` joined with SHOWUP-195); the two
-    Date 05 owns (`change_time`, `change_place`) hidden on both
+  - the seven chips in the vocabulary's order on both apps (`change_place` retired by SHOWUP-220); Change meet time and I
+    can't make it today are drawn only while `visibleReasons` allows them
+  - the guide's two second paragraphs, word for word from the update ticket, chosen by whether a time change is possible
   - the `arrived` chip (I arrived) runs I'm here's one tap with entry `chat_chip` on both apps (SHOWUP-211, design
     ruling R4), only while that tap can run; the arrival check-in it used to open is retired
   - no heading line above the chips: no `Tap a chip` anywhere in the chat
@@ -30,6 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
 TICKET = os.path.join(ROOT, "design_handoff_showup", "date", "tickets", "02-coordinate-chat.md")
+UPDATE = os.path.join(ROOT, "design_handoff_showup", "date", "tickets", "02-chat-update.md")
 KT_ROOT = os.path.join(MOBILE, "android-preview-project", "app", "src", "main", "java", "com", "showup")
 KT = os.path.join(KT_ROOT, "chat")
 SW = os.path.join(MOBILE, "ios-app", "ShowUpWelcome")
@@ -82,7 +84,11 @@ NOT_COPY = {"CHAT_REASONS"}
 RETIRED = [q for q in quoted if any(k in q for k in (
     "Not meeting today?", "one of you ends the date", "End date", "End the date with", "The date won't happen",
     "found another day to meet", "Show-up Rate stays untouched", "Find your next date", "had to cancel the date",
-    "Couldn't end the date"))]
+    "Couldn't end the date",
+    # SHOWUP-220: the place never changes, so the chip and the guide's "or to another place" are gone.
+    "Change location", "or to another place",
+    # Its label is `I arrived` in the update's copy section.
+    "I arrived at the spot"))]
 strings = [q for q in quoted if q not in NOT_COPY and q not in RETIRED]
 check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 25)
 
@@ -127,25 +133,37 @@ mutated = kt.replace(victim, "")
 check("the copy check reports a string removed from the source (mutation)",
       any(victim in m for m in missing_from(mutated, "Android")))
 
-# ── the chips: all eight exist, in order; the two Date 05 chips are GATED at run time (SHOWUP-196 R7) ────────────────────────
-ORDER = ["on_my_way", "arrived", "cant_find", "when_arrive", "change_time", "change_place", "running_late", "cant_make_it"]
-GATED = {"change_time", "change_place"}
+# ── the guide's second paragraph (SHOWUP-220): both, whole, from the update ticket ──────────────
+update_copy = read(UPDATE).split("## Copy", 1)[1].split("\n## ", 1)[0]
+guide_open, guide_closed = [norm(q) for q in re.findall(r"`([^`]+)`", update_copy)][:2]
+check("the update's two paragraphs were read", guide_open.startswith("Better still: move it to later today instead")
+      and guide_closed.startswith("Then call it off together"))
+for label, src in (("Android", kt), ("iOS", sw)):
+    for g in (guide_open, guide_closed):
+        check("the guide on %s has %r" % (label, g), g in src)
+    for gone in ("Change location", "to another place"):
+        check("%s's chat code no longer says %r" % (label, gone), gone not in re.sub(r"//[^\n]*|/\*.*?\*/", "", src, flags=re.S))
+labels = [norm(q) for q in re.findall(r"`([^`]+)`", update_copy.split("Chip labels stay:", 1)[1])]
+check("the update lists its seven chip labels (%s)" % labels, len(labels) == 7)
+for label, src in (("Android", kt), ("iOS", sw)):
+    for l in labels:
+        check("the chip label %r is on %s" % (l, label), '"%s"' % l in src)
+check("the guide check reports an edited paragraph (mutation)", guide_closed not in kt.replace("Then call it off", "So call it off"))
 
-kt_reasons = read(os.path.join(KT, "ChatReasons.kt"))
-kt_entries = re.findall(r'^\s*\w+\("([a-z_]+)",.*,\s*(true|false)\),?\s*$', kt_reasons, re.M)
-check("Android: the vocabulary is the registry's eight, in order", [w for w, _ in kt_entries] == ORDER)
-check("Android: all eight chips are shipped (the two changes are gated by the payload, not by a flag)", [w for w, s in kt_entries if s == "true"] == ORDER)
+# ── the chips: all seven, in order; two are drawn only while they can do something (SHOWUP-220) ─
+ORDER = ["on_my_way", "arrived", "cant_find", "when_arrive", "change_time", "running_late", "cant_make_it"]
 kt_change_rules = read(os.path.join(os.path.dirname(KT), "change", "ChangeRules.kt"))
-check("Android: the two Date 05 chips are drawn only while `visibleReasons` allows them",
-      "fun visibleReasons" in kt_change_rules and "changeTilesFor" in kt_change_rules)
-
-sw_reasons = read(os.path.join(SW, "ChatReasons.swift"))
-sw_cases = re.findall(r'^\s*case \w+ = "([a-z_]+)"', sw_reasons, re.M)
-check("iOS: the vocabulary is the registry's eight, in order", sw_cases == ORDER)
-check("iOS: all eight chips are shipped", re.search(r"var shown: Bool \{ true \}", sw_reasons) is not None)
 sw_change_rules = read(os.path.join(SW, "ChangeRules.swift"))
-check("iOS: the two Date 05 chips are drawn only while `visibleReasons` allows them",
-      "func visibleReasons" in sw_change_rules and "changeTilesFor" in sw_change_rules)
+kt_order = re.findall(r'^\s*\w+\("([a-z_]+)",', read(os.path.join(KT, "ChatReasons.kt")), re.M)
+sw_order = re.findall(r'^\s*case \w+ = "([a-z_]+)"', read(os.path.join(SW, "ChatReasons.swift")), re.M)
+check("Android: the vocabulary is the registry's seven, in order (%s)" % kt_order, kt_order == ORDER)
+check("iOS: the vocabulary is the registry's seven, in order (%s)" % sw_order, sw_order == ORDER)
+check("Android: Change meet time follows `changeOpen` inside `visibleReasons`",
+      re.search(r"fun visibleReasons[\s\S]{0,500}?changeOpen\(", kt_change_rules) is not None)
+check("iOS: Change meet time follows `changeOpen` inside `visibleReasons`",
+      re.search(r"func visibleReasons[\s\S]{0,500}?changeOpen\(", sw_change_rules) is not None)
+for label, src, pat in (("Android", kt, r"visibleReasons\((?:ui\.)?date, ui\.now\)"), ("iOS", sw, r"visibleReasons\(ui\.date, now: ui\.now\)")):
+    check("%s: the grid and the dock both read `visibleReasons` with the screen's clock" % label, len(re.findall(pat, src)) == 2)
 
 # ── the I arrived chip is I'm here's tap (SHOWUP-211, R4) ───────────────────────────────────────
 # The rule is a plain function on both apps (`chipTaps`), and the host passes the chip's entry to the one tap. A chip
@@ -180,7 +198,7 @@ check("iOS: no `Tap a chip` line", "Tap a chip" not in sw)
 # ── the retired events are sent by neither app ──────────────────────────────────────────────────
 kt_all = "\n".join(read(p) for p in glob.glob(os.path.join(KT_ROOT, "**", "*.kt"), recursive=True))
 sw_all = "\n".join(read(p) for p in glob.glob(os.path.join(SW, "*.swift")))
-for event in ("coordinate_viewed", "date_status_sent", "date_status_undone"):
+for event in ("coordinate_viewed", "date_status_sent", "date_status_undone", "end_date_sheet_opened", "date_ended_in_chat", "change_place"):
     check("Android never sends %s" % event, '"%s"' % event not in kt_all)
     check("iOS never sends %s" % event, '"%s"' % event not in sw_all)
 

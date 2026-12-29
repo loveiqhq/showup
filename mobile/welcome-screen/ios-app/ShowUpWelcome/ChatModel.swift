@@ -12,6 +12,9 @@
 //     free for the next message. Tapping its line resends it with the same reason and the same id, which the
 //     server answers with the first copy if it already has it -- the match receives it once. A poll that
 //     finds it sent anyway takes it out of the outbox. `message_sent` fires once, when it is sent.
+//   · ONE EXCEPTION: A CHIP THAT CAN DO NOTHING ANY MORE (SHOWUP-220). When the clock, a read or this person's own I'm
+//     here hides the selected chip, the selection goes with it, and its guide; the field keeps its text
+//     (`dropHiddenChip`).
 //   · NEW MESSAGES ARRIVE BY POLLING, while the chat is on screen: the date and the thread every
 //     `chatPollSeconds`, and at once on showing, after a send and on retry. A read that brings the match's
 //     messages marks the thread read; so does opening the chat.
@@ -66,10 +69,20 @@ struct ChatUi: Equatable, Sendable {
     /// Date 05: every suggestion of the date, oldest first, from the last read of GET suggestions. Never messages:
     /// they send no `message_sent`, arrive with no `message_received` and are not unread.
     var suggestions: [ChangeSuggestion] = []
-    /// `I agree` in the thread is on its way, by suggestion id: both buttons are inert.
+    /// `I agree` in the thread is on its way, by suggestion id: every button is inert.
     var agreeing: Set<String> = []
     /// L: the last `I agree` got no server OK, by suggestion id; the card shows the red line.
     var agreeFailed: Set<String> = []
+    /// The same two for `Keep the original` (SHOWUP-221).
+    var keeping: Set<String> = []
+    var keepFailed: Set<String> = []
+
+    /// The selection dropped once its chip is hidden; the field keeps its text.
+    mutating func dropHiddenChip() {
+        guard let selected, !visibleReasons(date, now: now).contains(selected) else { return }
+        self.selected = nil
+        guide = .none
+    }
 
     var locked: Bool { fieldLocked(selected: selected, guide: guide) }
     /// Android's `canSend` (the free function of that name would be hidden by a property spelled the same).
@@ -107,6 +120,7 @@ final class ChatModel {
     @ObservationIgnored private var lastCallOff: CallOffAction?
 
     @ObservationIgnored private var poll: Task<Void, Never>?
+    @ObservationIgnored private var ticker: Task<Void, Never>?
     /// The last read of the thread.
     @ObservationIgnored private var lastRead: [ChatMessage] = []
     /// Sent this session and not yet in a read: a poll that left before the send must not drop them.
@@ -132,8 +146,9 @@ final class ChatModel {
         let prefillEdited: Bool?
         let at: Date
 
-        var shown: ChatMessage {
-            ChatMessage(id: "unsent:\(clientId)", reason: reason, body: body, fromYou: true, sentAt: at, read: nil,
+        /// Under its chip only while that chip is still there: once it has closed, a resend goes as an ordinary message.
+        func shown(_ open: [ChatReason]) -> ChatMessage {
+            ChatMessage(id: "unsent:\(clientId)", reason: reason.flatMap { open.contains($0) ? $0 : nil }, body: body, fromYou: true, sentAt: at, read: nil,
                         clientId: clientId, failed: true)
         }
     }
@@ -175,6 +190,7 @@ final class ChatModel {
         ui.now = now
         ui.left = false
         ui.keptByYou = ledger.kept(date.id)
+        ui.dropHiddenChip()
         visit = Visit(start: now, entry: entry)
         // A thread already on screen from an earlier visit is loaded; otherwise the first read reports it.
         if !ui.loading && ui.failed == nil { reportOpened() }
@@ -189,22 +205,49 @@ final class ChatModel {
         guard visible else {
             poll?.cancel()
             poll = nil
+            ticker?.cancel()
+            ticker = nil
             return
         }
         guard let id = ui.date?.id, poll == nil, ui.outcome == nil, !ui.left else { return }
         let every = pollEvery
+        // The clock moves on its own, whether or not the reads land: offline near the meet time the countdown kept
+        // `in 0h 3m` after it (the SHOWUP-194 review), and a slow read kept a chip that could do nothing.
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    guard let model = self else { return }
+                    // Only a change is written: a write redraws the whole chat, and this runs every second.
+                    if model.shownAt(model.clock()) != model.shownAt(model.ui.now) { model.tick() }
+                }
+                try? await Task.sleep(nanoseconds: UInt64(min(1, every) * 1_000_000_000))
+            }
+        }
         poll = Task { [weak self] in
             while !Task.isCancelled {
                 do {
                     guard let model = self else { return }
-                    // The countdown moves with the clock whether or not the reads land: offline near the
-                    // meet time it kept `in 0h 3m` after it (the SHOWUP-194 review).
-                    model.ui.now = model.clock()
                     await model.refresh(id)
                 }
                 try? await Task.sleep(nanoseconds: UInt64(every * 1_000_000_000))
             }
         }
+    }
+
+    private struct Shown: Equatable {
+        let minute: Int?
+        let chips: [ChatReason]
+    }
+
+    /// What the clock moves on screen: the countdown's minute, and the chips.
+    private func shownAt(_ now: Date) -> Shown {
+        Shown(minute: ui.date.map { Int(($0.meetAt.timeIntervalSince(now) / 60).rounded(.down)) },
+              chips: visibleReasons(ui.date, now: now))
+    }
+
+    private func tick() {
+        ui.now = clock()
+        ui.dropHiddenChip()
     }
 
     /// `Try again` on a failed first read. The failure stays on screen until the read answers.
@@ -231,9 +274,9 @@ final class ChatModel {
         let now = clock()
         analytics?.report(ChatAnalytics.actionChipUsed(date, reason: reason, surface: surface, now: now))
         // Gated (Date 03): I'm here answers the tap; nothing is selected, drafted or sent.
-        // Date 05's two change chips are the same: a tap opens the picker (the host's route), it is not a draft -- a
+        // Change meet time is the same: a tap opens the picker (the host's route), it is not a draft -- a
         // suggestion is not a message, and the field and the selected chip stay as they were.
-        if gated || changeKindOf(reason) != nil { return }
+        if gated || reason == .changeTime { return }
         ui.selected = reason
         if reason == .cantMakeIt {
             guideShownAt = now
@@ -261,6 +304,9 @@ final class ChatModel {
 
     /// Send: the trimmed text with the selected chip's reason, or none.
     func send() {
+        // A chip the clock has just closed goes before it is sent (SHOWUP-220): `can't make it` after the meet time would
+        // take the red link while Call it off together is already closed.
+        tick()
         guard let date = ui.date, ui.sendEnabled else { return }
         let draft = ui.draft
         let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -291,7 +337,8 @@ final class ChatModel {
                 }
             }
             // Text typed while it was sending is the person's: only what was sent is cleared.
-            let untouched = self.ui.draft == draft && self.ui.selected == reason
+            // A chip hidden while it was sending dropped the selection, not the text that went.
+            let untouched = self.ui.draft == draft && (self.ui.selected == reason || self.ui.selected == nil)
             self.ui.messages = self.shown()
             self.ui.sending = false
             if untouched {
@@ -299,22 +346,23 @@ final class ChatModel {
                 self.ui.draft = ""
                 self.ui.guide = .none
             }
-            if landed { self.reportSent(date, reason: reason, body: body, edited: edited, isFirst: isFirst) }
+            if landed { self.reportSent(date, clientId: clientId, reason: reason, body: body, edited: edited, isFirst: isFirst) }
             if case .success = result { await self.refresh(date.id) }
         }
     }
 
-    /// A tap on a failed message's line: sends it again with the same reason and id. Once at a time -- a second
-    /// tap while it is on its way sends nothing.
+    /// A tap on a failed message's line: sends it again with the same id, and the same reason unless its chip has closed
+    /// since (as `send`). Once at a time -- a second tap while it is on its way sends nothing.
     func resend(_ clientId: String) {
         guard let date = ui.date,
               let unsent = outbox.first(where: { $0.clientId == clientId }),
               !ui.resending.contains(clientId) else { return }
+        let reason = unsent.reason.flatMap { visibleReasons(date, now: clock()).contains($0) ? $0 : nil }
         let isFirst = sentNone()
         ui.resending.insert(clientId)
         let store = self.store
         Task { [weak self] in
-            let result = await store.send(dateId: date.id, reason: unsent.reason, body: unsent.body, clientId: clientId)
+            let result = await store.send(dateId: date.id, reason: reason, body: unsent.body, clientId: clientId)
             guard let self else { return }
             if case .failure = result {
                 let still = await self.readDate(date.id)
@@ -327,7 +375,7 @@ final class ChatModel {
             if landed, let index = self.outbox.firstIndex(where: { $0.clientId == clientId }) {
                 self.outbox.remove(at: index)
                 if let sent { self.unconfirmed.append(sent) }
-                self.reportSent(date, reason: unsent.reason, body: unsent.body, edited: unsent.prefillEdited, isFirst: isFirst)
+                self.reportSent(date, clientId: clientId, reason: reason, body: unsent.body, edited: unsent.prefillEdited, isFirst: isFirst)
             }
             self.ui.messages = self.shown()
             self.ui.resending.remove(clientId)
@@ -465,20 +513,56 @@ final class ChatModel {
     func agree(_ suggestionId: String) {
         guard let date = ui.date, let changes,
               let card = ui.suggestions.first(where: { $0.id == suggestionId }),
-              !card.byYou, card.status == .pending, !ui.agreeing.contains(suggestionId) else { return }
+              !card.byYou, card.status == .pending, !answering(suggestionId) else { return }
         ui.agreeing.insert(suggestionId)
-        ui.agreeFailed.remove(suggestionId)
+        clearAnswerFailure(suggestionId)
         Task { [weak self] in
             let result = await changes.agree(dateId: date.id, suggestionId: suggestionId, surface: .thread)
             guard let self else { return }
             switch result {
-            case .agreed, .stale:
+            case .done, .stale:
                 await self.refresh(date.id)
             case .failed:
                 self.ui.agreeFailed.insert(suggestionId)
             }
             self.ui.agreeing.remove(suggestionId)
         }
+    }
+
+    /// `Keep the original` on a theirs-pending card (SHOWUP-221): as `agree`, and the original time stays.
+    func keep(_ suggestionId: String) {
+        guard let date = ui.date, let changes,
+              let card = ui.suggestions.first(where: { $0.id == suggestionId }),
+              !card.byYou, card.status == .pending, !answering(suggestionId) else { return }
+        ui.keeping.insert(suggestionId)
+        clearAnswerFailure(suggestionId)
+        Task { [weak self] in
+            let result = await changes.keep(dateId: date.id, suggestionId: suggestionId)
+            guard let self else { return }
+            switch result {
+            case .done, .stale:
+                await self.refresh(date.id)
+            case .failed:
+                self.ui.keepFailed.insert(suggestionId)
+            }
+            self.ui.keeping.remove(suggestionId)
+        }
+    }
+
+    /// One answer at a time per card, whichever button it was.
+    private func answering(_ id: String) -> Bool { ui.agreeing.contains(id) || ui.keeping.contains(id) }
+
+    private func clearAnswerFailure(_ id: String) {
+        ui.agreeFailed.remove(id)
+        ui.keepFailed.remove(id)
+    }
+
+    /// The date with what this phone already knows of the I'm heres (`imHereView`), ahead of the next read.
+    func hold(_ date: ActiveDate) {
+        // Only a change is written: the host calls this from the value it reads, and an equal write would call it again.
+        guard ui.date?.id == date.id, ui.date != date else { return }
+        ui.date = date
+        ui.dropHiddenChip()
     }
 
     // MARK: - reads
@@ -501,10 +585,11 @@ final class ChatModel {
             ui.loading = false
             ui.failed = nil
             ui.now = clock()
+            ui.dropHiddenChip()
             reportOpened()
             if let date = ui.date {
                 for unsent in landed {
-                    reportSent(date, reason: unsent.reason, body: unsent.body, edited: unsent.prefillEdited, isFirst: nil)
+                    reportSent(date, clientId: unsent.clientId, reason: unsent.reason, body: unsent.body, edited: unsent.prefillEdited, isFirst: nil)
                 }
             }
             for message in arrived {
@@ -528,6 +613,7 @@ final class ChatModel {
         ui.suggestions = read
         let pending = Set(read.filter { $0.status == .pending }.map(\.id))
         ui.agreeFailed.formIntersection(pending)
+        ui.keepFailed.formIntersection(pending)
     }
 
     /// Reads the date: the latest agreed time and place, or its end. False once the chat is over -- ended
@@ -541,6 +627,7 @@ final class ChatModel {
                     let before = ui.cardMode
                     ui.date = date
                     ui.now = clock()
+                    ui.dropHiddenChip()
                     // A red line belongs to the card it was shown under: a new mode starts clean.
                     if ui.cardMode != before { ui.callOffFailed = false }
                 } else {
@@ -556,8 +643,7 @@ final class ChatModel {
     }
 
     private func ended(_ outcome: EndedOutcome) {
-        poll?.cancel()
-        poll = nil
+        onScreen(false)
         ui.outcome = outcome
         ui.cancelSheet = false
         ui.cancelling = false
@@ -569,8 +655,7 @@ final class ChatModel {
     }
 
     private func leave() {
-        poll?.cancel()
-        poll = nil
+        onScreen(false)
         ui.left = true
         ui.cancelSheet = false
         ui.cancelling = false
@@ -580,19 +665,22 @@ final class ChatModel {
     /// What the thread shows: the last read, what was sent since, then the failed sends.
     private func shown() -> [ChatMessage] {
         let read = lastRead
-        return read + unconfirmed.filter { sent in !read.contains { $0.id == sent.id } } + outbox.map(\.shown)
+        let open = visibleReasons(ui.date, now: clock())
+        return read + unconfirmed.filter { sent in !read.contains { $0.id == sent.id } } + outbox.map { $0.shown(open) }
     }
 
     /// No message of this person's has been sent yet: `is_first` for the next.
     private func sentNone() -> Bool { !ui.messages.contains { $0.fromYou && !$0.failed } }
 
     /// `message_sent`, once per message, when it was actually sent. `isFirst` nil: worked out now, for a failed
-    /// send a read found landed -- the first of this person's if it is the only one.
-    private func reportSent(_ date: ActiveDate, reason: ChatReason?, body: String, edited: Bool?, isFirst: Bool?) {
+    /// send a read found landed -- the first of this person's if it is the only one. The reason is the one the server
+    /// stored: a late `can't make it` it kept as an ordinary message is reported as one.
+    private func reportSent(_ date: ActiveDate, clientId: String, reason: ChatReason?, body: String, edited: Bool?, isFirst: Bool?) {
         visit?.sent += 1
+        let stored = (unconfirmed + lastRead).first { $0.clientId == clientId }
         let first = isFirst ?? (lastRead.filter(\.fromYou).count <= 1)
         analytics?.report(ChatAnalytics.messageSent(
-            ui.date ?? date, reason: reason, charCount: charCount(body), prefillEdited: edited, isFirst: first, now: clock()))
+            ui.date ?? date, reason: stored.map(\.reason) ?? reason, charCount: charCount(body), prefillEdited: edited, isFirst: first, now: clock()))
     }
 
     /// `chat_opened`, once per visit, once the chat has loaded -- never for a failed first load.
@@ -605,8 +693,7 @@ final class ChatModel {
     }
 
     private func reset() {
-        poll?.cancel()
-        poll = nil
+        onScreen(false)
         lastRead = []
         unconfirmed.removeAll()
         outbox.removeAll()

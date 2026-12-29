@@ -1,6 +1,6 @@
 /*
  * ChangeThreadScreenTest.kt
- * ShowUp · the suggestion card and the system lines in the thread, frames C, F, H and L (SHOWUP-196)
+ * ShowUp · the suggestion card and the system lines in the thread, in every status (SHOWUP-196, 221)
  *
  * Copy is read from the tree, sides and sizes are measured from the laid-out nodes. The thread is rendered
  * through ChatScreen so the order, the sides and the wiring are the screen's own.
@@ -44,14 +44,20 @@ import java.time.ZoneId
 class ChangeThreadScreenTest {
     private val s = ThreadSamples
     private val agrees = mutableListOf<String>()
-    private val counters = mutableListOf<ChangeKind>()
+    private val counters = mutableListOf<String>()
+    private val keeps = mutableListOf<String>()
 
     private fun thread(
         suggestions: List<ChangeSuggestion>,
         messages: List<com.showup.chat.ChatMessage> = emptyList(),
         agreeing: Set<String> = emptySet(),
         agreeFailed: Set<String> = emptySet(),
-    ) = ChatSamples.B.copy(date = s.DATE, messages = messages, suggestions = suggestions, agreeing = agreeing, agreeFailed = agreeFailed)
+        keeping: Set<String> = emptySet(),
+        keepFailed: Set<String> = emptySet(),
+    ) = ChatSamples.B.copy(
+        date = s.DATE, now = s.NOW, messages = messages, suggestions = suggestions,
+        agreeing = agreeing, agreeFailed = agreeFailed, keeping = keeping, keepFailed = keepFailed,
+    )
 
     /** A text drawn inside a suggestion card: the chat header repeats the same times and place. */
     private fun androidx.compose.ui.test.ComposeUiTest.cardText(text: String, substring: Boolean = false) = onNode(
@@ -67,7 +73,7 @@ class ChangeThreadScreenTest {
     private fun Screen(ui: ChatUi) = ChatScreen(
         ui = ui, zone = ZoneId.of("Europe/Berlin"),
         onBack = {}, onPick = { _, _ -> }, onEdit = {}, onAckGuide = {}, onSend = {}, onRetry = {},
-        onAgree = { agrees += it }, onCounter = { counters += it },
+        onAgree = { agrees += it }, onCounter = { counters += it }, onKeep = { keeps += it },
     )
 
     // ── C · pending, theirs ────────────────────────────────────────────────────────────────────
@@ -77,9 +83,9 @@ class ChangeThreadScreenTest {
         setContent { Screen(thread(listOf(s.THEIRS_TIME))) }
         cardText("LEONIE SUGGESTED · MEET TIME").assertExists()
         cardText("18:30").assertExists()
-        cardText("18:00").assertExists()
+        cardText("18:15").assertExists()
         cardText("Answer by 17:30").assertExists()
-        cardText("Until you agree, 18:00 at Cafe Krone stays binding. Not being there counts as a no-show.", substring = true).assertExists()
+        cardText("Until you agree, 18:15 stays.", substring = true).assertExists()
         // The timestamp row: createdAt local.
         cardText("17:10").assertExists()
     }
@@ -97,34 +103,89 @@ class ChangeThreadScreenTest {
         onNodeWithTag(CHANGE_CARD_AGREE_TAG).performClick()
         onNodeWithTag(CHANGE_CARD_COUNTER_TAG).performClick()
         assertEquals(listOf("t1"), agrees)
-        assertEquals(listOf(ChangeKind.Time), counters)
+        assertEquals(listOf("t1"), counters)
     }
 
     @Test
-    fun `C once new suggestions are closed (cutoff or a check-in), Suggest another goes and I agree stays`() = runComposeUiTest {
-        val closed = s.DATE.copy(change = s.DATE.change!!.copy(allowed = false))
+    fun `C once new suggestions are closed, Suggest another goes and the two answers stay`() = runComposeUiTest {
+        val closed = s.DATE.copy(changeAllowed = false)
         setContent { Screen(thread(listOf(s.THEIRS_TIME)).copy(date = closed)) }
         onAllNodesWithText("Suggest another").assertCountEquals(0)
         onNodeWithText("I agree").assertExists().performClick()
+        onNodeWithTag(CHANGE_CARD_KEEP_TAG).performClick()
         assertEquals(1, agrees.size)
+        assertEquals(1, keeps.size)
     }
 
     @Test
-    fun `C a place suggestion shows the type and the address, and counters with the place kind`() = runComposeUiTest {
-        setContent { Screen(thread(listOf(s.MINE_PLACE.copy(byYou = false)))) }
+    fun `Keep the original is centred under the two buttons, drawn 40 and answering at 44, and calls back`() = runComposeUiTest {
+        setContent { Screen(thread(listOf(s.THEIRS_TIME))) }
+        val keep = onNodeWithTag(CHANGE_CARD_KEEP_TAG).assertExists().fetchSemanticsNode()
+        val counter = boundsOf(CHANGE_CARD_COUNTER_TAG)
+        val agree = boundsOf(CHANGE_CARD_AGREE_TAG)
+        val dp = dpPerPx()
+        assertTrue("under the pair", keep.boundsInRoot.top >= agree.bottom)
+        assertEquals("centred", (counter.left + agree.right) / 2, keep.boundsInRoot.center.x, 1.5f * dp)
+        assertTrue("44 floor", keep.touchBoundsInRoot.height / dp >= 43.5f && keep.touchBoundsInRoot.width / dp >= 43.5f)
+        onNodeWithTag(CHANGE_CARD_KEEP_TAG).performClick()
+        assertEquals(listOf("t1"), keeps)
+        assertTrue(agrees.isEmpty() && counters.isEmpty())
+    }
+
+    @Test
+    fun `while keeping all three answers are inert`() = runComposeUiTest {
+        setContent { Screen(thread(listOf(s.THEIRS_TIME), keeping = setOf("t1"))) }
+        for (tag in listOf(CHANGE_CARD_AGREE_TAG, CHANGE_CARD_COUNTER_TAG, CHANGE_CARD_KEEP_TAG)) onNodeWithTag(tag).performClick()
+        assertTrue(agrees.isEmpty() && counters.isEmpty() && keeps.isEmpty())
+    }
+
+    @Test
+    fun `a failed keep shows a line under the buttons that sends the keep again`() = runComposeUiTest {
+        setContent { Screen(thread(listOf(s.THEIRS_TIME), keepFailed = setOf("t1"))) }
+        assertTrue(boundsOf(CHANGE_CARD_RETRY_TAG).top >= boundsOf(CHANGE_CARD_KEEP_TAG).bottom)
+        onNodeWithTag(CHANGE_CARD_RETRY_TAG).performClick()
+        assertEquals(listOf("t1"), keeps)
+        assertTrue(agrees.isEmpty())
+    }
+
+    // ── kept, retired, early (SHOWUP-221 C, D, G, H) ───────────────────────────────────────────
+
+    @Test
+    fun `a kept card and its line say who kept, on both sides`() = runComposeUiTest {
+        setContent { Screen(thread(listOf(s.YOU_KEPT, s.THEY_KEPT))) }
+        cardText("You kept the original").assertExists()
+        onNodeWithText("You kept 18:15.").assertExists()
+        cardText("Leonie kept the original").assertExists()
+        onNodeWithText("Leonie kept 18:15.").assertExists()
+        onAllNodesWithTag(CHANGE_CARD_KEEP_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a retired place keeps its card, with no answer, and the line names what stays`() = runComposeUiTest {
+        setContent { Screen(thread(listOf(s.RETIRED))) }
         cardText("LEONIE SUGGESTED · MEETING PLACE").assertExists()
         cardText("Bar Lenz").assertExists()
         cardText("Cafe Krone").assertExists()
         cardText("Bar · Reichenberger Str. 9").assertExists()
-        onNodeWithTag(CHANGE_CARD_COUNTER_TAG).performClick()
-        assertEquals(listOf(ChangeKind.Place), counters)
+        cardText("No longer possible").assertExists()
+        onNodeWithText("Place changes are no longer possible, so Cafe Krone stays.").assertExists()
+        for (tag in listOf(CHANGE_CARD_AGREE_TAG, CHANGE_CARD_COUNTER_TAG, CHANGE_CARD_KEEP_TAG)) onAllNodesWithTag(tag).assertCountEquals(0)
+    }
+
+    @Test
+    fun `a card from before messaging opened is first, answerable, with the opened line under it`() = runComposeUiTest {
+        setContent { Screen(thread(listOf(s.EARLY), messages = listOf(s.message("a", "14:00", false)))) }
+        val line = onNodeWithText("Messaging opened at 16:45 — answer Leonie's suggestion here or on the main screen.").fetchSemanticsNode().boundsInRoot
+        assertTrue(boundsOf(changeCardTag("e1")).bottom <= line.top)
+        assertTrue(line.bottom <= onNodeWithText("ma").fetchSemanticsNode().boundsInRoot.top)
+        onNodeWithTag(CHANGE_CARD_KEEP_TAG).assertExists()
     }
 
     @Test
     fun `C theirs sits on the left and mine on the right, both 84 percent of the thread`() = runComposeUiTest {
-        setContent { Screen(thread(listOf(s.THEIRS_TIME, s.MINE_PLACE))) }
+        setContent { Screen(thread(listOf(s.THEIRS_TIME, s.MINE_TIME))) }
         val theirs = onNodeWithTag(changeCardTag("t1")).fetchSemanticsNode().boundsInRoot
-        val mine = onNodeWithTag(changeCardTag("p1")).fetchSemanticsNode().boundsInRoot
+        val mine = onNodeWithTag(changeCardTag("m1")).fetchSemanticsNode().boundsInRoot
         val thread = onNodeWithTag(com.showup.chat.CHAT_THREAD_TAG).fetchSemanticsNode().boundsInRoot
         val dp = onNodeWithTag(changeCardTag("t1")).fetchSemanticsNode().layoutInfo.density.density
         assertEquals("theirs is at the left padding", 14f, (theirs.left - thread.left) / dp, 1f)
@@ -136,10 +197,10 @@ class ChangeThreadScreenTest {
 
     @Test
     fun `a pending suggestion of mine waits for the match with the compact binding note and no buttons`() = runComposeUiTest {
-        setContent { Screen(thread(listOf(s.MINE_PLACE))) }
-        cardText("YOU SUGGESTED · MEETING PLACE").assertExists()
+        setContent { Screen(thread(listOf(s.MINE_TIME))) }
+        cardText("YOU SUGGESTED · MEET TIME").assertExists()
         cardText("Waiting for Leonie").assertExists()
-        cardText("18:00 at Cafe Krone stays binding unless Leonie agrees by 17:30.", substring = true).assertExists()
+        cardText("18:15 stays unless Leonie agrees by 17:30.").assertExists()
         onAllNodesWithTag(CHANGE_CARD_AGREE_TAG).assertCountEquals(0)
         onAllNodesWithTag(CHANGE_CARD_COUNTER_TAG).assertCountEquals(0)
     }
@@ -154,19 +215,13 @@ class ChangeThreadScreenTest {
         onAllNodesWithTag(CHANGE_CARD_AGREE_TAG).assertCountEquals(0)
     }
 
-    @Test
-    fun `F an agreed place leaves Meeting place is now`() = runComposeUiTest {
-        setContent { Screen(thread(listOf(s.AGREED_PLACE))) }
-        onNodeWithText("Meeting place is now Bar Lenz").assertExists()
-    }
-
     // ── H · expired, replaced ──────────────────────────────────────────────────────────────────
 
     @Test
     fun `H an expired card says so and the line names what stays`() = runComposeUiTest {
         setContent { Screen(thread(listOf(s.EXPIRED))) }
         cardText("Expired · not agreed by 17:30").assertExists()
-        onNodeWithText("No answer by 17:30 — 18:00 at Cafe Krone stays.").assertExists()
+        onNodeWithText("No answer by 17:30 — 18:15 stays.").assertExists()
         onAllNodesWithTag(CHANGE_CARD_AGREE_TAG).assertCountEquals(0)
     }
 
@@ -259,9 +314,8 @@ class ChangeThreadScreenTest {
 
     @Test
     fun `a long place name drops the old name to its own line instead of squeezing it`() = runComposeUiTest {
-        val long = s.MINE_PLACE.copy(
-            byYou = false,
-            place = s.MINE_PLACE.place!!.copy(name = "Osteria Nove Ristorante Pizzeria Bar and Lounge Kreuzberg"),
+        val long = s.RETIRED.copy(
+            place = s.RETIRED.place!!.copy(name = "Osteria Nove Ristorante Pizzeria Bar and Lounge Kreuzberg"),
             wasPlaceName = "Cafe Krone",
         )
         setContent { Screen(thread(listOf(long))) }

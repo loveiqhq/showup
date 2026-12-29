@@ -68,9 +68,13 @@ object ChatCopy {
             "up time for you and is looking forward to meeting you."
     val GUIDE_1_BOLD = listOf("explain why and say sorry")
     const val GUIDE_2 =
-        "Better still: move it to later today or to another place instead of cancelling. A different day can't " +
-            "be set in the app — agree on one here, then one of you ends the date so you can both search again."
-    val GUIDE_2_BOLD = listOf("move it to later today or to another place")
+        "Better still: move it to later today instead of cancelling. If that doesn't work, call it off together " +
+            "so you can both search again. The chat closes once you both agree."
+    val GUIDE_2_BOLD = listOf("move it to later today")
+
+    /** The second paragraph once no time change is possible (SHOWUP-220). */
+    const val GUIDE_2_CLOSED = "Then call it off together so you can both search again. The chat closes once you both agree."
+    val GUIDE_2_CLOSED_BOLD = listOf("call it off together")
     const val GOT_IT = "Got it"
     const val PLACEHOLDER_LOCKED = "Read the note above, then tap Got it"
     const val GUIDE_ACKED = "Explain why, say sorry — in your own words."

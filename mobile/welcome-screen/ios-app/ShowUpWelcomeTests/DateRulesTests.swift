@@ -222,7 +222,6 @@ final class DateRulesTests: XCTestCase {
 
     func testThePillShowsInAWhileTheServerAllowsItUpToButNotAtMeetMinus45() {
         let d = updateDate(changeAllowed: true)
-        XCTAssertEqual(changePillClosesMin, 45)
         XCTAssertTrue(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-(45 * 60 + 1))))
         XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-45 * 60)))
         XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet))

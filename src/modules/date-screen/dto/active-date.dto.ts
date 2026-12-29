@@ -241,7 +241,7 @@ export class ActiveDateDto {
   @ApiPropertyOptional({
     type: ChangeStateDto,
     description:
-      'Date 05: the change-time and change-place state -- cutoff, whether suggesting is allowed, the time slots, the originals after an agreed change, and the open suggestions. Absent from servers before Date 05.',
+      'Date 05: the change-time state -- cutoff, the time slots, the original after an agreed change, and the open suggestion. `changeAllowed` says whether one can be made. Absent from servers before Date 05.',
   })
   change?: ChangeStateDto;
 
@@ -253,7 +253,7 @@ export class ActiveDateDto {
 
   @ApiProperty({
     description:
-      'Date 01 update: the Change meet time pill may show -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.',
+      '`change_allowed`, the one value the Change meet time pill, the chat chip, the cancel guide and the Cancel my date sheet read -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.',
   })
   changeAllowed: boolean;
 
@@ -290,7 +290,7 @@ export class ActiveDateDto {
     type: ChangePendingDto,
     nullable: true,
     description:
-      "Date 05: the match's open suggestion with the earliest deadline (time first on a tie), for the hoisted request card; null when there is none",
+      "Date 05: the match's open suggestion, for the hoisted request card; null when there is none",
   })
   changeRequest?: ChangePendingDto | null;
 }

@@ -16,8 +16,12 @@ export enum ChangeKind {
 export enum ChangeStatus {
   Pending = 'pending',
   Agreed = 'agreed',
+  /** `Keep the original` (SHOWUP-221): the receiver closed it, the binding time stays. */
+  Kept = 'kept',
   Replaced = 'replaced',
   Expired = 'expired',
+  /** Launch clean-up only: a place suggestion that was open when places stopped changing (migration 48000). */
+  Retired = 'retired',
 }
 
 /** Where the suggestion was made from (analytics `entry`). */
@@ -30,8 +34,8 @@ export enum ChangeEntry {
 }
 
 /**
- * A suggestion to move a date's meet time or meet place (Date 05, SHOWUP-196; migration
- * 1717000036000). A place is stored as a snapshot, never read back from Google: name, address and
+ * A suggestion to move a date's meet time (Date 05, SHOWUP-196; migration 1717000036000). Place
+ * suggestions can no longer be made (SHOWUP-221); the stored ones stay as evidence. A place is stored as a snapshot, never read back from Google: name, address and
  * point are personal data, so they stay in this table and out of logs, events and pushes.
  */
 @Entity('date_change_suggestions')
@@ -111,9 +115,6 @@ export class DateChangeSuggestion {
 
   @Column({ type: 'enum', enum: ChangeEntry, enumName: 'change_entry' })
   entry: ChangeEntry;
-
-  @Column({ name: 'from_search', type: 'boolean', nullable: true })
-  fromSearch: boolean | null;
 
   /** The phone's id for this Suggest tap, so a resend is the same row. */
   @Column({ name: 'client_id', type: 'uuid' })

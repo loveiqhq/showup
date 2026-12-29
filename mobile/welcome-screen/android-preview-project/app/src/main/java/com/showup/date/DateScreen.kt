@@ -186,8 +186,8 @@ fun DateScreen(
     onRetryCallOff: () -> Unit = {},
     /** `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`. */
     onAgree: () -> Unit = {},
-    /** `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`. */
-    onSuggestAnother: (com.showup.change.ChangeKind) -> Unit = {},
+    /** `Suggest another` on the request card while the chat is locked: the picker, entry `counter_card`. */
+    onSuggestAnother: (String) -> Unit = {},
 ) {
     val density = LocalDensity.current
     var frameHeight by remember { mutableIntStateOf(0) }
@@ -302,7 +302,7 @@ private fun DateContent(
     onAgreeCallOff: (() -> Unit)?,
     onRetryCallOff: () -> Unit,
     onAgree: () -> Unit,
-    onSuggestAnother: (com.showup.change.ChangeKind) -> Unit,
+    onSuggestAnother: (String) -> Unit,
     onImHere: () -> Unit,
     onScan: () -> Unit,
 ) {

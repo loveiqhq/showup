@@ -2,7 +2,7 @@
  * ChatSamples.kt
  * ShowUp · the spec sheet's frames as values (SHOWUP-194), for previews, the fit sweep and the evidence
  *
- * The date is the Date screen's sample (Leonie, Cafe Krone, 18:00 Berlin) with the chat open; the clock
+ * The date is the Date screen's sample (Leonie, Cafe Krone, 19:00 Berlin) with the chat open and a later time possible; the clock
  * is the sheet's 17:42. C to F are `ScreenChatOpen` as the sheet renders it: C with the running-late
  * chip and its draft, D with "I can't make it today" and the guide waiting, E and F with the one
  * message the sheet seeds.
@@ -11,11 +11,10 @@ package com.showup.chat
 
 import com.showup.api.CallFailure
 import com.showup.date.DateSamples
-import com.showup.date.EndedOutcome
 import java.time.Instant
 
 object ChatSamples {
-    val DATE = DateSamples.DATE.copy(coordinateOpen = true, chatTutorialSeen = true)
+    val DATE = DateSamples.DATE.copy(coordinateOpen = true, chatTutorialSeen = true, changeAllowed = true)
     val NOW: Instant = DateSamples.B_NOW
 
     /** The sheet's seed: my "I can't make it today" message at 17:38, read. */

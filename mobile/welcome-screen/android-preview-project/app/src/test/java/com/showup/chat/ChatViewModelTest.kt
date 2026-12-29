@@ -841,6 +841,9 @@ class FakeChatStore : ChatStore {
     /** The server keeps the message but the answer is lost: the phone sees a failure. */
     var landsThenFails = false
 
+    /** As the server after the meet time on its own clock: the reason is dropped, the text kept (SHOWUP-220). */
+    var storesNoReason = false
+
     /** While set, a send waits on it: the message is on its way. */
     var sendGate: CompletableDeferred<Unit>? = null
     val clientIds = mutableListOf<String>()
@@ -862,7 +865,7 @@ class FakeChatStore : ChatStore {
         // As the server: a message it already has under this id is answered with that copy.
         (thread as? Outcome.Ok)?.value?.firstOrNull { it.clientId == clientId }?.let { return Outcome.Ok(it) }
         sent += reason to body
-        val message = ChatMessage("s${++next}", reason, body, fromYou = true, sentAt = Instant.EPOCH, read = false, clientId = clientId)
+        val message = ChatMessage("s${++next}", reason.takeUnless { storesNoReason }, body, fromYou = true, sentAt = Instant.EPOCH, read = false, clientId = clientId)
         // The server has it from now on: the next read returns it.
         thread = (thread as? Outcome.Ok)?.let { Outcome.Ok(it.value + message) } ?: thread
         if (landsThenFails) sendGate?.await()

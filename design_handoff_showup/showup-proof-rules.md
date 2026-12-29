@@ -14,7 +14,7 @@ Shown on the profile: the **last 5 dates** — "4 of 5 confirmed". Before the fi
 ## 3 · Place and time
 - The place is fixed at match: **"Your meeting point"** — the suggested middle point. Where they go afterwards is up to them. No location change, anywhere.
 - Meet time changes only via the picker, inside the other person's availability, and need the other's agreement. Changes close at **meet − 45 min**. Not agreed → the original time stays binding.
-- When the other person proposes a time you can't do: **Suggest another · Keep the original** (chat suggestion card; the Coordinate card keeps Open chat · I agree). Calling it off goes through "I can't make it today" → Call it off together (29 Nov 2026).
+- When the other person proposes a time you can't do: **Suggest another · Keep the original** (chat suggestion card; the Coordinate card keeps Open chat · I agree). Keep the original posts a line for both: "You kept {time}." / "{name} kept {time}." (28 Dec 2026). No limit on how often the time changes. **Latest suggestable time = end of the other's availability − 30 min** (the 30-minute date has to fit). Open place suggestions at launch of the Date 05 update expire with "Place changes are no longer possible, so {place} stays." Calling it off goes through "I can't make it today" → Call it off together (29 Nov 2026).
 
 ## 4 · "I'm here"
 - Possible within **50 m** of the meeting point, from **meet − 10** to **meet + 30**. The 50 m check runs **on the server** (8 Dec 2026). A tap counts when its client time is inside the window and within 60 s of server time (8 Dec 2026).

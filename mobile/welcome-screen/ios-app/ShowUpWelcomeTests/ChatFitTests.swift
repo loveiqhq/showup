@@ -88,7 +88,11 @@ final class ChatFitTests: XCTestCase {
         } + [ChatSamples.cancelSent]
         var unsentLong = ChatSamples.c
         unsentLong.messages = long.messages + [ChatSamples.unsent]
-        return [("B start", ChatSamples.b), ("C thread", ChatSamples.c), ("D guide", ChatSamples.d),
+        var fewer = ChatSamples.b
+        fewer.date?.changeAllowed = false
+        return [("B start", ChatSamples.b), ("B start, one chip fewer", fewer), ("220 F five chips", ChatUpdateSamples.f),
+                ("220 D guide, no later time", ChatUpdateSamples.d),
+                ("C thread", ChatSamples.c), ("D guide", ChatSamples.d),
                 ("D after Got it", acked),
                 ("long thread", long), ("I couldn't load", ChatSamples.i), ("J didn't send", ChatSamples.j),
                 ("J didn't send, long thread", unsentLong)]

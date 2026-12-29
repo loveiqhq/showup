@@ -211,7 +211,6 @@ class DateRulesTest {
     @Test
     fun `the pill shows in A while the server allows it, up to but not at meet minus 45`() {
         val d = date(changeAllowed = true)
-        assertEquals(45L, CHANGE_PILL_CLOSES_MIN)
         assertTrue(changePillShown(d, DateState.Locked, meet.minusSeconds(45 * 60 + 1)))
         assertFalse(changePillShown(d, DateState.Locked, meet.minusSeconds(45 * 60)))
         assertFalse(changePillShown(d, DateState.Locked, meet))

@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
   IsEnum,
+  IsIn,
   IsISO8601,
   IsOptional,
   IsString,
@@ -22,27 +22,20 @@ export type ChangeSurface = (typeof CHANGE_SURFACES)[number];
 
 /** Body of `POST /dates/:id/suggestions` (Date 05, SHOWUP-196). */
 export class SuggestChangeDto {
-  @ApiProperty({ enum: ChangeKind, enumName: 'ChangeKind' })
-  @IsEnum(ChangeKind)
-  kind: ChangeKind;
+  @ApiProperty({
+    enum: [ChangeKind.Time],
+    description: 'Only the meet time can change (SHOWUP-221)',
+  })
+  @IsIn([ChangeKind.Time])
+  kind: ChangeKind.Time;
 
-  @ApiPropertyOptional({
+  @ApiProperty({
     format: 'date-time',
     description:
-      "kind `time`: the new meet time, one of the `change.slots` of the date payload (the match's free hours).",
+      "The new meet time, one of the `change.slots` of the date payload (the match's free hours).",
   })
-  @IsOptional()
   @IsISO8601()
-  time?: string;
-
-  @ApiPropertyOptional({
-    description:
-      'kind `place`: the id of a place from `GET /dates/:id/change/places`; the server fetches the place itself, so nothing else about it is trusted from the phone.',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(255)
-  placeId?: string;
+  time: string;
 
   @ApiProperty({
     enum: ChangeEntry,
@@ -54,12 +47,13 @@ export class SuggestChangeDto {
   entry: ChangeEntry;
 
   @ApiPropertyOptional({
+    format: 'uuid',
     description:
-      'kind `place`: picked from a search result rather than the nearby list',
+      '`Suggest another`: the suggestion this one answers. 409 when it is no longer open, so a counter never replaces a newer one the person has not seen.',
   })
   @IsOptional()
-  @IsBoolean()
-  fromSearch?: boolean;
+  @IsUUID()
+  answersId?: string;
 
   @ApiProperty({
     format: 'uuid',
@@ -87,7 +81,7 @@ export class AgreeChangeDto {
   surface: ChangeSurface;
 }
 
-/** A suggested place, as the snapshot taken when it was suggested. */
+/** A stored place suggestion's snapshot. Only a `retired` one is ever read (SHOWUP-221). */
 export class ChangePlaceDto {
   @ApiProperty()
   placeId: string;
@@ -161,7 +155,14 @@ export class ChangeSuggestionDto extends ChangePendingDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'When it was agreed',
+    description:
+      'When messaging opened, on a suggestion made before that and still open then: its card is the first in the thread',
+  })
+  messagingOpenedAt?: string;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description: 'When it was agreed, kept or retired',
   })
   answeredAt?: string;
 
@@ -173,21 +174,6 @@ export class ChangeSuggestionDto extends ChangePendingDto {
     description: 'Expired: the meet time that stayed binding',
   })
   expiredBindingTime?: string;
-
-  @ApiPropertyOptional({
-    type: ChangeWasPlaceDto,
-    description: 'Expired: the meet place that stayed binding',
-  })
-  expiredBindingPlace?: ChangeWasPlaceDto;
-}
-
-/** The place the Date screen shows as `Changed - was {original}`. */
-export class ChangePlaceWasDto {
-  @ApiProperty()
-  name: string;
-
-  @ApiPropertyOptional()
-  address?: string;
 }
 
 /** `change` on the `GET /me/date` payload (Date 05). */
@@ -199,15 +185,10 @@ export class ChangeStateDto {
   cutoffAt: string;
 
   @ApiProperty({
-    description: "False once either person has a stored I'm here",
-  })
-  allowed: boolean;
-
-  @ApiProperty({
     type: [String],
     format: 'date-time',
     description:
-      "Meet times you can suggest: 15-minute starts inside the match's free hours, after the meet time, before local midnight. Empty hides `Change meet time` only.",
+      "Meet times you can suggest: 15-minute starts inside the match's free hours, after the meet time, before local midnight, with 30 minutes of them left. `changeAllowed` says whether one can be suggested now.",
   })
   slots: string[];
 
@@ -216,12 +197,6 @@ export class ChangeStateDto {
     description: 'The meet time before the first agreed time change',
   })
   timeWas?: string;
-
-  @ApiPropertyOptional({
-    type: ChangePlaceWasDto,
-    description: 'The meet place before the first agreed place change',
-  })
-  placeWas?: ChangePlaceWasDto;
 
   @ApiProperty({ type: [ChangePendingDto] })
   pending: ChangePendingDto[];

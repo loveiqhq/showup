@@ -155,6 +155,30 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawShadowLayers(
         drawIntoCanvas { it.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint) }
         return
     }
+    // A shader tints its own shadow layer: a sunset pill's one-colour glow came out orange on the left and violet on the
+    // right. So a gradient's layers are cast by a solid pill in the layer's own colour and clipped to outside the shape, as
+    // CSS paints a box-shadow (no fringe under the fill's edge), and the fill is drawn once on top.
+    if (fill is ShaderBrush) {
+        val shape = android.graphics.Path().apply {
+            addRoundRect(0f, 0f, size.width, size.height, r, r, android.graphics.Path.Direction.CW)
+        }
+        drawIntoCanvas {
+            val canvas = it.nativeCanvas
+            canvas.save()
+            canvas.clipOutPath(shape)
+            shadows.asReversed().forEach { layer ->
+                val paint = android.graphics.Paint().apply {
+                    isAntiAlias = true
+                    color = layer.color.copy(alpha = 1f).toArgb()
+                    setShadowLayer(cssBlurToShadowRadius(layer.blur.toPx()), 0f, layer.offsetY.toPx(), layer.color.toArgb())
+                }
+                canvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, paint)
+            }
+            canvas.restore()
+        }
+        drawShadowLayers(fill, r, emptyList())
+        return
+    }
     shadows.asReversed().forEach { layer ->
         val radius = cssBlurToShadowRadius(layer.blur.toPx())
         val paint = android.graphics.Paint().apply {

@@ -16,7 +16,7 @@ import java.time.Instant
  * state ([ui], `useImHere`) already holds merged FORWARD -- a tap, a scan or a confirm this phone just stored is on
  * screen at once, before the next read (the footer swaps the moment H opens, not 5 s later), and a read that is behind
  * never takes a fact back. Either person's stored I'm here also closes new change suggestions at once, as the server's
- * change block does (R3: any confirmed row), so the tiles and chips do not outlive the moment.
+ * answer does (R3: any confirmed row), so the pill and the chip do not outlive the moment.
  */
 fun imHereView(date: ActiveDate, ui: ImHereUi): ActiveDate {
     val read = date.imHere
@@ -31,8 +31,7 @@ fun imHereView(date: ActiveDate, ui: ImHereUi): ActiveDate {
     )
     if (here == read) return date
     val anyone = state != ImHereState.None || partnerHere
-    val change = date.change?.let { if (anyone && it.allowed) it.copy(allowed = false) else it }
-    return date.copy(imHere = here, change = change)
+    return date.copy(imHere = here, changeAllowed = date.changeAllowed && !anyone)
 }
 
 /**

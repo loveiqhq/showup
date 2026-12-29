@@ -13,11 +13,13 @@ import com.showup.imhere.ImHereRefusal
 import com.showup.imhere.ImHereResult
 import com.showup.imhere.ImHereState
 import com.showup.imhere.ImHereWindow
-import com.showup.change.AgreeResult
+import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeEntry
 import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
+import com.showup.change.changeOpen
+import com.showup.chat.ChatUpdateSamples
 import com.showup.change.ChangeStatus
 import com.showup.change.SuggestRequest
 import com.showup.change.SuggestResult
@@ -53,20 +55,15 @@ class DevDateDemoTest {
     private suspend fun DevDateDemo.read(): ActiveDate = ((active("Europe/Berlin") as Outcome.Ok).value as DateRead.Active).date
 
     private fun time(at: Instant, clientId: String = "c1") =
-        SuggestRequest(ChangeKind.Time, at, null, ChangeEntry.ChatChip, null, clientId, "Europe/Berlin")
-
-    private fun place(id: String, clientId: String = "c2") =
-        SuggestRequest(ChangeKind.Place, null, id, ChangeEntry.ChatChip, false, clientId, "Europe/Berlin")
+        SuggestRequest(at, ChangeEntry.ChatChip, clientId, "Europe/Berlin")
 
     // ── where each frame opens ──────────────────────────────────────────────────────────────
 
     @Test
-    fun `every frame has a landing, the pickers over the chat, the thread frames in it, the rest on the Date screen`() {
-        assertEquals(DemoLanding.TimePicker, demoLanding("A"))
-        assertEquals(DemoLanding.TimePicker, demoLanding("K"))
-        for (f in listOf("B", "M", "N")) assertEquals(DemoLanding.PlacePicker, demoLanding(f))
-        for (f in listOf("C", "F", "H")) assertEquals(DemoLanding.Chat, demoLanding(f))
-        for (f in listOf("D", "E", "G", "I", "J", "L")) assertEquals(DemoLanding.DateScreen, demoLanding(f))
+    fun `every frame has a landing, the picker over the chat, the thread frames in it, the rest on the Date screen`() {
+        for (f in listOf("221A", "K")) assertEquals(f, DemoLanding.TimePicker, demoLanding(f))
+        for (f in listOf("C", "221B", "221C", "221D", "221E", "221G", "221H") + ChatUpdateSamples.FRAMES) assertEquals(f, DemoLanding.Chat, demoLanding(f))
+        for (f in listOf("D", "E", "G", "I", "L", "221F")) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
     }
 
     @Test
@@ -74,7 +71,7 @@ class DevDateDemoTest {
         val live = DEV_STATES.mapNotNull { state -> devLiveFrame(state)?.let { state.id to it } }
         // 196's frames are named by their letter, 213's and 214's keep the ticket number (the letters would collide).
         assertEquals(
-            ChangeSamples.LETTERS.map { "196$it" to it } +
+            ChangeSamples.LETTERS.map { "196$it" to it } + ChatUpdateSamples.FRAMES.map { it to it } + ChangeSamples.UPDATE_FRAMES.map { it to it } +
                 DateEndSamples.LETTERS.map { "213$it" to "213$it" } +
                 CancelSamples.LETTERS.map { "214$it" to "214$it" } +
                 listOf("217A", "217B", "217C", "217D", "217E", "217C-chat", "218A", "218B", "218C", "218D", "218E", "218C-chat", "219A", "219B", "219C", "201", "201-long", "201-three", "201-none").map { it to it } +
@@ -94,27 +91,26 @@ class DevDateDemoTest {
 
     @Test
     fun `the sheet's clock is now, so the meet time is 1h18 away with the chat open and 3h05 away while it is locked`() = runTest {
-        val open = demo("A").read()
+        val open = demo("221A").read()
         assertEquals(Duration.ofMinutes(78), Duration.between(now, open.meetAt))
         assertTrue(open.coordinateOpen)
-        assertTrue(open.change!!.allowed)
+        assertTrue(open.changeAllowed)
         assertEquals(10, open.change!!.slots.size)
         assertEquals(open.meetAt.plusSeconds(15 * 60), open.change!!.slots.first())
 
         val locked = demo("I").read()
         assertEquals(Duration.ofMinutes(185), Duration.between(now, locked.meetAt))
         assertFalse(locked.coordinateOpen)
-        assertTrue(locked.change!!.allowed)
+        assertTrue(locked.changeAllowed)
     }
 
     @Test
-    fun `D holds one time and one place of mine, E F J L hold Leonie's time as the request`() = runTest {
+    fun `D holds one time of mine, E L 221B 221F hold Leonie's time as the request`() = runTest {
         val d = demo("D").read()
-        assertEquals(listOf(ChangeKind.Time, ChangeKind.Place), d.change!!.pending.map { it.kind })
-        assertTrue(d.change!!.pending.all { it.byYou })
+        assertTrue(d.change!!.pending.single().byYou)
         assertNull(d.changeRequest)
 
-        for (f in listOf("E", "F", "J", "L")) {
+        for (f in listOf("E", "L", "221B", "221F")) {
             val e = demo(f).read()
             assertNotNull(f, e.changeRequest)
             assertFalse(f, e.changeRequest!!.byYou)
@@ -123,35 +119,29 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `G has the later time binding, changed from the original, and H shows the expired card after the cutoff`() = runTest {
+    fun `G has the later time binding, changed from the original, and 221E shows the expired card after the cutoff`() = runTest {
         val g = demo("G").read()
         assertEquals(g.change!!.timeWas!!.plusSeconds(30 * 60), g.meetAt)
         // The chat opened at the original time's unlock, before the later time was agreed.
         assertTrue(g.coordinateOpen)
 
-        val h = demo("H")
+        val h = demo("221E")
         val read = h.read()
-        assertFalse(read.change!!.allowed)
+        assertFalse(changeOpen(read, now))
         val cards = (h.suggestions(read.id) as Outcome.Ok).value
         assertEquals(listOf(ChangeStatus.Expired), cards.map { it.status })
         assertEquals(read.meetAt, cards.single().expiredBindingTime)
     }
 
     @Test
-    fun `E and L show Leonie's running-late message unread under her request, J's locked chat has none`() = runTest {
+    fun `E and L show Leonie's running-late message unread under her request, 221F's locked chat has none`() = runTest {
         for (f in listOf("E", "L")) {
             val unread = demo(f).read().unread
             assertEquals(f, 1, unread?.count)
             assertEquals(f, DateSamples.UNREAD_BODY, unread?.body)
         }
-        assertNull(demo("J").read().unread)
+        assertNull(demo("221F").read().unread)
         assertNull(demo("D").read().unread)
-    }
-
-    @Test
-    fun `N's picker opens on its search for sushi, every other frame's on the nearby list`() {
-        assertEquals("sushi", demoQuery("N"))
-        for (f in ChangeSamples.LETTERS - "N") assertNull(f, demoQuery(f))
     }
 
     @Test
@@ -177,7 +167,7 @@ class DevDateDemoTest {
 
     @Test
     fun `a suggested slot waits for Leonie, a resend is stored once, and a second time replaces the first`() = runTest {
-        val demo = demo("A")
+        val demo = demo("221A")
         val slots = demo.read().change!!.slots
         val first = (demo.suggest("x", time(slots[1])) as SuggestResult.Sent).suggestion
         assertEquals(first, (demo.suggest("x", time(slots[1])) as SuggestResult.Sent).suggestion)
@@ -191,19 +181,11 @@ class DevDateDemoTest {
 
     @Test
     fun `a slot not offered and a suggestion past the cutoff are refused as stale`() = runTest {
-        val demo = demo("A")
+        val demo = demo("221A")
         val meet = demo.read().meetAt
         assertEquals(SuggestResult.Stale, demo.suggest("x", time(meet.plusSeconds(7 * 60))))
-        now = meet.minusSeconds(29 * 60)
+        now = meet.minusSeconds(45 * 60)
         assertEquals(SuggestResult.Stale, demo.suggest("x", time(meet.plusSeconds(15 * 60), clientId = "c3")))
-    }
-
-    @Test
-    fun `any listed place can be suggested, and choosing another one before Suggest sends only that one`() = runTest {
-        val demo = demo("B")
-        val sent = (demo.suggest("x", place("p-nove")) as SuggestResult.Sent).suggestion
-        assertEquals("Osteria Nove", sent.place!!.name)
-        assertEquals("Cafe Krone", sent.wasPlaceName)
     }
 
     @Test
@@ -214,23 +196,6 @@ class DevDateDemoTest {
         assertTrue(demo.suggest("x", time(at)) is SuggestResult.Sent)
     }
 
-    // ── places ──────────────────────────────────────────────────────────────────────────────
-
-    @Test
-    fun `the nearby list is the kit's five, a search filters it, and sushi finds nothing (N)`() = runTest {
-        val demo = demo("N")
-        assertEquals(5, (demo.places("x", null) as Outcome.Ok).value.places.size)
-        assertEquals(listOf("Bar Lenz", "Kanal Bar"), (demo.places("x", "bar") as Outcome.Ok).value.places.map { it.name })
-        assertTrue((demo.places("x", "sushi") as Outcome.Ok).value.places.isEmpty())
-    }
-
-    @Test
-    fun `M fails its first places read and lists them on Try again`() = runTest {
-        val demo = demo("M")
-        assertTrue(demo.places("x", null) is Outcome.Failed)
-        assertEquals(5, (demo.places("x", null) as Outcome.Ok).value.places.size)
-    }
-
     // ── agreeing ────────────────────────────────────────────────────────────────────────────
 
     @Test
@@ -238,7 +203,7 @@ class DevDateDemoTest {
         val demo = demo("E")
         val before = demo.read()
         val request = before.changeRequest!!
-        assertTrue(demo.agree("x", request.id, AgreeSurface.CoordinateCard) is AgreeResult.Agreed)
+        assertTrue(demo.agree("x", request.id, AgreeSurface.CoordinateCard) is AnswerResult.Done)
         val after = demo.read()
         assertEquals(request.time, after.meetAt)
         assertEquals(before.meetAt, after.change!!.timeWas)
@@ -259,17 +224,56 @@ class DevDateDemoTest {
     fun `L fails its first I agree and agrees on the retry`() = runTest {
         val demo = demo("L")
         val id = demo.read().changeRequest!!.id
-        assertTrue(demo.agree("x", id, AgreeSurface.CoordinateCard) is AgreeResult.Failed)
-        assertTrue(demo.agree("x", id, AgreeSurface.CoordinateCard) is AgreeResult.Agreed)
+        assertTrue(demo.agree("x", id, AgreeSurface.CoordinateCard) is AnswerResult.Failed)
+        assertTrue(demo.agree("x", id, AgreeSurface.CoordinateCard) is AnswerResult.Done)
     }
 
     @Test
     fun `my own suggestion cannot be agreed by me, Leonie agrees to it from the dev menu`() = runTest {
         val demo = demo("C")
         val mine = demo.read().change!!.pending.single()
-        assertEquals(AgreeResult.Stale, demo.agree("x", mine.id, AgreeSurface.Thread))
+        assertEquals(AnswerResult.Stale, demo.agree("x", mine.id, AgreeSurface.Thread))
         assertTrue(demo.matchAgrees().getOrThrow())
         assertEquals(mine.time, demo.read().meetAt)
+    }
+
+    @Test
+    fun `Keep the original closes Leonie's suggestion and leaves the time, and Leonie can keep mine`() = runTest {
+        val demo = demo("221B")
+        val before = demo.read()
+        val id = before.changeRequest!!.id
+        assertTrue(demo.keep("x", id) is AnswerResult.Done)
+        assertEquals("once settled there is nothing to keep", AnswerResult.Stale, demo.keep("x", id))
+        assertEquals(before.meetAt, demo.read().meetAt)
+        assertNull(demo.read().changeRequest)
+
+        val mine = demo("C")
+        assertTrue(mine.matchKeeps().getOrThrow())
+        assertFalse("nothing of mine is open any more", mine.matchKeeps().getOrThrow())
+        assertEquals(ChangeStatus.Kept, (mine.suggestions("x") as Outcome.Ok).value.single().status)
+    }
+
+    @Test
+    fun `a counter to a suggestion already settled is refused as stale`() = runTest {
+        val demo = demo("221B")
+        val read = demo.read()
+        val id = read.changeRequest!!.id
+        demo.keep("x", id)
+        assertEquals(SuggestResult.Stale, demo.suggest("x", time(read.change!!.slots[2]).copy(answersId = id)))
+    }
+
+    @Test
+    fun `221 G is Leonie's early card alone and answerable, and 221 H the retired place`() = runTest {
+        val g = demo("221G")
+        assertTrue(g.read().coordinateOpen)
+        val early = (g.suggestions("x") as Outcome.Ok).value.single()
+        assertNotNull(early.messagingOpenedAt)
+        assertEquals(ChangeStatus.Pending, early.status)
+        assertTrue((g.thread("x") as Outcome.Ok).value.isEmpty())
+
+        val retired = (demo("221H").suggestions("x") as Outcome.Ok).value.single()
+        assertEquals(ChangeStatus.Retired, retired.status)
+        assertEquals("Bar Lenz", retired.place!!.name)
     }
 
     @Test
@@ -285,7 +289,7 @@ class DevDateDemoTest {
 
     @Test
     fun `I'm here is refused outside the window, stored inside it, and closes new suggestions`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         val fix = demo.fix()!!
         assertEquals(ImHereResult.Refused(ImHereRefusal.OutsideWindow), demo.tap("x", fix, ImHereEntry.DateScreen, now, "k1"))
         assertFalse(demo.read().youHere)
@@ -295,13 +299,13 @@ class DevDateDemoTest {
         assertEquals(ImHereState.You, stored.imHere.state)
         val read = demo.read()
         assertTrue(read.youHere)
-        assertFalse(read.change!!.allowed)
+        assertFalse(read.changeAllowed)
         assertTrue(demo.code("x") is com.showup.imhere.CodeResult.Issued)
     }
 
     @Test
     fun `Leonie's code confirms both and met, another code stores nothing, and a confirm needs your own I'm here first`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         assertEquals(ImHereResult.Refused(ImHereRefusal.NotYetHere), demo.confirmPartner("x"))
         assertEquals(ImHereResult.Refused(ImHereRefusal.BadCode), demo.scan("x", DevDateDemo.DEMO_CODE))
         assertEquals(ImHereState.None, demo.read().imHere.state)
@@ -315,7 +319,7 @@ class DevDateDemoTest {
 
     @Test
     fun `Leonie's I'm here from the dev menu is her card, and your own confirm of her is met`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         assertTrue(demo.partnerChecksIn().getOrThrow())
         val read = demo.read()
         assertTrue(read.imHere.partnerHere)
@@ -348,10 +352,8 @@ class DevDateDemoTest {
     @Test
     fun `Leonie suggesting from the dev menu raises her request card`() = runTest {
         val demo = demo("D")
-        assertTrue(demo.matchSuggests(ChangeKind.Place).getOrThrow())
-        val request = demo.read().changeRequest!!
-        assertEquals(ChangeKind.Place, request.kind)
-        assertEquals("Bar Lenz", request.place!!.name)
+        assertTrue(demo.matchSuggests().getOrThrow())
+        assertEquals(ChangeKind.Time, demo.read().changeRequest!!.kind)
     }
 
     // -- end and cancel (Date 06, 07): the server's refusals, then the outcome the next read reports --
@@ -364,13 +366,13 @@ class DevDateDemoTest {
 
     @Test
     fun `an active date reads with the ends switch on`() = runTest {
-        val date = demo("B").read()
+        val date = demo("220A").read()
         assertTrue(date.endsEnabled)
     }
 
     @Test
     fun `an end is refused without your own I'm here first, then by the reason's own rule`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         for (reason in EndReason.entries) assertEquals(EndDateResult.Refused("not_checked_in"), demo.end("x", reason, EndEntry.Report))
         demo.commitCheckIn()
         assertEquals(EndDateResult.Refused("before_meet"), demo.end("x", EndReason.Met, EndEntry.EndDateBar))
@@ -379,7 +381,7 @@ class DevDateDemoTest {
 
     @Test
     fun `met needs your own I'm here and the meet time, and the next read reports the outcome until it is seen`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         demo.commitCheckIn()
         now = demo.read().meetAt
         val result = demo.end("x", EndReason.Met, EndEntry.EndDateBar) as EndDateResult.Ended
@@ -393,7 +395,7 @@ class DevDateDemoTest {
 
     @Test
     fun `uncomfortable ends once checked in at any time, a no-show only from meet + 10 and never when met for a fact`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         demo.commitCheckIn()
         val meetAt = demo.read().meetAt
         now = meetAt
@@ -402,7 +404,7 @@ class DevDateDemoTest {
         val ended = demo.end("x", EndReason.PartnerNoShow, EndEntry.EndDateBar) as EndDateResult.Ended
         assertEquals(OutcomeReason.PartnerNoShow, ended.outcome.reason)
 
-        val other = demo("B")
+        val other = demo("220A")
         other.commitCheckIn()
         val uncomfortable = other.end("x", EndReason.Uncomfortable, EndEntry.Report) as EndDateResult.Ended
         assertEquals(OutcomeReason.Uncomfortable, uncomfortable.outcome.reason)
@@ -414,21 +416,21 @@ class DevDateDemoTest {
 
     @Test
     fun `Stay for now succeeds and leaves the date active`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         assertTrue(demo.flagDiscomfort("x").getOrThrow())
         assertNotNull(demo.read())
     }
 
     @Test
     fun `a cancel ends the date as cancelled, and is refused once checked in or once over`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         val cancelled = demo.cancel("x", NOTE) as CancelResult.Cancelled
         assertEquals(OutcomeReason.Cancelled, cancelled.outcome.reason)
         assertEquals(CancelResult.Refused("date_not_active"), demo.cancel("x", NOTE))
         val read = (demo.active("UTC") as Outcome.Ok).value as DateRead.Ended
         assertEquals(OutcomeReason.Cancelled, read.outcome.reason)
 
-        val checked = demo("B")
+        val checked = demo("220A")
         checked.commitCheckIn()
         assertEquals(CancelResult.Refused("checked_in"), checked.cancel("x", NOTE))
     }
@@ -437,7 +439,7 @@ class DevDateDemoTest {
     fun `a cancel is refused once the link is gone for good, and a message outside 20 to 300 is not accepted`() = runTest {
         val gone = demo("212H")
         assertEquals(CancelResult.Refused("cancel_link_gone"), gone.cancel("x", NOTE))
-        val short = demo("B")
+        val short = demo("220A")
         assertTrue(short.cancel("x", "too short") is CancelResult.Failed)
         assertTrue(short.cancel("x", "a".repeat(301)) is CancelResult.Failed)
         assertTrue(short.cancel("x", NOTE) is CancelResult.Cancelled)
@@ -445,7 +447,7 @@ class DevDateDemoTest {
 
     @Test
     fun `the dev menus End the date makes any later end or cancel date_not_active`() = runTest {
-        val demo = demo("B")
+        val demo = demo("220A")
         demo.endTestDate()
         assertEquals(EndDateResult.Refused("date_not_active"), demo.end("x", EndReason.Met, EndEntry.EndDateBar))
         assertEquals(CancelResult.Refused("date_not_active"), demo.cancel("x", NOTE))
@@ -544,9 +546,9 @@ class DevDateDemoTest {
         assertEquals(listOf("ib_001", "ib_002", "ib_003"), (demo("201-three").list() as Outcome.Ok).value.map { it.id })
         assertTrue(demo("201-none").list() is Outcome.Failed)
         // A frame that is not Match Mate's keeps the full list and no kept deck.
-        assertEquals(40, (demo("A").list() as Outcome.Ok).value.size)
+        assertEquals(40, (demo("221A").list() as Outcome.Ok).value.size)
         assertNull(demoDeck("201", DevDateDemo.DEMO_DATE_ID))
-        assertNull(demoDeck("A", DevDateDemo.DEMO_DATE_ID))
+        assertNull(demoDeck("221A", DevDateDemo.DEMO_DATE_ID))
         val long = demoDeck("201-long", DevDateDemo.DEMO_DATE_ID)!!
         assertEquals(DevDateDemo.DEMO_DATE_ID, long.dateId)
         assertEquals("ib_024", long.order[long.pos])
@@ -657,7 +659,7 @@ class DevDateDemoTest {
         assertFalse(a.coordinateOpen)
         assertTrue(Duration.between(now, a.meetAt) >= Duration.ofMinutes(91))
         assertFalse(a.youHere)
-        assertTrue(a.change!!.allowed)
+        assertTrue(a.changeAllowed)
 
         val c = demo("214C").read()
         assertTrue(c.coordinateOpen)
@@ -812,16 +814,13 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `a place suggestion, Leonie's suggestion and a plain message never take the link away`() = runTest {
+    fun `Leonie's suggestion and a plain message never take the link away`() = runTest {
         val d = demo("212B")
         // B is inside meet - 0:45 for the pill, but the link logic is the server's own: check on a frame with the chat open.
         d.send("demo-date", null, "See you soon", "m1")
         assertNull(d.read().cancelLinkGone)
         val a = demo("212A")
-        assertTrue(a.matchSuggests(ChangeKind.Time).getOrThrow())
-        assertTrue(a.matchSuggests(ChangeKind.Place).getOrThrow())
-        assertNull(a.read().cancelLinkGone)
-        assertTrue(a.suggest("demo-date", place("p-lenz")) is SuggestResult.Sent)
+        assertTrue(a.matchSuggests().getOrThrow())
         assertNull(a.read().cancelLinkGone)
     }
 

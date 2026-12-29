@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -29,11 +28,6 @@ import {
   ChangeStatus,
   DateChangeSuggestion,
 } from '../dates/entities/date-change-suggestion.entity';
-import { isBindingVenue } from '../dates/util/change-suggestions';
-import {
-  PLACES_PROVIDER,
-  type PlacesProvider,
-} from '../places/places.provider';
 import { DateEntity } from '../dates/entities/date.entity';
 import { DateStatus } from '../dates/util/date-lifecycle';
 import { ChatReason } from '../dates/util/pre-date-chat';
@@ -83,7 +77,6 @@ export class DateDevService {
     private readonly callOffs: CallOffService,
     private readonly timeouts: DateTimeoutService,
     private readonly gone: AccountGoneService,
-    @Inject(PLACES_PROVIDER) private readonly places: PlacesProvider,
   ) {}
 
   /**
@@ -217,76 +210,48 @@ export class DateDevService {
   }
 
   /**
-   * The test match suggests a change for the caller's test date, through the real path (Date 05), so
-   * the push, the event and the one-open-per-kind replacement are exactly production's.
-   * Time: the meet time + `minutesLater`, moved to the first listed slot at or after it when the
-   * caller's free hours have one, else used as is (the slot check is skipped for it, so a test date
-   * with no hours can still walk the cards). Place: the first place the provider lists near the
-   * meet place that is not the meet place itself.
+   * The test match suggests a new time for the caller's test date, through the real path (Date 05), so
+   * the push, the event and the replacement of an open one are exactly production's. The meet time +
+   * `minutesLater`, moved to the first listed slot at or after it when the caller's free hours have one,
+   * else used as is (the slot check is skipped, so a test date with no hours can still walk the cards).
    */
-  async suggestChange(
-    userId: string,
-    kind: ChangeKind,
-    minutesLater: number,
-  ): Promise<void> {
+  async suggestChange(userId: string, minutesLater: number): Promise<void> {
     const { date, partnerId } = await this.testDate(userId);
-    const clientId = randomUUID();
-    if (kind === ChangeKind.Time) {
-      const wanted = new Date(
-        date.scheduledAt.getTime() + minutesLater * 60_000,
-      );
-      const slots = await this.changeSlots.matchSlots(date, partnerId, DEV_TZ);
-      const slot = slots.find((s) => s.getTime() >= wanted.getTime());
-      await this.changes.suggest(
-        date.id,
-        partnerId,
-        {
-          kind,
-          time: (slot ?? wanted).toISOString(),
-          entry: ChangeEntry.ChatChip,
-          clientId,
-          tz: DEV_TZ,
-        },
-        new Date(),
-        { skipSlotCheck: slot === undefined },
-      );
-      return;
-    }
-    const [venue] = date.venueId
-      ? await this.db.query<
-          Array<{
-            name: string;
-            place_id: string | null;
-            lat: number;
-            lng: number;
-          }>
-        >(
-          `SELECT "name", "place_id", ST_Y("location"::geometry) AS "lat", ST_X("location"::geometry) AS "lng"
-             FROM "venues" WHERE "id" = $1 AND "location" IS NOT NULL`,
-          [date.venueId],
-        )
-      : [];
-    const origin = venue
-      ? { lat: Number(venue.lat), lng: Number(venue.lng) }
-      : BERLIN;
-    const binding = venue
-      ? { name: venue.name, placeId: venue.place_id, location: origin }
-      : null;
-    const other = (await this.places.nearby(origin)).find(
-      (p) => !isBindingVenue(binding, p),
+    const wanted = new Date(date.scheduledAt.getTime() + minutesLater * 60_000);
+    const slots = await this.changeSlots.matchSlots(date, partnerId, DEV_TZ);
+    const slot = slots.find((s) => s.getTime() >= wanted.getTime());
+    await this.changes.suggest(
+      date.id,
+      partnerId,
+      {
+        kind: ChangeKind.Time,
+        time: (slot ?? wanted).toISOString(),
+        entry: ChangeEntry.ChatChip,
+        clientId: randomUUID(),
+        tz: DEV_TZ,
+      },
+      new Date(),
+      { skipSlotCheck: slot === undefined },
     );
-    if (!other) throw new NotFoundException('No other place to suggest');
-    await this.changes.suggest(date.id, partnerId, {
-      kind,
-      placeId: other.placeId,
-      entry: ChangeEntry.ChatChip,
-      fromSearch: false,
-      clientId,
-    });
   }
 
-  /** The test match agrees to the caller's open suggestion (earliest deadline first), through the real path. */
+  /** The test match agrees to the caller's open suggestion, through the real path. */
   async agreeChange(userId: string): Promise<void> {
+    const { date, partnerId, row } = await this.openSuggestion(userId);
+    await this.changes.agree(date.id, row.id, partnerId, { surface: 'thread' });
+  }
+
+  /** The test match keeps the original (SHOWUP-221), through the real path. */
+  async keepOriginal(userId: string): Promise<void> {
+    const { date, partnerId, row } = await this.openSuggestion(userId);
+    await this.changes.keep(date.id, row.id, partnerId);
+  }
+
+  private async openSuggestion(userId: string): Promise<{
+    date: DateEntity;
+    partnerId: string;
+    row: DateChangeSuggestion;
+  }> {
     const { date, partnerId } = await this.testDate(userId);
     const row = await this.db.getRepository(DateChangeSuggestion).findOne({
       where: {
@@ -294,10 +259,9 @@ export class DateDevService {
         senderId: userId,
         status: ChangeStatus.Pending,
       },
-      order: { deadline: 'ASC', kind: 'ASC' },
     });
-    if (!row) throw new NotFoundException('No open suggestion to agree to');
-    await this.changes.agree(date.id, row.id, partnerId, { surface: 'thread' });
+    if (!row) throw new NotFoundException('No open suggestion to answer');
+    return { date, partnerId, row };
   }
 
   /** Makes every open suggestion on the caller's test date due now, then runs the expiry once. */

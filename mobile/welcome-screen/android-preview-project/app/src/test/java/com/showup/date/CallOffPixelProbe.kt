@@ -37,12 +37,18 @@ import androidx.compose.ui.unit.dp
 import com.showup.designsystem.Cream
 import com.showup.date.calloff.CallOffCancelSheet
 import com.showup.date.calloff.CallOffCard
+import androidx.compose.ui.graphics.Color
+import com.showup.welcome.BrandIcon
+import com.showup.change.ChangeCopy
+import com.showup.change.ChangePickerScreen
+import com.showup.change.ChangePickerUi
+import com.showup.change.ChangeSamples
+import com.showup.change.ChangeSuggestion
+import com.showup.change.ChangeSuggestionCard
+import com.showup.chat.CancelGuide
+import com.showup.chat.SystemLine
 import com.showup.date.calloff.CallOffSamples
 import com.showup.date.calloff.CardMode
-import com.showup.date.proof.PROOF_BADGE_TAG
-import com.showup.date.proof.PROOF_CTA_TAG
-import com.showup.date.proof.PROOF_HERO_TAG
-import com.showup.date.proof.PROOF_ROWS_TAG
 import com.showup.date.proof.PROOF_ROW_TAG
 import com.showup.date.proof.PROOF_TILE_TAG
 import org.junit.Test
@@ -84,6 +90,38 @@ class CallOffPixelProbe {
         "card-offer" to card(CardMode.Offer), "card-waiting" to card(CardMode.Waiting), "card-received" to card(CardMode.Request),
         "card-declined" to card(CardMode.Declined), "card-kept" to card(CardMode.Kept),
         "sheet-G" to sheet(false), "sheet-H" to sheet(true),
+    )
+
+    /** A piece of the chat at the thread's 362 dp (390 less its 14 gutters): SHOWUP-220 and 221. */
+    private fun piece(content: @Composable () -> Unit) = Case(362, 400, "origin") {
+        Box(Modifier.width(362.dp).background(Color.White).testTag("origin")) { content() }
+    }
+
+    private fun suggestion(of: ChangeSuggestion, failed: Boolean = false) = piece {
+        ChangeSuggestionCard(
+            of, "Leonie", ChangeSamples.CTX.bindingTime, ChangeSamples.ZONE, agreeing = false, keeping = false,
+            failed = if (failed) ChangeCopy.AGREE_FAILED to {} else null, onAgree = {}, onKeep = {}, onCounter = {},
+        )
+    }
+
+    private fun line(text: String) = piece { SystemLine(text, BrandIcon.Clock, success = false) }
+
+    private fun picker(ui: ChangePickerUi) = Case(390, 844, "origin") {
+        Box(Modifier.requiredSize(390.dp, 844.dp).testTag("origin")) { ChangePickerScreen(ChangeSamples.CTX, ui, {}, {}, {}) }
+    }
+
+    private val updates: Map<String, Case> = linkedMapOf(
+        "change-received" to suggestion(ChangeSamples.THEIRS_TIME), "change-agree-failed" to suggestion(ChangeSamples.THEIRS_TIME, failed = true),
+        "change-sent" to suggestion(ChangeSamples.MINE_TIME), "change-you-kept" to suggestion(ChangeSamples.YOU_KEPT),
+        "change-they-kept" to suggestion(ChangeSamples.THEY_KEPT), "change-expired" to suggestion(ChangeSamples.EXPIRED_TIME),
+        "change-retired" to suggestion(ChangeSamples.RETIRED_PLACE),
+        "guide-open" to piece { CancelGuide("Leonie", acked = false, changeOpen = true, onAck = {}) },
+        "guide-closed" to piece { CancelGuide("Leonie", acked = false, changeOpen = false, onAck = {}) },
+        "line-kept" to line("You kept 19:00."), "line-they-kept" to line("Leonie kept 19:00."),
+        "line-expired" to line("No answer by 18:15 \u2014 19:00 stays."),
+        "line-opened" to line("Messaging opened at 17:30 \u2014 answer Leonie's suggestion here or on the main screen."),
+        "line-retired" to line("Place changes are no longer possible, so Cafe Krone stays."),
+        "picker-A" to picker(ChangeSamples.A), "picker-K" to picker(ChangeSamples.K),
     )
 
     private fun settle() {
@@ -142,7 +180,7 @@ class CallOffPixelProbe {
             walk(root) { n ->
                 if (!n.layoutInfo.isPlaced) return@walk
                 n.config.getOrNull(SemanticsProperties.TestTag)?.let {
-                    val key = if (it == PROOF_ROW_TAG || it == PROOF_TILE_TAG) it + counts.merge(it, 1, Int::plus)!!.minus(1) else it
+                    val key = if (it.startsWith("change-card-s-")) "change-card" else if (it == PROOF_ROW_TAG || it == PROOF_TILE_TAG) it + counts.merge(it, 1, Int::plus)!!.minus(1) else it
                     tags.putIfAbsent(key, n)
                 }
                 if (pane == null && n.config.getOrNull(SemanticsProperties.PaneTitle) != null) pane = n
@@ -196,6 +234,6 @@ class CallOffPixelProbe {
 
     @Test
     fun probe() {
-        cases.forEach { (id, case) -> shoot(id, case) }
+        (cases + updates).forEach { (id, case) -> shoot(id, case) }
     }
 }

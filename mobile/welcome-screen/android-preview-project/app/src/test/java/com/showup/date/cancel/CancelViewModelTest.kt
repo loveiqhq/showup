@@ -66,16 +66,14 @@ class CancelViewModelTest {
     private var rereads = 0
     private val note = "I'm so sorry, something came up tonight."
 
-    private fun change(allowed: Boolean = true, slots: List<Instant> = listOf(meet.plusSeconds(900))) = DateChange(
-        cutoffAt = cutoff, allowed = allowed, slots = slots, timeWas = null, placeWas = null, pending = emptyList(),
-    )
+    private val change = DateChange(slots = listOf(meet.plusSeconds(900)), timeWas = null, pending = emptyList())
 
     private fun date(
         id: String = "d1",
         checkedIn: Boolean = false,
         endsEnabled: Boolean = true,
         chatOpen: Boolean = false,
-        change: DateChange? = change(),
+        changeAllowed: Boolean = true,
         gone: CancelLinkGone? = null,
     ) = ActiveDate(
         id = id, meetAt = meet, meetDay = "today", unlockAt = meet.minusSeconds(90 * 60), coordinateOpen = chatOpen,
@@ -83,7 +81,7 @@ class CancelViewModelTest {
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = endsEnabled, imHere = hereAt(meet, you = checkedIn),
-        change = change, cancelLinkGone = gone,
+        change = change, changeAllowed = changeAllowed, cancelLinkGone = gone,
     )
 
     private fun SavedStateHandle.copy() = SavedStateHandle(keys().associateWith { get<Any>(it) })
@@ -306,7 +304,7 @@ class CancelViewModelTest {
         val slot = meet.plusSeconds(900)
         val changeStore = com.showup.change.FakeChangeStore()
         val picker = com.showup.change.ChangePickerViewModel(
-            kind = com.showup.change.ChangeKind.Time, entry = com.showup.change.ChangeEntry.CancelSheet, store = changeStore,
+            entry = com.showup.change.ChangeEntry.CancelSheet, store = changeStore,
             analytics = analytics, clock = { early }, newId = { "id-1" }, zone = { java.time.ZoneId.of("Europe/Berlin") },
             saved = SavedStateHandle(),
         )
@@ -342,8 +340,7 @@ class CancelViewModelTest {
 
     @Test
     fun `the tile is gone when either person has an I'm here, or no later slot is left`() = runTest(dispatcher) {
-        assertFalse(typed(date(change = change(allowed = false))).ui.value.changeTile)
-        assertFalse(typed(date(change = change(slots = emptyList()))).ui.value.changeTile)
+        assertFalse(typed(date(changeAllowed = false)).ui.value.changeTile)
     }
 
     // ── the message ─────────────────────────────────────────────────────────────────────────

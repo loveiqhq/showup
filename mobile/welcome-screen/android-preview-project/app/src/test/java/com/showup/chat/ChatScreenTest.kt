@@ -20,15 +20,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.showup.designsystem.SheetCopy
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,7 +38,7 @@ import java.time.ZoneId
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class ChatScreenTest {
     /** The chips drawn when the payload carries no change block: the six, without Date 05's two. */
-    private val SHOWN = com.showup.change.visibleReasons(null, java.time.Instant.EPOCH)
+    private val SHOWN = ChatReason.entries
 
     private val berlin = ZoneId.of("Europe/Berlin")
     private val picks = mutableListOf<Pair<ChatReason, ChipSurface>>()
@@ -66,9 +62,6 @@ class ChatScreenTest {
     fun `B shows the chips as tiles in two columns, the privacy line, and no field`() = runComposeUiTest {
         setContent { Screen(ChatSamples.B) }
         for (r in SHOWN) onNodeWithText(r.label).assertExists()
-        for (r in listOf(ChatReason.ChangeTime, ChatReason.ChangePlace)) {
-            onAllNodesWithText(r.label).assertCountEquals(0)
-        }
         val lefts = SHOWN.map { onNodeWithTag(chipTag(it, ChipSurface.Entry)).fetchSemanticsNode().boundsInRoot.left }
         assertEquals("two columns", 2, lefts.map { it.toInt() }.toSet().size)
         onNodeWithText("We log which reason you pick — never what you type.").assertExists()
@@ -199,49 +192,69 @@ class ChatScreenTest {
         assertEquals(listOf(unsent.clientId), resent)
     }
 
-    // ── Date 05 R7: the two change chips come with the payload, in place ───────────────────────────
+    // ── the chip rule: grid and dock, one function (SHOWUP-220) ─────────────────────────────────────
 
-    private fun withChange(base: ChatUi, allowed: Boolean = true, slots: Int = 1, cutoffAfterNow: Boolean = true): ChatUi {
-        val cutoff = if (cutoffAfterNow) base.now.plusSeconds(600) else base.now.minusSeconds(1)
-        val change = com.showup.change.DateChange(
-            cutoffAt = cutoff, allowed = allowed, slots = List(slots) { base.now.plusSeconds(3600L + it) },
-            timeWas = null, placeWas = null, pending = emptyList(),
-        )
-        return base.copy(date = base.date!!.copy(change = change))
-    }
+    private fun closed(base: ChatUi) = base.copy(date = base.date!!.copy(changeAllowed = false))
 
     @Test
-    fun `the start grid and the dock show the two change chips while the payload allows them, and a tap reports them`() = runComposeUiTest {
-        setContent { Screen(withChange(ChatSamples.B)) }
-        onNodeWithText("Change meet time").assertExists()
-        onNodeWithText("Change location").assertExists()
+    fun `the grid and the dock draw the same seven chips, and a tap on Change meet time reports it`() = runComposeUiTest {
+        var ui by mutableStateOf(ChatSamples.B)
+        setContent { Screen(ui) }
+        for (r in ChatReason.entries) onNodeWithTag(chipTag(r, ChipSurface.Entry)).assertExists()
         onNodeWithTag(chipTag(ChatReason.ChangeTime, ChipSurface.Entry)).performClick()
         assertEquals(listOf(ChatReason.ChangeTime to ChipSurface.Entry), picks)
-    }
-
-    @Test
-    fun `the dock draws them too`() = runComposeUiTest {
-        setContent { Screen(withChange(ChatSamples.C)) }
-        onNodeWithTag(chipTag(ChatReason.ChangePlace, ChipSurface.Dock)).assertExists()
-    }
-
-    @Test
-    fun `past the cutoff neither change chip is drawn`() = runComposeUiTest {
-        setContent { Screen(withChange(ChatSamples.C, cutoffAfterNow = false)) }
-        onAllNodesWithText("Change meet time").assertCountEquals(0)
+        ui = ChatSamples.E
+        waitForIdle()
+        for (r in ChatReason.entries) onNodeWithTag(chipTag(r, ChipSurface.Dock)).assertExists()
         onAllNodesWithText("Change location").assertCountEquals(0)
     }
 
     @Test
-    fun `after a check-in neither is drawn, and with no later slot only the place is`() = runComposeUiTest {
-        setContent { Screen(withChange(ChatSamples.C, allowed = false)) }
-        onAllNodesWithText("Change location").assertCountEquals(0)
+    fun `the clock passing meet minus 45 and then the meet time takes the two chips away in place, on the grid and the dock`() = runComposeUiTest {
+        val meet = ChatSamples.DATE.meetAt
+        var ui by mutableStateOf(ChatSamples.B)
+        setContent { Screen(ui) }
+        for ((base, surface) in listOf(ChatSamples.B to ChipSurface.Entry, ChatSamples.E to ChipSurface.Dock)) {
+            fun drawn(r: ChatReason) = onAllNodesWithTag(chipTag(r, surface)).fetchSemanticsNodes().size
+            ui = base.copy(now = meet.minusSeconds(45 * 60 + 1)); waitForIdle()
+            assertEquals(1, drawn(ChatReason.ChangeTime))
+            ui = base.copy(now = meet.minusSeconds(45 * 60)); waitForIdle()
+            assertEquals(0, drawn(ChatReason.ChangeTime))
+            assertEquals(1, drawn(ChatReason.CantMakeIt))
+            ui = base.copy(now = meet); waitForIdle()
+            assertEquals(0, drawn(ChatReason.CantMakeIt))
+            assertEquals(5, ChatReason.entries.sumOf { drawn(it) })
+        }
     }
 
     @Test
-    fun `with no later slot only the place chip is drawn`() = runComposeUiTest {
-        setContent { Screen(withChange(ChatSamples.C, slots = 0)) }
-        onAllNodesWithTag(chipTag(ChatReason.ChangeTime, ChipSurface.Dock)).assertCountEquals(0)
-        onNodeWithTag(chipTag(ChatReason.ChangePlace, ChipSurface.Dock)).assertExists()
+    fun `a hidden chip leaves no gap - the next one takes its cell`() = runComposeUiTest {
+        var ui by mutableStateOf(ChatSamples.B)
+        setContent { Screen(ui) }
+        fun cell(r: ChatReason) = onNodeWithTag(chipTag(r, ChipSurface.Entry)).fetchSemanticsNode().boundsInRoot.topLeft
+        val was = cell(ChatReason.ChangeTime)
+        ui = closed(ui)
+        waitForIdle()
+        assertEquals(was, cell(ChatReason.RunningLate))
+    }
+
+    @Test
+    fun `the guide offers a later time while one is possible, and only the call-off once it is not`() = runComposeUiTest {
+        var ui by mutableStateOf(ChatSamples.D)
+        setContent { Screen(ui) }
+        val open = "Better still: move it to later today instead of cancelling. If that doesn't work, call it off together so you can both search again. The chat closes once you both agree."
+        val after = "Then call it off together so you can both search again. The chat closes once you both agree."
+        onNodeWithText(open).assertExists()
+        onAllNodesWithText(after).assertCountEquals(0)
+        ui = closed(ui)
+        waitForIdle()
+        onNodeWithText(after).assertExists()
+        onAllNodesWithText(open).assertCountEquals(0)
+    }
+
+    @Test
+    fun `End the date is nowhere in the chat`() = runComposeUiTest {
+        setContent { Screen(ChatSamples.E) }
+        onAllNodesWithText("End the date", substring = true).assertCountEquals(0)
     }
 }

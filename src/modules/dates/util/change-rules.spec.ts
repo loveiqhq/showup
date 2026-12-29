@@ -1,4 +1,4 @@
-import { changeDeadline, cutoffPassed, mapPlaceType } from './change-rules';
+import { changeDeadline, cutoffPassed } from './change-rules';
 
 const at = (iso: string) => new Date(iso);
 
@@ -16,32 +16,5 @@ describe('cutoffPassed', () => {
     expect(cutoffPassed(binding, at('2026-11-17T18:14:59Z'))).toBe(false);
     expect(cutoffPassed(binding, at('2026-11-17T18:15:00Z'))).toBe(true);
     expect(cutoffPassed(binding, at('2026-11-17T20:00:00Z'))).toBe(true);
-  });
-});
-
-describe('mapPlaceType', () => {
-  it('maps the three broad types', () => {
-    expect(mapPlaceType('cafe', [])).toBe('cafe');
-    expect(mapPlaceType('bar', [])).toBe('bar');
-    expect(mapPlaceType('restaurant', [])).toBe('restaurant');
-  });
-
-  it('reads the primary type first, then the list in order', () => {
-    expect(mapPlaceType('bar', ['restaurant', 'cafe'])).toBe('bar');
-    expect(mapPlaceType('point_of_interest', ['restaurant', 'cafe'])).toBe(
-      'restaurant',
-    );
-    expect(mapPlaceType(null, ['store', 'cafe'])).toBe('cafe');
-  });
-
-  it('maps common narrow types', () => {
-    expect(mapPlaceType('coffee_shop', [])).toBe('cafe');
-    expect(mapPlaceType('pub', [])).toBe('bar');
-  });
-
-  it('drops anything else, street addresses included', () => {
-    expect(mapPlaceType('street_address', ['route'])).toBeNull();
-    expect(mapPlaceType(undefined, undefined)).toBeNull();
-    expect(mapPlaceType('park', ['tourist_attraction'])).toBeNull();
   });
 });

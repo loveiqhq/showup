@@ -136,10 +136,11 @@ final class DevMenuRulesTests: XCTestCase {
         for state in devStates { perTicket[String(state.id.prefix(3)), default: 0] += 1 }
         // 217: A to E and the chat variant of C. 218: Date 09's A to E and the chat variant of C.
         // 219: Date 12's A to C and the delete refusal's alert.
+        // 196: C, D, E, G, I, K and L, the frames SHOWUP-221 left as built. 220: A to F (G is 221's row). 221: A to H.
         // 201: Match Mate, the seed, the longest question, a list of 3, and no list.
-        XCTAssertEqual(perTicket, ["178": 2, "179": 5, "180": 3, "181": 5, "182": 3, "183": 5, "184": 10, "194": 6, "196": 14,
+        XCTAssertEqual(perTicket, ["178": 2, "179": 5, "180": 3, "181": 5, "182": 3, "183": 5, "184": 10, "194": 6, "196": 7, "220": 6, "221": 8,
                                     "213": 12, "214": 8, "217": 6, "218": 6, "219": 4, "201": 4, "211": 20, "212": 7, "216": 4, "215": 14])
-        XCTAssertEqual(devStateTickets.count, 19)
+        XCTAssertEqual(devStateTickets.count, 21)
     }
 
     func testEvery211RowNamesAFrameImHereSamplesDraws() {

@@ -1,12 +1,14 @@
 /*
  * ChangeRulesTest.kt
- * ShowUp · Date 05's pure rules (SHOWUP-196): the distance line, the deadline, and when the tiles and chips show
+ * ShowUp · Date 05's pure rules (SHOWUP-196, 220, 221): the deadline, when Change meet time shows, the chat's chips
  */
 package com.showup.change
 
 import com.showup.AppRoute
 import com.showup.chat.ChatReason
+import com.showup.chat.ChatSamples
 import com.showup.chat.ChipSurface
+import com.showup.imhere.hereAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,126 +18,83 @@ import java.time.Instant
 import java.time.ZoneId
 
 class ChangeRulesTest {
-    private val meet = Instant.parse("2026-11-17T18:00:00Z")
+    private val date = ChatSamples.DATE.copy(changeAllowed = true)
+    private val meet = date.meetAt
     private val cutoff = meet.minusSeconds(45 * 60)
-    private val slot = Instant.parse("2026-11-17T18:30:00Z")
-
-    private fun change(allowed: Boolean = true, slots: List<Instant> = listOf(slot), cutoffAt: Instant = cutoff) =
-        DateChange(cutoffAt = cutoffAt, allowed = allowed, slots = slots, timeWas = null, placeWas = null, pending = emptyList())
 
     @Test
-    fun `distance rounds to the nearest 50 m under a kilometre and to one decimal from it`() {
-        assertEquals("350 m", formatDistance(349))
-        assertEquals("350 m", formatDistance(350))
-        assertEquals("350 m", formatDistance(374))
-        assertEquals("400 m", formatDistance(375))
-        assertEquals("600 m", formatDistance(600))
-        // 999 rounds up to a full kilometre: it reads as one, not as "1000 m".
-        assertEquals("1.0 km", formatDistance(999))
-        assertEquals("1.0 km", formatDistance(1000))
-        assertEquals("1.0 km", formatDistance(1049))
-        assertEquals("1.1 km", formatDistance(1050))
-        assertEquals("1.4 km", formatDistance(1400))
-        assertEquals("12.3 km", formatDistance(12_300))
+    fun `the place types read Cafe, Bar and Restaurant`() {
+        assertEquals(listOf("Café", "Bar", "Restaurant"), PlaceType.entries.map(::placeTypeLabel))
     }
 
     @Test
-    fun `the place types read Cafe, Bar and Restaurant, the row tag in capitals`() {
-        assertEquals("Café", placeTypeLabel(PlaceType.Cafe))
-        assertEquals("Bar", placeTypeLabel(PlaceType.Bar))
-        assertEquals("Restaurant", placeTypeLabel(PlaceType.Restaurant))
-        assertEquals("CAFÉ", placeTypeTag(PlaceType.Cafe))
-        assertEquals("BAR", placeTypeTag(PlaceType.Bar))
-        assertEquals("RESTAURANT", placeTypeTag(PlaceType.Restaurant))
-    }
-
-    @Test
-    fun `the deadline is the binding time less 45 minutes, from the binding time`() {
-        assertEquals(cutoff, changeDeadline(meet))
-        // 18:00Z is 19:00 in Berlin: the answer is due 17:15Z (18:15 there), counted from the binding time.
+    fun `the deadline is the binding time less 45 minutes`() {
         assertEquals(Instant.parse("2026-11-17T17:15:00Z"), changeDeadline(Instant.parse("2026-11-17T18:00:00Z")))
     }
 
     @Test
     fun `the latest slot is the last the server sent, and none when it sent none`() {
-        val slots = listOf(slot, slot.plusSeconds(900), slot.plusSeconds(1800))
-        assertEquals(slot.plusSeconds(1800), latestSlot(slots))
+        val slots = listOf(meet, meet.plusSeconds(1800), meet.plusSeconds(900))
+        assertEquals(meet.plusSeconds(1800), latestSlot(slots))
         assertNull(latestSlot(emptyList()))
     }
 
     @Test
-    fun `both change entries show while allowed, before the cutoff, with a later slot`() {
-        val now = cutoff.minusSeconds(60)
-        assertTrue(changeKindAvailable(change(), ChangeKind.Time, now))
-        assertTrue(changeKindAvailable(change(), ChangeKind.Place, now))
+    fun `a change is open while the server allows it and only until meet minus 45, to the second`() {
+        assertTrue(changeOpen(date, cutoff.minusSeconds(1)))
+        assertFalse(changeOpen(date, cutoff))
+        assertFalse(changeOpen(date.copy(changeAllowed = false), cutoff.minusSeconds(3600)))
+        assertFalse(changeOpen(null, cutoff.minusSeconds(3600)))
     }
 
     @Test
-    fun `from the cutoff on both are hidden, in place as the clock ticks`() {
-        assertFalse(changeKindAvailable(change(), ChangeKind.Time, cutoff))
-        assertFalse(changeKindAvailable(change(), ChangeKind.Place, cutoff))
-        assertFalse(changeKindAvailable(change(), ChangeKind.Place, cutoff.plusSeconds(1)))
+    fun `the phone never opens a change the server closed, however many slots the payload lists`() {
+        val closed = date.copy(changeAllowed = false, change = DateChange(listOf(meet.plusSeconds(900)), null, emptyList()))
+        assertFalse(changeOpen(closed, cutoff.minusSeconds(3600)))
+    }
+
+    private val all = ChatReason.entries.toList()
+
+    @Test
+    fun `all seven chips while a change is possible, in the grid's order`() {
+        assertEquals(7, all.size)
+        assertEquals(all, visibleReasons(date, cutoff.minusSeconds(1)))
     }
 
     @Test
-    fun `once either person has checked in both are hidden`() {
-        val now = cutoff.minusSeconds(3600)
-        assertFalse(changeKindAvailable(change(allowed = false), ChangeKind.Time, now))
-        assertFalse(changeKindAvailable(change(allowed = false), ChangeKind.Place, now))
+    fun `Change meet time goes at meet minus 45, leaving no gap in the order`() {
+        assertEquals(all - ChatReason.ChangeTime, visibleReasons(date, cutoff))
     }
 
     @Test
-    fun `no later slot hides the time entry only`() {
-        val now = cutoff.minusSeconds(3600)
-        assertFalse(changeKindAvailable(change(slots = emptyList()), ChangeKind.Time, now))
-        assertTrue(changeKindAvailable(change(slots = emptyList()), ChangeKind.Place, now))
+    fun `I can't make it today goes at the meet time, to the second`() {
+        assertTrue(ChatReason.CantMakeIt in visibleReasons(date, meet.minusSeconds(1)))
+        assertEquals(all - ChatReason.ChangeTime - ChatReason.CantMakeIt, visibleReasons(date, meet))
     }
 
     @Test
-    fun `an older server with no change block shows neither`() {
-        assertFalse(changeKindAvailable(null, ChangeKind.Time, cutoff.minusSeconds(3600)))
-        assertFalse(changeKindAvailable(null, ChangeKind.Place, cutoff.minusSeconds(3600)))
+    fun `I can't make it today goes with the viewer's own I'm here and stays with the other person's`() {
+        val now = meet.minusSeconds(300)
+        assertFalse(ChatReason.CantMakeIt in visibleReasons(date.copy(imHere = hereAt(meet, you = true)), now))
+        assertTrue(ChatReason.CantMakeIt in visibleReasons(date.copy(imHere = hereAt(meet, partnerAt = now)), now))
     }
 
     @Test
-    fun `the locked card's tiles and the chat's chips are one check`() {
-        val now = cutoff.minusSeconds(3600)
-        assertEquals(listOf(ChatReason.ChangeTime, ChatReason.ChangePlace), changeTilesFor(change(), now))
-        assertEquals(listOf(ChatReason.ChangePlace), changeTilesFor(change(slots = emptyList()), now))
-        assertEquals(emptyList<ChatReason>(), changeTilesFor(change(), cutoff))
-
-        val all = visibleReasons(change(), now)
-        assertEquals(
-            listOf(
-                ChatReason.OnMyWay, ChatReason.Arrived, ChatReason.CantFind, ChatReason.WhenArrive,
-                ChatReason.ChangeTime, ChatReason.ChangePlace, ChatReason.RunningLate, ChatReason.CantMakeIt,
-            ),
-            all,
-        )
-        assertEquals(
-            listOf(ChatReason.OnMyWay, ChatReason.Arrived, ChatReason.CantFind, ChatReason.WhenArrive, ChatReason.RunningLate, ChatReason.CantMakeIt),
-            visibleReasons(change(), cutoff),
-        )
-    }
-
-    @Test
-    fun `a chip or tile opens the picker of its kind with the entry that names where it was tapped`() {
-        assertEquals(AppRoute.ChangePicker("time", "chat_chip"), changePickerRoute(ChatReason.ChangeTime, ChipSurface.Entry))
-        assertEquals(AppRoute.ChangePicker("place", "chat_chip"), changePickerRoute(ChatReason.ChangePlace, ChipSurface.Dock))
-        assertEquals(AppRoute.ChangePicker("time", "coordinate_tile"), changePickerRoute(ChatReason.ChangeTime, ChipSurface.CoordinateCard))
+    fun `a chip or the pill opens the time picker with the entry that names where it was tapped`() {
+        assertEquals(AppRoute.ChangePicker("chat_chip"), changePickerRoute(ChatReason.ChangeTime, ChipSurface.Entry))
+        assertEquals(AppRoute.ChangePicker("chat_chip"), changePickerRoute(ChatReason.ChangeTime, ChipSurface.Dock))
+        assertEquals(AppRoute.ChangePicker("coordinate_tile"), changePickerRoute(ChatReason.ChangeTime, ChipSurface.CoordinateCard))
         assertNull(changePickerRoute(ChatReason.RunningLate, ChipSurface.Dock))
     }
 
     @Test
-    fun `the sub box and note times are local clock times`() {
-        val berlin = ZoneId.of("Europe/Berlin")
-        assertEquals("19:00", changeClock(meet, berlin))
-        assertEquals("18:15", changeClock(cutoff, berlin))
+    fun `Suggest another carries the suggestion it answers, from the thread and from the request card`() {
+        assertEquals(AppRoute.ChangePicker("counter_thread", "s1"), counterThreadRoute("s1"))
+        assertEquals(AppRoute.ChangePicker("counter_card", "s1"), counterCardRoute("s1"))
     }
 
     @Test
-    fun `Suggest another in the thread opens the same kind with the counter_thread entry`() {
-        assertEquals(AppRoute.ChangePicker("time", "counter_thread"), counterThreadRoute(ChangeKind.Time))
-        assertEquals(AppRoute.ChangePicker("place", "counter_thread"), counterThreadRoute(ChangeKind.Place))
+    fun `the times are local clock times`() {
+        assertEquals("19:00", changeClock(Instant.parse("2026-11-17T18:00:00Z"), ZoneId.of("Europe/Berlin")))
     }
 }

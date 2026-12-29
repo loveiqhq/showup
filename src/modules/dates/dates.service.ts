@@ -18,6 +18,7 @@ import {
 } from '../analytics/events/date-events';
 import { CheckInsService } from '../check-ins/check-ins.service';
 import { LocationService } from '../location/location.service';
+import { confirmedUserIds } from './im-here-confirmed';
 import { CallOffService } from './call-off.service';
 import { DateChatMessage } from './entities/date-chat-message.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
@@ -276,12 +277,20 @@ export class DatesService {
     );
     if (windowError) throw new BadRequestException(windowError);
 
+    // "I can't make it today" takes the sender's Cancel my date link and offers Call it off together, which is over from
+    // the meet time and after the sender's own I'm here. The apps hide the chip then (SHOWUP-220); a message that comes
+    // late anyway (a resend, an older app) keeps its text as an ordinary message, so nobody is left with no way out.
+    const tooLate =
+      reason === ChatReason.CantMakeIt &&
+      (Date.now() >= date.scheduledAt.getTime() ||
+        (await confirmedUserIds(this.chat.manager, date.id)).has(userId));
+
     try {
       return await this.chat.save(
         this.chat.create({
           dateId: date.id,
           senderId: userId,
-          reason,
+          reason: tooLate ? null : reason,
           body,
           clientId,
         }),

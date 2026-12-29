@@ -2,14 +2,13 @@
  * CancelRules.kt
  * ShowUp · Date 07's plain rules (SHOWUP-214, rebuilding 198's)
  *
- * The sheet follows Date 05's gate and never a copy of it: [changeTileShown] IS `changeKindAvailable(Time)`, the check
- * Date 01's pill and Date 05's tiles share. `minutesBeforeStart` is the Date screen's (`date/DateRules.kt`), so this
+ * The sheet follows Date 05's gate and never a copy of it: [changeTileShown] IS `changeOpen`, the check
+ * Date 01's pill and Date 02's chip share. `minutesBeforeStart` is the Date screen's (`date/DateRules.kt`), so this
  * sheet's events agree with Date 05's and the server's.
  */
 package com.showup.date.cancel
 
-import com.showup.change.ChangeKind
-import com.showup.change.changeKindAvailable
+import com.showup.change.changeOpen
 import com.showup.chat.ChatCopy
 import com.showup.search.meetTime
 import com.showup.date.ActiveDate
@@ -34,11 +33,11 @@ fun cancelLinkShown(date: ActiveDate): Boolean = date.endsEnabled && !date.youHe
 fun cancelSheetOpens(date: ActiveDate): Boolean = cancelLinkShown(date) && date.cancelLinkGone == null
 
 /**
- * `Change meet time` and its line: ONE check, the one Date 01's pill and Date 05's tiles use. Before meet - 0:45,
- * neither person has an I'm here (the server's `allowed`), and a later slot exists in the other person's availability.
+ * `Change meet time` and its line: ONE check, the one Date 01's pill and Date 02's chip use. Before meet - 0:45,
+ * neither person has an I'm here, and a later slot exists in the other person's availability (the server's `changeAllowed`).
  * Evaluated with the screen's clock, so the tile goes in place when meet - 0:45 passes while the sheet is open (D).
  */
-fun changeTileShown(date: ActiveDate?, now: Instant): Boolean = changeKindAvailable(date?.change, ChangeKind.Time, now)
+fun changeTileShown(date: ActiveDate?, now: Instant): Boolean = changeOpen(date, now)
 
 /**
  * `Message {name}` and its line: only while the chat is open (from meet - 1:30). The ticket wins over the canvas's

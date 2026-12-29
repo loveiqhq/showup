@@ -1,6 +1,7 @@
 package com.showup.dev
 
 import com.showup.change.ChangeSamples
+import com.showup.chat.ChatUpdateSamples
 import com.showup.date.cancel.CancelSamples
 import com.showup.date.end.DateEndSamples
 import com.showup.profile.LocationArrival
@@ -257,20 +258,28 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("194D", "SHOWUP-194 Coordinate chat", "D · I can't make it today, guide waiting"),
     DevState("194I", "SHOWUP-194 Coordinate chat", "I · Chat couldn't load"),
     DevState("194J", "SHOWUP-194 Coordinate chat", "J · Message didn't send"),
-    DevState("196A", "SHOWUP-196 Change time and place", "A · Time picker"),
-    DevState("196B", "SHOWUP-196 Change time and place", "B · Place picker"),
-    DevState("196C", "SHOWUP-196 Change time and place", "C · Sent, waiting"),
-    DevState("196D", "SHOWUP-196 Change time and place", "D · Date screen, yours waiting"),
-    DevState("196E", "SHOWUP-196 Change time and place", "E · Change request, chat open"),
-    DevState("196F", "SHOWUP-196 Change time and place", "F · Answering in the chat"),
-    DevState("196G", "SHOWUP-196 Change time and place", "G · Agreed"),
-    DevState("196H", "SHOWUP-196 Change time and place", "H · Expired"),
-    DevState("196I", "SHOWUP-196 Change time and place", "I · Before the chat opens"),
-    DevState("196J", "SHOWUP-196 Change time and place", "J · Change request, chat locked"),
-    DevState("196K", "SHOWUP-196 Change time and place", "K · Suggest failed"),
-    DevState("196L", "SHOWUP-196 Change time and place", "L · I agree failed"),
-    DevState("196M", "SHOWUP-196 Change time and place", "M · Places couldn't load"),
-    DevState("196N", "SHOWUP-196 Change time and place", "N · No place found"),
+    // 196's frames that 221 did not redraw; its pickers, cards and request card are 221's now, its place frames are gone.
+    DevState("196C", "SHOWUP-196 Change meet time", "C · Sent, waiting"),
+    DevState("196D", "SHOWUP-196 Change meet time", "D · Date screen, yours waiting"),
+    DevState("196E", "SHOWUP-196 Change meet time", "E · Change request, chat open"),
+    DevState("196G", "SHOWUP-196 Change meet time", "G · Agreed"),
+    DevState("196I", "SHOWUP-196 Change meet time", "I · Before the chat opens"),
+    DevState("196K", "SHOWUP-196 Change meet time", "K · Suggest failed"),
+    DevState("196L", "SHOWUP-196 Change meet time", "L · I agree failed"),
+    DevState("220A", "SHOWUP-220 Coordinate chat update", "A · Start, no Change location"),
+    DevState("220B", "SHOWUP-220 Coordinate chat update", "B · I arrived inside the window (tap it)"),
+    DevState("220C", "SHOWUP-220 Coordinate chat update", "C · I can't make it today, a later time possible"),
+    DevState("220D", "SHOWUP-220 Coordinate chat update", "D · …after meet − 0:45"),
+    DevState("220E", "SHOWUP-220 Coordinate chat update", "E · Call it off card in the thread"),
+    DevState("220F", "SHOWUP-220 Coordinate chat update", "F · From the meet time"),
+    DevState("221A", "SHOWUP-221 Change meet time update", "A · Time picker"),
+    DevState("221B", "SHOWUP-221 Change meet time update", "B · Received in the chat"),
+    DevState("221C", "SHOWUP-221 Change meet time update", "C · You kept the original"),
+    DevState("221D", "SHOWUP-221 Change meet time update", "D · What the requester sees"),
+    DevState("221E", "SHOWUP-221 Change meet time update", "E · Expired at meet − 0:45"),
+    DevState("221F", "SHOWUP-221 Change meet time update", "F · Their request, chat locked"),
+    DevState("221G", "SHOWUP-221 Change meet time update", "G · First card when the chat opens"),
+    DevState("221H", "SHOWUP-221 Change meet time update", "H · Open place suggestion, retired"),
     DevState("213A", "SHOWUP-213 End date and report", "A · End date, locked until the meet time"),
     DevState("213B", "SHOWUP-213 End date and report", "B · Did you meet?"),
     DevState("213C", "SHOWUP-213 End date and report", "C · Thanks for showing up"),
@@ -383,8 +392,8 @@ sealed interface DevDateAction {
     /** Leonie suggests a later time (SHOWUP-196 E / J): her request card shows. */
     data object MatchSuggestsTime : DevDateAction
 
-    /** Leonie suggests another place (SHOWUP-196 E / J). */
-    data object MatchSuggestsPlace : DevDateAction
+    /** Leonie keeps the original on this phone's suggestion (SHOWUP-221 D). */
+    data object MatchKeeps : DevDateAction
 
     /** Leonie agrees to this phone's suggestion (SHOWUP-196 G): the purple card shows the new value. */
     data object MatchAgrees : DevDateAction
@@ -431,6 +440,8 @@ const val DEV_GALLERY_ACTIVITY = "com.showup.dev.CheckInGalleryActivity"
 fun devLiveFrame(state: DevState): String? = when {
     // 196's frames are named by their letter alone; 213's and 214's keep the ticket number, which says which is which.
     state.id.startsWith("196") -> state.id.removePrefix("196").takeIf { it in ChangeSamples.LETTERS }
+    state.id.startsWith("220") -> state.id.takeIf { it in ChatUpdateSamples.FRAMES }
+    state.id.startsWith("221") -> state.id.takeIf { it in ChangeSamples.UPDATE_FRAMES }
     state.id.startsWith("213") -> state.id.takeIf { it.removePrefix("213") in DateEndSamples.LETTERS }
     state.id.startsWith("214") -> state.id.takeIf { it.removePrefix("214") in CancelSamples.LETTERS }
     // 217's to 219's frames are the real thing: the demo date is opened, then Leonie, the switch or her blocked account ends it and the app's own routing shows the screen.

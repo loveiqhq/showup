@@ -10,7 +10,7 @@ import Foundation
 /// (`ui`, `useImHere`) already holds merged FORWARD -- a tap, a scan or a confirm this phone just stored is on screen at
 /// once, before the next read (the footer swaps the moment H opens, not 5 s later), and a read that is behind never
 /// takes a fact back. Either person's stored I'm here also closes new change suggestions at once, as the server's change
-/// block does (R3: any confirmed row), so the tiles and chips do not outlive the moment.
+/// block does (R3: any confirmed row), so the pill and the chips do not outlive the moment.
 func imHereView(_ date: ActiveDate, _ ui: ImHereUi) -> ActiveDate {
     let read = date.imHere
     let state = laterState(read.state, ui.state)
@@ -25,7 +25,7 @@ func imHereView(_ date: ActiveDate, _ ui: ImHereUi) -> ActiveDate {
     var shown = date
     shown.imHere = here
     let anyone = state != ImHereState.none || partnerHere
-    if anyone, shown.change?.allowed == true { shown.change?.allowed = false }
+    if anyone { shown.changeAllowed = false }
     return shown
 }
 

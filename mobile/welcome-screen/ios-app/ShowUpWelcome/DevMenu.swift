@@ -444,7 +444,7 @@ struct DevMenu: View {
 /// dev-server route. Android's `DevDateAction`, with the same labels.
 enum DevDateAction: CaseIterable, Hashable, Sendable {
     case createIn180, createIn60, message, matchCantMakeIt, matchCallsOff, matchAgreesCallOff, matchKeepsCallOff, expireCallOff, partnerChecksIn,
-         matchSuggestsTime, matchSuggestsPlace, matchAgrees, expireSuggestions,
+         matchSuggestsTime, matchAgrees, matchKeeps, expireSuggestions,
          partnerCancels, partnerEndsMet, partnerEndsNoShow, partnerEndsUncomfortable, timesOut, accountGone, deleteAccount, end
 
     var label: String {
@@ -459,8 +459,8 @@ enum DevDateAction: CaseIterable, Hashable, Sendable {
         case .expireCallOff: return "The call-off goes unanswered to the meet time (SHOWUP-215 L)"
         case .partnerChecksIn: return "Leonie taps I'm here (N, her card)"
         case .matchSuggestsTime: return "Leonie suggests a later time (SHOWUP-196 E / J)"
-        case .matchSuggestsPlace: return "Leonie suggests another place (SHOWUP-196 E / J)"
         case .matchAgrees: return "Leonie agrees to my suggestion (SHOWUP-196 G)"
+        case .matchKeeps: return "Leonie keeps the original (SHOWUP-221 D)"
         case .expireSuggestions: return "Expire suggestions now (SHOWUP-196 H)"
         case .partnerCancels: return "Leonie cancels this date (SHOWUP-214 G)"
         case .partnerEndsMet: return "Leonie ends the date: We met (SHOWUP-217)"

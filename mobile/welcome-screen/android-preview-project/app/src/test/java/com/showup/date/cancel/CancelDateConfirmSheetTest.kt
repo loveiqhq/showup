@@ -70,7 +70,7 @@ class CancelDateConfirmSheetTest {
         match = DateMatch("u2", "Leonie", 28, null, 1, null, ShowUpRecord(4, 5)),
         motivationYou = null, motivationThem = null, sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = null, chatTutorialSeen = true, endsEnabled = true, imHere = hereAt(meet, you = checkedIn),
-        change = DateChange(meet.minusSeconds(45 * 60), true, List(slots) { meet.plusSeconds(900L * (it + 1)) }, null, null, emptyList()),
+        change = DateChange(List(slots) { meet.plusSeconds(900L * (it + 1)) }, null, emptyList()), changeAllowed = slots > 0,
     )
 
     private fun ui(

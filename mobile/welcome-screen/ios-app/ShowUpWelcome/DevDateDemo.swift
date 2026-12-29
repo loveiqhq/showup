@@ -1,12 +1,12 @@
 //  DevDateDemo.swift
-//  ShowUp · an in-memory date server, so SHOWUP-196's frames open live on a phone with no backend (debug only)
+//  ShowUp · an in-memory date server, so Date 05's frames open live on a phone with no backend (debug only)
 //
 //  The Swift twin of `dev/DevDateDemo.kt`. The States page draws every frame as a still picture: right pixels, nothing
 //  wired. Date 05's frames are a flow -- pick a time, suggest it, agree, tap I'm here -- and a picture of a flow reads as
 //  a broken app. This stands in for the date, chat, change and I'm here calls so each frame opens in its state with every
 //  tap working: the real host routing, the real models, only the server swapped, as `DevCheckInStore` does.
 //
-//  The values are the kit's (ChangeSamples): Leonie, Cafe Krone, the slots, the five places. The TIMES are the kit's
+//  The values are the kit's (ChangeSamples): Leonie, Cafe Krone, the slots. The TIMES are the kit's
 //  moved to today: the sheet's clock (17:42, or 15:55 while the chat is locked) is now, so 19:00 is 1h18 away and every
 //  rule that counts from the clock -- the unlock, the 45-minute cutoff, the expiry -- runs for real.
 //
@@ -17,18 +17,22 @@
 import Foundation
 
 /// Where a frame opens once its date is read: the screen the sheet draws it on.
-enum DemoLanding: Equatable { case dateScreen, chat, timePicker, placePicker }
+enum DemoLanding: Equatable { case dateScreen, chat, timePicker }
 
 func demoLanding(_ frame: String) -> DemoLanding {
     switch frame {
-    case "A", "K": return .timePicker
-    case "B", "M", "N": return .placePicker
-    case "C", "F", "H", "217C-chat", "218C-chat": return .chat
+    case "221A", "K": return .timePicker
+    case "220A", "220B", "220C", "220D", "220E", "220F": return .chat
+    case "C", "221B", "221C", "221D", "221E", "221G", "221H", "217C-chat", "218C-chat": return .chat
     // SHOWUP-215: A to D and F to I are the chat; E is the Date screen, J to L land on their outcome by the app's own routing.
     case "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire": return .chat
     default: return .dateScreen
     }
 }
+
+/// The chat frames drawn with no earlier message: the start grid (220 A to D), and the early card first (221 G).
+/// Android's `NO_SEED`.
+private let noSeed: Set<String> = ["220A", "220B", "220C", "220D", "221G"]
 
 /// SHOWUP-217's frames (Date 08, A to E): the demo date is opened with this phone's I'm here as the frame needs it, then
 /// Leonie ends it with the frame's reason, so the screen is reached by the app's own routing -- the same call as the
@@ -70,6 +74,8 @@ enum DemoStep: Equatable, Sendable {
     case openWrap, openReport, pickMet, pickNoShow, pickUncomfortable, confirmWait, openCancel, typeNote, confirmCancel
     /// SHOWUP-215: Cancel my date on the declined call-off card (G), and Cancel my date inside its sheet (H).
     case openCallOffCancel, confirmCallOffCancel
+    /// SHOWUP-220 C and D: the tap on the chip.
+    case pickCantMakeIt
 }
 
 /// What 214 B, E and F type into the sheet (68 units), so E's Cancel my date is enabled.
@@ -96,6 +102,8 @@ func demoSteps(_ frame: String) -> [DemoStep] {
     case "214E", "214F": return [.openCancel, .typeNote, .confirmCancel]
     // SHOWUP-215: G is F with Cancel my date asked once; H confirms it, the first answer failing so H is seen and retried.
     case "215G": return [.openCallOffCancel]
+    // SHOWUP-220: C and D are the start grid with I can't make it today tapped, before and after meet - 0:45.
+    case "220C", "220D": return [.pickCantMakeIt]
     case "215H": return [.openCallOffCancel, .confirmCallOffCancel]
     default: return []
     }
@@ -146,12 +154,9 @@ let callOffFrames: Set<String> = Set(CallOffFrames.ids).union(["215-agree", "215
 
 /// Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. Android's `DEV_LIVE_FRAMES`.
 let devLiveFrames: Set<String> =
-    Set(ChangeSamples.letters + DateEndSamples.letters.map { "213" + $0 } + CancelSamples.letters.map { "214" + $0 })
+    Set(ChangeSamples.letters + ChangeSamples.updateFrames + ChatUpdateSamples.frames + DateEndSamples.letters.map { "213" + $0 } + CancelSamples.letters.map { "214" + $0 })
         .union(partnerEndFrames).union(matchMateFrames).union(dateUpdateFrames)
         .union(imHereAddendumFrames).union(callOffFrames)
-
-/// The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. Android's `demoQuery`.
-func demoQuery(_ frame: String) -> String? { frame == "N" ? "sushi" : nil }
 
 /// The frame id a States row opens LIVE, or nil for a picture. Date 05's, 06's and 07's frames are a flow, and a still
 /// picture of one reads as a broken app, so they open on `DevDateDemo` with every tap working. The other tickets' frames
@@ -169,6 +174,8 @@ func devLiveFrame(_ state: DevState) -> String? {
     if state.id.hasPrefix("215") { return callOffFrames.contains(state.id) ? state.id : nil }
     // 216's A and B rows are live too; C is the location step itself, a picture here.
     if state.id.hasPrefix("216") { return imHereAddendumFrames.contains(state.id) ? state.id : nil }
+    if state.id.hasPrefix("220") { return ChatUpdateSamples.frames.contains(state.id) ? state.id : nil }
+    if state.id.hasPrefix("221") { return ChangeSamples.updateFrames.contains(state.id) ? state.id : nil }
     let letter = String(state.id.dropFirst(3))
     if state.id.hasPrefix("196") { return ChangeSamples.letters.contains(letter) ? letter : nil }
     if state.id.hasPrefix("213") { return DateEndSamples.letters.contains(letter) ? state.id : nil }
@@ -202,7 +209,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     private var meetAt: Date
     private var place: DatePlace
     private var timeWas: Date?
-    private var placeWas: String?
     /// Leonie's availability ends at the kit's 22:00, so the last slot is 21:30.
     private let availableUntil: Date
 
@@ -211,8 +217,10 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     private var messages: [ChatMessage] = []
     private var readAt: Date
     /// The server's `coordinate_unlocked_at`: once the chat has opened it stays open, even when a later time is agreed.
-    /// Every frame but I and J is drawn with the chat open, so it has opened already (G's at the original 19:00).
+    /// Every frame but I and 221F is drawn with the chat open, so it has opened already (G's at the original 19:00).
     private var unlockStamped: Bool
+    /// The frame opened before the chat did: a suggestion from then can become the thread's first card.
+    private let startedLocked: Bool
     private var tutorialSeen = true
     /// Date 06's frames except K and Date 07's F are drawn after this person's own I'm here (SHOWUP-211).
     private var myHereAt: Date?
@@ -241,7 +249,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     // The failure frames fail once, so the retry is walked too.
     private var failSuggest: Bool
     private var failAgree: Bool
-    private var failPlaces: Bool
     /// 213 H's end and 214 E's cancel fail once, so the retry is walked too.
     private var failEnd: Bool
     private var failCancel: Bool
@@ -252,11 +259,15 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         self.latencyMs = latencyMs
         let start = clock()
         self.start = start
-        // The sheet's clock for this frame: 15:55 while the chat is locked (I, J, 214A, 214B), past the 18:15 deadline in H.
+        // The sheet's clock for this frame: 15:55 while the chat is locked (I, 221F, 214A, 214B), past the 18:15 deadline in 221E.
         let kitNow: Date
         switch frame {
-        case "I", "J", "214A", "214B": kitNow = DateSamples.aNow
-        case "H": kitNow = Self.kitMeet.addingTimeInterval(-29 * Self.minute)
+        case "I", "221F", "214A", "214B": kitNow = DateSamples.aNow
+        case "221E": kitNow = Self.kitMeet.addingTimeInterval(-29 * Self.minute)
+        // SHOWUP-220: B inside I'm here's window, D past meet - 0:45, F just after the meet time.
+        case "220B": kitNow = Self.kitMeet.addingTimeInterval(-4 * Self.minute)
+        case "220D": kitNow = Self.kitMeet.addingTimeInterval(-30 * Self.minute)
+        case "220F": kitNow = Self.kitMeet.addingTimeInterval(2 * Self.minute)
         // SHOWUP-213 (the kit's clocks): A and K at 18:56, inside I'm here's window and before the meet time; F, G and H at
         // 19:14, past meet + 10 where the guide's end button is open; the rest at 19:04. 214D is 25 minutes before the
         // meet time, past the cutoff.
@@ -275,7 +286,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         default: kitNow = DateSamples.bNow
         }
         // The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent).
-        let chatLocked = ["I", "J", "214A", "214B", "212A", "212H", "212D-end"].contains(frame)
+        let chatLocked = ["I", "221F", "214A", "214B", "212A", "212H", "212D-end"].contains(frame)
         let shift = start.timeIntervalSince(kitNow)
         self.shift = shift
         func kit(_ t: Date) -> Date { t.addingTimeInterval(shift) }
@@ -285,9 +296,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         // Read up to two minutes ago: Leonie's earlier message is read, the one E and L show under her request is not.
         readAt = start.addingTimeInterval(-2 * Self.minute)
         unlockStamped = !chatLocked
+        startedLocked = chatLocked
         failSuggest = frame == "K"
         failAgree = frame == "L"
-        failPlaces = frame == "M"
         failEnd = frame == "213H"
         failCancel = frame == "214E"
         failCallOffCancel = frame == "215H"
@@ -355,14 +366,15 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             m.answeredAt = s.answeredAt.map(kit)
             m.expiredAt = s.expiredAt.map(kit)
             m.expiredBindingTime = s.expiredBindingTime.map(kit)
+            m.messagingOpenedAt = s.messagingOpenedAt.map(kit)
             return m
         }
-        if !chatLocked {
+        if !chatLocked, !noSeed.contains(frame) {
             var seed = ChangeSamples.seed
             seed.sentAt = kit(seed.sentAt)
             messages = [seed]
         }
-        // E and L draw her running-late message, unread, under the request (ChangeSamples' E date). J's chat is still
+        // E and L draw her running-late message, unread, under the request (ChangeSamples' E date). 221F's chat is still
         // locked, so nothing could have been sent yet.
         if ["E", "L"].contains(frame) {
             messages.append(ChatMessage(id: "demo-unread", reason: .runningLate, body: DateSamples.unread.body ?? "",
@@ -379,7 +391,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
                                         read: nil))
         }
         // SHOWUP-215: your own "I can't make it today" (A, B, F, G, H and the two walks), or Leonie's (C, D, E, I).
-        if ["215A", "215B", "215F", "215G", "215H", "215-agree", "215-expire"].contains(frame) {
+        if ["220E", "215A", "215B", "215F", "215G", "215H", "215-agree", "215-expire"].contains(frame) {
             messages.append(ChatMessage(id: "demo-cant", reason: .cantMakeIt, body: Self.callOffCantMakeIt, fromYou: true,
                                         sentAt: kit(Self.kitMeet.addingTimeInterval(-82 * Self.minute)), read: false))
         }
@@ -390,8 +402,12 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         switch frame {
         case "212H": suggestions = [moved(ChangeSamples.mineTime)]
         case "C": suggestions = [moved(ChangeSamples.mineTime)]
-        case "D": suggestions = [moved(ChangeSamples.mineTime), moved(ChangeSamples.minePlace)]
-        case "E", "F", "J", "L": suggestions = [moved(ChangeSamples.theirsTime)]
+        case "D": suggestions = [moved(ChangeSamples.mineTime)]
+        case "221C": suggestions = [moved(ChangeSamples.youKept)]
+        case "221D": suggestions = [moved(ChangeSamples.theyKept)]
+        case "221G": suggestions = [moved(ChangeSamples.earlyTime)]
+        case "221H": suggestions = [moved(ChangeSamples.retiredPlace)]
+        case "E", "221B", "221F", "L": suggestions = [moved(ChangeSamples.theirsTime)]
         case "G":
             var agreed = moved(ChangeSamples.mineTime)
             agreed.status = .agreed
@@ -399,7 +415,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             suggestions = [agreed]
             timeWas = meetAt
             meetAt = kit(ChangeSamples.slots[1])
-        case "H": suggestions = [moved(ChangeSamples.expiredTime)]
+        case "221E": suggestions = [moved(ChangeSamples.expiredTime)]
         default: break
         }
     }
@@ -420,7 +436,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     private var committed: Bool { myHereAt != nil }
 
     /// New suggestions close at the cutoff and after either person's I'm here.
-    private func allowed(_ now: Date) -> Bool { now < cutoff && !committed && partnerArrivedAt == nil }
+    private func allowed(_ now: Date) -> Bool { now < cutoff && !committed && partnerArrivedAt == nil && !slots().isEmpty }
 
     /// Every 15 minutes after the binding time, until 30 minutes before Leonie's availability ends.
     private func slots() -> [Date] {
@@ -439,7 +455,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         e.status = .expired
         e.expiredAt = at
         e.expiredBindingTime = meetAt
-        e.expiredBindingPlaceName = place.name
         return e
     }
 
@@ -477,12 +492,9 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         d.chatTutorialSeen = tutorialSeen
         d.endsEnabled = true
         d.imHere = imHere(now)
-        d.change = DateChange(cutoffAt: cutoff, allowed: allowed(now), slots: slots(), timeWas: timeWas,
-                              placeWas: placeWas, pending: open)
+        d.change = DateChange(slots: slots(), timeWas: timeWas, pending: open)
         d.changeRequest = open.filter { !$0.byYou }.min { $0.deadline < $1.deadline }
-        // The server's three conditions for the Change meet time pill (SHOWUP-212): before meet - 0:45, nobody here, a slot left.
-        d.changeAllowed = now < meetAt.addingTimeInterval(-45 * Self.minute) && myHereAt == nil && partnerArrivedAt == nil
-            && !slots().isEmpty
+        d.changeAllowed = allowed(now)
         d.cancelLinkGone = cancelGone
         d.callOff = callOff
         // The server's rule: the sender of "I can't make it today", no request yet, the chat open, before the meet time.
@@ -518,10 +530,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             if timeWas == nil { timeWas = meetAt }
             meetAt = t
         }
-        if let p = s.place {
-            if placeWas == nil { placeWas = place.name }
-            place = DatePlace(name: p.name, address: p.address)
-        }
         var done = s
         done.status = .agreed
         done.answeredAt = now
@@ -529,22 +537,29 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         return done
     }
 
-    /// A new suggestion replaces the same person's open one of that kind (one open per kind, the newest).
-    private func add(_ kind: ChangeKind, byYou: Bool, time: Date?, placeOf: ChangePlace?, _ now: Date) -> ChangeSuggestion {
+    /// The receiver keeps the original: the suggestion closes, the binding time stays.
+    @discardableResult
+    private func kept(_ s: ChangeSuggestion, _ now: Date) -> ChangeSuggestion {
+        var done = s
+        done.status = .kept
+        done.answeredAt = now
+        suggestions = suggestions.map { $0.id == s.id ? done : $0 }
+        return done
+    }
+
+    /// A new suggestion replaces the open one, from either side (one is open at a time, the newest).
+    @discardableResult
+    private func add(byYou: Bool, time: Date, _ now: Date) -> ChangeSuggestion {
         suggestions = suggestions.map {
-            guard $0.status == .pending, $0.kind == kind, $0.byYou == byYou else { return $0 }
+            guard $0.status == .pending else { return $0 }
             var r = $0
             r.status = .replaced
             return r
         }
-        let s = ChangeSuggestion(id: newId("s"), kind: kind, byYou: byYou, time: time, place: placeOf, wasTime: meetAt,
-                                 wasPlaceName: kind == .place ? place.name : nil, deadline: cutoff, createdAt: now)
+        let s = ChangeSuggestion(id: newId("s"), kind: .time, byYou: byYou, time: time, place: nil, wasTime: meetAt,
+                                 wasPlaceName: nil, deadline: cutoff, createdAt: now)
         suggestions.append(s)
         return s
-    }
-
-    private static func changePlace(_ o: PlaceOption) -> ChangePlace {
-        ChangePlace(placeId: o.placeId, name: o.name, type: o.type, address: o.address)
     }
 
     // ── DateStoring ─────────────────────────────────────────────────────────────────────────
@@ -567,7 +582,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         meetAt = now.addingTimeInterval(TimeInterval(minutes) * Self.minute)
         place = DateSamples.date.place ?? place
         timeWas = nil
-        placeWas = nil
         suggestions = []
         messages = []
         myHereAt = nil
@@ -706,18 +720,18 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         return true
     }
 
-    func matchSuggests(kind: ChangeKind) async -> Bool {
+    func matchSuggests() async -> Bool {
         let now = tick()
-        guard allowed(now) else { return false }
-        switch kind {
-        case .time:
-            let offered = slots()
-            guard let at = offered.count > 1 ? offered[1] : offered.first else { return false }
-            _ = add(.time, byYou: false, time: at, placeOf: nil, now)
-        case .place:
-            guard let o = ChangeSamples.places.first(where: { $0.name != place.name }) else { return false }
-            _ = add(.place, byYou: false, time: nil, placeOf: Self.changePlace(o), now)
-        }
+        let offered = slots()
+        guard allowed(now), let first = offered.first else { return false }
+        add(byYou: false, time: offered.count > 1 ? offered[1] : first, now)
+        return true
+    }
+
+    func matchKeeps() async -> Bool {
+        let now = tick()
+        guard let mine = pending().first(where: \.byYou) else { return false }
+        kept(mine, now)
         return true
     }
 
@@ -875,20 +889,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
 
     // ── ChangeStoring ───────────────────────────────────────────────────────────────────────
 
-    func places(dateId: String, query: String?) async -> Result<PlacesList, CallFailure> {
-        await pause(latencyMs)
-        if failPlaces {
-            failPlaces = false
-            return .failure(.network)
-        }
-        let q = (query ?? "").trimmingCharacters(in: .whitespaces).lowercased()
-        let found = ChangeSamples.places.filter { o in
-            o.name != place.name
-                && (q.isEmpty || [o.name, placeTypeLabel(o.type), o.address].contains { $0.lowercased().contains(q) })
-        }
-        return .success(PlacesList(google: true, places: found))
-    }
-
     func suggest(dateId: String, request: SuggestRequest) async -> SuggestResult {
         await pause(latencyMs)
         let now = tick()
@@ -900,39 +900,51 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             failSuggest = false
             return .failed(.network)
         }
-        let s: ChangeSuggestion
-        switch request.kind {
-        case .time:
-            guard let at = request.time, slots().contains(at) else { return .stale }
-            s = add(.time, byYou: true, time: at, placeOf: nil, now)
-        case .place:
-            guard let o = ChangeSamples.places.first(where: { $0.placeId == request.placeId && $0.name != place.name }) else {
-                return .stale
-            }
-            s = add(.place, byYou: true, time: nil, placeOf: Self.changePlace(o), now)
-        }
+        // Suggest another answers one suggestion: refused once that one is settled.
+        if let answers = request.answersId, !pending().contains(where: { $0.id == answers }) { return .stale }
+        guard slots().contains(request.time) else { return .stale }
+        let s = add(byYou: true, time: request.time, now)
         clientIds[request.clientId] = s.id
-        if s.kind == .time { markGone(.suggestedTime) }
+        markGone(.suggestedTime)
         return .sent(s)
     }
 
-    func agree(dateId: String, suggestionId: String, surface: AgreeSurface) async -> AgreeResult {
+    func agree(dateId: String, suggestionId: String, surface: AgreeSurface) async -> AnswerResult {
         await pause(latencyMs)
         let now = tick()
         let s = suggestions.first { $0.id == suggestionId }
-        if let s, s.status == .agreed, !s.byYou { return .agreed(s) }
-        guard let s, s.status == .pending, !s.byYou, !committed, partnerArrivedAt == nil else { return .stale }
+        if let s, s.status == .agreed, !s.byYou { return .done(s) }
+        guard let s, s.status == .pending, !s.byYou else { return .stale }
         if failAgree {
             failAgree = false
             return .failed(.network)
         }
-        return .agreed(agreed(s, now))
+        return .done(agreed(s, now))
+    }
+
+    func keep(dateId: String, suggestionId: String) async -> AnswerResult {
+        await pause(latencyMs)
+        let now = tick()
+        guard let s = pending().first(where: { $0.id == suggestionId && !$0.byYou }) else { return .stale }
+        return .done(kept(s, now))
     }
 
     func suggestions(dateId: String) async -> Result<[ChangeSuggestion], CallFailure> {
         await pause(latencyMs / 3)
-        _ = tick()
-        return .success(suggestions.sorted { $0.createdAt < $1.createdAt })
+        let now = tick()
+        return .success(suggestions.map {
+            var s = $0
+            s.messagingOpenedAt = s.messagingOpenedAt ?? openedAt(s, now)
+            return s
+        }.sorted { $0.createdAt < $1.createdAt })
+    }
+
+    /// The server's `messagingOpenedAt`: made before meet - 1:30 and still open at that moment.
+    private func openedAt(_ s: ChangeSuggestion, _ now: Date) -> Date? {
+        let opens = s.wasTime.addingTimeInterval(-90 * Self.minute)
+        guard startedLocked, s.kind == .time, s.status != .replaced, s.createdAt < opens, now >= opens else { return nil }
+        if let settled = s.answeredAt ?? s.expiredAt, settled < opens { return nil }
+        return opens
     }
 
     // ── ImHereStoring and the fix (SHOWUP-211) ──────────────────────────────────────────────

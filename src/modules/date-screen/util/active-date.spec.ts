@@ -574,7 +574,6 @@ describe('toActiveDate', () => {
   describe('changeAllowed (R3, R11)', () => {
     const change = (slots: string[]) => ({
       cutoffAt: '2026-11-03T17:30:00.000Z',
-      allowed: true,
       slots,
       pending: [],
     });
