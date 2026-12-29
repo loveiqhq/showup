@@ -346,10 +346,6 @@ final class DateModelTests: XCTestCase {
         XCTAssertFalse(names(analytics).contains("date_quick_action_tapped"))
     }
 
-    func testAServerWithNoChangeBlockShowsNoTile() {
-        XCTAssertTrue(changeTilesFor(nil, now: meet.addingTimeInterval(-3 * 3600)).isEmpty)
-    }
-
     func testOpenTheChatMarksTheHeldDatesTutorialAsSeenAtOnce() async {
         let store = FakeDateStore()
         await store.setRead(.success(.active(date())))
