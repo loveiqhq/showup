@@ -8,6 +8,8 @@ export enum EndReason {
   Uncomfortable = 'uncomfortable',
   /** Set by the +2 h switch (Date 09), never by a client. */
   TimedOut = 'timed_out',
+  /** Set by the server when the other account is blocked or deleted (Date 12), never by a client. */
+  AccountGone = 'account_gone',
 }
 
 /** Where an end started (registry §45 `end_entry`). */
@@ -18,6 +20,8 @@ export enum EndEntry {
   Report = 'report',
   /** Set by the +2 h switch (Date 09), never by a client. */
   AutoSwitch = 'auto_switch',
+  /** Set by the server when an account is blocked or deleted (Date 12), never by a client. */
+  AccountClosed = 'account_closed',
 }
 
 /** What a client may post to `POST /dates/:id/end`: the three Date 06 values, never the system's. */
@@ -32,7 +36,8 @@ export const CLIENT_END_ENTRIES = [
 ] as const;
 
 /**
- * The screen the match lands on after a Date 06 end (Date 08, frames A to E) or a timed-out date (Date 09).
+ * The screen the match lands on after a Date 06 end (Date 08, frames A to E) a timed-out date (Date 09)
+ * or a date whose other account is gone (Date 12).
  * A `ended_not_confirmed`, B `ended_didnt_find`, C `ended_met`, D `confirmed_you`, E `ended_uncomfortable`.
  */
 export type PartnerScreen =
@@ -41,7 +46,8 @@ export type PartnerScreen =
   | 'ended_met'
   | 'confirmed_you'
   | 'ended_uncomfortable'
-  | 'date_timed_out';
+  | 'date_timed_out'
+  | 'date_partner_account_gone';
 
 /** Why an end is refused; each is answered as a 409 with this body `code`. */
 export type RefusalCode =
@@ -96,6 +102,8 @@ export function partnerScreenFor(input: {
       return 'ended_uncomfortable';
     case EndReason.TimedOut:
       return 'date_timed_out';
+    case EndReason.AccountGone:
+      return 'date_partner_account_gone';
   }
 }
 

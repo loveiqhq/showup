@@ -179,7 +179,7 @@ class ImHereRulesTest {
 
     @Test
     fun `the registry is 1_4_44 and the four sets are its own, wrapup nowhere`() {
-        assertEquals("1.4.50", enums["registry_version"]!!.jsonPrimitive.content)
+        assertEquals("1.4.52", enums["registry_version"]!!.jsonPrimitive.content)
         assertEquals(values("arrival_entry"), ImHereEntry.entries.map { it.wire })
         assertEquals(values("arrival_method"), listOf("gps", "scan", "partner"))
         assertEquals(values("arrival_fail_reason"), ImHereFailReason.entries.map { it.wire })

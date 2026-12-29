@@ -84,7 +84,8 @@ extension EndedOutcome {
                   youWereHere: dto.youWereHere ?? false,
                   // Date 11, both optional on the wire. By wire value, not case name; a value this build cannot name is none.
                   matchAgain: MatchAgainAnswer.fromWire(dto.matchAgain?.value1.rawValue),
-                  cancelEntry: CancelEntry.fromWire(dto.cancelEntry?.value1.rawValue))
+                  cancelEntry: CancelEntry.fromWire(dto.cancelEntry?.value1.rawValue),
+                  endCase: EndCase.fromWire(dto.endCase?.value1.rawValue))
     }
 }
 

@@ -1,6 +1,6 @@
 // PartnerEndedSamples.swift
-// ShowUp · Date 08's frames A to E (and Date 09's) drawn still, with nothing wired -- one copy for the previews
-// (`PartnerEndedPreviews`), the debug States page's fallback picture and the evidence harness (SHOWUP-217). Android's
+// ShowUp · Date 08's frames, and Date 09's and Date 12's cases, drawn still, with nothing wired -- one copy for the previews
+// (`PartnerEndedPreviews`), the debug States page's fallback picture and the evidence harness (SHOWUP-217 to 219). Android's
 // `PartnerEndedSamples.kt`. The name is the kit's: Leonie.
 
 import SwiftUI
@@ -14,7 +14,10 @@ enum PartnerEndedSamples {
     static func frame(_ screen: PartnerScreen, scrollToEnd: Bool = false,
                       reviews: Bool = DateEndRules.reviewsShipped) -> some View {
         PartnerEndedScreen(screen: screen, name: name, photoURL: nil, meetTime: sampleTime, reviews: reviews)
-            .environment(\.partnerEndedScrollsToEnd, scrollToEnd)
             .environment(\.proofOutcomeScrollsToEnd, scrollToEnd)
+    }
+
+    static func closed(_ endCase: EndCase, reviews: Bool = DateEndRules.reviewsShipped) -> some View {
+        PartnerEndedScreen(screen: endCase.screen, name: name, photoURL: nil, meetTime: sampleTime, reviews: reviews, endCase: endCase)
     }
 }

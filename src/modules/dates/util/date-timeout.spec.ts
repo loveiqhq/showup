@@ -25,11 +25,11 @@ describe('date timeout rules (SHOWUP-200)', () => {
     ).toBe(true);
   });
 
-  it('is on only for true, in any case', () => {
-    expect(dateTimeoutEnabled('true')).toBe(true);
-    expect(dateTimeoutEnabled('TRUE')).toBe(true);
-    for (const off of [undefined, '', 'false', '1', 'yes', 'on']) {
-      expect(dateTimeoutEnabled(off)).toBe(false);
+  it('is off only for false, in any case', () => {
+    expect(dateTimeoutEnabled('false')).toBe(false);
+    expect(dateTimeoutEnabled(' FALSE ')).toBe(false);
+    for (const on of [undefined, '', 'true', 'TRUE']) {
+      expect(dateTimeoutEnabled(on)).toBe(true);
     }
   });
 });

@@ -46,8 +46,9 @@ final class DevDateDemoTests: XCTestCase {
         var expected: [String] = ChangeSamples.letters.map { "196\($0)=\($0)" }
         expected += DateEndSamples.letters.map { "213\($0)=213\($0)" }
         expected += CancelSamples.letters.map { "214\($0)=214\($0)" }
-        // 217's and 200's keep their whole id: the chat variant of C is not a letter.
-        expected += ["217A", "217B", "217C", "217D", "217E", "217C-chat", "200", "200-chat", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
+        // 217's to 219's keep their whole id: the chat variants of C are not letters. 219's alert is a picture.
+        expected += ["217A", "217B", "217C", "217D", "217E", "217C-chat",
+                     "218A", "218B", "218C", "218D", "218E", "218C-chat", "219A", "219B", "219C", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
         // 211's rows are pictures here (Android's are live); 212's are live: A, B, G, J, H, I and D at the end of the scroll.
         expected += ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"].map { "\($0)=\($0)" }
         // 216's A rows and B are live; C is the location step, a picture.
@@ -395,20 +396,31 @@ final class DevDateDemoTests: XCTestCase {
         for f in partnerEndFrames { XCTAssertTrue(devLiveFrames.contains(f), f) }
     }
 
-    func test200FramesAreLiveTheSwitchLandingAtOnceOnTheDateScreenAndThreeSecondsIntoTheChat() {
-        XCTAssertTrue(devLiveFrames.contains("200") && devLiveFrames.contains("200-chat"))
-        XCTAssertEqual(demoPartnerEnd("200")?.timesOut, true)
-        XCTAssertEqual(demoPartnerEnd("200")?.afterMs, 0)
-        XCTAssertEqual(demoPartnerEnd("200-chat")?.timesOut, true)
-        XCTAssertEqual(demoPartnerEnd("200-chat")?.afterMs, 3_000)
+    func test218And219FramesAreLiveEachReachingItsCaseByTheFactsAndCsChatFrameThreeSecondsIn() async {
+        let cases: [(String, EndCase)] = [
+            ("218A", .met), ("218B", .both), ("218C", .you), ("218D", .other), ("218E", .nobody), ("218C-chat", .you),
+            ("219A", .goneBeforeMeet), ("219B", .goneHere), ("219C", .goneNotHere),
+        ]
+        for (frame, endCase) in cases {
+            guard let end = demoPartnerEnd(frame) else { return XCTFail("\(frame) ends nothing") }
+            XCTAssertEqual(end.afterMs, frame == "218C-chat" ? 3_000 : 0, frame)
+            XCTAssertEqual(end.accountGone, frame.hasPrefix("219"), frame)
+            XCTAssertEqual(end.timesOut, frame.hasPrefix("218"), frame)
+            XCTAssertEqual(demoLanding(frame), frame == "218C-chat" ? .chat : .dateScreen, frame)
+            XCTAssertEqual(devLiveFrame(DevState(id: frame, ticket: "t", label: "l")), frame)
+            let d = demo(frame)
+            let closed = end.accountGone ? await d.accountGone() : await d.timesOut()
+            XCTAssertTrue(closed, frame)
+            guard case .success(.ended(let o)) = await d.active(zone: "Europe/Berlin") else { return XCTFail("expected ended: \(frame)") }
+            XCTAssertEqual(o.endCase, endCase, frame)
+            XCTAssertEqual(o.reason, end.accountGone ? .accountGone : .timedOut, frame)
+            XCTAssertEqual(endedRoute(o), .partnerEnded(endCase.screen), frame)
+            // The date is over: a second close does nothing.
+            let again = await d.accountGone()
+            XCTAssertFalse(again, frame)
+        }
         XCTAssertEqual(demoPartnerEnd("217A")?.timesOut, false)
-        XCTAssertEqual(demoLanding("200"), .dateScreen)
-        XCTAssertEqual(demoLanding("200-chat"), .chat)
-        XCTAssertEqual(demoSteps("200"), [])
-        XCTAssertEqual(demoSteps("200-chat"), [])
-        XCTAssertEqual(devLiveFrame(DevState(id: "200", ticket: "SHOWUP-200 Your date has ended", label: "200 · Your date has ended")), "200")
-        XCTAssertEqual(devLiveFrame(DevState(id: "200-chat", ticket: "SHOWUP-200 Your date has ended",
-                                             label: "200-chat · In the chat when the switch lands")), "200-chat")
+        XCTAssertNil(devLiveFrame(DevState(id: "219-alert", ticket: "t", label: "l")))
     }
 
     func test201FramesAreLiveOnTheDateScreenEachWithItsOwnListAndOnlyTheLongOneStartsOnIb024() async throws {
@@ -454,7 +466,7 @@ final class DevDateDemoTests: XCTestCase {
     }
 
     func testTheDemosSwitchEndsTheDateForBothWithDate09sPayloadTheMeetTimeAndUnseen() async throws {
-        let d = demo("200")
+        let d = demo("218E")
         let meetAt = try await read(d).meetAt
         let switched = await d.timesOut()
         XCTAssertTrue(switched)

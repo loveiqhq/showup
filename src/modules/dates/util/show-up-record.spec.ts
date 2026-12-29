@@ -1,3 +1,4 @@
+import { EndReason } from './date-end';
 import { DateStatus } from './date-lifecycle';
 import {
   dateRecordFor,
@@ -34,6 +35,28 @@ describe('dateRecordFor (R10, proof rules §2)', () => {
         confirmed: true,
       });
     }
+  });
+
+  it('account gone (Date 12): own I’m here counts, none is no date, the gone account’s facts are unused', () => {
+    const gone = row({ endReason: EndReason.AccountGone, endedById: OTHER });
+    expect(dateRecordFor(gone, P)).toEqual({ counts: false, confirmed: false });
+    const here = { ...gone, hereUserIds: [P, OTHER] };
+    expect(dateRecordFor(here, P)).toEqual({ counts: true, confirmed: true });
+    expect(dateRecordFor(here, OTHER).counts).toBe(false);
+  });
+
+  it('account gone before the meet time counts for nobody, even with an early I’m here (Date 12 A)', () => {
+    const base = row({
+      endReason: EndReason.AccountGone,
+      endedById: OTHER,
+      hereUserIds: [P],
+    });
+    const at = (ms: number) => new Date(base.scheduledAt.getTime() + ms);
+    expect(dateRecordFor({ ...base, endedAt: at(-1) }, P).counts).toBe(false);
+    expect(dateRecordFor({ ...base, endedAt: at(0) }, P)).toEqual({
+      counts: true,
+      confirmed: true,
+    });
   });
 
   it('the canceller counts as not confirmed; the other person does not count', () => {

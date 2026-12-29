@@ -55,19 +55,19 @@ fun cancelledRoute(outcome: EndedOutcome, photoUrl: String?): AppRoute.DateCance
     )
 
 /**
- * Date 08's screen: for the match of a Date 06 end (which has a `partnerScreen`, [endedRoute]) and, with Date 09, for both
- * people of a timed-out date. A timed-out outcome may carry no `partnerScreen` (an older server, or the one that sends it
- * to one person only), so Date 09's is derived from the reason. [meetAt] rides the route as an ISO string so a restored
+ * Date 08's screen for the match of a Date 06 end, and Date 09's or 12's for a date the server closed: there the screen is
+ * the case's own, so a case can never be drawn or reported as the other screen's. [meetAt] rides the route as an ISO string so a restored
  * route keeps Date 09's `{time}`: the outcome's own, else the held date's.
  */
 fun partnerEndedRoute(outcome: EndedOutcome, photoUrl: String?, heldDate: ActiveDate? = null): AppRoute.PartnerEnded {
-    val screen = outcome.partnerScreen ?: PartnerScreen.DateTimedOut.takeIf { outcome.reason == OutcomeReason.TimedOut }
+    val screen = outcome.endCase?.screen ?: outcome.partnerScreen
     return AppRoute.PartnerEnded(
         outcome.dateId, outcome.name, checkNotNull(screen).wire,
         // The outcome's own photo first, as H does: at the next launch no date is held.
         outcome.photoUrl ?: photoUrl,
         (outcome.meetAt ?: heldDate?.meetAt)?.toString(),
         outcome.metConfirmed,
+        outcome.endCase?.wire,
     )
 }
 

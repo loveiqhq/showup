@@ -1,5 +1,13 @@
 {
-  "registry_version": "1.4.50",
+  "registry_version": "1.4.52",
+  "changed_in_1_4_52": [
+    "Date 12 — account blocked or deleted during the date, 16 Dec 2026.",
+    "§43 date_end_reason gains account_gone · §45 end_entry gains account_closed · §11 date_partner_account_gone NEW row."
+  ],
+  "changed_in_1_4_51": [
+    "Date 09 — closed at meet + 2 h (rebuild), 15 Dec 2026.",
+    "§11 date_timed_out RESPECIFIED — five cases on one screen_id; no later 'confirmed you met' screen (a later ✓ shows in the Show-up Rate, flow 11)."
+  ],
   "registry_version_note": "Bump this on ANY change to a value set below. This is the string stamped into field_registry_version on every attribute event — it versions the vocabulary, not the taxonomy document.",
   "changed_in_1_4_50": [
     "Date 08 — what the other side sees (rebuild), 14 Dec 2026.",
@@ -1437,8 +1445,16 @@
               "screen_name": "Date - Timed out",
               "flow": "Date (07a Match & date confirmation)",
               "ticket": "Date 09",
-              "status": "ticketed — not built",
-              "notes": "Shown to BOTH people when nobody ended the date and the +2 h switch closed it (end_reason timed_out) (ScreenDateTimedOut). Same screen whatever the check-ins. Only exit: Proceed to review → flow 10 normal review. Added 17 Nov 2026 (registry 1.4.40)."
+              "status": "built (SHOWUP-218)",
+              "notes": "RESPECIFIED 1.4.51 (Date 09 rebuild, 15 Dec 2026): shown to BOTH people when nobody ended the date and the + 2 h close ran (end_reason timed_out) — ScreenDateAutoClosed, one screen_id, five cases by the facts: met for a fact → met review · both tapped I'm here → Did you meet? review · only you tapped → confirmed + Did you meet? review (your Yes confirms the other) · only the other tapped → not confirmed unless the other's review says you met, no review, Search open · nobody → not confirmed, no review. Title always 'Your date has ended.' Added 17 Nov 2026 (registry 1.4.40)."
+            },
+            {
+              "screen_id": "date_partner_account_gone",
+              "screen_name": "Date - Partner account gone",
+              "flow": "Date (07a Match & date confirmation)",
+              "ticket": "Date 12",
+              "status": "built (SHOWUP-219)",
+              "notes": "NEW 1.4.52, Date 12, 16 Dec 2026: the other account was blocked or deleted while the date was on (ScreenDateEndedAccountGone). Three cases on one id: before the meet time 'Your date is off.' (doesn't count) · from the meet time 'Your date has ended.' — confirmed if you'd tapped I'm here, else doesn't count. No review. Exit: Find your next date → Search."
             },
             {
               "screen_id": "review_rate_date",
@@ -2105,12 +2121,13 @@
       "id": "e43",
       "num": "43",
       "name": "date_end_reason",
-      "note": "HOW ONE PERSON ENDED THE DATE (date_ended.end_reason; wrapup_outcome_selected.outcome uses met | partner_no_show). RESPECIFIED 1.4.46 (9 Dec 2026, Date 06 rebuild): met = Yes, we met → End date and review, or met for a fact (no question) · partner_no_show = No, we didn't meet (End date) or My date isn't showing up (Report) → Thanks for waiting → End date, from meet + 10 · uncomfortable = Report → I don't feel comfortable → Head out now · timed_out = nobody ended it; the server's +2 h switch closed it (Date 09). What the other person sees no longer follows end_reason alone: it follows showup-proof-rules.md §6 with both people's I'm here and met_confirmed (Date 08 rebuild). Values unchanged. Created 10 Nov 2026 with Date 06.",
+      "note": "HOW ONE PERSON ENDED THE DATE (date_ended.end_reason; wrapup_outcome_selected.outcome uses met | partner_no_show). RESPECIFIED 1.4.46 (9 Dec 2026, Date 06 rebuild): met = Yes, we met → End date and review, or met for a fact (no question) · partner_no_show = No, we didn't meet (End date) or My date isn't showing up (Report) → Thanks for waiting → End date, from meet + 10 · uncomfortable = Report → I don't feel comfortable → Head out now · timed_out = nobody ended it; the server's +2 h switch closed it (Date 09). What the other person sees no longer follows end_reason alone: it follows showup-proof-rules.md §6 with both people's I'm here and met_confirmed (Date 08 rebuild). Values unchanged. Created 10 Nov 2026 with Date 06. · account_gone (NEW 1.4.52, Date 12, 16 Dec 2026) = the other person's account was blocked or deleted while the date was on; the server closed the date for the remaining person (Date 12).",
       "values": [
         "met",
         "partner_no_show",
         "uncomfortable",
-        "timed_out"
+        "timed_out",
+        "account_gone"
       ]
     },
     {
@@ -2129,11 +2146,12 @@
       "id": "e45",
       "num": "45",
       "name": "end_entry",
-      "note": "WHERE AN END STARTED (wrapup_opened.entry, date_ended.entry). end_date_bar = End date on the date status bar (after your own I'm here, from the meet time; Date 03 draws the bar, Date 06 wires it) · report = the Report a problem sheet · auto_switch = the server's +2 h job, no person (Date 09, 17 Nov 2026). checkin_bar_link RETIRED 1.4.46 (9 Dec 2026, Date 06 rebuild): the Check-in bar and its End date link no longer exist — do not send it. Created 10 Nov 2026 with Date 06.",
+      "note": "WHERE AN END STARTED (wrapup_opened.entry, date_ended.entry). end_date_bar = End date on the date status bar (after your own I'm here, from the meet time; Date 03 draws the bar, Date 06 wires it) · report = the Report a problem sheet · auto_switch = the server's +2 h job, no person (Date 09, 17 Nov 2026). checkin_bar_link RETIRED 1.4.46 (9 Dec 2026, Date 06 rebuild): the Check-in bar and its End date link no longer exist — do not send it. Created 10 Nov 2026 with Date 06. · account_closed (NEW 1.4.52, Date 12, 16 Dec 2026) = the server, because the other account was blocked or deleted (Date 12), no person.",
       "values": [
         "end_date_bar",
         "report",
-        "auto_switch"
+        "auto_switch",
+        "account_closed"
       ]
     },
     {

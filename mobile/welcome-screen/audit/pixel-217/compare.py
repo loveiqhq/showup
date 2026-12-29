@@ -1,4 +1,5 @@
-"""Compares the rendered reference with Android's Robolectric render of Date 08's frames A to E (SHOWUP-217).
+"""Compares the rendered reference with Android's Robolectric render of Date 08's frames A to E (SHOWUP-217), Date 09's five
+cases (SHOWUP-218) and Date 12's three (SHOWUP-219).
 
 Usage:  python -P compare.py <out_dir>
 Reads   <out_dir>/reference.json, reference-<case>.png     (render_reference.js, Chrome)
@@ -26,7 +27,9 @@ def _parts(rows):
         p[f"row{i}"] = f"proof:row{i}"; p[f"tile{i}"] = f"proof:tile{i}"
     return p
 PARTS = {"A": _parts(2), "B": _parts(2), "C": _parts(2), "D": _parts(2), "E": _parts(4),
-         "C-shipped": _parts(1), "D-shipped": _parts(1), "E-shipped": _parts(4)}
+         "C-shipped": _parts(1), "D-shipped": _parts(1), "E-shipped": _parts(4),
+         "218A": _parts(2), "218B": _parts(2), "218C": _parts(3), "218D": _parts(2), "218E": _parts(2),
+         "218A-shipped": _parts(1), "218C-shipped": _parts(2), "219A": _parts(2), "219B": _parts(2), "219C": _parts(2)}
 NOT_COMPARED = {}
 UNMEASURED = {"L": "the avatar's initial: the reference draws Leonie's photo (photoFor), the sample date has no photo URL"}
 SHELL = {}

@@ -84,10 +84,13 @@ interface DateStore {
     suspend fun partnerEnds(reason: EndReason): Result<Boolean> = Result.failure(UnsupportedOperationException("partnerEnds"))
 
     /**
-     * Debug only (Date 09, SHOWUP-200): the +2 h switch closes the viewer's test date now, through the server's own
+     * Debug only (Date 09, SHOWUP-218): the +2 h switch closes the viewer's test date now, through the server's own
      * close (`POST /dev/date/time-out`). The default refuses, for the fakes that carry no dev calls.
      */
     suspend fun timesOut(): Result<Boolean> = Result.failure(UnsupportedOperationException("timesOut"))
+
+    /** Debug only (Date 12, SHOWUP-219): the test match's account is blocked, which closes the date (`POST /dev/date/account-gone`). */
+    suspend fun accountGone(): Result<Boolean> = Result.failure(UnsupportedOperationException("accountGone"))
 
     /** Debug only (Date 11): the test match asks to call the date off together (`POST /dev/date/partner-calls-off`). */
     suspend fun partnerCallsOff(): Result<Boolean> = Result.failure(UnsupportedOperationException("partnerCallsOff"))
@@ -163,6 +166,10 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
 
     override suspend fun timesOut(): Result<Boolean> = callCatching {
         api.dev.timeOutDevDate().isSuccessful
+    }
+
+    override suspend fun accountGone(): Result<Boolean> = callCatching {
+        api.dev.accountGoneDevDate().isSuccessful
     }
 
     override suspend fun partnerCallsOff(): Result<Boolean> = callCatching {

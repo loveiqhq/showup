@@ -96,11 +96,9 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       spy.mockRestore();
     }
   };
-  /** No flag = on; explicit undefined = unset. */
-  const sweep = (now: Date, ...flagArg: [flag?: string]) =>
-    withTimeoutSwitch(flagArg.length === 0 ? 'true' : flagArg[0], () =>
-      timeouts.closeDue(now),
-    );
+  /** The switch is unset unless `flag` says otherwise. */
+  const sweep = (now: Date, flag?: string) =>
+    withTimeoutSwitch(flag, () => timeouts.closeDue(now));
   const due = () => new Date(meetAt.getTime() + 2 * HOUR);
 
   const me = (who: string) =>
@@ -335,7 +333,7 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       await dates.update(dateId, {
         scheduledAt: new Date(Date.now() - 2 * HOUR),
       });
-      await withTimeoutSwitch(undefined, async () => {
+      await withTimeoutSwitch('false', async () => {
         expect((await me('you')).body.date.id).toBe(dateId);
       });
       expect((await dateRow()).status).toBe(DateStatus.Confirmed);
@@ -362,11 +360,23 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       expect(named('date_ended')).toHaveLength(0);
     });
 
-    it.each([0, 1, 2])(
-      'closes it with %i stored I’m here(s), for both people, and fires date_ended once',
-      async (count) => {
+    // The two sides of one date: `you` tapped alone is C on one phone and D on the other.
+    it.each([
+      { count: 0, met: false, you: 'none', leonie: 'none' },
+      { count: 1, met: false, you: 'you', leonie: 'other' },
+      { count: 2, met: false, you: 'both', leonie: 'both' },
+      { count: 2, met: true, you: 'met', leonie: 'met' },
+    ])(
+      'closes it with $count stored I’m here(s), met $met: case $you / $leonie, and fires date_ended once',
+      async ({ count, met, ...cases }) => {
         if (count >= 1) await imHere('you');
         if (count >= 2) await imHere('leonie');
+        if (met) {
+          await db.query(
+            `UPDATE date_im_here SET met = true WHERE date_id = $1`,
+            [dateId],
+          );
+        }
 
         await expect(sweep(due())).resolves.toBe(1);
 
@@ -392,21 +402,28 @@ describe('Date 09 the +2 h switch (e2e)', () => {
             end_reason: 'timed_out',
             entry: 'auto_switch',
             checked_in_count: count,
+            met_confirmed: met,
             minutes_vs_start: 120,
           },
         });
         expect(named('date_ended')[0].properties).not.toHaveProperty(
           'ender_checked_in',
         );
+        expect(named('date_ended')[0].properties).not.toHaveProperty(
+          'partner_checked_in',
+        );
         expect(pushes).toEqual([]);
+        expect(row.endMetConfirmed).toBe(met);
 
-        for (const who of ['you', 'leonie']) {
+        for (const who of ['you', 'leonie'] as const) {
           const { ended } = (await me(who)).body;
           expect(ended).toMatchObject({
             dateId,
             reason: 'timed_out',
             endedByYou: false,
             partnerScreen: 'date_timed_out',
+            endCase: cases[who],
+            reviewPending: ['met', 'both', 'you'].includes(cases[who]),
           });
         }
       },
@@ -433,8 +450,8 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       expect(named('date_ended')).toHaveLength(1);
     });
 
-    it('closes nothing while the switch is unset, false or 1', async () => {
-      for (const flag of [undefined, 'false', '1']) {
+    it('closes nothing while the switch is false', async () => {
+      for (const flag of ['false', 'FALSE']) {
         await expect(sweep(due(), flag)).resolves.toBe(0);
       }
       expect((await dateRow()).status).toBe(DateStatus.Confirmed);
@@ -495,6 +512,22 @@ describe('Date 09 the +2 h switch (e2e)', () => {
       expect(named('date_ended')).toHaveLength(0);
       expect(await matchStatus()).toBe('active');
     });
+  });
+
+  it('D keeps the case it closed with after the other person’s later Yes, and sees nothing new', async () => {
+    await imHere('you');
+    await sweep(due());
+    await request(server)
+      .post(`/dates/${dateId}/ended/seen`)
+      .set('Authorization', as('leonie'))
+      .expect(204);
+    // What flow 10's submit will write: the confirmation of the person who never tapped.
+    await imHere('leonie');
+    const row = await dateRow();
+    expect(row.userAId === id.leonie ? row.aEndCase : row.bEndCase).toBe(
+      'other',
+    );
+    expect((await me('leonie')).body.ended).toBeNull();
   });
 
   describe('after the switch', () => {

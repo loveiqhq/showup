@@ -234,7 +234,9 @@ private fun ScreensPage(
                 DevTextButton("Leonie agrees to call it off (SHOWUP-215 J)") { onDateAction(DevDateAction.PartnerAnswersCallOff(agree = true)) }
                 DevTextButton("Leonie keeps the date (SHOWUP-215 F)") { onDateAction(DevDateAction.PartnerAnswersCallOff(agree = false)) }
                 DevTextButton("Expire the call-off request now (SHOWUP-215 L)") { onDateAction(DevDateAction.ExpireCallOff) }
-                DevTextButton("The date times out now (SHOWUP-200)") { onDateAction(DevDateAction.TimesOut) }
+                DevTextButton("The date times out now (SHOWUP-218)") { onDateAction(DevDateAction.TimesOut) }
+                DevTextButton("Leonie's account is blocked (SHOWUP-219)") { onDateAction(DevDateAction.AccountGone) }
+                DevTextButton("Delete my account during a date (SHOWUP-219)") { onDateAction(DevDateAction.DeleteAccount) }
                 DevTextButton("End test date") { onDateAction(DevDateAction.End) }
             }
         }

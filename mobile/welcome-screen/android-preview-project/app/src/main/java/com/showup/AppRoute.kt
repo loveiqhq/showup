@@ -119,6 +119,8 @@ sealed interface AppRoute {
         val meetAt: String? = null,
         /** Date 08: the two met for a fact when the date ended; flow 10 picks C's review by it. */
         val metConfirmed: Boolean = false,
+        /** Date 09 / 12: the server's `endCase` wire value (SHOWUP-218, 219); null on Date 08. */
+        val endCase: String? = null,
     ) : AppRoute
 
     /**

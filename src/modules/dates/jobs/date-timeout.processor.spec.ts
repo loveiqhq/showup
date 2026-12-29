@@ -1,10 +1,16 @@
 import { DateTimeoutProcessor } from './date-timeout.processor';
 
 describe('DateTimeoutProcessor (SHOWUP-200)', () => {
-  it('runs the sweep once and reports how many dates it closed', async () => {
-    const timeouts = { closeDue: jest.fn().mockResolvedValue(3) };
-    const processor = new DateTimeoutProcessor(timeouts as any);
-    await expect(processor.process()).resolves.toEqual({ closed: 3 });
-    expect(timeouts.closeDue).toHaveBeenCalledTimes(1);
+  it('closes the account-gone dates first, then the due ones, once each', async () => {
+    const order: string[] = [];
+    const timeouts = {
+      closeDue: jest.fn(() => (order.push('due'), Promise.resolve(3))),
+    };
+    const gone = {
+      closeOrphaned: jest.fn(() => (order.push('gone'), Promise.resolve(1))),
+    };
+    const processor = new DateTimeoutProcessor(timeouts as any, gone as any);
+    await expect(processor.process()).resolves.toEqual({ gone: 1, closed: 3 });
+    expect(order).toEqual(['gone', 'due']);
   });
 });

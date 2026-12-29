@@ -1,6 +1,6 @@
 /*
  * PartnerEndedScreenTest.kt
- * ShowUp · Date 08's frames A to E (and Date 09's): the ticket's strings exactly, both variants, one control, and the words
+ * ShowUp · Date 08's frames A to E, Date 09's cases and Date 12's: the ticket's strings exactly, both variants, one control, and the words
  * each frame must not use (SHOWUP-217)
  */
 package com.showup.date.partnerend
@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import com.showup.date.EndCase
 import com.showup.date.PartnerScreen
 import com.showup.date.proof.PROOF_CTA_TAG
 import com.showup.date.proof.PROOF_ROW_TAG
@@ -46,6 +47,7 @@ class PartnerEndedScreenTest {
         val rows: List<String>,
         val meetTime: String? = null,
         val reviews: Boolean = false,
+        val endCase: EndCase? = null,
     )
 
     private val ROW_NOT_CONFIRMED = "Counts as 1 of your last 5 dates, not confirmed."
@@ -98,25 +100,42 @@ class PartnerEndedScreenTest {
     private val aReviews = Expect(a.screen, a.texts, a.rows, reviews = true)
     private val bReviews = Expect(b.screen, b.texts, b.rows, reviews = true)
 
-    private val dRows = listOf(
-        "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
-        "Once the review is done, you're free to search for your next date.",
+    // Date 09 (SHOWUP-218) and Date 12 (SHOWUP-219): the tickets' `## Copy`, in the variant that ships and with flow 10.
+    private val BODY_24 = "We closed your date with Leonie automatically, 2 hours after the meet time (19:00)."
+    private val ROW_DOESNT_COUNT = "This date doesn't count for you."
+    private val ROW_MET = "You and Leonie met. Tell us how your time together was."
+    private val ROW_BOTH = "You both tapped I'm here. Tell us in the review whether you met."
+    private val ROW_DID_YOU = "Did you meet Leonie? Tell us in the review — if you did, Leonie's date counts as confirmed too."
+    private val ROW_OTHER = "You didn't tap I'm here, so this date counts as not confirmed — unless Leonie confirms in the review that you met."
+    private val ROW_NONE = "You didn't tap I'm here, so this date counts as not confirmed."
+
+    private fun closed(case: EndCase, rows: List<String>, title: String = "Your date has ended.", body: String = BODY_24, reviews: Boolean = false) =
+        Expect(
+            case.screen, listOf(title, body, if (reviews && case in REVIEWED) "Proceed to review" else "Find your next date"), rows,
+            meetTime = "19:00", reviews = reviews, endCase = case,
+        )
+    private val REVIEWED = setOf(EndCase.Met, EndCase.Both, EndCase.You)
+    private val GONE = "We're sorry to tell you that Leonie's account is no longer active, so we had to close your date."
+    private val sameEitherWay = listOf(false, true).flatMap { r ->
+        listOf(
+            closed(EndCase.Other, listOf(ROW_OTHER, ROW_SEARCH), reviews = r),
+            closed(EndCase.None, listOf(ROW_NONE, ROW_SEARCH), reviews = r),
+            closed(
+                EndCase.GoneBeforeMeet, listOf(ROW_DOESNT_COUNT, ROW_SEARCH), title = "Your date is off.",
+                body = "We're sorry to tell you that Leonie's account is no longer active, so we had to cancel your date.", reviews = r,
+            ),
+            closed(EndCase.GoneHere, listOf(ROW_CONFIRMED, ROW_SEARCH), body = GONE, reviews = r),
+            closed(EndCase.GoneNotHere, listOf(ROW_DOESNT_COUNT, ROW_SEARCH), body = GONE, reviews = r),
+        )
+    }
+    private val shippedClosed = listOf(
+        closed(EndCase.Met, listOf(ROW_SEARCH)), closed(EndCase.Both, listOf(ROW_SEARCH)), closed(EndCase.You, listOf(ROW_CONFIRMED, ROW_SEARCH)),
     )
-    private val d24 = Expect(
-        PartnerScreen.DateTimedOut,
-        listOf("Your date has ended.", "We closed your date with Leonie automatically, 2 hours after the meet time (19:00)."),
-        dRows, meetTime = "19:00",
+    private val reviewClosed = listOf(
+        closed(EndCase.Met, listOf(ROW_MET, ROW_AFTER), reviews = true), closed(EndCase.Both, listOf(ROW_BOTH, ROW_AFTER), reviews = true),
+        closed(EndCase.You, listOf(ROW_CONFIRMED, ROW_DID_YOU, ROW_AFTER), reviews = true),
     )
-    private val d12 = Expect(
-        PartnerScreen.DateTimedOut,
-        listOf("Your date has ended.", "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM)."),
-        dRows, meetTime = "7:00 PM",
-    )
-    private val dNoTime = Expect(
-        PartnerScreen.DateTimedOut,
-        listOf("Your date has ended.", "We closed your date with Leonie automatically, 2 hours after the meet time."),
-        dRows,
-    )
+    private val allClosed = sameEitherWay + shippedClosed + reviewClosed
 
     private fun texts(node: SemanticsNode, out: MutableList<String> = mutableListOf()): List<String> {
         // WashHeadline binds the washed run with no-break spaces so it never wraps inside; the ticket's are plain.
@@ -126,14 +145,15 @@ class PartnerEndedScreenTest {
     }
 
     private fun render(e: Expect, check: (List<String>) -> Unit) = runComposeUiTest {
-        setContent { PartnerEndedScreen(e.screen, "Leonie", null, e.meetTime, reviews = e.reviews) {} }
+        setContent { PartnerEndedScreen(e.screen, "Leonie", null, e.meetTime, reviews = e.reviews, endCase = e.endCase) {} }
         waitForIdle()
         check(texts(onRoot(useUnmergedTree = true).fetchSemanticsNode()))
     }
 
     private fun readsTheTicket(e: Expect) = render(e) { all ->
         e.texts.forEach { assertTrue("missing: $it in $all", it in all) }
-        assertEquals(e.rows, all.filter { it in e.rows })
+        // Every text drawn but the avatar's initial, so no extra row can hide.
+        assertEquals("${e.screen} ${e.endCase} ${e.reviews}", e.texts.take(2) + e.rows + e.texts.drop(2), all.filter { it.length > 2 })
     }
 
     @Test fun `A reads the ticket exactly`() = readsTheTicket(a)
@@ -148,12 +168,12 @@ class PartnerEndedScreenTest {
 
     @Test
     fun `until flow 10 ships no Proceed to review is visible on any frame`() {
-        for (x in listOf(a, b, c, d, e)) render(x) { all -> assertFalse("${x.screen}", "Proceed to review" in all) }
+        for (x in listOf(a, b, c, d, e) + shippedClosed) render(x) { all -> assertFalse("${x.screen}", "Proceed to review" in all) }
     }
 
     @Test
     fun `no frame names a claim, a later check or a pronoun for the other person`() {
-        for (x in listOf(a, b, c, d, e, cReviews, dReviews, eReviews)) render(x) { all ->
+        for (x in listOf(a, b, c, d, e, cReviews, dReviews, eReviews) + allClosed) render(x) { all ->
             val joined = all.joinToString("\n")
             assertFalse("${x.screen}: pronoun", Regex("\\b(she|he|her|his|him|hers|they|them|their)\\b", RegexOption.IGNORE_CASE).containsMatchIn(joined))
             for (word in listOf("claim", "according to", "checked later", "check later", "we'll check", "automated check")) {
@@ -161,31 +181,39 @@ class PartnerEndedScreenTest {
             }
         }
     }
-    @Test fun `D reads the ticket exactly with a 24 h time`() = readsTheTicket(d24)
-    @Test fun `D reads the ticket exactly with a 12 h time`() = readsTheTicket(d12)
-    @Test fun `D with no time drops the parenthesis and never shows a placeholder`() = readsTheTicket(dNoTime)
+
+    @Test fun `Dates 09 and 12 read the tickets exactly, shipped and with flow 10`() = allClosed.forEach(::readsTheTicket)
 
     @Test
-    fun `D shows no verdict, no pronoun about the match and no digit but the time`() = render(d12) { all ->
-        val joined = all.joinToString("\n")
-        assertFalse(Regex("\\b(she|he|her|his|him|hers|they|them|their)\\b", RegexOption.IGNORE_CASE).containsMatchIn(joined))
-        assertFalse(joined.contains("no-show", ignoreCase = true))
-        assertFalse(joined.contains("uncomfortable", ignoreCase = true))
-        // The clock and the "2 hours" are the only digits.
-        assertFalse(Regex("\\d").containsMatchIn(joined.replace("7:00 PM", "").replace("2 hours", "")))
+    fun `Date 09's body carries a 12 h time, and with none drops the parenthesis`() {
+        fun with(time: String?, body: String) = Expect(PartnerScreen.DateTimedOut, listOf("Your date has ended.", body, "Find your next date"), listOf(ROW_NONE, ROW_SEARCH), meetTime = time, endCase = EndCase.None)
+        readsTheTicket(with("7:00 PM", "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM)."))
+        readsTheTicket(with(null, "We closed your date with Leonie automatically, 2 hours after the meet time."))
     }
 
     @Test
+    fun `Date 12 never says why the account is gone, and Date 09 carries no verdict on the other person`() {
+        for (x in allClosed) render(x) { all ->
+            for (word in listOf("blocked", "deleted", "banned", "report", "no-show", "waiting")) {
+                assertFalse("${x.endCase}: $word", all.joinToString("\n").contains(word, ignoreCase = true))
+            }
+        }
+    }
+
+    private val date08 = PartnerScreen.entries - setOf(PartnerScreen.DateTimedOut, PartnerScreen.DatePartnerAccountGone)
+    private val everyFrame: List<Pair<PartnerScreen, EndCase?>> = date08.map { it to null } + EndCase.entries.map { it.screen to it }
+
+    @Test
     fun `the CTA is the only click action on each frame, in both variants`() = runComposeUiTest {
-        var frame by mutableStateOf(PartnerScreen.EndedNotConfirmed)
+        var frame by mutableStateOf(everyFrame.first())
         var reviews by mutableStateOf(false)
-        setContent { PartnerEndedScreen(frame, "Leonie", null, reviews = reviews) {} }
-        for (flow10 in listOf(false, true)) for (s in PartnerScreen.entries) {
-            frame = s
+        setContent { PartnerEndedScreen(frame.first, "Leonie", null, reviews = reviews, endCase = frame.second) {} }
+        for (flow10 in listOf(false, true)) for (f in everyFrame) {
+            frame = f
             reviews = flow10
             waitForIdle()
             onAllNodes(hasClickAction(), useUnmergedTree = true).assertCountEquals(1)
-            onNodeWithTag(if (s == PartnerScreen.DateTimedOut) PARTNER_ENDED_CTA_TAG else PROOF_CTA_TAG, useUnmergedTree = true).assertExists()
+            onNodeWithTag(PROOF_CTA_TAG, useUnmergedTree = true).assertExists()
         }
     }
 
@@ -194,15 +222,15 @@ class PartnerEndedScreenTest {
 
     @Test
     fun `the headline is a heading on each payload`() = runComposeUiTest {
-        var frame by mutableStateOf(PartnerScreen.EndedNotConfirmed)
-        setContent { PartnerEndedScreen(frame, "Leonie", null) {} }
-        for (s in PartnerScreen.entries) {
+        var frame by mutableStateOf(everyFrame.first())
+        setContent { PartnerEndedScreen(frame.first, "Leonie", null, endCase = frame.second) {} }
+        for (s in everyFrame) {
             frame = s
             waitForIdle()
             val headings = onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading), useUnmergedTree = true)
                 .fetchSemanticsNodes()
             assertEquals("$s: one heading", 1, headings.size)
-            assertTrue(texts(headings.single()).any { it.startsWith("Leonie") || it.startsWith("Your date has ended") })
+            assertTrue(texts(headings.single()).any { it.startsWith("Leonie") || it.startsWith("Your date ") })
         }
     }
 

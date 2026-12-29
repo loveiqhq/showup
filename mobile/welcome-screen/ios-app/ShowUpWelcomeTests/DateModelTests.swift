@@ -138,6 +138,17 @@ final class DateModelTests: XCTestCase {
         XCTAssertEqual(names(analytics), ["screen_viewed", "date_screen_viewed"])
     }
 
+    func testADateFoundAfterAnOlderEndReplacesThatEnd() async {
+        let store = FakeDateStore()
+        let m = model(store, RecordingAnalytics(), TestClock(meet))
+        await store.setRead(.success(.ended(EndedOutcome(dateId: "d0", name: "Mia", endedByYou: false))))
+        m.foreground()
+        await settle()
+        XCTAssertEqual(m.state.ended?.dateId, "d0")
+        m.seed(date())
+        XCTAssertNil(m.state.ended, "an old outcome never covers the new date")
+    }
+
     func testAnOldActiveDateCannotReopenAfterANewerReadSaysItEnded() async {
         let store = FakeDateStore()
         let m = model(store, RecordingAnalytics(), TestClock(meet))

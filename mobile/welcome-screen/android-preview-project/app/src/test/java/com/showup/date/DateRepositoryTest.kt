@@ -226,6 +226,13 @@ class DateRepositoryTest {
     }
 
     @Test
+    fun `the dev account-gone button posts to the server's route`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+        assertTrue(repo.accountGone().getOrThrow())
+        assertEquals("/dev/date/account-gone", server.takeRequest().path)
+    }
+
+    @Test
     fun `the Date 11 dev calls post to the server's partner and expiry routes, the answer by wire value`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
         assertTrue(repo.partnerCallsOff().getOrThrow())

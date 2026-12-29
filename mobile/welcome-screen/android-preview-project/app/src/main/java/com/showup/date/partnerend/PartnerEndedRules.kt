@@ -1,18 +1,18 @@
 /*
  * PartnerEndedRules.kt
- * ShowUp · Date 08: which frame each [PartnerScreen] draws, where Proceed leads, and Date 09's payload (SHOWUP-217)
+ * ShowUp · Dates 08, 09 and 12: which frame each [PartnerScreen] or [EndCase] draws, and where Proceed leads (SHOWUP-217, 218, 219)
  *
- * Frames A to E are [ProofOutcome]'s (Date 07's shared screen): this file holds only what differs between them. The
+ * Every frame is [ProofOutcome]'s (Date 07's shared screen): this file holds only what differs between them. The
  * tests pin each so a payload cannot drift into another's frame. Until flow 10 ships ([REVIEWS_SHIPPED], Date 06's
- * switch), every CTA reads `Find your next date`, C and D's two review rows become the one `Search is open again.`,
+ * switch), every CTA reads `Find your next date`, the rows about a review become the one `Search is open again.`,
  * and Search opens; E keeps its four rows. Both variants are drawn, so the shipped one is proven too.
  */
 package com.showup.date.partnerend
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.showup.date.EndCase
 import com.showup.date.PartnerScreen
 import com.showup.date.cancel.Run
 import com.showup.date.cancel.runsToText
@@ -20,13 +20,10 @@ import com.showup.date.end.REVIEWS_SHIPPED
 import com.showup.date.proof.ProofRow
 import com.showup.date.proof.ProofRows
 import com.showup.date.proof.ProofTone
-import com.showup.designsystem.Orange
-import com.showup.designsystem.Purple
-import com.showup.designsystem.SuccessFg
 import com.showup.profile.ProfileScreen
 import com.showup.welcome.BrandIcon
 
-/** What one of frames A to E draws on [com.showup.date.proof.ProofOutcome]. */
+/** What one frame draws on [com.showup.date.proof.ProofOutcome]. */
 data class PartnerFrame(
     val tone: ProofTone,
     val badge: BrandIcon,
@@ -39,9 +36,6 @@ data class PartnerFrame(
     /** The hero's side padding: E's own 22 in the reference, 24 on the others. */
     val heroPadH: Dp,
 )
-
-/** Frames A to E (the server's choice); Date 09's is drawn by its own screen. */
-fun isOutcomeFrame(screen: PartnerScreen): Boolean = screen != PartnerScreen.DateTimedOut
 
 private fun plain(text: String) = runsToText(listOf(Run(text)))
 
@@ -58,7 +52,7 @@ private fun reviewRows(reviews: Boolean): List<ProofRow> =
     if (reviews) listOf(ProofRow(BrandIcon.Heart, PartnerEndedCopy.ROW_REVIEW), ProofRow(BrandIcon.Search, PartnerEndedCopy.ROW_AFTER_REVIEW))
     else listOf(ProofRows.searchOpen)
 
-/** The frame for [screen] (A to E) with the other person's first [name]. */
+/** Date 08's frame for [screen] (A to E) with the other person's first [name]. */
 fun partnerFrame(screen: PartnerScreen, name: String, reviews: Boolean = REVIEWS_SHIPPED): PartnerFrame {
     val review = reviews && screen !in listOf(PartnerScreen.EndedNotConfirmed, PartnerScreen.EndedDidntFind)
     val cta = if (review) PartnerEndedCopy.CTA else PartnerEndedCopy.CTA_SEARCH
@@ -84,19 +78,48 @@ fun partnerFrame(screen: PartnerScreen, name: String, reviews: Boolean = REVIEWS
             ProofTone.Blush, BrandIcon.Hand, PartnerEndedCopy.eTitle(name), plain(PartnerEndedCopy.eBody(name)),
             uncomfortableRows(), cta, ctaIcon, 22.dp,
         )
-        PartnerScreen.DateTimedOut -> error("Date 09's screen is drawn by its own layout")
+        PartnerScreen.DateTimedOut, PartnerScreen.DatePartnerAccountGone -> error("a date the server closed is drawn by its case: closedFrame")
+    }
+}
+
+/**
+ * The frame for a date the server closed. Date 09 (SHOWUP-218): one title and body, the rows and the CTA by [case]; [meetTime] is
+ * its `{meet}`. Date 12 (SHOWUP-219): no review ever. D, E and Date 12 are the same whether or not flow 10 ships.
+ */
+fun closedFrame(case: EndCase, name: String, meetTime: String?, reviews: Boolean = REVIEWS_SHIPPED): PartnerFrame {
+    fun frame(body: String, rows: List<ProofRow>, tone: ProofTone = ProofTone.Lilac, review: Boolean = false, title: List<Pair<String, Boolean>> = PartnerEndedCopy.CLOSED_TITLE) =
+        PartnerFrame(
+            tone, BrandIcon.Clock, title, plain(body), rows,
+            if (review) PartnerEndedCopy.CTA else PartnerEndedCopy.CTA_SEARCH, if (review) null else BrandIcon.Search, 24.dp,
+        )
+    val timedOut = PartnerEndedCopy.timedOutBody(name, meetTime)
+    val afterReview = ProofRow(BrandIcon.Search, PartnerEndedCopy.ROW_AFTER_REVIEW)
+    fun review(row: ProofRow): List<ProofRow> = if (reviews) listOf(row, afterReview) else listOf(ProofRows.searchOpen)
+    return when (case) {
+        EndCase.Met -> frame(timedOut, review(ProofRow(BrandIcon.Heart, PartnerEndedCopy.rowMet(name), good = true)), review = reviews)
+        EndCase.Both -> frame(timedOut, review(ProofRow(BrandIcon.Heart, PartnerEndedCopy.ROW_BOTH)), review = reviews)
+        EndCase.You -> frame(
+            timedOut, listOf(ProofRows.confirmed) + review(ProofRow(BrandIcon.Heart, PartnerEndedCopy.rowDidYouMeet(name))), review = reviews,
+        )
+        EndCase.Other -> frame(timedOut, listOf(ProofRow(BrandIcon.Calendar, PartnerEndedCopy.rowOther(name)), ProofRows.searchOpen), ProofTone.Blush)
+        EndCase.None -> frame(timedOut, listOf(ProofRow(BrandIcon.Calendar, PartnerEndedCopy.ROW_NONE), ProofRows.searchOpen), ProofTone.Blush)
+        EndCase.GoneBeforeMeet -> frame(
+            PartnerEndedCopy.goneOffBody(name), listOf(ProofRows.doesntCount, ProofRows.searchOpen), title = PartnerEndedCopy.GONE_OFF_TITLE,
+        )
+        EndCase.GoneHere -> frame(PartnerEndedCopy.goneBody(name), listOf(ProofRows.confirmed, ProofRows.searchOpen))
+        EndCase.GoneNotHere -> frame(PartnerEndedCopy.goneBody(name), listOf(ProofRows.doesntCount, ProofRows.searchOpen))
     }
 }
 
 /** Where `Proceed to review` / `Find your next date` leads. */
 enum class PartnerReview {
-    /** Search: A and B always, and every frame until flow 10 ships. */
+    /** Search: Date 08 A and B, Date 09 D and E and Date 12 always, and every frame until flow 10 ships. */
     Search,
 
-    /** Flow 10's met review: D, and C when the two met for a fact. */
+    /** Flow 10's met review: Date 08 D, and C when the two met for a fact; Date 09 A. */
     MetReview,
 
-    /** Flow 10's "Did you meet {name}?" review: C when they did not. */
+    /** Flow 10's "Did you meet {name}?" review: Date 08 C when they did not; Date 09 B and C. */
     DidYouMeet,
 
     /** Flow 10's "Tell us your side": E, required, never shown to the other person. */
@@ -104,11 +127,18 @@ enum class PartnerReview {
 }
 
 /**
- * The review [screen] opens. [metConfirmed] is the server's flag on C. Pure; the host sends every value but
+ * The review [screen] opens. [metConfirmed] is the server's flag on Date 08's C, [endCase] Date 09's or 12's case. Pure; the host sends every value but
  * [PartnerReview.Search] to flow 10 once it exists. Until [reviews], everything goes to Search.
  */
-fun partnerReviewRoute(screen: PartnerScreen, metConfirmed: Boolean, reviews: Boolean = REVIEWS_SHIPPED): PartnerReview = when {
+fun partnerReviewRoute(
+    screen: PartnerScreen,
+    metConfirmed: Boolean,
+    reviews: Boolean = REVIEWS_SHIPPED,
+    endCase: EndCase? = null,
+): PartnerReview = when {
     !reviews -> PartnerReview.Search
+    endCase == EndCase.Met -> PartnerReview.MetReview
+    endCase == EndCase.Both || endCase == EndCase.You -> PartnerReview.DidYouMeet
     screen == PartnerScreen.EndedMet -> if (metConfirmed) PartnerReview.MetReview else PartnerReview.DidYouMeet
     screen == PartnerScreen.ConfirmedYou -> PartnerReview.MetReview
     screen == PartnerScreen.EndedUncomfortable -> PartnerReview.TellUsYourSide
@@ -123,55 +153,5 @@ fun partnerEndedScreenId(screen: PartnerScreen): ProfileScreen = when (screen) {
     PartnerScreen.ConfirmedYou -> ProfileScreen.DatePartnerConfirmedYou
     PartnerScreen.EndedUncomfortable -> ProfileScreen.DatePartnerEndedUncomfortable
     PartnerScreen.DateTimedOut -> ProfileScreen.DateTimedOut
+    PartnerScreen.DatePartnerAccountGone -> ProfileScreen.DatePartnerAccountGone
 }
-
-// ── Date 09's payload: its own layout, unchanged ────────────────────────────────────────────────────────────────
-
-enum class HeroTone { Blush, Lilac }
-
-/** The row accent: violet for Date 09's thank-you rows. */
-enum class RowAccent { Orange, Violet }
-
-/** The badge disc's colour. */
-enum class PartnerBadgeTone { Orange, Success, Violet }
-
-/** The badge disc's fill for [tone]: orange, the success green, or violet (the `Purple` token). */
-fun partnerBadgeColor(tone: PartnerBadgeTone): Color = when (tone) {
-    PartnerBadgeTone.Orange -> Orange
-    PartnerBadgeTone.Success -> SuccessFg
-    PartnerBadgeTone.Violet -> Purple
-}
-
-/** What Date 09's layout holds. */
-object PartnerEndedLayout {
-    val HeroRadius = 28.dp
-    val AvatarSize = 76.dp
-    val BadgeSize = 30.dp
-    val TileSize = 36.dp
-    val TileRadius = 12.dp
-    val RowGap = 10.dp
-}
-
-data class PartnerEndedPayload(
-    val tone: HeroTone,
-    val heroPadH: Dp,
-    val heroPadV: Dp,
-    val avatarGap: Dp,
-    val badgeIcon: BrandIcon,
-    val badgeIconSize: Dp,
-    val badgeStroke: Float,
-    val badgeTone: PartnerBadgeTone,
-    val rowsTop: Dp,
-    val rowIcons: List<BrandIcon>,
-    val rows: List<List<Run>>,
-    val accent: RowAccent,
-)
-
-/** Date 09: C's rows and anatomy with the match's photo and a violet clock (spec R8). */
-val TimedOutPayload = PartnerEndedPayload(
-    tone = HeroTone.Lilac, heroPadH = 24.dp, heroPadV = 30.dp, avatarGap = 18.dp,
-    badgeIcon = BrandIcon.Clock, badgeIconSize = 15.dp, badgeStroke = 2.6f, badgeTone = PartnerBadgeTone.Violet,
-    rowsTop = 18.dp,
-    rowIcons = listOf(BrandIcon.Heart, BrandIcon.Search),
-    rows = PartnerEndedCopy.D9_ROWS, accent = RowAccent.Violet,
-)

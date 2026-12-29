@@ -222,6 +222,16 @@ export class DateDevController {
     await this.dev.timeOut(user.id);
   }
 
+  /** The test match's account is blocked or deleted now (Date 12): the caller's test date closes through the real path. */
+  @Post('account-gone')
+  @HttpCode(204)
+  @ApiOperation({ operationId: 'accountGoneDevDate' })
+  @ApiNoContentResponse()
+  async accountGone(@CurrentUser() user: User): Promise<void> {
+    this.refuseInProduction();
+    await this.dev.accountGone(user.id);
+  }
+
   /**
    * The test match taps I'm here (Date 03, SHOWUP-211) at the meeting point, through the real service,
    * so the window, the 50 m check, the event and the push to the caller are exactly production's. 409

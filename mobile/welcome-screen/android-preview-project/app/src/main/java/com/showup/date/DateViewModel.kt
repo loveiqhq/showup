@@ -148,7 +148,7 @@ class DateViewModel(
         appliedRead = ++issuedRead
         pendingVisit = null
         // Replaces a stale date (the one before, after it went away): the seed is the newer read.
-        _state.update { it.copy(date = date, arrivalSeenAt = seenFor(date), now = clock(), loading = false, failed = null, left = false) }
+        _state.update { it.copy(date = date, arrivalSeenAt = seenFor(date), now = clock(), loading = false, failed = null, left = false, ended = null) }
     }
 
     /** `Try again` on the failed state: read again, the visit still waiting for it. */

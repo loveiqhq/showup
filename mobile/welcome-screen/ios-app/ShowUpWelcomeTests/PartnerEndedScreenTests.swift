@@ -1,9 +1,9 @@
 // PartnerEndedScreenTests.swift
-// ShowUp · Date 08's frames A to E and Date 09: the ticket's strings exactly and in order, one control, and the words each
-// frame must not use (SHOWUP-217, SHOWUP-200). Android's `PartnerEndedScreenTest.kt`, case for case.
+// ShowUp · Date 08's frames A to E, Date 09's five cases and Date 12's three: the tickets' strings exactly and in order, one
+// control, and the words each frame must not use (SHOWUP-217 to 219). Android's `PartnerEndedScreenTest.kt`, case for case.
 //
 // A SwiftUI unit test cannot read text back out of a hosted view (FitDevices.swift says why), so the strings are
-// asserted as the screen builds them -- `partnerFrame` for A to E, `timedOutHeadline` and `timedOutSub` for Date 09 -- and
+// asserted as the screen builds them -- `partnerFrame` and `closedFrame` -- and
 // the order, the count and the one control from the fit anchors and touch areas the screen publishes, laid out in a window.
 
 import XCTest
@@ -61,11 +61,6 @@ final class PartnerEndedScreenTests: XCTestCase {
             "We review every report and act on it where it's needed.",
         ])
 
-    private let rows9 = [
-        "If you met, we hope you had a great time. Either way, tell us how it went in the review.",
-        "Once the review is done, you're free to search for your next date.",
-    ]
-
     // MARK: laying the screen out
 
     private final class Sink {
@@ -86,11 +81,11 @@ final class PartnerEndedScreenTests: XCTestCase {
         let taps: [FitTap]
     }
 
-    private func shot(_ screen: PartnerScreen, meetTime: String? = nil, reviews: Bool = false,
+    private func shot(_ screen: PartnerScreen, meetTime: String? = nil, reviews: Bool = false, endCase: EndCase? = nil,
                       onProceed: @escaping () -> Void = {}) -> Shot {
         let sink = Sink()
         let root = PartnerEndedScreen(screen: screen, name: "Leonie", photoURL: nil, meetTime: meetTime, reviews: reviews,
-                                      onProceed: onProceed)
+                                      endCase: endCase, onProceed: onProceed)
             .overlayPreferenceValue(FitFrameKey.self) { frames in
                 let _ = sink.record(frames)
                 Color.clear
@@ -152,56 +147,112 @@ final class PartnerEndedScreenTests: XCTestCase {
         }
     }
 
-    // MARK: Date 09
+    // MARK: Dates 09 and 12
 
-    private func date9(_ meetTime: String?, sub: String) {
-        XCTAssertEqual(timedOutHeadline().map(\.0).joined(), "Your date has ended.")
-        XCTAssertEqual(timedOutHeadline().filter(\.1).map(\.0), ["ended."])
-        XCTAssertEqual(plain(timedOutSub(name: "Leonie", meetTime: meetTime)), sub)
-        XCTAssertEqual(timedOutPayload.rows.map(plain), rows9)
-        let frames = shot(.dateTimedOut, meetTime: meetTime).frames
-        guard let rows = frames[FitAnchorID.partnerEndedRows], let cta = frames[FitAnchorID.partnerEndedCta] else {
-            return XCTFail("the rows or the CTA is not drawn")
+    private struct Closed {
+        let endCase: EndCase
+        let title: String
+        let body: String
+        let rows: [String]
+        let reviews: Bool
+        let cta: String
+    }
+
+    private let confirmed = "Your I'm here stays — this date counts as confirmed for you."
+    private let searchOpen = "Search is open again."
+    private let after = "Once the review is done, you're free to search for your next date."
+    private let doesntCount = "This date doesn't count for you."
+
+    /// The tickets' `## Copy`, in the variant that ships and with flow 10.
+    private var closed: [Closed] {
+        let ended = "Your date has ended."
+        let body = "We closed your date with Leonie automatically, 2 hours after the meet time (19:00)."
+        let gone = "We're sorry to tell you that Leonie's account is no longer active, so we had to close your date."
+        let off = "We're sorry to tell you that Leonie's account is no longer active, so we had to cancel your date."
+        let find = "Find your next date", review = "Proceed to review"
+        var all = [
+            Closed(endCase: .met, title: ended, body: body, rows: [searchOpen], reviews: false, cta: find),
+            Closed(endCase: .both, title: ended, body: body, rows: [searchOpen], reviews: false, cta: find),
+            Closed(endCase: .you, title: ended, body: body, rows: [confirmed, searchOpen], reviews: false, cta: find),
+            Closed(endCase: .met, title: ended, body: body,
+                   rows: ["You and Leonie met. Tell us how your time together was.", after], reviews: true, cta: review),
+            Closed(endCase: .both, title: ended, body: body,
+                   rows: ["You both tapped I'm here. Tell us in the review whether you met.", after], reviews: true, cta: review),
+            Closed(endCase: .you, title: ended, body: body,
+                   rows: [confirmed, "Did you meet Leonie? Tell us in the review — if you did, Leonie's date counts as confirmed too.", after],
+                   reviews: true, cta: review),
+        ]
+        for reviews in [false, true] {
+            all += [
+                Closed(endCase: .other, title: ended, body: body,
+                       rows: ["You didn't tap I'm here, so this date counts as not confirmed — unless Leonie confirms in the review that you met.",
+                              searchOpen], reviews: reviews, cta: find),
+                Closed(endCase: .nobody, title: ended, body: body,
+                       rows: ["You didn't tap I'm here, so this date counts as not confirmed.", searchOpen], reviews: reviews, cta: find),
+                Closed(endCase: .goneBeforeMeet, title: "Your date is off.", body: off, rows: [doesntCount, searchOpen], reviews: reviews, cta: find),
+                Closed(endCase: .goneHere, title: ended, body: gone, rows: [confirmed, searchOpen], reviews: reviews, cta: find),
+                Closed(endCase: .goneNotHere, title: ended, body: gone, rows: [doesntCount, searchOpen], reviews: reviews, cta: find),
+            ]
         }
-        XCTAssertLessThanOrEqual(rows.maxY, cta.minY)
-        XCTAssertNotNil(frames[FitAnchorID.partnerEndedRow(1)])
-        XCTAssertNil(frames[FitAnchorID.partnerEndedRow(2)])
+        return all
     }
 
-    func testDate09ReadsTheTicketWithA24HTime() {
-        date9("19:00", sub: "We closed your date with Leonie automatically, 2 hours after the meet time (19:00).")
+    func testDates09And12ReadTheTicketsExactlyShippedAndWithFlow10() {
+        XCTAssertEqual(Set(closed.map(\.endCase)), Set(EndCase.allCases))
+        for x in closed {
+            let tag = "\(x.endCase.rawValue) reviews \(x.reviews)"
+            let f = closedFrame(x.endCase, name: "Leonie", meetTime: "19:00", reviews: x.reviews)
+            XCTAssertEqual(f.title.map(\.0).joined(), x.title, tag)
+            XCTAssertEqual(f.body, x.body, tag)
+            XCTAssertEqual(f.rows.map { plain($0.runs) }, x.rows, tag)
+            XCTAssertEqual(f.cta, x.cta, tag)
+            // Drawn: as many rows as the ticket's, between the hero and the CTA.
+            let frames = shot(x.endCase.screen, meetTime: "19:00", reviews: x.reviews, endCase: x.endCase).frames
+            guard let hero = frames[FitAnchorID.proofHero], let rows = frames[FitAnchorID.proofRows],
+                  let cta = frames[FitAnchorID.proofCta] else {
+                XCTFail("\(tag): the hero, the rows or the CTA is not drawn")
+                continue
+            }
+            XCTAssertLessThanOrEqual(hero.maxY, rows.minY + 0.01, tag)
+            XCTAssertLessThanOrEqual(rows.maxY, cta.minY + 0.01, tag)
+            XCTAssertNotNil(frames[FitAnchorID.proofRow(x.rows.count - 1)], tag)
+            XCTAssertNil(frames[FitAnchorID.proofRow(x.rows.count)], tag)
+        }
     }
 
-    func testDate09ReadsTheTicketWithA12HTime() {
-        date9("7:00 PM", sub: "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM).")
+    func testDate09sBodyCarriesA12HTimeAndWithNoneDropsTheParenthesis() {
+        XCTAssertEqual(closedFrame(.nobody, name: "Leonie", meetTime: "7:00 PM").body,
+                       "We closed your date with Leonie automatically, 2 hours after the meet time (7:00 PM).")
+        XCTAssertEqual(closedFrame(.nobody, name: "Leonie", meetTime: nil).body,
+                       "We closed your date with Leonie automatically, 2 hours after the meet time.")
     }
 
-    func testDate09WithNoTimeDropsTheParenthesisAndNeverShowsAPlaceholder() {
-        date9(nil, sub: "We closed your date with Leonie automatically, 2 hours after the meet time.")
-        let joined = plain(timedOutSub(name: "Leonie"))
-        XCTAssertNil(joined.range(of: "{time}"))
-        XCTAssertNil(joined.range(of: "()"))
+    func testDate12NeverSaysWhyAndNeitherScreenUsesAPronounOrAVerdictOnTheMatch() {
+        for x in closed {
+            let joined = ([x.title, x.body] + x.rows).joined(separator: "\n")
+            for word in ["blocked", "deleted", "banned", "report", "no-show", "waiting", "%"] {
+                XCTAssertNil(joined.range(of: word, options: .caseInsensitive), "\(x.endCase.rawValue): \(word)")
+            }
+            XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers|they|them|their)\\b", options: [.regularExpression, .caseInsensitive]),
+                         x.endCase.rawValue)
+        }
     }
 
-    func testDate09ShowsNoVerdictNoPronounAboutTheMatchAndNoDigitButTheTime() {
-        let joined = ([timedOutHeadline().map(\.0).joined(), plain(timedOutSub(name: "Leonie", meetTime: "7:00 PM"))]
-                      + timedOutPayload.rows.map(plain)).joined(separator: "\n")
-        XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers|they|them|their)\\b", options: [.regularExpression, .caseInsensitive]))
-        XCTAssertNil(joined.range(of: "no-show", options: .caseInsensitive))
-        XCTAssertNil(joined.range(of: "uncomfortable", options: .caseInsensitive))
-        let rest = joined.replacingOccurrences(of: "7:00 PM", with: "").replacingOccurrences(of: "2 hours", with: "")
-        XCTAssertNil(rest.range(of: "[0-9]", options: .regularExpression))
-    }
+    // MARK: every frame
 
-    // MARK: all six
+    /// Date 08's five, then every closed case.
+    private var everyFrame: [(PartnerScreen, EndCase?)] {
+        let date08: [(PartnerScreen, EndCase?)] = [a, b, c, d, e].map { ($0.screen, nil) }
+        let closedCases: [(PartnerScreen, EndCase?)] = EndCase.allCases.map { ($0.screen, $0) }
+        return date08 + closedCases
+    }
 
     func testEachScreenHasOneControlTheCta() {
-        for screen in PartnerScreen.allCases {
-            let s = shot(screen)
+        for (screen, endCase) in everyFrame {
+            let s = shot(screen, endCase: endCase)
             let areas = s.taps.filter { $0.frame.width > 0 && $0.frame.height > 0 }
             XCTAssertEqual(areas.count, 1, "\(screen.rawValue): one control, no back, no close, no tab bar")
-            let ctaID = isOutcomeFrame(screen) ? FitAnchorID.proofCta : FitAnchorID.partnerEndedCta
-            guard let cta = s.frames[ctaID], let area = areas.first else {
+            guard let cta = s.frames[FitAnchorID.proofCta], let area = areas.first else {
                 XCTFail("\(screen.rawValue): the CTA is not drawn")
                 continue
             }
@@ -211,7 +262,7 @@ final class PartnerEndedScreenTests: XCTestCase {
     }
 
     func testNoFrameUsesAPronounAboutTheMatchOrAPercentOrAThreat() {
-        for screen in PartnerScreen.allCases where isOutcomeFrame(screen) {
+        for screen in [a, b, c, d, e].map(\.screen) {
             let f = partnerFrame(screen, name: "Leonie", reviews: true)
             let joined = ([f.title.map(\.0).joined(), f.body] + f.rows.map { plain($0.runs) }).joined(separator: "\n")
             XCTAssertNil(joined.range(of: "\\b(she|he|her|his|him|hers)\\b", options: [.regularExpression, .caseInsensitive]), screen.rawValue)

@@ -1,5 +1,6 @@
 import { CancelEntry } from '../../dates/util/date-cancel';
 import { SearchProfileDto } from '../../search/dto/search.dto';
+import { EndCase } from '../../dates/util/date-close';
 import { EndReason } from '../../dates/util/date-end';
 import { DateStatus } from '../../dates/util/date-lifecycle';
 import {
@@ -154,7 +155,10 @@ describe('endedOutcomeOf (Date 06, R3)', () => {
   };
 
   it('reports every reason to the ender, with no partner screen', () => {
-    for (const reason of Object.values(EndReason)) {
+    // Date 12's ender is the account that is gone: it gets no outcome (its own describe below).
+    for (const reason of Object.values(EndReason).filter(
+      (r) => r !== EndReason.AccountGone,
+    )) {
       expect(
         endedOutcomeOf({ ...ended, endReason: reason }, VIEWER, 'Leonie'),
       ).toEqual({
@@ -229,14 +233,16 @@ describe('endedOutcomeOf (Date 09, timed out)', () => {
     endedById: null as string | null,
     scheduledAt: MEET,
     endReason: EndReason.TimedOut as EndReason | null,
+    aEndCase: EndCase.You as EndCase | null,
+    bEndCase: EndCase.Other as EndCase | null,
     aEndSeenAt: null as Date | null,
     bEndSeenAt: null as Date | null,
   };
 
-  it('reads the same to both people: nobody ended it, both get Date 09', () => {
-    for (const [viewer, name] of [
-      [VIEWER, 'Leonie'],
-      [PARTNER, 'Max'],
+  it('gives both people Date 09, each with their own case: C owes a review, D does not', () => {
+    for (const [viewer, name, endCase, reviewPending] of [
+      [VIEWER, 'Leonie', 'you', true],
+      [PARTNER, 'Max', 'other', false],
     ] as const) {
       expect(endedOutcomeOf(timedOut, viewer, name)).toEqual({
         dateId: 'd9',
@@ -244,6 +250,9 @@ describe('endedOutcomeOf (Date 09, timed out)', () => {
         endedByYou: false,
         reason: 'timed_out',
         partnerScreen: 'date_timed_out',
+        metConfirmed: false,
+        endCase,
+        reviewPending,
         meetAt: MEET_ISO,
       });
     }
@@ -256,6 +265,37 @@ describe('endedOutcomeOf (Date 09, timed out)', () => {
     expect(
       endedOutcomeOf({ ...timedOut, aEndSeenAt: new Date() }, PARTNER, 'M'),
     ).not.toBeNull();
+  });
+});
+
+describe('endedOutcomeOf (Date 12, account gone)', () => {
+  const gone = {
+    id: 'd12',
+    status: DateStatus.Ended,
+    userAId: VIEWER,
+    userBId: PARTNER,
+    endedById: PARTNER,
+    scheduledAt: MEET,
+    endReason: EndReason.AccountGone,
+    partnerCheckedIn: true,
+    aEndCase: EndCase.GoneHere,
+    aEndSeenAt: null,
+    bEndSeenAt: null,
+  };
+
+  it('is the remaining person’s screen with no review, and nothing for the account that is gone', () => {
+    expect(endedOutcomeOf(gone, VIEWER, 'Leonie')).toEqual({
+      dateId: 'd12',
+      name: 'Leonie',
+      endedByYou: false,
+      reason: 'account_gone',
+      partnerScreen: 'date_partner_account_gone',
+      metConfirmed: false,
+      endCase: 'gone_here',
+      reviewPending: false,
+      meetAt: MEET_ISO,
+    });
+    expect(endedOutcomeOf(gone, PARTNER, 'Max')).toBeNull();
   });
 });
 

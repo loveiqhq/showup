@@ -188,6 +188,7 @@ final class DateModel {
         pendingVisit = nil
         // Replaces a stale date (the one before, after it went away): the seed is the newer read.
         state.left = false
+        state.ended = nil
         state.date = date
         state.arrivalSeenAt = seenFor(date)
         state.now = clock()

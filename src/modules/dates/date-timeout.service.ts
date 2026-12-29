@@ -1,15 +1,22 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import { dateEndedEvent } from '../analytics/events/date-events';
 import { Match } from '../matching/entities/match.entity';
-import { MatchStatus, orderedUserPair } from '../matching/util/match';
+import {
+  INELIGIBLE_USER_STATUSES,
+  MatchStatus,
+  orderedUserPair,
+} from '../matching/util/match';
+import { ModerationStanding } from '../safety/util/safety';
+import { User } from '../users/entities/user.entity';
 import { DateStatusChange } from './entities/date-status-change.entity';
 import { DateEntity } from './entities/date.entity';
 import { DateImHere } from './entities/date-im-here.entity';
+import { timedOutCase } from './util/date-close';
 import { EndEntry, EndReason, minutesVsStart } from './util/date-end';
 import { DateStatus } from './util/date-lifecycle';
 import {
@@ -22,8 +29,8 @@ import {
 /**
  * Date 09, the +2 h switch (SHOWUP-200). Once a minute it closes every confirmed date whose latest
  * agreed meet time is two hours gone and nobody ended: status `timed_out`, no ender, the pair's match
- * cancelled, and one `date_ended` (`timed_out`, `auto_switch`). OFF unless `DATE_TIMEOUT_ENABLED=true`
- * (read per run): shipped dark until flow 10 exists. No push of any kind.
+ * cancelled, each person's case (A to E, SHOWUP-218) stored from the facts, and one `date_ended`
+ * (`timed_out`, `auto_switch`). On unless `DATE_TIMEOUT_ENABLED=false` (read per run). No push of any kind.
  *
  * Each date closes in its own transaction under a row lock with a conditional update, as Date 06's
  * end does, so a person's end or cancel racing the sweep serialises: one wins, the other is a 409.
@@ -91,12 +98,29 @@ export class DateTimeoutService {
       ) {
         return null;
       }
+      // Date 12: with one account gone this is the account-gone close's date, never a missed one.
+      const gone = await em.count(User, {
+        where: [
+          {
+            id: In([locked.userAId, locked.userBId]),
+            status: In(INELIGIBLE_USER_STATUSES),
+          },
+          {
+            id: In([locked.userAId, locked.userBId]),
+            moderationStanding: ModerationStanding.Banned,
+          },
+        ],
+      });
+      if (gone > 0) return null;
       // How many of the two are confirmed (a stored I'm here, Date 03): `checked_in_count`; and whether
       // they met for a fact: `met_confirmed` is on every `date_ended` (Date 06 rebuild, SHOWUP-213).
       const here = await em.find(DateImHere, {
         where: { dateId },
         select: { userId: true, met: true },
       });
+      const met = here.some((r) => r.met);
+      const aHere = here.some((r) => r.userId === locked.userAId);
+      const bHere = here.some((r) => r.userId === locked.userBId);
       const ended = await em.update(
         DateEntity,
         { id: dateId, status: DateStatus.Confirmed },
@@ -106,6 +130,9 @@ export class DateTimeoutService {
           endedAt: now,
           endReason: EndReason.TimedOut,
           endEntry: EndEntry.AutoSwitch,
+          endMetConfirmed: met,
+          aEndCase: timedOutCase({ met, youHere: aHere, partnerHere: bHere }),
+          bEndCase: timedOutCase({ met, youHere: bHere, partnerHere: aHere }),
         },
       );
       if (!ended.affected) return null;
@@ -128,8 +155,8 @@ export class DateTimeoutService {
       );
       return {
         locked,
-        checkedInCount: new Set(here.map((r) => r.userId)).size,
-        met: here.some((r) => r.met),
+        checkedInCount: Number(aHere) + Number(bHere),
+        met,
       };
     });
     if (!done) return false;

@@ -183,11 +183,12 @@ class DateEndRepositoryTest {
     }
 
     @Test
-    fun `all six partner screens decode through the DTO and the met flag reaches the route`() = runTest {
+    fun `all seven partner screens decode through the DTO and the met flag reaches the route`() = runTest {
         val wires = listOf(
             "ended_not_confirmed" to PartnerScreen.EndedNotConfirmed, "ended_didnt_find" to PartnerScreen.EndedDidntFind,
             "ended_met" to PartnerScreen.EndedMet, "confirmed_you" to PartnerScreen.ConfirmedYou,
             "ended_uncomfortable" to PartnerScreen.EndedUncomfortable, "date_timed_out" to PartnerScreen.DateTimedOut,
+            "date_partner_account_gone" to PartnerScreen.DatePartnerAccountGone,
         )
         assertEquals(PartnerScreen.entries.size, wires.size)
         for ((wire, screen) in wires) {
@@ -200,6 +201,19 @@ class DateEndRepositoryTest {
         val ended = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome
         assertTrue(ended.metConfirmed)
         assertTrue("the route carries it", com.showup.chat.partnerEndedRoute(ended, null).metConfirmed)
+    }
+
+    @Test
+    fun `a date the server closed decodes its reason and case through the DTO, and none is null`() = runTest {
+        for (case in EndCase.entries) {
+            val reason = if (case.screen == PartnerScreen.DateTimedOut) OutcomeReason.TimedOut else OutcomeReason.AccountGone
+            json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"${reason.wire}\",\"partnerScreen\":\"${case.screen.wire}\",\"endCase\":\"${case.wire}\",\"reviewPending\":false}}")
+            val ended = ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome
+            assertEquals(reason, ended.reason)
+            assertEquals(case, ended.endCase)
+        }
+        json("{\"date\":null,\"ended\":{\"dateId\":\"d1\",\"name\":\"Leonie\",\"endedByYou\":false,\"reason\":\"timed_out\"}}")
+        assertEquals(null, ((dates.active("Europe/Berlin") as Outcome.Ok<DateRead>).value as DateRead.Ended).outcome.endCase)
     }
 
     @Test

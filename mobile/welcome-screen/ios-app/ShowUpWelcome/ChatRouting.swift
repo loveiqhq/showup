@@ -52,6 +52,15 @@ func endFoundFrom(_ path: [AppRoute]) -> ProfileScreen? {
     return nil
 }
 
+/// Whether the date is still read every 15 s with `top` over the Date screen, so its end shows live there too (SHOWUP-218,
+/// 219): under nothing, the tutorial and the time picker. The chat has its own poll; an outcome has nothing left to read.
+func pollsDateUnder(_ top: AppRoute?) -> Bool {
+    switch top {
+    case nil, .chatTutorial?, .changePicker?, .dateProfile?: return true
+    default: return false
+    }
+}
+
 /// The events the app reports for the chat's destinations: `screen_viewed` for the tutorial, the chat (B and
 /// C to E are one screen, one view per open) and the outcome (G and H are one); the tutorial's
 /// `chat_tutorial_shown` and `chat_tutorial_acknowledged`, the second carrying how long it was read.

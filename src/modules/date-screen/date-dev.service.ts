@@ -20,6 +20,7 @@ import { CallOffService } from '../dates/call-off.service';
 import type { CallOffAnswer } from '../dates/util/call-off';
 import { DateCancelService } from '../dates/date-cancel.service';
 import { DateEndService } from '../dates/date-end.service';
+import { AccountGoneService } from '../dates/account-gone.service';
 import { DateTimeoutService } from '../dates/date-timeout.service';
 import { EndEntry, EndReason } from '../dates/util/date-end';
 import {
@@ -81,6 +82,7 @@ export class DateDevService {
     private readonly cancels: DateCancelService,
     private readonly callOffs: CallOffService,
     private readonly timeouts: DateTimeoutService,
+    private readonly gone: AccountGoneService,
     @Inject(PLACES_PROVIDER) private readonly places: PlacesProvider,
   ) {}
 
@@ -179,6 +181,15 @@ export class DateDevService {
   async timeOut(userId: string): Promise<void> {
     const { date } = await this.testDate(userId);
     await this.timeouts.closeOne(date.id, new Date(), { force: true });
+  }
+
+  /**
+   * The caller's test date closes as if the test match's account were blocked or deleted (Date 12), through
+   * the real close. The test account itself stays, so the next test date still works.
+   */
+  async accountGone(userId: string): Promise<void> {
+    const { date, partnerId } = await this.testDate(userId);
+    await this.gone.closeOne(date.id, partnerId, new Date());
   }
 
   /**

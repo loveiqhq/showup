@@ -157,6 +157,8 @@ struct EndedOutcome: Hashable, Sendable {
     var matchAgain: MatchAgainAnswer? = nil
     /// Date 11, reason `cancelled`: where the cancel started. `calloffExpired` with `endedByYou` is frame L.
     var cancelEntry: CancelEntry? = nil
+    /// Set when the server closed the date (Date 09, Date 12): which case this person sees.
+    var endCase: EndCase? = nil
 }
 
 /// The Match again answer (registry Date 11). The raw value is the wire value.
@@ -173,6 +175,8 @@ enum OutcomeReason: String, CaseIterable, Hashable, Sendable {
     case calledOff = "called_off"
     /// The +2 h switch closed the date; nobody ended it (Date 09).
     case timedOut = "timed_out"
+    /// The other person's account was blocked or deleted while the date was on (Date 12). Never says which.
+    case accountGone = "account_gone"
 
     /// A payload with no reason is an older server's, from when the chat was the only way a date ended.
     static func fromWire(_ wire: String?) -> OutcomeReason { wire.flatMap(OutcomeReason.init(rawValue:)) ?? .chat }
@@ -192,8 +196,40 @@ enum PartnerScreen: String, CaseIterable, Hashable, Sendable {
     /// E: the other person did not feel comfortable.
     case endedUncomfortable = "ended_uncomfortable"
     case dateTimedOut = "date_timed_out"
+    /// Date 12: the other person's account is gone. Only the person left on the date gets it.
+    case datePartnerAccountGone = "date_partner_account_gone"
 
     static func fromWire(_ wire: String?) -> PartnerScreen? { wire.flatMap(PartnerScreen.init(rawValue:)) }
+}
+
+/// What a date the SERVER closed is for this person, fixed at the close from the facts (never derived here). Date 09's five
+/// cases (SHOWUP-218) and Date 12's three (SHOWUP-219), each with the `screen` it belongs to. Android's `EndCase`.
+enum EndCase: String, CaseIterable, Hashable, Sendable {
+    /// 09 A: met for a fact.
+    case met
+    /// 09 B: both tapped I'm here, no scan.
+    case both
+    /// 09 C: only this person tapped.
+    case you
+    /// 09 D: only the other person tapped.
+    case other
+    /// 09 E: nobody tapped. Not named `none`: on an `EndCase?` that would read as `Optional.none`.
+    case nobody = "none"
+    /// 12 A: the account went before the meet time.
+    case goneBeforeMeet = "gone_before_meet"
+    /// 12 B: from the meet time, with this person's own I'm here.
+    case goneHere = "gone_here"
+    /// 12 C: from the meet time, without it.
+    case goneNotHere = "gone_not_here"
+
+    var screen: PartnerScreen {
+        switch self {
+        case .met, .both, .you, .other, .nobody: return .dateTimedOut
+        case .goneBeforeMeet, .goneHere, .goneNotHere: return .datePartnerAccountGone
+        }
+    }
+
+    static func fromWire(_ wire: String?) -> EndCase? { wire.flatMap(EndCase.init(rawValue:)) }
 }
 
 /// What `GET /me/date` found: a date, an ended-in-chat outcome to show, or neither. A failed call is the

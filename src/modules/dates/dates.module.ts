@@ -51,6 +51,7 @@ import { ArrivalRetentionProcessor } from './jobs/arrival-retention.processor';
 import { ArrivalRetentionScheduler } from './jobs/arrival-retention.scheduler';
 import { DateTimeoutProcessor } from './jobs/date-timeout.processor';
 import { DateTimeoutScheduler } from './jobs/date-timeout.scheduler';
+import { AccountGoneService } from './account-gone.service';
 import { DateTimeoutService } from './date-timeout.service';
 import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
 
@@ -99,6 +100,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     CallOffService,
     CallOffExpiryScheduler,
     CallOffExpiryProcessor,
+    AccountGoneService,
     DateTimeoutService,
     DateTimeoutScheduler,
     DateTimeoutProcessor,
@@ -120,6 +122,7 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     DateEndService,
     DateCancelService,
     CallOffService,
+    AccountGoneService,
     DateTimeoutService,
   ],
 })

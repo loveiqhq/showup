@@ -9,7 +9,7 @@ export function timeoutDue(scheduledAt: Date, now: Date): boolean {
   return now.getTime() - scheduledAt.getTime() >= TIMEOUT_AFTER_MS;
 }
 
-/** The `DATE_TIMEOUT_ENABLED` switch: on only for `true` (any case), off by default until flow 10 exists. */
+/** The `DATE_TIMEOUT_ENABLED` switch: on unless `false` (any case), since SHOWUP-218 ships its own pre-flow-10 screens. */
 export function dateTimeoutEnabled(flag: string | undefined): boolean {
-  return flag?.trim().toLowerCase() === 'true';
+  return flag?.trim().toLowerCase() !== 'false';
 }

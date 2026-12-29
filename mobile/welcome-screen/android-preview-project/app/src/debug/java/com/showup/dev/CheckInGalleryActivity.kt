@@ -196,7 +196,20 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "217C", "217C-chat" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedMet)
         "217D" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.ConfirmedYou)
         "217E" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.EndedUncomfortable)
-        "200", "200-chat" -> com.showup.date.partnerend.PartnerEndedSamples.frame(com.showup.date.PartnerScreen.DateTimedOut)
+        "218A" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.Met)
+        "218B" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.Both)
+        "218C", "218C-chat" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.You)
+        "218D" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.Other)
+        "218E" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.None)
+        "219A" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.GoneBeforeMeet)
+        "219B" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.GoneHere)
+        "219C" -> com.showup.date.partnerend.PartnerEndedSamples.closed(com.showup.date.EndCase.GoneNotHere)
+        "219-alert" -> {
+            com.showup.checkin.SettingsPlaceholderScreen(
+                disabled = com.showup.date.DATE_LOCKED_TABS, disabledHint = com.showup.date.DateCopy.TAB_HINT,
+            )
+            com.showup.account.DateStillOnAlert("Leonie", leave)
+        }
         // 201's rows open live; the picture is the fallback: the card on the Date screen, the longest question for 201-long.
         "201", "201-three" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.ALL.first().text)
         "201-long" -> com.showup.date.matchmate.MatchMateSamples.dateFrame(com.showup.date.matchmate.MatchMateSamples.LONGEST.text)

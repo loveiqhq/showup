@@ -25,6 +25,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.SavedStateHandleSaveableApi
 import androidx.lifecycle.viewmodel.compose.saveable
+import com.showup.profile.ProfileScreen
 
 @OptIn(SavedStateHandleSaveableApi::class)
 class FlowNavigator(handle: SavedStateHandle) : ViewModel() {
@@ -40,6 +41,13 @@ class FlowNavigator(handle: SavedStateHandle) : ViewModel() {
     var cameFrom by handle.saveable { mutableStateOf<FlowScreen?>(null) }
 
     /**
+     * The outcome screen (Dates 08, 09, 12) whose button led to the screen on display: Search's
+     * `referrer_screen_id` then, which is what measures that button. A destination, not a [FlowScreen],
+     * so [cameFrom] cannot say it. Any later navigation clears it.
+     */
+    var outcome by handle.saveable { mutableStateOf<ProfileScreen?>(null) }
+
+    /**
      * A navigation that records where it came from. Going to the screen already shown does
      * nothing: a second exit from one screen -- an answer delivered to a rebuilt Activity, say --
      * must not make that screen its own referrer.
@@ -47,6 +55,7 @@ class FlowNavigator(handle: SavedStateHandle) : ViewModel() {
     fun goTo(next: FlowScreen) {
         if (next == screen) return
         cameFrom = screen
+        outcome = null
         screen = next
     }
 }

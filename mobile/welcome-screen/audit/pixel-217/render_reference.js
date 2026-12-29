@@ -4,6 +4,8 @@
  * `ScreenDateEndedDiscomfort`, each 390 x 844, in the variant the reference draws (flow 10 shipped: `Proceed to review`, the
  * review rows), and C, D and E again in the variant that ships until flow 10 (`Find your next date`, the one row
  * `Search is open again.`), composed the way the ticket's last line says from the reference's own `ProofOutcome`.
+ * Then Date 09's five cases (SHOWUP-218, `ScreenDateAutoClosed`), A, B and C also as they ship, and Date 12's three
+ * (SHOWUP-219, `ScreenDateEndedAccountGone`): see PIXEL-218-219.md.
  *
  * Usage:
  *   PLAYWRIGHT_DIR=<node_modules holding playwright> node render_reference.js <design_handoff_dir> <work_dir> <out_dir>
@@ -24,7 +26,8 @@ fs.mkdirSync(work, { recursive: true });
 fs.mkdirSync(out, { recursive: true });
 
 const FILES = ['tokens/colors_and_type.css', 'components/shared.jsx', 'date/screen-imhere-reference.jsx',
-               'date/screen-cancel-my-date-reference.jsx', 'date/screen-partner-end-reference.jsx'];
+               'date/screen-cancel-my-date-reference.jsx', 'date/screen-partner-end-reference.jsx',
+               'date/screen-auto-closed-reference.jsx', 'date/screen-account-gone-reference.jsx'];
 for (const rel of FILES) fs.copyFileSync(path.join(design, rel), path.join(work, path.basename(rel)));
 
 // ReviewCTA is E's button and is not defined anywhere in the handoff. SHIPPED is set per case before the render.
@@ -39,7 +42,12 @@ function ScreenConfirmedShipped({ name = 'Leonie', via = 'yes' }) {
     ? <ProofOutcome name={name} badge="check" title={<>{name} ended the date, stating <em>you both have met</em></>} body={<>Your date counts as confirmed \u2014 thank you for showing up.</>} rows={[proofRow.searchOpen]}/>
     : <ProofOutcome name={name} badge="check" title={<>{name} confirmed <em>you were there</em></>} body={<>{name} ended the date. Your date counts as confirmed \u2014 thank you for showing up.</>} rows={[proofRow.searchOpen]}/>;
 }
-Object.assign(window, { ReviewCTA, ScreenConfirmedShipped });
+// Date 09 A to C until flow 10 ships (its ticket's last copy line), the same way.
+function ScreenClosedShipped({ name = 'Leonie', here = false }) {
+  return <ProofOutcome name={name} badge="clock" title={<>Your date has <em>ended.</em></>} body={<>We closed your date with {name} automatically, 2 hours after the meet time (19:00).</>}
+    rows={here ? [proofRow.confirmed, proofRow.searchOpen] : [proofRow.searchOpen]}/>;
+}
+Object.assign(window, { ReviewCTA, ScreenConfirmedShipped, ScreenClosedShipped });
 `, 'utf8');
 
 fs.writeFileSync(path.join(work, 'index.html'), `<!doctype html><html><head><meta charset="utf-8">
@@ -59,6 +67,8 @@ html,body{margin:0;background:#FFFBF7}
 <script type="text/babel" src="screen-imhere-reference.jsx" data-presets="react"></script>
 <script type="text/babel" src="screen-cancel-my-date-reference.jsx" data-presets="react"></script>
 <script type="text/babel" src="screen-partner-end-reference.jsx" data-presets="react"></script>
+<script type="text/babel" src="screen-auto-closed-reference.jsx" data-presets="react"></script>
+<script type="text/babel" src="screen-account-gone-reference.jsx" data-presets="react"></script>
 <script type="text/babel" src="harness.jsx" data-presets="react"></script>
 </body></html>`, 'utf8');
 
@@ -83,6 +93,14 @@ add('E', `React.createElement(ScreenDateEndedDiscomfort, {name: 'Leonie'})`);
 add('C-shipped', `React.createElement(ScreenConfirmedShipped, {name: 'Leonie', via: 'yes'})`, true);
 add('D-shipped', `React.createElement(ScreenConfirmedShipped, {name: 'Leonie', via: 'guard'})`, true);
 add('E-shipped', `React.createElement(ScreenDateEndedDiscomfort, {name: 'Leonie'})`, true);
+for (const [name, kase] of [['A', 'met'], ['B', 'both'], ['C', 'you'], ['D', 'other'], ['E', 'none']]) {
+  add('218' + name, `React.createElement(ScreenDateAutoClosed, {name: 'Leonie', meetTime: '19:00', kase: '${kase}'})`);
+}
+add('218A-shipped', `React.createElement(ScreenClosedShipped, {name: 'Leonie'})`, true);
+add('218C-shipped', `React.createElement(ScreenClosedShipped, {name: 'Leonie', here: true})`, true);
+add('219A', `React.createElement(ScreenDateEndedAccountGone, {name: 'Leonie', beforeMeet: true})`);
+add('219B', `React.createElement(ScreenDateEndedAccountGone, {name: 'Leonie'})`);
+add('219C', `React.createElement(ScreenDateEndedAccountGone, {name: 'Leonie', youHere: false})`);
 
 // ── measuring, in the page ───────────────────────────────────────────────────────────────────────────────────────
 const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
@@ -152,7 +170,8 @@ const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
 
 (async () => {
   const assets = new Set(['index.html', 'colors_and_type.css', 'shared.jsx', 'harness.jsx', 'screen-imhere-reference.jsx',
-                          'screen-cancel-my-date-reference.jsx', 'screen-partner-end-reference.jsx']);
+                          'screen-cancel-my-date-reference.jsx', 'screen-partner-end-reference.jsx',
+                          'screen-auto-closed-reference.jsx', 'screen-account-gone-reference.jsx']);
   const server = http.createServer((req, res) => {
     const name = req.url.split('?')[0].slice(1) || 'index.html';
     if (name === 'favicon.ico') { res.writeHead(204); res.end(); return; }
@@ -171,7 +190,7 @@ const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 400)); });
     await page.goto(url);
-    await page.waitForFunction('window.ProofOutcome !== undefined && window.ScreenDateEndedDiscomfort !== undefined && window.ReviewCTA !== undefined', null, { timeout: 60000 });
+    await page.waitForFunction('window.ProofOutcome !== undefined && window.ScreenDateEndedDiscomfort !== undefined && window.ReviewCTA !== undefined && window.ScreenDateAutoClosed !== undefined && window.ScreenDateEndedAccountGone !== undefined', null, { timeout: 60000 });
     await page.evaluate(({w, h, render, shipped}) => {
       window.SHIPPED = shipped;
       const stage = document.getElementById('stage');
