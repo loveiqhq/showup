@@ -193,7 +193,9 @@ final class ChatFitTests: XCTestCase {
         var failures: [String] = []
         // Only where a person can type: not B (no field), D (the field waits), F and K (the sheet is up) or I
         // (no field until the chat has loaded).
-        let typing = chats.filter { !["B start", "D guide", "F end sheet", "I couldn't load", "K end didn't go through"].contains($0.0) }
+        let noTyping = ["B start", "B start, one chip fewer", "D guide", "220 D guide, no later time", "F end sheet",
+                        "I couldn't load", "K end didn't go through"]
+        let typing = chats.filter { !noTyping.contains($0.0) }
         for type in [DynamicTypeSize.large, .xxxLarge, .accessibility2] {
             for device in phones where device.height >= 500 {
                 // About two fifths of a phone, as the iOS keyboard and Gboard take, 250 to 330.
