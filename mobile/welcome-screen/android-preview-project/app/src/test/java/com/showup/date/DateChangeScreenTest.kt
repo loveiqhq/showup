@@ -179,7 +179,7 @@ class DateChangeScreenTest {
 
     @Test
     fun `J locked, Suggest another is first, I agree second and Messaging opens at shows, in place of the locked card`() = runComposeUiTest {
-        val d = date(request = timeSuggestion(false), change = change(pending = listOf(timeSuggestion(false))))
+        val d = date(request = timeSuggestion(false), change = change(pending = listOf(timeSuggestion(false)))).copy(changeAllowed = true)
         val counters = mutableListOf<String>()
         setContent { DateScreen(ui(d, now = locked), zone = berlin, onSuggestAnother = { counters += it }) }
         onNodeWithText("Suggest another").assertExists()
@@ -196,6 +196,34 @@ class DateChangeScreenTest {
         assertTrue(if (sameRow) first.left < agree.left else first.bottom <= agree.top)
         onNodeWithTag(DATE_REQUEST_FIRST_TAG).performClick()
         assertEquals(listOf("t1"), counters)
+    }
+
+    @Test
+    fun `J locked with no later time, Suggest another is gone and I agree stands alone, full width, and answers`() = runComposeUiTest {
+        val agrees = mutableListOf<Unit>()
+        var d by mutableStateOf(date(request = timeSuggestion(false)).copy(changeAllowed = true))
+        setContent { DateScreen(ui(d), zone = berlin, onAgree = { agrees += Unit }) }
+        val first = onNodeWithTag(DATE_REQUEST_FIRST_TAG).fetchSemanticsNode().boundsInRoot
+        val beside = onNodeWithTag(DATE_REQUEST_AGREE_TAG).fetchSemanticsNode().boundsInRoot
+        // The next read: the server says no new time can be suggested. The request itself stays open.
+        d = date(request = timeSuggestion(false), change = DateChange(emptyList(), null, emptyList()))
+        waitForIdle()
+        onAllNodesWithText("Suggest another").assertCountEquals(0)
+        onAllNodesWithTag(DATE_REQUEST_FIRST_TAG).assertCountEquals(0)
+        onNodeWithText("Messaging opens at 17:30").assertExists()
+        val alone = onNodeWithTag(DATE_REQUEST_AGREE_TAG).fetchSemanticsNode()
+        assertEquals(minOf(first.left, beside.left), alone.boundsInRoot.left, 1f)
+        assertEquals(maxOf(first.right, beside.right), alone.boundsInRoot.right, 1f)
+        assertEquals(48f, alone.size.height / alone.layoutInfo.density.density, 0.5f)
+        onNodeWithTag(DATE_REQUEST_AGREE_TAG).performClick()
+        assertEquals(1, agrees.size)
+    }
+
+    @Test
+    fun `E the chat open, Open chat stays when no later time is left`() = runComposeUiTest {
+        setContent { DateScreen(ui(date(request = timeSuggestion(false)), now = open), zone = berlin) }
+        onNodeWithText("Open chat").assertExists()
+        onNodeWithText("I agree").assertExists()
     }
 
     // ── I · the locked card's pill ──────────────────────────────────────────────────────────

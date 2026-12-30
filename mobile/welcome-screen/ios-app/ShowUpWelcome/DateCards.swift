@@ -434,7 +434,7 @@ struct CoordinateModule: View {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
             RequestCoordinate(date: date, request: request, locked: state == .locked, now: now, zone: zone,
                               agreeing: agreeing, agreeFailed: agreeFailed, onOpenChat: onOpenChat, onAgree: onAgree,
-                              onSuggestAnother: { onSuggestAnother(request.id) })
+                              onSuggestAnother: changeOpen(date, now: now) ? { onSuggestAnother(request.id) } : nil)
         } else if state == .unread, let unread = date.unread {
             UnreadCoordinate(match: date.match, unread: unread, now: now, zone: zone, onOpenChat: onOpenChat)
         } else {
@@ -611,7 +611,8 @@ private struct UnreadCoordinate: View {
 /// Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its baseline.
 /// Under it the amber deadline box, then two 48 pills, gap 8: the first `Open chat`
 /// (the chat is open, E) or `Suggest another` (locked, J), the second `I agree` -- the binding action sits second, so a
-/// quick tap on the first never agrees. L's red line retries; J adds `Messaging opens at {opensAt}`. Android's
+/// quick tap on the first never agrees. Locked with no new suggestion possible (the picker would be empty),
+/// `onSuggestAnother` is nil and `I agree` stands alone, full width. L's red line retries; J adds `Messaging opens at {opensAt}`. Android's
 /// `RequestCoordinate`.
 private struct RequestCoordinate: View {
     let date: ActiveDate
@@ -623,7 +624,7 @@ private struct RequestCoordinate: View {
     let agreeFailed: Bool
     let onOpenChat: () -> Void
     let onAgree: () -> Void
-    let onSuggestAnother: () -> Void
+    let onSuggestAnother: (() -> Void)?
 
     var body: some View {
         let tone = ReasonTone.orange
@@ -691,45 +692,54 @@ private struct RequestButtons: View {
     let tone: ReasonTone
     let locked: Bool
     let agreeing: Bool
-    let onFirst: () -> Void
+    /// Nil: no new suggestion is possible (the picker would be empty), and `I agree` stands alone, full width.
+    let onFirst: (() -> Void)?
     let onAgree: () -> Void
 
     var body: some View {
-        // Side by side while both labels fit a half, stacked full width (the first on top, the binding I agree below)
-        // when one does not: a pill is 48 as drawn and grows with its text, never truncated (the 196 fit sweep).
-        ButtonPair(gap: 8) {
-            Button(action: onFirst) {
-                HStack(spacing: 7) {
-                    BrandIconView(icon: locked ? .refresh : .messageCircle, size: 17, stroke: 2.2, tint: tone.fg)
-                    Text(locked ? ChangeCopy.suggestAnother : DateCopy.openChat)
-                        .font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+        if let onFirst {
+            // Side by side while both labels fit a half, stacked full width (the first on top, the binding I agree below)
+            // when one does not: a pill is 48 as drawn and grows with its text, never truncated (the 196 fit sweep).
+            ButtonPair(gap: 8) {
+                Button(action: onFirst) {
+                    HStack(spacing: 7) {
+                        BrandIconView(icon: locked ? .refresh : .messageCircle, size: 17, stroke: 2.2, tint: tone.fg)
+                        Text(locked ? ChangeCopy.suggestAnother : DateCopy.openChat)
+                            .font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+                    }
+                    .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Capsule().fill(Color.liqElevated))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
                 }
-                .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Capsule().fill(Color.liqElevated))
-                .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+                .buttonStyle(PressScale())
+                .fitTapArea()
+                .fitAnchor("date:request-first")
+                .disabled(agreeing)
+                .accessibilityIdentifier("date:request-first")
+                agreeButton
             }
-            .buttonStyle(PressScale())
-            .fitTapArea()
-            .fitAnchor("date:request-first")
-            .disabled(agreeing)
-            .accessibilityIdentifier("date:request-first")
-            Button(action: onAgree) {
-                HStack(spacing: 7) {
-                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
-                    Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
-                }
-                .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
-                .opacity(agreeing ? 0.6 : 1)
-            }
-            .buttonStyle(PressScale())
-            .fitTapArea()
-            .fitAnchor("date:request-agree")
-            .disabled(agreeing)
-            .accessibilityIdentifier("date:request-agree")
+        } else {
+            agreeButton
         }
+    }
+
+    private var agreeButton: some View {
+        Button(action: onAgree) {
+            HStack(spacing: 7) {
+                BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
+                Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+            }
+            .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+            .opacity(agreeing ? 0.6 : 1)
+        }
+        .buttonStyle(PressScale())
+        .fitTapArea()
+        .fitAnchor("date:request-agree")
+        .disabled(agreeing)
+        .accessibilityIdentifier("date:request-agree")
     }
 }
 

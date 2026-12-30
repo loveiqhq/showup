@@ -93,6 +93,7 @@ class ChangeFitTest {
         { date("G agreed", ChangeSamples.dateUi(ChangeSamples.G_DATE)) },
         { date("I tiles, locked", ChangeSamples.dateUi(ChangeSamples.DATE, DateSamples.A_NOW)) },
         { date("J request, chat locked", ChangeSamples.dateUi(ChangeSamples.E_DATE, DateSamples.A_NOW)) },
+        { date("221 F no later time", ChangeSamples.dateUi(ChangeSamples.E_DATE.copy(changeAllowed = false), DateSamples.A_NOW)) },
         { date("L agree failed", ChangeSamples.dateUi(ChangeSamples.E_DATE, agreeFailed = true)) },
         { date("L agree failed, locked", ChangeSamples.dateUi(ChangeSamples.E_DATE, DateSamples.A_NOW, agreeFailed = true)) },
     )
@@ -182,6 +183,9 @@ class ChangeFitTest {
         val first = f.tagged(DATE_REQUEST_FIRST_TAG)
         val agree = f.tagged(DATE_REQUEST_AGREE_TAG)
         val tab = f.tagged(TAB_BAR_TAG)
+        if (frame.label == "221 F no later time" && (first != null || agree == null)) {
+            fail("I agree alone", "WRONG BUTTONS", "first drawn: ${first != null}, I agree drawn: ${agree != null}")
+        }
         if (frame.label.first() in "EJ" || frame.label.startsWith("L agree")) {
             if (first == null || agree == null) fail("the request card's buttons", "NOT DRAWN", frame.label)
             else if (whole) {

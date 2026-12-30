@@ -11,7 +11,7 @@ final class ChatReasonsTests: XCTestCase {
         let table = ChatReason.allCases.map { [$0.rawValue, $0.label, $0.draft ?? "-"] }
         XCTAssertEqual(table, [
             ["on_my_way", "I'm on my way", "On my way now — see you in a few!"],
-            ["arrived", "I arrived", "I'm here at the meeting spot — see you soon!"],
+            ["arrived", "I arrived", "I'm here at the meeting point — see you soon!"],
             ["cant_find", "I can't spot you", "I'm here but can't spot you — where are you sitting?"],
             ["when_arrive", "When will you arrive?", "When do you think you'll get here?"],
             ["change_time", "Change meet time", "-"],

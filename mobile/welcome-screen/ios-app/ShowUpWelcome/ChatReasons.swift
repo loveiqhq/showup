@@ -67,7 +67,7 @@ enum ChatReason: String, CaseIterable, Sendable {
     var draft: String? {
         switch self {
         case .onMyWay: return "On my way now — see you in a few!"
-        case .arrived: return "I'm here at the meeting spot — see you soon!"
+        case .arrived: return "I'm here at the meeting point — see you soon!"
         case .cantFind: return "I'm here but can't spot you — where are you sitting?"
         case .whenArrive: return "When do you think you'll get here?"
         case .runningLate: return "Running about 10 min late — sorry! Almost there."

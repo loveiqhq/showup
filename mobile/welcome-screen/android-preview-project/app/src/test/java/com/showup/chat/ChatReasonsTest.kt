@@ -13,7 +13,7 @@ class ChatReasonsTest {
         assertEquals(
             listOf(
                 Triple("on_my_way", "I'm on my way", "On my way now — see you in a few!"),
-                Triple("arrived", "I arrived", "I'm here at the meeting spot — see you soon!"),
+                Triple("arrived", "I arrived", "I'm here at the meeting point — see you soon!"),
                 Triple("cant_find", "I can't spot you", "I'm here but can't spot you — where are you sitting?"),
                 Triple("when_arrive", "When will you arrive?", "When do you think you'll get here?"),
                 Triple("change_time", "Change meet time", null),

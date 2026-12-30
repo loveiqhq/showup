@@ -28,7 +28,7 @@ object ChangeCopy {
     const val CARD_YOU = "You suggested"
     const val CARD_THEY = "%s suggested"
     const val CARD_TIME = "Meet time"
-    const val CARD_PLACE = "Meeting place"
+    const val CARD_PLACE = "Meeting point"
     const val WAITING_FOR = "Waiting for %s"
     const val AGREED = "Agreed"
     const val AGREED_AT = "Agreed · %s"

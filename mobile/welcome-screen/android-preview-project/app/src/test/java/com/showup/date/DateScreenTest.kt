@@ -188,7 +188,7 @@ class DateScreenTest {
         onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
         val layouts = mutableListOf<TextLayoutResult>()
-        onNodeWithText("Running late / Can't find your date at the spot? Tell Leonie here!", useUnmergedTree = true)
+        onNodeWithText("Running late / Can't find your date at the meeting point? Tell Leonie here!", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val hint = layouts.single()
         assertTrue("the full hint wraps at 390", hint.lineCount >= 2)

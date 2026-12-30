@@ -23,6 +23,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -85,7 +87,7 @@ def without_comments(src):
 
 
 # ── the copy, quoted from the tickets ──────────────────────────────────────────────────────────
-ticket = read(TICKET)
+ticket = latest(read(TICKET))
 update = read(UPDATE_TICKET)
 section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
 update_section = update.split("## Copy", 1)[1].split("\n## ", 1)[0]

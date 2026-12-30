@@ -11,7 +11,7 @@ Shell components: `design_handoff_showup/components/shared.jsx` · Tokens: `desi
 
 ## Description
 
-If **{name}'s account is blocked** (by our team) **or deleted** (through support or the store) while a date is on — from the match until the date ended — the server closes the date for the remaining person. They see one screen. The date counts by **their own facts**: confirmed if they had tapped I'm here, otherwise it doesn't count. **No review.** Search opens at once.
+If **{name}'s account is blocked** (by our team) **or deleted** (through support or the store) while a date is on — from the match until the date ended — the server closes the date for the remaining person. They see one screen. Before the meet time the date is off and **doesn't count for anyone, even after an I'm here** (confirmed 30 Dec 2026). From the meet time it counts by **their own facts**: confirmed if they had tapped I'm here, otherwise it doesn't count. **No review.** Search opens at once.
 
 And: **a person can't delete their own account in the app while a date is active** — that would be a free way out of a date.
 
@@ -25,7 +25,7 @@ And: **a person can't delete their own account in the app while a date is active
 
 ## Decided before build (16 Nov – 16 Dec 2026)
 
-- **Own facts, no review** (7 Dec): ✓ if you'd tapped I'm here (incl. being confirmed or a scan), else the date doesn't count. Never "not confirmed" — it wasn't your fault.
+- **Own facts, no review** (7 Dec): from the meet time, ✓ if you'd tapped I'm here (incl. being confirmed or a scan), else the date doesn't count. Before the meet time it never counts, even after an I'm here (30 Dec). Never "not confirmed" — it wasn't your fault.
 - **Before the meet time the title is "Your date is off."** (16 Dec) — the date never happened.
 - **Deleting your own account is refused while a date is active** (16 Nov, kept 16 Dec).
 - **Warm, not technical** (16 Dec): the body opens with "We're sorry to tell you that…" and never says why the account is gone (blocked or deleted).
@@ -55,7 +55,7 @@ And: **a person can't delete their own account in the app while a date is active
 
 **Closing the date (server)** — when an account is blocked or deleted, for each of its dates that is still on (from the match until ended):
 - close it inside Date 06's per-date serialisation: state **ended**, `end_reason account_gone`, `entry account_closed`;
-- the remaining person's record: **✓** if they had their own I'm here (or were confirmed, or scanned), else **no date** (doesn't count) — never "not confirmed";
+- the remaining person's record: before the meet time **no date** (doesn't count), even with an I'm here; from the meet time **✓** if they had their own I'm here (or were confirmed, or scanned), else **no date** (doesn't count) — never "not confirmed";
 - the blocked / deleted account's records for that date are not used;
 - cancel the + 2 h job, close open suggestions, call-off requests and the chat;
 - notify the remaining person (realtime; push copy later).

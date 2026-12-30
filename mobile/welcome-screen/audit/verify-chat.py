@@ -27,6 +27,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -74,7 +76,7 @@ kt = norm(joined_literals("\n".join(read(p) for p in kt_files)))
 sw = norm(joined_literals("\n".join(read(p) for p in sw_files)))
 
 # ── the copy, quoted from the ticket ───────────────────────────────────────────────────────────
-ticket = read(TICKET)
+ticket = latest(read(TICKET))
 section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
 quoted = [norm(q) for q in re.findall(r"`([^`]+)`", section)]
 # Not copy: the reference's component names the copy section mentions.

@@ -28,6 +28,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -82,7 +84,7 @@ def runs(s):
 # styles it). Each piece is still required, and the join is checked below; the ticket's string is not exempt.
 PIECES = {
     "You suggested · Meet time": ["You suggested", "Meet time"],
-    "{name} suggested · Meeting place": [" suggested", "Meeting place"],
+    "{name} suggested · Meeting point": [" suggested", "Meeting point"],
 }
 
 
@@ -120,7 +122,7 @@ kt_all = norm(joined_literals("\n".join(read(p) for p in kt_files)))
 sw_all = norm(joined_literals("\n".join(read(p) for p in sw_files)))
 
 # ── the ticket's copy, run by run ───────────────────────────────────────────────────────────────
-ticket = read(TICKET)
+ticket = latest(read(TICKET))
 section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
 quoted = [norm(q) for q in re.findall(r"`([^`]+)`", section)]
 # The update: its `Changed` table (the last cell of each row is what is drawn now), then its New and Unchanged lists.

@@ -29,6 +29,7 @@ date/
   tickets/09-closed-at-meet-plus-2h.md
   tickets/10-match-mate.md
   tickets/12-account-gone.md
+  tickets/2026-12-30-copy-and-additions.md ← Philipp's comments on 212, 216, 220, 221, wins over all of the above
   spec-sheets/01-date-screen.png
   spec-sheets/02-coordinate-chat.png
   spec-sheets/03-arrival-checkin.png

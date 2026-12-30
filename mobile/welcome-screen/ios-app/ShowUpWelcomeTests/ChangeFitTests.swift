@@ -127,12 +127,20 @@ final class ChangeFitTests: XCTestCase {
         ]
     }
 
+    /// Leonie's request on the locked card with no time left to counter with: `I agree` alone.
+    private var noLaterTime: ActiveDate {
+        var d = ChangeSamples.lockedRequest
+        d.changeAllowed = false
+        return d
+    }
+
     private var dateFrames: [Frame] {
         [dateFrame("D yours waiting", ChangeSamples.dateUi(ChangeSamples.dDate)),
          dateFrame("E request, chat open", ChangeSamples.dateUi(ChangeSamples.eDate)),
          dateFrame("G agreed", ChangeSamples.dateUi(ChangeSamples.gDate)),
          dateFrame("I pill, locked", ChangeSamples.dateUi(ChangeSamples.date, now: DateSamples.aNow)),
          dateFrame("J request, chat locked", ChangeSamples.dateUi(ChangeSamples.eDate, now: DateSamples.aNow)),
+         dateFrame("221 F no later time", ChangeSamples.dateUi(noLaterTime, now: DateSamples.aNow)),
          dateFrame("L agree failed", ChangeSamples.dateUi(ChangeSamples.eDate, agreeFailed: true)),
          dateFrame("L agree failed, locked", ChangeSamples.dateUi(ChangeSamples.eDate, now: DateSamples.aNow, agreeFailed: true))]
     }
@@ -191,6 +199,10 @@ final class ChangeFitTests: XCTestCase {
             if last.maxY - shift > footer.minY + 0.5 {
                 found.append("\(tag): the last row ends \(last.maxY - shift - footer.minY) under the footer at the end of the scroll")
             }
+        }
+
+        if label == "221 F no later time", f["date:request-first"] != nil || f["date:request-agree"] == nil {
+            found.append("\(tag): I agree should stand alone (first drawn: \(f["date:request-first"] != nil), I agree drawn: \(f["date:request-agree"] != nil))")
         }
 
         // The request card (E, J, L): both buttons wholly on the screen above the TabBar at 375 x 667, default type.

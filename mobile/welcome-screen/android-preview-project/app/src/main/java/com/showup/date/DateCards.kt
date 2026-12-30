@@ -124,6 +124,7 @@ import com.showup.designsystem.PrimaryButton
 import com.showup.designsystem.PrimaryButtonVariant
 import com.showup.designsystem.ShowUpCount
 import com.showup.change.changeClock
+import com.showup.change.changeOpen
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import com.showup.designsystem.ShowUpCountSize
@@ -517,7 +518,7 @@ internal fun CoordinateModule(
     date.changeRequest?.takeIf { requestShown(date, arrival) }?.let { request ->
         RequestCoordinate(
             date, request, state == DateState.Locked, now, zone, agreeing, agreeFailed, onOpenChat, onAgree,
-            { onSuggestAnother(request.id) }, modifier,
+            if (changeOpen(date, now)) { { onSuggestAnother(request.id) } } else null, modifier,
         )
         return
     }
@@ -718,7 +719,9 @@ const val DATE_REQUEST_OPENS_TAG = "date:request-opens"
  * rail. Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its
  * baseline. Under it the amber deadline box, then two 48 pills, gap 8: the first
  * `Open chat` (the chat is open, E) or `Suggest another` (locked, J), the second `I agree` -- the binding action
- * sits second, so a quick tap on the first never agrees. L's red line retries; J adds `Messaging opens at {opensAt}`.
+ * sits second, so a quick tap on the first never agrees. Locked with no new suggestion possible (the picker would be
+ * empty), [onSuggestAnother] is null and `I agree` stands alone, full width. L's red line retries; J adds
+ * `Messaging opens at {opensAt}`.
  */
 @Composable
 private fun RequestCoordinate(
@@ -731,7 +734,7 @@ private fun RequestCoordinate(
     agreeFailed: Boolean,
     onOpenChat: () -> Unit,
     onAgree: () -> Unit,
-    onSuggestAnother: () -> Unit,
+    onSuggestAnother: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
@@ -779,9 +782,13 @@ private fun RequestCoordinate(
  * one node per button for TalkBack -- and `I agree` sits at .6, as the 194 End date and 195 waits do.
  */
 @Composable
-private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean, onFirst: () -> Unit, onAgree: () -> Unit) {
+private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean, onFirst: (() -> Unit)?, onAgree: () -> Unit) {
     val pill = RoundedCornerShape(50)
     val inert = Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }
+    if (onFirst == null) {
+        RequestAgree(tone, agreeing, inert, onAgree, Modifier.fillMaxWidth())
+        return
+    }
     // Side by side while both labels fit a half, stacked full width (the first on top, the binding I agree below)
     // when one does not: a pill is 48 as drawn and grows with its text, never truncated (the 196 fit sweep).
     ButtonPair(
@@ -805,23 +812,26 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
                 )
             }
         },
-        second = {
-            Row(
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .alpha(if (agreeing) 0.6f else 1f)
-                    .testTag(DATE_REQUEST_AGREE_TAG)
-                    .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onAgree))
-                    .pillShadows(SolidColor(tone.fg), ShadowCta)
-                    .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(BrandIcon.Check, 17.dp, tint = Elevated, strokeWidth = 2.6f)
-                Text(ChangeCopy.I_AGREE, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-        },
+        second = { RequestAgree(tone, agreeing, inert, onAgree) },
     )
+}
+
+@Composable
+private fun RequestAgree(tone: ReasonTone, agreeing: Boolean, inert: Modifier, onAgree: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .alpha(if (agreeing) 0.6f else 1f)
+            .testTag(DATE_REQUEST_AGREE_TAG)
+            .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onAgree))
+            .pillShadows(SolidColor(tone.fg), ShadowCta)
+            .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(BrandIcon.Check, 17.dp, tint = Elevated, strokeWidth = 2.6f)
+        Text(ChangeCopy.I_AGREE, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    }
 }
 
 const val DATE_IM_HERE_TAP_TAG = "date:im-here-tap"

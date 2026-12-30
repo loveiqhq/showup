@@ -163,7 +163,7 @@ class ChangeThreadScreenTest {
     @Test
     fun `a retired place keeps its card, with no answer, and the line names what stays`() = runComposeUiTest {
         setContent { Screen(thread(listOf(s.RETIRED))) }
-        cardText("LEONIE SUGGESTED · MEETING PLACE").assertExists()
+        cardText("LEONIE SUGGESTED · MEETING POINT").assertExists()
         cardText("Bar Lenz").assertExists()
         cardText("Cafe Krone").assertExists()
         cardText("Bar · Reichenberger Str. 9").assertExists()

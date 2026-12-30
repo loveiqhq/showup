@@ -32,7 +32,7 @@ enum ChangeCopy {
     static let cardYou = "You suggested"
     static func cardThey(_ name: String) -> String { "\(name) suggested" }
     static let cardTime = "Meet time"
-    static let cardPlace = "Meeting place"
+    static let cardPlace = "Meeting point"
     static func waitingFor(_ name: String) -> String { "Waiting for \(name)" }
     static let agreed = "Agreed"
     static func agreedAt(_ time: String) -> String { "Agreed · \(time)" }

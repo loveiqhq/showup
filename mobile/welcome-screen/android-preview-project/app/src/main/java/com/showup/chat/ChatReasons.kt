@@ -42,7 +42,7 @@ enum class ChatReason(
     val tone: ReasonTone,
 ) {
     OnMyWay("on_my_way", "I'm on my way", "On my way now — see you in a few!", BrandIcon.Navigation, ReasonTone.Orange),
-    Arrived("arrived", "I arrived", "I'm here at the meeting spot — see you soon!", BrandIcon.Check, ReasonTone.Orange),
+    Arrived("arrived", "I arrived", "I'm here at the meeting point — see you soon!", BrandIcon.Check, ReasonTone.Orange),
     CantFind("cant_find", "I can't spot you", "I'm here but can't spot you — where are you sitting?", BrandIcon.Binoculars, ReasonTone.Orange),
     WhenArrive("when_arrive", "When will you arrive?", "When do you think you'll get here?", BrandIcon.Walking, ReasonTone.Orange),
     ChangeTime("change_time", "Change meet time", null, BrandIcon.Clock, ReasonTone.Violet),
