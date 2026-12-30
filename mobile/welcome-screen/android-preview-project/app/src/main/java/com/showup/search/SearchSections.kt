@@ -515,10 +515,12 @@ private fun MeetCard(profile: SearchProfile, zone: ZoneId, modifier: Modifier = 
                     )
                 }
                 // Centred on the two lines beside it, as `align-items: center` draws it.
-                ShowUpCount(
-                    profile.attendedCount, Modifier.align(Alignment.CenterVertically).testTag(MEET_COUNT_TAG),
-                    size = ShowUpCountSize.Xs,
-                )
+                val pill = Modifier.align(Alignment.CenterVertically).testTag(MEET_COUNT_TAG)
+                if (profile.showUp != null) {
+                    ShowUpCount(profile.showUp, ShowUpCountSize.Xs, pill)
+                } else {
+                    ShowUpCount(profile.attendedCount, pill, size = ShowUpCountSize.Xs)
+                }
             }
         }
     }

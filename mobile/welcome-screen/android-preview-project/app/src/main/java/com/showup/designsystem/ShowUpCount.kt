@@ -204,7 +204,7 @@ fun showUpRecordScale(room: Int?, fixed: Int, scalable: Int, floor: Float = SHOW
 
 /**
  * The reference's `ShowUpCount` of 8 Dec 2026: `●●●●○ 4/5 ⓘ`, or `New ⓘ`. A NEW composable beside the count one, which
- * Search keeps as built (Esma: the record is on the Date screen only until Search 01 ships). iOS's twin is
+ * Search keeps as built (Esma: the record is on the Date screen and its profile only until Search 01 ships). iOS's twin is
  * `ShowUpRecordCount(record:size:)` (its `ShowUpCount` is generic over a photo glass, so the record is its own view).
  *
  * Soft variant only. The pill is drawn exactly as the reference and is NOT a button: the ⓘ opens `ShowUpInfoSheet`, which

@@ -9,6 +9,7 @@
  */
 package com.showup.search
 
+import com.showup.designsystem.ShowUpRecord
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
 import com.showup.api.ShowUpApi
@@ -64,6 +65,8 @@ data class SearchProfile(
     val interests: List<String>,
     /** "Charms from past dates" have no source until post-date ratings ship: always empty today. */
     val charms: List<Charm> = emptyList(),
+    /** The match's last 5 counted dates, set by the Date screen: the meet card draws it for [attendedCount]. Null in Search. */
+    val showUp: ShowUpRecord? = null,
 )
 
 /** A charm from a past date (callout 21). Nothing sends one yet. */

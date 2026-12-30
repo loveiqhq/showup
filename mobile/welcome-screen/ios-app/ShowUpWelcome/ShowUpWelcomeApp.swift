@@ -1437,7 +1437,7 @@ private struct TutorialFlow: View {
             },
             onSeeProfile: {
                 dateModel.leftFor(.searchProfile)
-                dateProfileModel.open()
+                dateProfileModel.open(record: dateModel.state.date?.match.showUp)
             },
             // The red link opens Date 07's Cancel my date sheet (SHOWUP-214). Whether the link or its quiet line shows is
             // `cancelSlot`'s; the model opens only while the link shows.

@@ -11,6 +11,7 @@ package com.showup.date
 import com.showup.analytics.RecordingAnalytics
 import com.showup.api.CallFailure
 import com.showup.api.Outcome
+import com.showup.designsystem.ShowUpRecord
 import com.showup.search.SearchSamples
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,6 +71,18 @@ class DateProfileViewModelTest {
         advanceUntilIdle()
         assertEquals(SearchSamples.FULL, vm.state.value!!.current)
         assertEquals("one visit, one view", 1, analytics.of("screen_viewed").size)
+    }
+
+    @Test
+    fun `it carries the Date screen's record, through a retry too`() = runTest(dispatcher) {
+        store.profile = Outcome.Failed(CallFailure.Server)
+        val vm = vm()
+        vm.open(ShowUpRecord(4, 5))
+        advanceUntilIdle()
+        store.profile = Outcome.Ok(SearchSamples.FULL)
+        vm.retry()
+        advanceUntilIdle()
+        assertEquals(ShowUpRecord(4, 5), vm.state.value!!.current!!.showUp)
     }
 
     @Test
