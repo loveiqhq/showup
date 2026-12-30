@@ -1,4 +1,5 @@
 import type { CheckInMotivation } from '../../check-ins/util/check-in-flow';
+import { mergeIntervals, overlapWindows } from '../util/search';
 import type { HourSpan } from '../util/search';
 import type { RankerConfig } from './ranker-config';
 
@@ -82,7 +83,7 @@ export function motivationsCompatible(
 /** Hours of a person's chosen hours still ahead at `now` (filter 1). */
 export function remainingHours(spans: readonly HourSpan[], now: Date): number {
   return (
-    merge(
+    mergeIntervals(
       spans.map((s) => ({
         start: Math.max(s.start.getTime(), now.getTime()),
         end: s.end.getTime(),
@@ -93,48 +94,22 @@ export function remainingHours(spans: readonly HourSpan[], now: Date): number {
 
 /**
  * The shared hours still ahead of two people: when the first starts (0 when one is already running)
- * and how many hours are left in total. Null when they share none. Filter 2 and the Time score read
- * this; the meet hour shown on the card is `earliestMeetAt`, which the caller requires as well.
+ * and how many hours are left in total. Null when they share none. The Time score reads
+ * this; whether a date still fits, and when, is `meetTime`.
  */
 export function overlapAhead(
   a: readonly HourSpan[],
   b: readonly HourSpan[],
   now: Date,
 ): { startsInH: number; remainingH: number } | null {
-  const shared: Array<{ start: number; end: number }> = [];
-  for (const x of a) {
-    for (const y of b) {
-      const start = Math.max(
-        x.start.getTime(),
-        y.start.getTime(),
-        now.getTime(),
-      );
-      const end = Math.min(x.end.getTime(), y.end.getTime());
-      if (end > start) shared.push({ start, end });
-    }
-  }
-  const merged = merge(shared);
-  if (merged.length === 0) return null;
+  const ahead = overlapWindows(a, b)
+    .map((w) => ({ start: Math.max(w.start, now.getTime()), end: w.end }))
+    .filter((w) => w.end > w.start);
+  if (ahead.length === 0) return null;
   return {
-    startsInH: (merged[0].start - now.getTime()) / HOUR_MS,
-    remainingH: merged.reduce((sum, s) => sum + (s.end - s.start), 0) / HOUR_MS,
+    startsInH: (ahead[0].start - now.getTime()) / HOUR_MS,
+    remainingH: ahead.reduce((sum, s) => sum + (s.end - s.start), 0) / HOUR_MS,
   };
-}
-
-/** Intervals sorted and merged, so an hour two spans both hold is counted once. */
-function merge(
-  spans: Array<{ start: number; end: number }>,
-): Array<{ start: number; end: number }> {
-  const sorted = spans
-    .filter((s) => s.end > s.start)
-    .sort((p, q) => p.start - q.start);
-  const out: Array<{ start: number; end: number }> = [];
-  for (const s of sorted) {
-    const last = out[out.length - 1];
-    if (last && s.start <= last.end) last.end = Math.max(last.end, s.end);
-    else out.push({ ...s });
-  }
-  return out;
 }
 
 /** What one candidate is scored from. Everything is the two people's own data; nothing sensitive. */
@@ -214,6 +189,7 @@ export function scoreOf(i: ScoreInputs, config: RankerConfig): ScoreParts {
     fw.motivation * motivationFit + fw.vibe * vibeFit + fw.profile * profileFit;
 
   const soon = clamp01(1 - i.overlap.startsInH / config.time_horizon_h);
+  // Never below 0.375 for anyone who passed filter 2: buffer + date is 1 h 30 min of shared hours.
   const length = clamp01(i.overlap.remainingH / config.time_full_overlap_h);
   const time =
     config.time_weights.soon * soon + config.time_weights.length * length;

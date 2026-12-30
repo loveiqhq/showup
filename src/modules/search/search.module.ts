@@ -24,6 +24,6 @@ import { SearchService } from './search.service';
   ],
   controllers: [SearchController, SearchDevController],
   providers: [SearchService, RankerConfigService],
-  exports: [SearchService],
+  exports: [SearchService, RankerConfigService],
 })
 export class SearchModule {}

@@ -13,13 +13,16 @@ import {
   likeWithdrawnEvent,
   matchCreatedEvent,
 } from '../analytics/events/server-events';
+import { dateConfirmedEvent } from '../analytics/events/date-events';
 import { CheckInsService } from '../check-ins/check-ins.service';
+import { DateEntity } from '../dates/entities/date.entity';
 import { DatesService } from '../dates/dates.service';
 import { LatLng } from '../location/location.geo';
 import { Profile } from '../profiles/entities/profile.entity';
 import { SafetyService } from '../safety/safety.service';
 import { Availability, SearchService } from '../search/search.service';
-import { earliestMeetAt } from '../search/util/search';
+import { RankerConfigService } from '../search/ranker/ranker-config.service';
+import { meetTime } from '../search/util/search';
 import { isDiscoverable } from '../safety/util/safety';
 import { User } from '../users/entities/user.entity';
 import { CreateLikeDto, likeMessage } from './dto/create-like.dto';
@@ -48,6 +51,7 @@ export class MatchingService {
     private readonly dates: DatesService,
     private readonly analytics: AnalyticsService,
     private readonly search: SearchService,
+    private readonly rankerConfig: RankerConfigService,
   ) {}
 
   /**
@@ -55,16 +59,15 @@ export class MatchingService {
    * answers with that like and fires nothing again, so a background retry can never make a second
    * one.
    *
-   * A match needs mutual interest AND an hour both Check-Ins can still meet in (`earliestMeetAt`)
-   * -- not, as before, both people being free at this very minute, which never matched two people
-   * free tonight. Without one the like simply stays open, and closes `no_overlap` when the job
-   * finds the hours gone.
+   * A match needs mutual interest AND a date that still fits both Check-Ins (`meetTime`), read at the
+   * moment the like reached the server: `now`. A like that no longer fits closes `no_overlap` here,
+   * whether or not the expiry job has run.
    *
    * A like that closed without a decision opens again when it is sent again: a new Check-In is a
    * new chance, and the Search queue shows that person again once their like is closed.
    *
    * A LIKE TO SOMEONE NO LONGER AVAILABLE IS ACCEPTED AND CLOSED AT ONCE (Search 02), with the
-   * reason in `closed`: they matched someone else, or the two have no hour left. For a plain like
+   * reason in `closed`: they matched someone else, or no date fits any more. For a plain like
    * that is all -- it simply never becomes mutual, and the app shows success. For a CONFIRM (the
    * person had liked the sender) it is the refusal: the app shows the sorry sheet for that reason.
    * Confirms are serialised per person in `createMatch`, so of two confirms arriving together the
@@ -73,6 +76,7 @@ export class MatchingService {
   async sendLike(
     senderId: string,
     dto: CreateLikeDto,
+    now: Date = new Date(),
   ): Promise<{ like: Like; match?: Match }> {
     const targetId = dto.targetUserId;
     if (targetId === senderId) {
@@ -81,6 +85,9 @@ export class MatchingService {
 
     // Locked out of matching until they review their current date — no looking for others meanwhile.
     if (await this.dates.isLockedFromMatching(senderId)) {
+      // Unless this is the like that made that date, sent again because its answer was lost.
+      const won = await this.matchedLike(senderId, targetId);
+      if (won) return won;
       throw new BadRequestException(
         'Finish reviewing your current date before matching again',
       );
@@ -118,8 +125,7 @@ export class MatchingService {
     }
     if (like.status !== LikeStatus.Active) return { like };
 
-    // A match needs an hour both can still meet in, and the other person still free...
-    const now = new Date();
+    // A match needs a date that still fits, and the other person still free...
     const availability = await this.search.availabilityOf(
       senderId,
       targetId,
@@ -141,10 +147,12 @@ export class MatchingService {
     });
     if (!reciprocal) return { like };
 
-    const made = await this.createMatch(senderId, targetId, [
-      like.id,
-      reciprocal.id,
-    ]);
+    const made = await this.createMatch(
+      senderId,
+      targetId,
+      [like.id, reciprocal.id],
+      now,
+    );
     // Lost the race: one of the two took another match first, which closed these likes -- or the
     // hours ran out in between. Either way this confirm is refused, with the reason.
     if (!made) {
@@ -171,7 +179,7 @@ export class MatchingService {
         ),
       };
     }
-    const { match, withdrawn } = made;
+    const { match, withdrawn, date } = made;
     void this.analytics.trackServerEvent({
       userId: senderId,
       ...matchCreatedEvent({ matchId: match.id }),
@@ -198,11 +206,13 @@ export class MatchingService {
     like.status = LikeStatus.Matched;
     like.matchId = match.id;
 
-    // Auto-create the confirmed date for this new match (Epic 7, SHOWUP-51). Best-effort — it must
-    // never break matching, so any failure or "not enough info to suggest a date" is swallowed.
-    await this.dates
-      .createConfirmedDateForMatch(senderId, targetId)
-      .catch(() => undefined);
+    if (date.created) {
+      // Counted once per date, keyed to the canonical first participant.
+      void this.analytics.trackServerEvent({
+        userId: date.date.userAId,
+        ...dateConfirmedEvent(date.date),
+      });
+    }
 
     return { like, match };
   }
@@ -237,6 +247,21 @@ export class MatchingService {
     return (await this.likes.findOne({ where: { id: like.id } })) ?? like;
   }
 
+  /** This person's like that made a match still on, with that match -- or null. */
+  private async matchedLike(
+    senderId: string,
+    receiverId: string,
+  ): Promise<{ like: Like; match: Match } | null> {
+    const like = await this.likes.findOne({
+      where: { senderId, receiverId, status: LikeStatus.Matched },
+    });
+    if (!like?.matchId) return null;
+    const match = await this.matches.findOne({
+      where: { id: like.matchId, status: MatchStatus.Active },
+    });
+    return match && { like, match };
+  }
+
   /** The match that took this person, when they have one: what closed a like to them. */
   private async activeMatchIdOf(userId: string): Promise<string | null> {
     const match = await this.matches.findOne({
@@ -261,7 +286,15 @@ export class MatchingService {
     const existing = await this.likes.findOne({
       where: { senderId, receiverId },
     });
-    if (existing?.status === LikeStatus.Withdrawn) {
+    // Date 11: a call-off both answered Match again Yes puts the two back in each other's Search, so
+    // the like that made the called-off match opens again too.
+    const again =
+      existing?.status === LikeStatus.Matched &&
+      !(await this.matchedLike(senderId, receiverId)) &&
+      (await this.search.calledOffMutualYes(senderId, [receiverId])).has(
+        receiverId,
+      );
+    if (existing && (existing.status === LikeStatus.Withdrawn || again)) {
       existing.status = LikeStatus.Active;
       existing.closedReason = null;
       existing.closedAt = null;
@@ -295,6 +328,9 @@ export class MatchingService {
    * (one of the pair took another match first), nothing is created and null is returned. Without
    * the lock, two mutual likes arriving together for one person made two matches.
    *
+   * The date is made here too, at the `meetTime` of this same confirm; null is also returned when no
+   * date fits any more.
+   *
    * WHICH LIKES CLOSE: every open like with either person at either end ("either person's other
    * like became mutual first", `like_withdrawn`). Their recipients see them as Too late.
    */
@@ -302,11 +338,14 @@ export class MatchingService {
     u1: string,
     u2: string,
     likeIds: string[],
+    now: Date,
   ): Promise<{
     match: Match;
+    date: { date: DateEntity; created: boolean };
     withdrawn: Array<{ senderId: string; receiverId: string; openedAt: Date }>;
   } | null> {
     const [userAId, userBId] = orderedUserPair(u1, u2);
+    const config = await this.rankerConfig.current();
     return this.dataSource.transaction(async (manager) => {
       await manager.query(
         `SELECT "id" FROM "users" WHERE "id" = ANY($1::uuid[]) ORDER BY "id" FOR UPDATE`,
@@ -316,6 +355,15 @@ export class MatchingService {
         where: { id: In(likeIds), status: LikeStatus.Active },
       });
       if (open !== likeIds.length) return null;
+
+      const spans = await this.search.liveSpansOf([u1, u2], now, manager);
+      const meetAt = meetTime(
+        spans.get(u1) ?? [],
+        spans.get(u2) ?? [],
+        now,
+        config,
+      );
+      if (!meetAt) return null;
 
       // One row per pair for life (`uq_matches_pair`): the same two people matching again in a
       // later Check-In reactivate it.
@@ -355,12 +403,18 @@ export class MatchingService {
          ) SELECT * FROM closed`,
         [match.id, [userAId, userBId], likeIds],
       );
-      return { match, withdrawn };
+      const date = await this.dates.createConfirmedDateForMatch(
+        u1,
+        u2,
+        meetAt,
+        manager,
+      );
+      return { match, withdrawn, date };
     });
   }
 
   /**
-   * Closes every open like whose two Check-Ins have no meet hour left (`no_overlap`, Search 03):
+   * Closes every open like for which no date fits any more (`no_overlap`, Search 03):
    * the recipient sees it as Out of time, and it stops counting on the badge. Run once a minute by
    * the like-expiry job. State-guarded, so a retry or a double run closes nothing twice.
    */
@@ -373,13 +427,17 @@ export class MatchingService {
     const people = [
       ...new Set(open.flatMap((l) => [l.senderId, l.receiverId])),
     ];
-    const spans = await this.search.liveSpansOf(people, now);
+    const [spans, config] = await Promise.all([
+      this.search.liveSpansOf(people, now),
+      this.rankerConfig.current(),
+    ]);
     const gone = open.filter(
       (l) =>
-        earliestMeetAt(
+        meetTime(
           spans.get(l.senderId) ?? [],
           spans.get(l.receiverId) ?? [],
           now,
+          config,
         ) == null,
     );
     if (gone.length === 0) return 0;

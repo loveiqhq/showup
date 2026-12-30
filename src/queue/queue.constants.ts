@@ -12,7 +12,7 @@ export const QUEUE_DATE_REMINDERS = 'date-reminders';
 /** Check-in expiry reminders (Epic 10, SHOWUP-70): one delayed job per check-in, before it ends. */
 export const QUEUE_CHECK_IN_EXPIRY_NOTIFY = 'check-in-expiry-notify';
 
-/** Like expiry (Search 03): closes open likes whose two Check-Ins have no meet hour left. */
+/** Like expiry (Search 03): closes open likes that no date fits any more. */
 export const QUEUE_LIKE_EXPIRY = 'like-expiry';
 
 /** Coordinate unlock (Date 01): sends `coordinate_unlocked` at meet − 1:30, once per date. */

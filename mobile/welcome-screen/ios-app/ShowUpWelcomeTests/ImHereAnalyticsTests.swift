@@ -35,7 +35,7 @@ final class ImHereAnalyticsTests: XCTestCase {
 
     func testTheTaxonomyIs1_4_38AndEachEventIsTheClients() throws {
         let taxonomy = try taxonomy()
-        XCTAssertEqual(taxonomy["taxonomy_version"] as? String, "1.4.45")
+        XCTAssertEqual(taxonomy["taxonomy_version"] as? String, "1.4.46")
         for name in ImHereAnalytics.events {
             XCTAssertEqual(event(name, in: taxonomy)?["source"] as? String, "client", name)
         }

@@ -45,7 +45,7 @@ class ImHereAnalyticsTest {
 
     @Test
     fun `the taxonomy is 1_4_38 and each event is the client's`() {
-        assertEquals("1.4.45", taxonomy["taxonomy_version"]!!.jsonPrimitive.content)
+        assertEquals("1.4.46", taxonomy["taxonomy_version"]!!.jsonPrimitive.content)
         for (name in ImHereAnalytics.EVENTS) {
             assertEquals(name, "client", event(name)!!["source"]!!.jsonPrimitive.content)
         }

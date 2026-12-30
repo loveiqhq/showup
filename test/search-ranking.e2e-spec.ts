@@ -410,7 +410,7 @@ describe('Matching 01, the ranker (e2e)', () => {
     expect(event?.userId).toBe(maxId);
     expect(event?.properties).toMatchObject({
       feed_request_id: q.feedRequestId,
-      ranker_version: 'launch-2026-10',
+      ranker_version: LAUNCH_RANKER_CONFIG.ranker_version,
       layout: 'one_up',
       is_premium: false,
       eligible_count: 7,

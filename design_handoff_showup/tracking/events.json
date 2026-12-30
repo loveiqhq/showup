@@ -1,5 +1,10 @@
 {
-  "taxonomy_version": "1.4.45",
+  "taxonomy_version": "1.4.46",
+  "changed_in_1_4_46": [
+    "Matching 01 update — when a match can happen and its meet time, 28 Dec 2026.",
+    "like_withdrawn · like_confirm_failed — reason no_overlap now means no date fits any more (meet time + 30 min must end inside both Check-Ins). No new events, no payload change.",
+    "event_count unchanged (309)."
+  ],
   "changed_in_1_4_43": [
     "Date 12 — account blocked or deleted during the date, 16 Dec 2026.",
     "date_ended — also fired with end_reason account_gone, entry account_closed (server). No new events; event_count 310."
@@ -3541,7 +3546,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "One per open like that closed without a decision: matched = either person's other like became mutual first (1 match = 1 date); no_overlap = the two Check-Ins have no meet-time overlap left (Search 03). NEW 1.4.17 (Search 01); reason NEW 1.4.19.",
+          "trigger": "One per open like that closed without a decision: matched = either person's other like became mutual first (1 match = 1 date); no_overlap = the two Check-Ins have no meet-time overlap left (Search 03). NEW 1.4.17 (Search 01); reason NEW 1.4.19. UPDATED 1.4.46 (Matching 01 update, 28 Dec 2026): no_overlap now means NO DATE FITS ANY MORE — the server's meet time (later of overlap start and now + 1 h, rounded up to the quarter hour) plus 30 min no longer ends inside both Check-Ins. Same value name, same screens.",
           "implemented": false
         },
         {
@@ -3665,7 +3670,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "Confirm date in Be sure (mutual) refused by the server because the like closed first. The first confirm to reach the server wins. Back on the Likes list, or on the grid for a profile opened from it (Search 02), the card is closed in place: matched → Too late, no_overlap → Out of time. surface is profile on both: the confirm is only ever made on the profile. NEW 1.4.19 (Search 03).",
+          "trigger": "Confirm date in Be sure (mutual) refused by the server because the like closed first. The first confirm to reach the server wins. Back on the Likes list, or on the grid for a profile opened from it (Search 02), the card is closed in place: matched → Too late, no_overlap → Out of time. surface is profile on both: the confirm is only ever made on the profile. NEW 1.4.19 (Search 03). UPDATED 1.4.46 (Matching 01 update, 28 Dec 2026): no_overlap now means NO DATE FITS ANY MORE — the server's meet time (later of overlap start and now + 1 h, rounded up to the quarter hour) plus 30 min no longer ends inside both Check-Ins. Same value name, same screens.",
           "implemented": false
         },
         {

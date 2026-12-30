@@ -40,6 +40,16 @@ describe('Dates (e2e)', () => {
 
   const id: Record<string, string> = {};
 
+  /** The confirmed date a match of A and B makes, in an hour. */
+  const createDate = async () =>
+    (
+      await dates.createConfirmedDateForMatch(
+        id.a,
+        id.b,
+        new Date(Date.now() + 3_600_000),
+      )
+    ).date;
+
   const seedUser = async (phone: string) =>
     (await users.save(users.create({ phone, status: UserStatus.Active }))).id;
 
@@ -132,52 +142,51 @@ describe('Dates (e2e)', () => {
     );
 
   it('creates a confirmed date for a matched pair, with a suggested venue', async () => {
-    const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    expect(date).not.toBeNull();
-    expect(date!.status).toBe(DateStatus.Confirmed);
-    expect(date!.venueId).toBeTruthy();
+    const date = await createDate();
+    expect(date.status).toBe(DateStatus.Confirmed);
+    expect(date.venueId).toBeTruthy();
 
     const listed = await dates.listForUser(id.a);
-    expect(listed.map((d) => d.id)).toContain(date!.id);
+    expect(listed.map((d) => d.id)).toContain(date.id);
   });
 
   it('cancelling records the canceller and moves the date to cancelled', async () => {
-    const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    const outcome = await cancels.cancel(date!.id, id.a, CANCEL);
+    const date = await createDate();
+    const outcome = await cancels.cancel(date.id, id.a, CANCEL);
     expect(outcome.reason).toBe('cancelled');
     const cancelled = await dates.listForUser(id.a);
-    const row = cancelled.find((d) => d.id === date!.id)!;
+    const row = cancelled.find((d) => d.id === date.id)!;
     expect(row.status).toBe(DateStatus.Cancelled);
     expect(row.cancelledById).toBe(id.a);
   });
 
   it('refuses a review before the date has finished', async () => {
-    const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    await expect(dates.confirmHappened(date!.id, id.a, 5)).rejects.toThrow(
+    const date = await createDate();
+    await expect(dates.confirmHappened(date.id, id.a, 5)).rejects.toThrow(
       /finished/i,
     );
   });
 
   it('completes only when BOTH people confirm it happened', async () => {
-    const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    await markDateFinished(date!.id);
+    const date = await createDate();
+    await markDateFinished(date.id);
 
-    const afterOne = await dates.confirmHappened(date!.id, id.a, 5);
+    const afterOne = await dates.confirmHappened(date.id, id.a, 5);
     expect(afterOne.status).toBe(DateStatus.Confirmed); // still not complete
 
-    const afterBoth = await dates.confirmHappened(date!.id, id.b, 4);
+    const afterBoth = await dates.confirmHappened(date.id, id.b, 4);
     expect(afterBoth.status).toBe(DateStatus.Completed);
   });
 
   it('rejects acting on a date you are not part of', async () => {
-    const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    await expect(cancels.cancel(date!.id, id.c, CANCEL)).rejects.toThrow();
+    const date = await createDate();
+    await expect(cancels.cancel(date.id, id.c, CANCEL)).rejects.toThrow();
   });
 
   it('blocks an invalid stage move (confirming a cancelled date)', async () => {
-    const date = await dates.createConfirmedDateForMatch(id.a, id.b);
-    await cancels.cancel(date!.id, id.a, CANCEL);
-    await expect(dates.confirmHappened(date!.id, id.b, 5)).rejects.toThrow();
+    const date = await createDate();
+    await cancels.cancel(date.id, id.a, CANCEL);
+    await expect(dates.confirmHappened(date.id, id.b, 5)).rejects.toThrow();
   });
 
   it('a mutual like automatically produces a confirmed date (via matching)', async () => {

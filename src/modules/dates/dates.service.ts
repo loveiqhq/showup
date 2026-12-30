@@ -8,13 +8,12 @@ import {
 import { Profile } from '../profiles/entities/profile.entity';
 import { Match } from '../matching/entities/match.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, IsNull, Repository } from 'typeorm';
+import { Between, EntityManager, In, IsNull, Repository } from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import {
   coordinateUnlockedEvent,
   dateCompletedEvent,
-  dateConfirmedEvent,
 } from '../analytics/events/date-events';
 import { CheckInsService } from '../check-ins/check-ins.service';
 import { LocationService } from '../location/location.service';
@@ -55,77 +54,57 @@ export class DatesService {
   ) {}
 
   /**
-   * SHOWUP-51 — create a confirmed date for a freshly matched pair. The app proposes the time (the
-   * start of the two people's overlapping availability) and a venue chosen to be fair to both
-   * people rather than convenient for one of them; the date is created
-   * already "confirmed", so nobody has to accept it. Best-effort: if the pair already has a live
-   * date, or they are not both available, or there is no usable time, it returns without creating one
-   * (so it can never break the matching flow that calls it).
+   * SHOWUP-51 — the confirmed date of a freshly matched pair, at `meetAt` (the match's own `meetTime`,
+   * SHOWUP-222) and at a venue chosen to be fair to both people rather than convenient for one of
+   * them. Created already "confirmed", so nobody has to accept it. Written with the match's
+   * transaction, so there is never a match without its date; the caller sends `date_confirmed` once
+   * that commits. `created` is false when the pair already has a live date, which is returned.
    */
   async createConfirmedDateForMatch(
     u1: string,
     u2: string,
-  ): Promise<DateEntity | null> {
+    meetAt: Date,
+    manager: EntityManager = this.dates.manager,
+  ): Promise<{ date: DateEntity; created: boolean }> {
     const [userAId, userBId] = u1 < u2 ? [u1, u2] : [u2, u1];
 
-    const existing = await this.dates.findOne({
+    const existing = await manager.findOne(DateEntity, {
       where: { userAId, userBId, status: DateStatus.Confirmed },
     });
-    if (existing) return existing;
+    if (existing) return { date: existing, created: false };
 
-    const [ciA, ciB] = await Promise.all([
-      this.checkIns.findActive(u1),
-      this.checkIns.findActive(u2),
-    ]);
-    if (!ciA || !ciB) return null;
-
-    const now = Date.now();
-    const startMs = Math.max(
-      ciA.availabilityStart.getTime(),
-      ciB.availabilityStart.getTime(),
-      now,
-    );
-    const endMs = Math.min(
-      ciA.availabilityEnd.getTime(),
-      ciB.availabilityEnd.getTime(),
-    );
-    if (startMs >= endMs) return null; // no overlapping time left
-
-    // The venue is chosen fairly between the two people. It previously used only `u1`'s location,
-    // which meant the venue always landed next to whoever happened to send the like that completed
-    // the match, while the other person crossed town. That was arbitrary (it depended purely on who
-    // liked second) and systematically unfair to the same side every time.
-    const [locA, locB] = await Promise.all([
-      this.checkIns.activeLocation(u1),
-      this.checkIns.activeLocation(u2),
-    ]);
+    // Where each of them said they would be at the meet time, not where they are now: a match at
+    // 14:00 for 18:00 has nobody checked in yet.
+    const locA = await this.checkIns.locationAt(userAId, meetAt, manager);
+    const locB = await this.checkIns.locationAt(userBId, meetAt, manager);
+    const only = locA ?? locB;
     let venue: { id: string } | null = null;
     if (locA && locB) {
-      venue = await this.location.fairestVenue(locA, locB);
-    } else {
-      // Only one usable location: fall back to nearest. Both people must have an active check-in to
-      // reach this point, and a location is mandatory at check-in, so this is defensive only.
-      const only = locA ?? locB;
-      if (only) venue = await this.location.nearestVenue(only);
+      venue = await this.location.fairestVenue(locA, locB, manager);
+    } else if (only) {
+      // A location is mandatory at check-in, so one of the two missing is defensive only.
+      venue = await this.location.nearestVenue(only, manager);
     }
 
-    const date = await this.dates.save(
-      this.dates.create({
+    const date = await manager.save(
+      manager.create(DateEntity, {
         userAId,
         userBId,
         matchId: null,
-        scheduledAt: new Date(startMs),
+        scheduledAt: meetAt,
         venueId: venue?.id ?? null,
         status: DateStatus.Confirmed,
       }),
     );
-    await this.logChange(date.id, null, DateStatus.Confirmed, null);
-    // Server event (counted once per date), keyed to the canonical first participant.
-    void this.analytics.trackServerEvent({
-      userId: userAId,
-      ...dateConfirmedEvent(date),
-    });
-    return date;
+    await manager.save(
+      manager.create(DateStatusChange, {
+        dateId: date.id,
+        fromStatus: null,
+        toStatus: DateStatus.Confirmed,
+        changedByUserId: null,
+      }),
+    );
+    return { date, created: true };
   }
 
   /** The dates a user is part of, newest first. */

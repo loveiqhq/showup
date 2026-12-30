@@ -3202,7 +3202,7 @@
       "SearchAvailabilityDto": {
         "properties": {
           "meetAt": {
-            "description": "The earliest hour both can still meet in -- only when available",
+            "description": "When the two can meet, worked out for this call -- only when available",
             "format": "date-time",
             "type": "string"
           },
@@ -3435,7 +3435,7 @@
             "type": "array"
           },
           "meetAt": {
-            "description": "The earliest hour both Check-Ins hold that has not started",
+            "description": "When the two can meet: at least the meet buffer from now, on a quarter hour, with the whole date inside both Check-Ins",
             "format": "date-time",
             "type": "string"
           },

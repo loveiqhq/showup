@@ -92,11 +92,11 @@ describe('Matching (e2e)', () => {
     await seedProfile(id.d, 'Dana');
     await seedProfile(id.s, 'Sam');
 
-    // A, B, C available now near the same spot. D is near but only available in 2 hours.
+    // A, B, C available now near the same spot. D is near but only available later, when they no longer are.
     await seedCheckIn(id.a, BRANDENBURG_GATE, hoursFromNow(0), hoursFromNow(3));
     await seedCheckIn(id.b, REICHSTAG, hoursFromNow(0), hoursFromNow(3));
     await seedCheckIn(id.c, REICHSTAG, hoursFromNow(0), hoursFromNow(3));
-    await seedCheckIn(id.d, REICHSTAG, hoursFromNow(2), hoursFromNow(5));
+    await seedCheckIn(id.d, REICHSTAG, hoursFromNow(4), hoursFromNow(7));
   });
 
   afterAll(async () => {
@@ -173,8 +173,8 @@ describe('Matching (e2e)', () => {
     ).rejects.toThrow();
   });
 
-  it('a mutual like does NOT match when one person is not currently available', async () => {
-    await matching.sendLike(id.d, { targetUserId: id.c }); // D is not available now
+  it('a mutual like does NOT match two people who share no time', async () => {
+    await matching.sendLike(id.d, { targetUserId: id.c });
     const { match } = await matching.sendLike(id.c, { targetUserId: id.d });
     expect(match).toBeUndefined();
 

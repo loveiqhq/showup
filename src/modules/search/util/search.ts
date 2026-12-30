@@ -4,7 +4,7 @@
  *
  * Three of them exist on the phones too and must agree with them: the 7am Check-In day
  * (`CheckInRules.kt` / `.swift`, `checkInDays`), the rounded distance (`searchDistance`) and the
- * meet hour. The server computes the payload so the phone never needs an exact distance or the
+ * meet day. The server computes the payload so the phone never needs an exact distance or the
  * other person's hours -- "Hidden fields never reach the client" and "Distance arrives rounded".
  */
 
@@ -14,7 +14,8 @@ export interface HourSpan {
   end: Date;
 }
 
-const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+const HOUR_MS = 60 * MINUTE_MS;
 
 /** "A Check-In day runs 7am → 7am" (Check-In 02). The same constant as `CHECK_IN_DAY_START`. */
 export const CHECK_IN_DAY_START_HOUR = 7;
@@ -31,40 +32,73 @@ export function roundedDistanceKm(meters: number): number {
   return Math.round(meters / 1000);
 }
 
+/** The three numbers the meet time is worked out from: part of the ranker config, under its version. */
+export interface MeetRules {
+  /** At least this long between now and the date, so both can get there. */
+  meet_buffer_min: number;
+  /** The whole date has to fit inside both people's hours. */
+  date_length_min: number;
+  /** Meet times fall on these steps of the clock. */
+  meet_round_min: number;
+}
+
 /**
- * The earliest hour both people can meet: the first whole committed hour that both Check-Ins hold
- * and that has not started. Null when there is none -- "no overlap left", which closes a like
- * (`no_overlap`, Search 03).
+ * When two people can still meet, or null when no date fits any more -- the ONE answer behind the
+ * feed's filter 2, every `meet_at`, the `no_overlap` status, a like's expiry and the new date's time
+ * (Matching 01 update, SHOWUP-222).
  *
- * WHOLE HOURS COUNTED FROM EACH SPAN'S OWN START, not from the UTC hour. Every span is a run of
- * hours the phone laid out on its local clock, so in a zone with a half-hour offset (India,
- * Newfoundland) every span starts at :30 UTC. Stepping from the span's start keeps the slot the
- * person actually picked.
- *
- * AN HOUR THAT HAS STARTED IS NEVER A MEET TIME, as on the Check-In grid ("Today's first slot is the
- * next full hour"): 19:00 at 19:20 is gone; the next candidate is 20:00, if both still hold it.
+ * In each window both hold, in time order: the later of the window's start and `now` + the buffer,
+ * rounded up. The first window the whole date still fits in wins.
  */
-export function earliestMeetAt(
-  viewer: readonly HourSpan[],
-  target: readonly HourSpan[],
+export function meetTime(
+  a: readonly HourSpan[],
+  b: readonly HourSpan[],
   now: Date,
+  rules: MeetRules,
 ): Date | null {
-  let best: number | null = null;
-  for (const a of viewer) {
-    for (const b of target) {
-      const from = Math.max(a.start.getTime(), b.start.getTime());
-      const to = Math.min(a.end.getTime(), b.end.getTime());
-      if (to - from < HOUR_MS) continue;
-      // Hours step from the later span's start, which is the one that bounds the overlap.
-      let slot = from;
-      if (slot <= now.getTime()) {
-        slot += Math.ceil((now.getTime() - slot + 1) / HOUR_MS) * HOUR_MS;
-      }
-      if (slot + HOUR_MS > to) continue;
-      if (best == null || slot < best) best = slot;
-    }
+  // Steps of the UTC epoch are local quarter-hours too: every IANA offset in use is a multiple of 15.
+  const step = rules.meet_round_min * MINUTE_MS;
+  const earliest = now.getTime() + rules.meet_buffer_min * MINUTE_MS;
+  for (const w of overlapWindows(a, b)) {
+    const at = Math.ceil(Math.max(w.start, earliest) / step) * step;
+    if (at + rules.date_length_min * MINUTE_MS <= w.end) return new Date(at);
   }
-  return best == null ? null : new Date(best);
+  return null;
+}
+
+/** The windows both people hold, in time order; hours stored back to back are one window. */
+export function overlapWindows(
+  a: readonly HourSpan[],
+  b: readonly HourSpan[],
+): Interval[] {
+  return mergeIntervals(
+    a.flatMap((x) =>
+      b.map((y) => ({
+        start: Math.max(x.start.getTime(), y.start.getTime()),
+        end: Math.min(x.end.getTime(), y.end.getTime()),
+      })),
+    ),
+  );
+}
+
+/** `[start, end)` in epoch ms. */
+export interface Interval {
+  start: number;
+  end: number;
+}
+
+/** Intervals sorted and merged, empty ones dropped, so an hour two spans both hold is counted once. */
+export function mergeIntervals(spans: Interval[]): Interval[] {
+  const sorted = spans
+    .filter((s) => s.end > s.start)
+    .sort((p, q) => p.start - q.start);
+  const out: Interval[] = [];
+  for (const s of sorted) {
+    const last = out[out.length - 1];
+    if (last && s.start <= last.end) last.end = Math.max(last.end, s.end);
+    else out.push({ ...s });
+  }
+  return out;
 }
 
 /** Whether `zone` is an IANA time zone this runtime knows. */
