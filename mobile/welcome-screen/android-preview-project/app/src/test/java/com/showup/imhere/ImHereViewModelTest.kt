@@ -394,6 +394,29 @@ class ImHereViewModelTest {
     }
 
     @Test
+    fun `a check that fails after the other person confirmed you shows Q, never an error over it`() = runTest(dispatcher) {
+        readAnswer = { delay(LOCATION_FIX_TIMEOUT_MS + 1); fix }
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        vm.bind(date(imHere = imHereBlock(ImHereState.Both, met = true)))
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        advanceTimeBy(LOCATION_FIX_TIMEOUT_MS + 1); runCurrent()
+        assertEquals(ImHerePopup.BothHere, vm.popup)
+        assertEquals(listOf(submitted()), analytics.all())
+    }
+
+    @Test
+    fun `a tap that was stored but whose answer was lost shows H when a read already brought it`() = runTest(dispatcher) {
+        readAnswer = { delay(LOCATION_FIX_TIMEOUT_MS + 1); fix }
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        vm.bind(date(imHere = imHereBlock(ImHereState.You)))
+        advanceTimeBy(LOCATION_FIX_TIMEOUT_MS + 1); runCurrent()
+        assertEquals(ImHerePopup.QrFirst, vm.popup)
+        assertEquals(listOf(submitted(), codeShown(ImHereCodeReason.First)), analytics.all())
+    }
+
+    @Test
     fun `more than 50 m is G and nothing is stored`() = runTest(dispatcher) {
         store.tapAnswers += ImHereResult.Refused(ImHereRefusal.TooFar)
         val vm = ready()

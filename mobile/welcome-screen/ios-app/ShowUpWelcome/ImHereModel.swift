@@ -520,9 +520,19 @@ final class ImHereModel {
         }
     }
 
-    /// E, F, G or P, and its `arrival_check_failed`. Nothing was stored and the state is as it was.
+    /// E, F, G or P, and its `arrival_check_failed`. A read that landed while the check ran may already say you are here (the
+    /// other person confirmed you, or the tap was stored and its answer lost): that shows instead, never an error over it.
     private func failed(_ sheet: ImHerePopup) {
         guard let id = dateId else { return }
+        var tapped = false
+        if case .tap? = last { tapped = true }
+        if ui.state == .both || (ui.state == .you && tapped) {
+            var settled = ui
+            settled.popup = sheet
+            settled.busy = false
+            ui = settled
+            return settle()
+        }
         let reason: ImHereFailReason
         switch sheet {
         case .noFix: reason = .noFix
