@@ -442,9 +442,17 @@ class ImHereViewModel(
         }
     }
 
-    /** E, F, G or P, and its `arrival_check_failed`. Nothing was stored and the state is as it was. */
+    /**
+     * E, F, G or P, and its `arrival_check_failed`. A read that landed while the check ran may already say you are here (the
+     * other person confirmed you, or the tap was stored and its answer lost): that shows instead, never an error over it.
+     */
     private fun failed(sheet: ImHerePopup) {
         val id = dateId ?: return
+        val state = _ui.value.state
+        if (state == ImHereState.Both || (state == ImHereState.You && last is Attempt.Tap)) {
+            _ui.update { it.copy(popup = sheet, busy = false) }
+            return settle()
+        }
         val reason = when (sheet) {
             ImHerePopup.NoFix -> ImHereFailReason.NoFix
             ImHerePopup.Approx -> ImHereFailReason.Approximate

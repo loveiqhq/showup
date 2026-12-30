@@ -275,6 +275,8 @@ final class DateModel {
             switch result {
             case .kept(let callOff):
                 self.state.date?.callOff = callOff
+                // A read already on its way was answered before this: it must not bring the card back.
+                self.appliedRead = self.nextRead()
             case .agreed(let outcome):
                 self.state.ended = outcome
             case .refused:

@@ -242,6 +242,37 @@ final class ImHereModelTapTests: ImHereModelHarness {
         XCTAssertEqual(linesAfter(before), [])
     }
 
+    func testACheckThatFailsAfterTheOtherPersonConfirmedYouShowsQNeverAnErrorOverIt() async {
+        let gate = self.gate
+        await reader.setAnswer {
+            await gate.wait()
+            return nil
+        }
+        let m = ready()
+        XCTAssertTrue(m.tap(.dateScreen))
+        await eventually("the location asked for") { await self.reads() == 1 }
+        m.bind(imHereDate(imHere: imHereBlock(.both, met: true)))
+        XCTAssertEqual(m.ui.popup, .locating)
+        await gate.open()
+        await eventually("Q") { m.ui.popup == .bothHere }
+        XCTAssertEqual(lines, [submittedLine()])
+    }
+
+    func testATapStoredWithItsAnswerLostShowsHWhenAReadAlreadyBroughtIt() async {
+        let gate = self.gate
+        await reader.setAnswer {
+            await gate.wait()
+            return nil
+        }
+        let m = ready()
+        XCTAssertTrue(m.tap(.dateScreen))
+        await eventually("the location asked for") { await self.reads() == 1 }
+        m.bind(imHereDate(imHere: imHereBlock(.you)))
+        await gate.open()
+        await eventually("H") { m.ui.popup == .qrFirst }
+        XCTAssertEqual(lines, [submittedLine(), codeShownLine(.first)])
+    }
+
     // MARK: the tap's time (window edges, 8 Dec 2026)
 
     func testASlowFixAcrossTheWindowsCloseStillSendsTheInstantOfTheTap() async {
