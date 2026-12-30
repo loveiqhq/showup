@@ -268,7 +268,9 @@ final class DateFitTests: XCTestCase {
 
     func testTheReadOnlyProfileHasNoActionBarOnAnyPhone() {
         var failures: [String] = []
-        let state = SearchUiState(loading: false, queue: [SearchSamples.full])
+        var profile = SearchSamples.full
+        profile.showUp = ShowUpRecord(confirmed: 4, counted: 5)
+        let state = SearchUiState(loading: false, queue: [profile])
         for type in [DynamicTypeSize.large, .accessibility5] {
             for device in phones {
                 let f = layout(SearchProfileView(state: state, zone: DateSamples.zone, readOnly: true,

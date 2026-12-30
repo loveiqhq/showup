@@ -3220,7 +3220,7 @@ class MainActivity : ComponentActivity() {
                                             date.copied()
                                         }
                                     },
-                                    onSeeProfile = dateProfile::open,
+                                    onSeeProfile = { dateProfile.open(shown.date?.match?.showUp) },
                                     // Locked tabs never call this: only Settings does, and it fires nothing --
                                     // `tab_switched` needs a tab it switched from, and no tab is active here.
                                     onTab = { tab -> if (tab == Tab.Settings) goTo(FlowScreen.CheckInSettings) },

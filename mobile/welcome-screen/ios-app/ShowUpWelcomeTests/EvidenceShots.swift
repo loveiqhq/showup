@@ -231,7 +231,9 @@ final class EvidenceShots: XCTestCase {
             withPill.changeAllowed = true
             try shoot(DateScreen(ui: DateUi(date: withPill, now: DateSamples.aNow, loading: false), zone: DateSamples.zone),
                       "A-change-pill", on: device, into: dir)
-            try shoot(SearchProfileView(state: SearchUiState(loading: false, queue: [SearchSamples.full]),
+            var matched = SearchSamples.full
+            matched.showUp = ShowUpRecord(confirmed: 4, counted: 5)
+            try shoot(SearchProfileView(state: SearchUiState(loading: false, queue: [matched]),
                                         zone: DateSamples.zone, readOnly: true, backLabel: DateCopy.profileBack,
                                         disabledTabs: dateLockedTabs, disabledHint: DateCopy.tabHint),
                       "E-profile", on: device, into: dir)

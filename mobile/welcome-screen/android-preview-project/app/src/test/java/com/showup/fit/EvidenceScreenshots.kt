@@ -1208,7 +1208,7 @@ class EvidenceScreenshots {
         // ticket adds that the sheet does not draw.
         shoot("SHOWUP-193", "E-profile") {
             com.showup.search.SearchProfileScreen(
-                state = com.showup.search.SearchUiState(loading = false, queue = listOf(com.showup.search.SearchSamples.FULL)),
+                state = com.showup.search.SearchUiState(loading = false, queue = listOf(com.showup.search.SearchSamples.FULL.copy(showUp = com.showup.designsystem.ShowUpRecord(4, 5)))),
                 zone = zone, readOnly = true, backLabel = com.showup.date.DateCopy.PROFILE_BACK,
                 disabledTabs = com.showup.date.DATE_LOCKED_TABS, disabledHint = com.showup.date.DateCopy.TAB_HINT,
             )

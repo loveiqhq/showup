@@ -27,6 +27,10 @@ import com.showup.search.SearchProfileScreen
 import com.showup.search.SearchSamples
 import com.showup.search.SearchUiState
 import org.junit.Assert.assertEquals
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.showup.designsystem.ShowUpRecord
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,6 +59,18 @@ class DateProfileScreenTest {
         onAllNodesWithText(SearchCopy.NOT_NOW).assertCountEquals(0)
         onAllNodesWithText("Confirm date").assertCountEquals(0)
         onAllNodesWithContentDescription(DateCopy.PROFILE_BACK).assertCountEquals(1)
+    }
+
+    @Test
+    fun `it says the record the Date screen says, never dates attended`() = runComposeUiTest {
+        var profile by mutableStateOf(SearchSamples.FULL.copy(showUp = ShowUpRecord(4, 5)))
+        setContent { SearchProfileScreen(state = SearchUiState(loading = false, queue = listOf(profile)), readOnly = true) }
+        onAllNodesWithContentDescription("4 of 5 dates confirmed", useUnmergedTree = true).assertCountEquals(1)
+        onAllNodesWithText("dates attended", substring = true, useUnmergedTree = true).assertCountEquals(0)
+        profile = profile.copy(showUp = ShowUpRecord(0, 0))
+        waitForIdle()
+        onAllNodesWithContentDescription("New", useUnmergedTree = true).assertCountEquals(1)
+        onAllNodesWithText("New in the App", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

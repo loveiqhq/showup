@@ -630,6 +630,18 @@ final class DateModelTests: XCTestCase {
         XCTAssertEqual(analytics.entries.filter { $0.event == "screen_viewed" }.count, 1, "one visit, one view")
     }
 
+    func testItCarriesTheDateScreensRecordThroughARetryToo() async {
+        let store = FakeDateStore()
+        await store.setProfile(.failure(.server))
+        let m = profileModel(store, RecordingAnalytics())
+        m.open(record: ShowUpRecord(confirmed: 4, counted: 5))
+        await settle()
+        await store.setProfile(.success(SearchSamples.full))
+        m.retry()
+        await settle()
+        XCTAssertEqual(m.state?.current?.showUp, ShowUpRecord(confirmed: 4, counted: 5))
+    }
+
     func testItsPhotosOpenAndPageWithNoEvent() async {
         let store = FakeDateStore()
         await store.setProfile(.success(SearchSamples.full))
