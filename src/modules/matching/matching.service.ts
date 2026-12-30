@@ -156,6 +156,9 @@ export class MatchingService {
     // Lost the race: one of the two took another match first, which closed these likes -- or the
     // hours ran out in between. Either way this confirm is refused, with the reason.
     if (!made) {
+      // Or the two confirmed each other at once, and theirs made this very match.
+      const won = await this.matchedLike(senderId, targetId);
+      if (won) return won;
       const reread =
         (await this.likes.findOne({ where: { id: like.id } })) ?? like;
       if (reread.status === LikeStatus.Withdrawn) {

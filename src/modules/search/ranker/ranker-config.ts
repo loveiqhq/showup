@@ -164,6 +164,9 @@ export function parseRankerConfig(
   num(root, 'meet_buffer_min', 'config', 0, 1440);
   num(root, 'date_length_min', 'config', 1, 1440);
   num(root, 'meet_round_min', 'config', 1, 60);
+  if (60 % Number(root.meet_round_min) !== 0) {
+    problems.push('config.meet_round_min must divide the hour evenly');
+  }
   const soft = obj(root.soft_range, 'soft_range');
   num(soft, 'soft_age_years', 'soft_range', 0, 47);
   num(soft, 'soft_distance_pct', 'soft_range', 0, 400);

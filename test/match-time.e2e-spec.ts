@@ -5,6 +5,8 @@ import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module';
 import { AnalyticsService } from './../src/modules/analytics/analytics.service';
 import { DatesService } from './../src/modules/dates/dates.service';
+import { Like } from './../src/modules/matching/entities/like.entity';
+import { LikeStatus } from './../src/modules/matching/util/match';
 import { MatchingService } from './../src/modules/matching/matching.service';
 import {
   RANKER_CONFIG_TTL_MS,
@@ -162,6 +164,25 @@ describe('Matching 01: the meet time (e2e)', () => {
     expect(again.match?.id).toBe(first.match!.id);
     expect(again.like.status).toBe('matched');
     expect(await count('matches')).toBe(1);
+    expect(await count('dates')).toBe(1);
+  });
+
+  it('tells both people they matched when they like each other at the same moment', async () => {
+    const likes = app.get(DataSource).getRepository(Like);
+    await likes.save(
+      likes.create({
+        senderId: ben,
+        receiverId: ana,
+        status: LikeStatus.Active,
+      }),
+    );
+    // Both likes are open and both requests confirm: one makes the match, the other waits for it.
+    const answers = await Promise.all([
+      matching.sendLike(ana, { targetUserId: ben }, at('19:00')),
+      matching.sendLike(ben, { targetUserId: ana }, at('19:00')),
+    ]);
+    expect(answers[0].match?.id).toBeDefined();
+    expect(answers[1].match?.id).toBe(answers[0].match?.id);
     expect(await count('dates')).toBe(1);
   });
 
