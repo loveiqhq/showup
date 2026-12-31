@@ -210,6 +210,10 @@ final class ChangeFitTests: XCTestCase {
             guard let first = f["date:request-first"], let agree = f["date:request-agree"] else {
                 return found + ["\(tag): the request card's buttons are NOT DRAWN"]
             }
+            // 221 F: side by side at the reference's 390 and wider.
+            if label.hasPrefix("J "), type == .large, device.width >= 390, abs(first.minY - agree.minY) > 1 {
+                found.append("\(tag): Suggest another and I agree are not on one row")
+            }
             if whole {
                 // At rest the hero and the card's own content leave the buttons under the TabBar on this phone, as the
                 // Date screen is a scroll; the rule is that they are WHOLLY visible once the page is scrolled to its end
