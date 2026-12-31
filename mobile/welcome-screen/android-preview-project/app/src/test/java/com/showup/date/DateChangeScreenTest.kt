@@ -188,12 +188,11 @@ class DateChangeScreenTest {
         onAllNodesWithText("Open chat").assertCountEquals(0)
         onAllNodesWithText("Messaging available from 17:30").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
-        // First in reading order: left of I agree when the two share a row, above it when they stack
-        // (Robolectric's 320 dp default cannot fit "Suggest another" in half the card, so it stacks).
+        // 221 F at 390: side by side, Suggest another left of I agree.
         val first = onNodeWithTag(DATE_REQUEST_FIRST_TAG).fetchSemanticsNode().boundsInRoot
         val agree = onNodeWithTag(DATE_REQUEST_AGREE_TAG).fetchSemanticsNode().boundsInRoot
-        val sameRow = first.top == agree.top
-        assertTrue(if (sameRow) first.left < agree.left else first.bottom <= agree.top)
+        assertEquals("on one row", first.top, agree.top, 1f)
+        assertTrue(first.right < agree.left)
         onNodeWithTag(DATE_REQUEST_FIRST_TAG).performClick()
         assertEquals(listOf("t1"), counters)
     }

@@ -707,7 +707,9 @@ private struct RequestButtons: View {
                         Text(locked ? ChangeCopy.suggestAnother : DateCopy.openChat)
                             .font(F.manrope(15, .bold)).foregroundColor(tone.fg)
                     }
-                    .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+                    // Only the border: the reference centres the label with no side padding, and at 390 `Suggest another`
+                    // fits its half only that way (221 F draws the two side by side).
+                    .padding(.horizontal, 1.5).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: 48)
                     .background(Capsule().fill(Color.liqElevated))
                     .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))

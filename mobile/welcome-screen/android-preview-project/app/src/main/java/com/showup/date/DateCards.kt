@@ -801,7 +801,9 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
                     .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onFirst))
                     .background(Elevated, pill)
                     .border(1.5.dp, tone.chipBorder, pill)
-                    .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
+                    // Only the border: the reference centres the label with no side padding, and at 390 `Suggest another`
+                    // fits its half only that way (221 F draws the two side by side).
+                    .padding(horizontal = 1.5.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
