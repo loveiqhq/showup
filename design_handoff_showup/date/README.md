@@ -30,6 +30,7 @@ date/
   tickets/10-match-mate.md
   tickets/12-account-gone.md
   tickets/2026-12-30-copy-and-additions.md ← Philipp's comments on 212, 216, 220, 221, wins over all of the above
+  tickets/2027-01-02-copy-and-addendum-2.md ← Philipp's 2 Jan changes on 211, 216, 220, 221, wins over the 30 Dec file
   spec-sheets/01-date-screen.png
   spec-sheets/02-coordinate-chat.png
   spec-sheets/03-arrival-checkin.png

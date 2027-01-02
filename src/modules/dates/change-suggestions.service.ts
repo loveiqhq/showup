@@ -505,8 +505,8 @@ export class ChangeSuggestionsService {
   }
 
   /**
-   * The date's suggestions with their history, oldest first, for the chat thread (R9). Of the place
-   * suggestions stored before SHOWUP-221 only a retired one shows (frame H); the rest are evidence.
+   * The date's suggestions with their history, oldest first, for the chat thread (R9). A place
+   * suggestion stored before SHOWUP-221 is never read.
    */
   async listFor(
     dateId: string,
@@ -515,10 +515,7 @@ export class ChangeSuggestionsService {
     const date = await this.participantDate(dateId, userId);
     const now = new Date();
     const rows = await this.rows.find({
-      where: [
-        { dateId, kind: ChangeKind.Time },
-        { dateId, status: ChangeStatus.Retired },
-      ],
+      where: { dateId, kind: ChangeKind.Time },
       order: { createdAt: 'ASC' },
     });
     return rows.map((r) =>

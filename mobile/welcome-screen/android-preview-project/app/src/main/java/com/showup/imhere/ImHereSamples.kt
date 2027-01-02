@@ -66,7 +66,7 @@ object ImHereSamples {
     /** The bar as it stands at [now] against the sample date's window (B before 18:50, A inside, C after 19:30). */
     @Composable
     fun bar(now: Instant = DateSamples.B_NOW) =
-        ImHereBar(NAME, windowAt(opensAt(DATE.meetAt), closesAt(DATE.meetAt), now), OPENS, CLOSES, onTap = {}, onScan = {})
+        ImHereBar(NAME, windowAt(opensAt(DATE.meetAt), closesAt(DATE.meetAt), now), OPENS, CLOSES, onTap = {}, onShowCode = {}, onScan = {})
 
     /** K ([both] false) or M, End date on. */
     @Composable
@@ -170,8 +170,9 @@ object ImHereSamples {
 
     // ── the Date 03 addendum's frames (SHOWUP-216): the sheet's A, A with Leonie here, B and C ──────────
 
-    /** The addendum's frame ids: A (Precise location is off), its partner variant, B (after meet + 30) and C (the location step). */
-    val ADDENDUM: List<String> = listOf("A", "A-partner", "B", "C")
+    /** The addendum's frame ids: A (Precise location is off), its partner variant, B (after meet + 30) and C (the
+     * location step); then addendum 2's: D the bar after meet + 30 with nobody here, E its `Show my code`. */
+    val ADDENDUM: List<String> = listOf("A", "A-partner", "B", "C", "D", "E")
 
     /** 19:34, four minutes past the window: frame B's clock. */
     val AFTER_CLOSE_NOW: Instant = closesAt(DATE.meetAt).plusSeconds(4 * 60)
@@ -196,6 +197,8 @@ object ImHereSamples {
                 }
                 "B" -> screen(frameDate(partnerAt = PARTNER_AT_B), AFTER_CLOSE_NOW, scroll)
                 "C" -> ProfileLocationScreen(state = LocationState.Ask, onNotNow = leave)
+                "D" -> screen(frameDate(), AFTER_CLOSE_NOW, scroll)
+                "E" -> over(ui(ImHerePopup.QrClosed), actions = acts) { screen(frameDate(), AFTER_CLOSE_NOW, scroll) }
                 else -> Text("Unknown state $id (I'm here addendum)")
             }
         }

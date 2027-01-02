@@ -192,7 +192,8 @@ enum FitAnchorID {
     static let imHereBarText = "imhere:bar-text"
     /// A's `I'm here`, and B's disabled `From {meet − 10}` in the same place.
     static let imHereBarButton = "imhere:bar-button"
-    /// C's `Scan {name}'s code`.
+    /// C's `Show my code` and `Scan {name}'s code`.
+    static let imHereBarShow = "imhere:bar-show"
     static let imHereBarScan = "imhere:bar-scan"
     /// K's `{name} is here`. The bar, its tile and End date keep Date 06's anchors: one bar, one set of names.
     static let statusBarPartner = "end:bar-partner"

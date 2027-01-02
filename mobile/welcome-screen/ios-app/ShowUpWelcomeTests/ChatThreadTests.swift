@@ -17,8 +17,8 @@ enum ThreadSamples {
 
     /// Leonie's pending time suggestion: 18:30, answer by 17:30, sent 17:10.
     static let theirsTime = ChangeSuggestion(
-        id: "t1", kind: .time, byYou: false, time: at(18, 30), place: nil,
-        wasTime: at(18, 15), wasPlaceName: nil, deadline: at(17, 30), createdAt: at(17, 10))
+        id: "t1", byYou: false, time: at(18, 30),
+        wasTime: at(18, 15), deadline: at(17, 30), createdAt: at(17, 10))
 
     /// My pending time suggestion: 18:45, sent 17:12.
     static let mineTime = edited(theirsTime, "m1") {
@@ -42,13 +42,6 @@ enum ThreadSamples {
         $0.createdAt = at(15, 2)
         $0.messagingOpenedAt = at(16, 45)
     }
-
-    /// Leonie's place, still open when places were retired.
-    static let retired = ChangeSuggestion(
-        id: "p1", kind: .place, byYou: false, time: nil,
-        place: ChangePlace(placeId: "pl1", name: "Bar Lenz", type: .bar, address: "Reichenberger Str. 9"),
-        wasTime: at(18, 15), wasPlaceName: "Cafe Krone", deadline: at(17, 30), createdAt: at(17, 12), status: .retired,
-        answeredAt: at(17, 25))
 
     static func edited(_ from: ChangeSuggestion, _ id: String, _ edit: (inout ChangeSuggestion) -> Void) -> ChangeSuggestion {
         var s = from
@@ -114,8 +107,8 @@ final class ChatThreadTests: XCTestCase {
     }
 
     func testAnAnswersLineSitsAtAnsweredAtAndAnExpiredOneAtExpiredAtTheCardKeepsCreatedAt() {
-        XCTAssertEqual(thread([S.expired, S.retired], [S.message("x", 17, 32, fromYou: false)]),
-                       ["card:t2", "card:p1", "system:p1", "system:t2", "message:x"])
+        XCTAssertEqual(thread([S.expired, S.theyKept], [S.message("x", 17, 32, fromYou: false)]),
+                       ["card:t2", "card:k2", "system:k2", "system:t2", "message:x"])
         XCTAssertEqual(thread([S.youKept], [S.message("m", 17, 15, fromYou: true)]), ["card:k1", "message:m", "system:k1"])
     }
 
@@ -160,8 +153,7 @@ final class ChatThreadTests: XCTestCase {
         XCTAssertEqual(line(S.agreedTime)?.text, "Meet time is now 18:30")
         XCTAssertEqual(line(S.agreedTime)?.agreed, true)
         for (s, text) in [(S.expired, "No answer by 17:30 — 18:15 stays."), (S.youKept, "You kept 18:15."),
-                          (S.theyKept, "Leonie kept 18:15."),
-                          (S.retired, "Place changes are no longer possible, so Cafe Krone stays.")] {
+                          (S.theyKept, "Leonie kept 18:15.")] {
             XCTAssertEqual(line(s)?.text, text)
             XCTAssertEqual(line(s)?.agreed, false, text)
         }
@@ -170,7 +162,6 @@ final class ChatThreadTests: XCTestCase {
     func testAnAnswerMissingItsFactPostsNoLineRatherThanAWrongOne() {
         XCTAssertNil(line(S.edited(S.expired, "a") { $0.expiredBindingTime = nil }))
         XCTAssertNil(line(S.edited(S.youKept, "b") { $0.answeredAt = nil }))
-        XCTAssertNil(line(S.edited(S.retired, "c") { $0.wasPlaceName = nil }))
     }
 
     func testTheCardCopyIsTheTicketsWordForWord() {
@@ -185,7 +176,6 @@ final class ChatThreadTests: XCTestCase {
         XCTAssertEqual(ChangeCopy.keep, "Keep the original")
         XCTAssertEqual(ChangeCopy.keptYou, "You kept the original")
         XCTAssertEqual(ChangeCopy.keptThey("Leonie"), "Leonie kept the original")
-        XCTAssertEqual(ChangeCopy.retired, "No longer possible")
         XCTAssertEqual(ChangeCopy.agreeFailed, "Couldn't agree. Check your connection and try again.")
     }
 

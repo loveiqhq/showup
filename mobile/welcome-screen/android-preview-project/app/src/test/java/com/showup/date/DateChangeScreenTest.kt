@@ -24,7 +24,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.showup.imhere.IM_HERE_BAR_TAG
 import com.showup.imhere.hereAt
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
@@ -56,8 +55,8 @@ class DateChangeScreenTest {
     private val sent = Instant.parse("2026-11-03T14:00:00Z")
 
     private fun timeSuggestion(byYou: Boolean, id: String = "t1") = ChangeSuggestion(
-        id = id, kind = ChangeKind.Time, byYou = byYou, time = laterTime, place = null,
-        wasTime = meet, wasPlaceName = null, deadline = deadline, createdAt = sent,
+        id = id, byYou = byYou, time = laterTime,
+        wasTime = meet, deadline = deadline, createdAt = sent,
     )
 
     private fun change(

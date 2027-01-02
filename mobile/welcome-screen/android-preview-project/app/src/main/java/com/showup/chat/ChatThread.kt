@@ -4,7 +4,7 @@
  *
  * The server keeps messages and suggestions apart (a suggestion is NOT a message: no `message_sent`, no
  * unread), so the phone merges them for the eye only, oldest first. A card sits at `createdAt`; the system
- * line an answer leaves sits at `answeredAt` (agreed, kept, retired) or `expiredAt` (expired) -- the card keeps its own
+ * line an answer leaves sits at `answeredAt` (agreed, kept) or `expiredAt` (expired) -- the card keeps its own
  * place. A card from before messaging opened, still open then, is the thread's FIRST item, its line under it (SHOWUP-221).
  * A replaced card stays where it was and posts no line. Messages that failed to send stay at the foot, as
  * before: they were never in the server's order.
@@ -59,11 +59,6 @@ fun systemLineFor(s: ChangeSuggestion, name: String, zone: ZoneId): ThreadItem.S
         ChangeStatus.Kept -> s.answeredAt?.let { at ->
             val time = changeClock(s.wasTime, zone)
             line(if (s.byYou) ChangeCopy.SYSTEM_KEPT_THEY.format(name, time) else ChangeCopy.SYSTEM_KEPT_YOU.format(time), at)
-        }
-        ChangeStatus.Retired -> {
-            val at = s.answeredAt
-            val place = s.wasPlaceName
-            if (at != null && place != null) line(ChangeCopy.SYSTEM_RETIRED.format(place), at) else null
         }
         ChangeStatus.Pending, ChangeStatus.Replaced -> null
     }

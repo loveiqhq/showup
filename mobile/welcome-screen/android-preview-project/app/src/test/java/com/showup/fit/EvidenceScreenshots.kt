@@ -1312,16 +1312,16 @@ class EvidenceScreenshots {
         assertRendered(before, 18)
     }
 
-    /** SHOWUP-221's evidence: A to H at the three frames (the ticket asks F and H at 390 x 844 only). */
+    /** SHOWUP-221's evidence: A to G at the three frames (the ticket asks F at 390 x 844 only). */
     @Test
-    fun `SHOWUP-221 change meet time only, A to H`() {
+    fun `SHOWUP-221 change meet time only, A to G`() {
         val names = listOf(
             "A" to "time-picker", "B" to "received", "C" to "you-kept", "D" to "they-kept", "E" to "expired",
-            "F" to "request-chat-locked", "G" to "early-card-first", "H" to "retired-place",
+            "F" to "request-chat-locked", "G" to "early-card-first",
         )
         val before = written.size
         for ((letter, name) in names) shoot("SHOWUP-221", "$letter-$name") { com.showup.change.ChangeSamples.frame("221$letter") }
-        assertRendered(before, 24)
+        assertRendered(before, 21)
     }
 
     private fun assertRendered(before: Int, count: Int) {
@@ -1591,7 +1591,8 @@ class EvidenceScreenshots {
     /**
      * SHOWUP-216's evidence (Date 03 addendum 1): frame A (Precise location is off) at 375 x 667 and 390 x 844, its partner
      * variant (`Scan {name}'s code`) at 390 x 844, B (the {name}-is-here card after meet + 30) and C (the location step
-     * with its fourth row) at both -- seven images. The frames are [com.showup.imhere.ImHereSamples.addendum].
+     * with its fourth row) at both; then addendum 2's D (the bar after meet + 30, nobody here) and E (`Show my code`) at
+     * both -- eleven images. The frames are [com.showup.imhere.ImHereSamples.addendum].
      */
     @Test
     fun `SHOWUP-216 the I'm here addendum, A A-partner B and C`() {
@@ -1608,8 +1609,10 @@ class EvidenceScreenshots {
         shoot("SHOWUP-216", "B-after-meet-30", devices = both, scrolled = closedCard,
             scrollToTag = com.showup.date.DATE_ARRIVAL_TAG) { com.showup.imhere.ImHereSamples.addendum("B", scroll = closedCard) }
         shoot("SHOWUP-216", "C-location-step", devices = both) { com.showup.imhere.ImHereSamples.addendum("C") }
+        shoot("SHOWUP-216", "D-bar-after-window", devices = both) { com.showup.imhere.ImHereSamples.addendum("D") }
+        shoot("SHOWUP-216", "E-show-my-code", devices = both) { com.showup.imhere.ImHereSamples.addendum("E") }
         val images = written.drop(before)
-        assertEquals("A at two sizes, A-partner at one, B and C at two", 7, images.size)
+        assertEquals("A at two sizes, A-partner at one, B to E at two", 11, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }

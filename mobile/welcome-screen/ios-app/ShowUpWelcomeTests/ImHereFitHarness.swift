@@ -6,7 +6,7 @@
 // States page opens and the evidence photographs -- except the gate's six states, which differ by more than the dev
 // frame's one. Beside A to Q: the dev-only Report entry in and before the window (R15), the states the app draws between
 // the table's frames (`ImHereSamples.variants`), and the date location gate in the six states 195's sweep held it to
-// (its fit left with `ArrivalFitTests` in 6b and comes back here). 34 frames including the three addendum states.
+// (its fit left with `ArrivalFitTests` in 6b and comes back here). 35 frames including the four addendum states.
 //
 // THE RULES, as Android's, measured through the views' fit anchors (iOS has no element tree to walk -- see the note at
 // the end of `FitDevices.swift`, so "nothing clipped" is held only where an anchor can say it):
@@ -72,7 +72,7 @@ struct ImHereFitFrame {
 @MainActor
 enum ImHereFit {
     static let screens = ["A", "B", "C", "K", "K-no-end", "M", "N", "N-you-here", "N-closed"]
-    static let sheetsOverA = ["D", "E", "F", "G", "G-partner", "I", "approx", "approx-partner"]
+    static let sheetsOverA = ["D", "E", "F", "G", "G-partner", "I", "approx", "approx-partner", "code-closed"]
     static let sheetsAfter = ["H", "H-loading", "J", "J-busy", "L", "Q", "Q-no-list", "first", "first-closed"]
     static let scanner = ["O", "P"]
 
@@ -110,7 +110,7 @@ enum ImHereFit {
     static func primary(_ label: String) -> [String] {
         switch label {
         case "A", "B": return [FitAnchorID.imHereBarButton]
-        case "C": return [FitAnchorID.imHereBarScan]
+        case "C": return [FitAnchorID.imHereBarShow, FitAnchorID.imHereBarScan]
         case "K": return [FitAnchorID.statusBarPartner, FitAnchorID.endBarButton]
         case "K-no-end": return [FitAnchorID.statusBarPartner]
         case "M": return [FitAnchorID.endBarButton]
@@ -119,13 +119,13 @@ enum ImHereFit {
         case "N-you-here": return ["date:arrival-card", FitAnchorID.endBarButton]
         // Addendum 1 frame B: no I'm here on the card, the scan and Open chat in its place, the bar under it is C's.
         case "N-closed": return ["date:arrival-card", FitAnchorID.imHereCardClosedLine, FitAnchorID.imHereCardScan,
-                                 FitAnchorID.imHereCardOpen, FitAnchorID.imHereBarScan]
+                                 FitAnchorID.imHereCardOpen, FitAnchorID.imHereBarShow, FitAnchorID.imHereBarScan]
         case "D": return [FitAnchorID.imHereSecondary]
         case "E", "G", "G-partner", "approx", "approx-partner": return [FitAnchorID.imHerePrimary, FitAnchorID.imHereSecondary, FitAnchorID.imHereQuiet]
         case "F": return [FitAnchorID.imHerePrimary, FitAnchorID.imHereQuiet]
         case "H", "L": return [FitAnchorID.imHereCode, FitAnchorID.imHerePrimary, FitAnchorID.imHereQuiet]
         case "H-loading": return [FitAnchorID.imHereCodePending, FitAnchorID.imHerePrimary, FitAnchorID.imHereQuiet]
-        case "I": return [FitAnchorID.imHereCode, FitAnchorID.imHerePrimary]
+        case "I", "code-closed": return [FitAnchorID.imHereCode, FitAnchorID.imHerePrimary]
         case "J", "J-busy": return [FitAnchorID.imHereSecondary, FitAnchorID.imHerePrimary]
         case "Q": return [FitAnchorID.imHereIceBreaker, FitAnchorID.imHerePrimary]
         case "Q-no-list": return [FitAnchorID.imHerePrimary]
@@ -143,7 +143,7 @@ enum ImHereFit {
     /// the scanner's hint or its error.
     static func absent(_ label: String) -> [String] {
         switch label {
-        case "I": return [FitAnchorID.imHereConfirmed, FitAnchorID.imHereQuiet]
+        case "I", "code-closed": return [FitAnchorID.imHereConfirmed, FitAnchorID.imHereQuiet]
         case "N-closed": return [FitAnchorID.imHereCardTap]
         case "L": return [FitAnchorID.imHereConfirmed]
         case "F": return [FitAnchorID.imHereSecondary]
@@ -202,7 +202,7 @@ enum ImHereFit {
             return [barTitle, Paragraph(anchor: FitAnchorID.imHereBarText,
                                         text: ImHereCopy.barLineText(opens: "18:50", closes: "19:30"), font: barLine)]
         case "C", "N-closed":
-            return [barTitle, Paragraph(anchor: FitAnchorID.imHereBarText, text: named(ImHereCopy.barClosed), font: barLine)]
+            return [barTitle, Paragraph(anchor: FitAnchorID.imHereBarText, text: named(ImHereCopy.barClosedBothWays), font: barLine)]
         case "K", "K-no-end":
             return [statusTitle, Paragraph(anchor: FitAnchorID.statusBarText, text: named(ImHereCopy.statusWaitingLine),
                                            font: statusLine)]
@@ -216,6 +216,7 @@ enum ImHereFit {
         case "G", "G-partner": return sheet(ImHereCopy.tooFarTitle, ImHereCopy.placed(ImHereCopy.tooFarBody, place))
         case "H", "H-loading": return sheet(ImHereCopy.qrFirstTitle, named(ImHereCopy.qrFirstBody), body145)
         case "I": return sheet(named(ImHereCopy.qrFallbackTitle), named(ImHereCopy.qrFallbackBody), body145)
+        case "code-closed": return sheet(named(ImHereCopy.qrFallbackTitle), named(ImHereCopy.qrClosedBody), body145)
         case "L": return sheet(named(ImHereCopy.qrArrivedTitle), named(ImHereCopy.qrArrivedBody), body145)
         case "J", "J-busy": return sheet(named(ImHereCopy.guardTitle), named(ImHereCopy.guardBody))
         case "Q", "Q-no-list": return sheet(ImHereCopy.bothTitle, named(ImHereCopy.bothBody))
@@ -392,8 +393,8 @@ class ImHereFitCase: XCTestCase {
             if bar.minX < -0.5 || bar.maxX > device.width + 0.5 {
                 found.append("\(tag): the bar is OUTSIDE THE SCREEN (\(bar.minX)...\(bar.maxX))")
             }
-            for id in [FitAnchorID.imHereBarButton, FitAnchorID.imHereBarScan, FitAnchorID.statusBarPartner,
-                       FitAnchorID.endBarButton] {
+            for id in [FitAnchorID.imHereBarButton, FitAnchorID.imHereBarShow, FitAnchorID.imHereBarScan,
+                       FitAnchorID.statusBarPartner, FitAnchorID.endBarButton] {
                 if let button = f[id], !bar.insetBy(dx: -0.5, dy: -0.5).contains(button) {
                     found.append("\(tag): \(id) is OUTSIDE THE BAR (\(button) in \(bar))")
                 }

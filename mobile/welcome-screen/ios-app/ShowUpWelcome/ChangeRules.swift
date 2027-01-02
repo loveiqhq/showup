@@ -53,12 +53,3 @@ func counterThreadRoute(_ answersId: String) -> AppRoute { .changePicker(entry: 
 
 /// `Suggest another` on the request card while the chat is locked: the picker, entry `counter_card` (§42).
 func counterCardRoute(_ answersId: String) -> AppRoute { .changePicker(entry: .counterCard, answers: answersId) }
-
-/// `Café`, `Bar`, `Restaurant`: a retired place card reads `{Type} · {address}`.
-func placeTypeLabel(_ type: PlaceType) -> String {
-    switch type {
-    case .cafe: return "Café"
-    case .bar: return "Bar"
-    case .restaurant: return "Restaurant"
-    }
-}

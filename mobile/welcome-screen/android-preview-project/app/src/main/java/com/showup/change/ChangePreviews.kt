@@ -50,12 +50,6 @@ import androidx.compose.ui.tooling.preview.Preview
 @Preview(name = "Date 05 · 221G · 430", widthDp = 430, heightDp = 932)
 @Composable private fun Preview221GAt430() = ChangeSamples.frame("221G")
 
-@Preview(name = "Date 05 · 221H · 320", widthDp = 320, heightDp = 686)
-@Composable private fun Preview221HAt320() = ChangeSamples.frame("221H")
-
-@Preview(name = "Date 05 · 221H · 430", widthDp = 430, heightDp = 932)
-@Composable private fun Preview221HAt430() = ChangeSamples.frame("221H")
-
 @Preview(name = "Date 05 · C · 320", widthDp = 320, heightDp = 686)
 @Composable private fun PreviewCAt320() = ChangeSamples.frame("C")
 

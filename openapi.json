@@ -473,13 +473,6 @@
         ],
         "type": "string"
       },
-      "ChangeKind": {
-        "enum": [
-          "time",
-          "place"
-        ],
-        "type": "string"
-      },
       "ChangePendingDto": {
         "properties": {
           "byYou": {
@@ -500,34 +493,15 @@
             "type": "string"
           },
           "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeKind"
-              }
-            ]
-          },
-          "place": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangePlaceDto"
-              }
+            "enum": [
+              "time"
             ],
-            "description": "kind `place`: the suggested place"
-          },
-          "time": {
-            "description": "kind `time`: the suggested meet time",
-            "format": "date-time",
             "type": "string"
           },
-          "wasPlace": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeWasPlaceDto"
-              }
-            ],
-            "description": "The meet place in force when this was suggested",
-            "nullable": true,
-            "type": "object"
+          "time": {
+            "description": "The suggested meet time",
+            "format": "date-time",
+            "type": "string"
           },
           "wasTime": {
             "description": "The meet time in force when this was suggested",
@@ -540,37 +514,8 @@
           "kind",
           "byYou",
           "wasTime",
-          "wasPlace",
           "deadline",
           "createdAt"
-        ],
-        "type": "object"
-      },
-      "ChangePlaceDto": {
-        "properties": {
-          "address": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "placeId": {
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "cafe",
-              "bar",
-              "restaurant"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "placeId",
-          "name",
-          "type",
-          "address"
         ],
         "type": "object"
       },
@@ -614,15 +559,14 @@
           "agreed",
           "kept",
           "replaced",
-          "expired",
-          "retired"
+          "expired"
         ],
         "type": "string"
       },
       "ChangeSuggestionDto": {
         "properties": {
           "answeredAt": {
-            "description": "When it was agreed, kept or retired",
+            "description": "When it was agreed or kept",
             "format": "date-time",
             "type": "string"
           },
@@ -654,24 +598,15 @@
             "type": "string"
           },
           "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeKind"
-              }
-            ]
+            "enum": [
+              "time"
+            ],
+            "type": "string"
           },
           "messagingOpenedAt": {
             "description": "When messaging opened, on a suggestion made before that and still open then: its card is the first in the thread",
             "format": "date-time",
             "type": "string"
-          },
-          "place": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangePlaceDto"
-              }
-            ],
-            "description": "kind `place`: the suggested place"
           },
           "status": {
             "allOf": [
@@ -681,19 +616,9 @@
             ]
           },
           "time": {
-            "description": "kind `time`: the suggested meet time",
+            "description": "The suggested meet time",
             "format": "date-time",
             "type": "string"
-          },
-          "wasPlace": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeWasPlaceDto"
-              }
-            ],
-            "description": "The meet place in force when this was suggested",
-            "nullable": true,
-            "type": "object"
           },
           "wasTime": {
             "description": "The meet time in force when this was suggested",
@@ -706,21 +631,9 @@
           "kind",
           "byYou",
           "wasTime",
-          "wasPlace",
           "deadline",
           "createdAt",
           "status"
-        ],
-        "type": "object"
-      },
-      "ChangeWasPlaceDto": {
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
         ],
         "type": "object"
       },

@@ -12,7 +12,7 @@
 //
 // THE EXTREME SIZES. The text column never goes below its longest word: where pin + text + button cannot share one
 // row, the button goes under the text, full width, 12 below (the bar's own column gap) -- the Check-in bar's R12
-// answer, kept. C's `Scan {name}'s code` is under the text at every size, as the reference draws it.
+// answer, kept. C's two buttons are under the text at every size, side by side where both labels fit (addendum 2).
 
 import SwiftUI
 import UIKit
@@ -24,8 +24,8 @@ private let imHereBarLift = [ShadowLayer(color: Color.liqFg.opacity(0.22), y: -6
 /// `map-pin` 22 / 2.2), the text (Lora 700 18 / 1.15 over Manrope 12.5 / 1.4, 3 below, pretty) and, unless the window
 /// has closed, the button (min-h 46, pad 0 18, pill, Manrope 800 15, nowrap): A sunset under `--liq-shadow-cta`,
 /// `I’m here`; B white 16 % with `#E8DCF5` ink, no glow, disabled, `From {meet − 10}`. C has no button in the row:
-/// `Scan {name}’s code` runs full width under it (min-h 46, pill, white 12 % under a 1 pt white 28 % border, `camera`
-/// 17 / 2.2 and Manrope 700 14.5, gap 8).
+/// `Show my code` (`users`) and `Scan {name}’s code` (`camera`) share the row under it, gap 8 (min-h 46, pill, white 12 %
+/// under a 1 pt white 28 % border, the icon 17 / 2.2 and Manrope 700 14.5, gap 8).
 ///
 /// `opens` and `closes` are the window's two times as the bar prints them (`imHereClock`).
 struct ImHereBar: View {
@@ -34,8 +34,9 @@ struct ImHereBar: View {
     let opens: String
     let closes: String
     let onTap: () -> Void
+    let onShowCode: () -> Void
     let onScan: () -> Void
-    /// False from the date's end on (meet + 2 h): the server refuses a scan then, so no button is offered.
+    /// False from the date's end on (meet + 2 h): the server refuses a scan then, so neither button is offered.
     var scanShown: Bool = true
 
     @ScaledMetric(relativeTo: .body) private var typeScale: CGFloat = 1
@@ -46,7 +47,7 @@ struct ImHereBar: View {
     private var closed: Bool { window == .closed }
     private var title: String { ImHereCopy.named(ImHereCopy.barTitle, name) }
     private var line: String {
-        closed ? ImHereCopy.named(ImHereCopy.barClosed, name) : ImHereCopy.barLineText(opens: opens, closes: closes)
+        closed ? ImHereCopy.named(ImHereCopy.barClosedBothWays, name) : ImHereCopy.barLineText(opens: opens, closes: closes)
     }
 
     /// The longest word of the two paragraphs, at the type size the person chose.
@@ -62,7 +63,13 @@ struct ImHereBar: View {
                     pin
                     text.frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if scanShown { scanButton }
+                if scanShown {
+                    // Two equal halves: both pills carry the same 1 pt border on each side.
+                    StatusFlexPair(gap: 8, firstBase: 2, secondBase: 2) {
+                        closedButton(.users, ImHereCopy.showMyCode, FitAnchorID.imHereBarShow, onShowCode)
+                        closedButton(.camera, ImHereCopy.named(ImHereCopy.scanCode, name), FitAnchorID.imHereBarScan, onScan)
+                    }
+                }
             } else {
                 ImHereBarRow(minTextWidth: longestWord) {
                     pin
@@ -148,27 +155,27 @@ struct ImHereBar: View {
         .fitAnchor(FitAnchorID.imHereBarButton)
     }
 
-    /// C's `Scan {name}’s code`, full width under the row.
-    private var scanButton: some View {
-        Button(action: onScan) {
+    /// One of C's two buttons.
+    private func closedButton(_ icon: BrandIcon, _ label: String, _ anchor: String,
+                              _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 8) {
-                BrandIconView(icon: .camera, size: 17, stroke: 2.2, tint: .white)
+                BrandIconView(icon: icon, size: 17, stroke: 2.2, tint: .white)
                     .accessibilityHidden(true)
-                Text(ImHereCopy.named(ImHereCopy.scanCode, name))
+                Text(label)
                     .font(F.manrope(14.5, .bold))
                     .foregroundColor(.white)
                     .multilineTextAlignment(.center)
             }
-            // No side inset, unlike the sheet and card buttons: on the narrowest phone at the largest type this label must
-            // keep its one line, or the bar grows off the TabBar (Android's fit sweep caught it).
+            // The 1 pt border CSS draws inside the 46, and only 2 more at the sides, so the pair shares one row at 375.
+            .padding(.horizontal, 3)
             .frame(maxWidth: .infinity, minHeight: 46)
             .background(Capsule().fill(Color.white.opacity(0.12)))
-            // CSS draws the 1 px border inside the 46.
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
             .fitTapArea()
         }
         .buttonStyle(PressScale())
-        .fitAnchor(FitAnchorID.imHereBarScan)
+        .fitAnchor(anchor)
     }
 }
 
@@ -225,7 +232,7 @@ private struct ImHereBarRow: Layout {
 #Preview("I'm here bar · A · 320") {
     VStack {
         Spacer()
-        ImHereBar(name: "Leonie", window: .open, opens: "18:50", closes: "19:30", onTap: {}, onScan: {})
+        ImHereBar(name: "Leonie", window: .open, opens: "18:50", closes: "19:30", onTap: {}, onShowCode: {}, onScan: {})
     }
     .frame(width: 320)
     .background(Color.liqCream)
@@ -234,7 +241,7 @@ private struct ImHereBarRow: Layout {
 #Preview("I'm here bar · B · 430") {
     VStack {
         Spacer()
-        ImHereBar(name: "Leonie", window: .before, opens: "18:50", closes: "19:30", onTap: {}, onScan: {})
+        ImHereBar(name: "Leonie", window: .before, opens: "18:50", closes: "19:30", onTap: {}, onShowCode: {}, onScan: {})
     }
     .frame(width: 430)
     .background(Color.liqCream)
@@ -243,7 +250,7 @@ private struct ImHereBarRow: Layout {
 #Preview("I'm here bar · C · 320") {
     VStack {
         Spacer()
-        ImHereBar(name: "Leonie", window: .closed, opens: "18:50", closes: "19:30", onTap: {}, onScan: {})
+        ImHereBar(name: "Leonie", window: .closed, opens: "18:50", closes: "19:30", onTap: {}, onShowCode: {}, onScan: {})
     }
     .frame(width: 320)
     .background(Color.liqCream)

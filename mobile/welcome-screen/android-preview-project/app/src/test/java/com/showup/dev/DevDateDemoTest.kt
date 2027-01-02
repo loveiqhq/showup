@@ -16,7 +16,6 @@ import com.showup.imhere.ImHereWindow
 import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeEntry
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
 import com.showup.change.changeOpen
 import com.showup.chat.ChatUpdateSamples
@@ -62,7 +61,7 @@ class DevDateDemoTest {
     @Test
     fun `every frame has a landing, the picker over the chat, the thread frames in it, the rest on the Date screen`() {
         for (f in listOf("221A", "K")) assertEquals(f, DemoLanding.TimePicker, demoLanding(f))
-        for (f in listOf("C", "221B", "221C", "221D", "221E", "221G", "221H") + ChatUpdateSamples.FRAMES) assertEquals(f, DemoLanding.Chat, demoLanding(f))
+        for (f in listOf("C", "221B", "221C", "221D", "221E", "221G") + ChatUpdateSamples.FRAMES) assertEquals(f, DemoLanding.Chat, demoLanding(f))
         for (f in listOf("D", "E", "G", "I", "L", "221F")) assertEquals(f, DemoLanding.DateScreen, demoLanding(f))
     }
 
@@ -78,7 +77,7 @@ class DevDateDemoTest {
                 ('A'..'Q').map { "211$it" }.filter { it != "211D" }.map { it to it } +
                 listOf("212A", "212B", "212G", "212J", "212H", "212I", "212D-end").map { it to it } +
                 ('A'..'L').map { "215$it" }.plus(listOf("215-agree", "215-expire")).map { it to it } +
-                listOf("216A", "216A-partner", "216B").map { it to it },
+                listOf("216A", "216A-partner", "216B", "216D").map { it to it },
             live,
         )
         assertNull(devLiveFrame(DevState("195A", "SHOWUP-195", "A")))
@@ -263,17 +262,13 @@ class DevDateDemoTest {
     }
 
     @Test
-    fun `221 G is Leonie's early card alone and answerable, and 221 H the retired place`() = runTest {
+    fun `221 G is Leonie's early card alone and answerable`() = runTest {
         val g = demo("221G")
         assertTrue(g.read().coordinateOpen)
         val early = (g.suggestions("x") as Outcome.Ok).value.single()
         assertNotNull(early.messagingOpenedAt)
         assertEquals(ChangeStatus.Pending, early.status)
         assertTrue((g.thread("x") as Outcome.Ok).value.isEmpty())
-
-        val retired = (demo("221H").suggestions("x") as Outcome.Ok).value.single()
-        assertEquals(ChangeStatus.Retired, retired.status)
-        assertEquals("Bar Lenz", retired.place!!.name)
     }
 
     @Test
@@ -353,7 +348,7 @@ class DevDateDemoTest {
     fun `Leonie suggesting from the dev menu raises her request card`() = runTest {
         val demo = demo("D")
         assertTrue(demo.matchSuggests().getOrThrow())
-        assertEquals(ChangeKind.Time, demo.read().changeRequest!!.kind)
+        assertNotNull(demo.read().changeRequest)
     }
 
     // -- end and cancel (Date 06, 07): the server's refusals, then the outcome the next read reports --
@@ -866,6 +861,17 @@ class DevDateDemoTest {
         assertTrue(b.imHere.partnerHere)
         assertEquals(Duration.ofMinutes(34), Duration.between(b.meetAt, now))
         assertEquals(Duration.ofMinutes(2), Duration.between(b.imHere.partnerHereAt!!, b.meetAt))
+    }
+
+    @Test
+    fun `216D is after meet plus 30 with nobody here, and either way round works, Show my code and the scan`() = runTest {
+        val d = demo("216D")
+        val read = d.read().imHere
+        assertEquals(ImHereWindow.Closed to ImHereState.None, read.window to read.state)
+        assertFalse(read.partnerHere)
+        assertTrue(d.code("demo-date") is com.showup.imhere.CodeResult.Issued)
+        assertTrue(d.scan("demo-date", DevDateDemo.DEMO_PARTNER_CODE) is ImHereResult.Stored)
+        assertEquals(ImHereState.Both to true, d.read().imHere.let { it.state to it.met })
     }
 
     @Test

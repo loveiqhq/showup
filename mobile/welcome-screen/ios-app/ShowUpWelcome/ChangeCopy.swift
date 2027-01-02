@@ -32,7 +32,6 @@ enum ChangeCopy {
     static let cardYou = "You suggested"
     static func cardThey(_ name: String) -> String { "\(name) suggested" }
     static let cardTime = "Meet time"
-    static let cardPlace = "Meeting point"
     static func waitingFor(_ name: String) -> String { "Waiting for \(name)" }
     static let agreed = "Agreed"
     static func agreedAt(_ time: String) -> String { "Agreed · \(time)" }
@@ -46,7 +45,6 @@ enum ChangeCopy {
     static let keep = "Keep the original"
     static let keptYou = "You kept the original"
     static func keptThey(_ name: String) -> String { "\(name) kept the original" }
-    static let retired = "No longer possible"
     static let agreeFailed = "Couldn't agree. Check your connection and try again."
     static func systemTime(_ time: String) -> String { "Meet time is now \(time)" }
     static func systemExpired(deadline: String, time: String) -> String {
@@ -57,7 +55,6 @@ enum ChangeCopy {
     static func systemOpened(_ opensAt: String, name: String) -> String {
         "Messaging opened at \(opensAt) \u{2014} answer \(name)'s suggestion here or on the main screen."
     }
-    static func systemRetired(_ place: String) -> String { "Place changes are no longer possible, so \(place) stays." }
 
     // D · G · E · J · the Date screen's purple card and the hoisted request card
     static func waitingToAgree(_ name: String) -> String { "Waiting for \(name) to agree" }

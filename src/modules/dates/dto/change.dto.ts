@@ -14,7 +14,6 @@ import {
   ChangeKind,
   ChangeStatus,
 } from '../entities/date-change-suggestion.entity';
-import { PLACE_TYPES, type PlaceType } from '../util/change-rules';
 
 /** How a suggestion reached the server: the Coordinate card's `I agree` or the one in the thread. */
 export const CHANGE_SURFACES = ['coordinate_card', 'thread'] as const;
@@ -81,62 +80,28 @@ export class AgreeChangeDto {
   surface: ChangeSurface;
 }
 
-/** A stored place suggestion's snapshot. Only a `retired` one is ever read (SHOWUP-221). */
-export class ChangePlaceDto {
-  @ApiProperty()
-  placeId: string;
-
-  @ApiProperty()
-  name: string;
-
-  @ApiProperty({ enum: PLACE_TYPES })
-  type: PlaceType;
-
-  @ApiProperty()
-  address: string;
-}
-
-/** The name of a place that was, or is, binding. */
-export class ChangeWasPlaceDto {
-  @ApiProperty()
-  name: string;
-}
-
 /** A pending suggestion, as the Date screen's `change.pending` and `changeRequest` carry it. */
 export class ChangePendingDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
-  @ApiProperty({ enum: ChangeKind, enumName: 'ChangeKind' })
-  kind: ChangeKind;
+  @ApiProperty({ enum: [ChangeKind.Time] })
+  kind: ChangeKind.Time;
 
   @ApiProperty({ description: 'You sent it' })
   byYou: boolean;
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'kind `time`: the suggested meet time',
+    description: 'The suggested meet time',
   })
   time?: string;
-
-  @ApiPropertyOptional({
-    type: ChangePlaceDto,
-    description: 'kind `place`: the suggested place',
-  })
-  place?: ChangePlaceDto;
 
   @ApiProperty({
     format: 'date-time',
     description: 'The meet time in force when this was suggested',
   })
   wasTime: string;
-
-  @ApiProperty({
-    type: ChangeWasPlaceDto,
-    nullable: true,
-    description: 'The meet place in force when this was suggested',
-  })
-  wasPlace: ChangeWasPlaceDto | null;
 
   @ApiProperty({
     format: 'date-time',
@@ -162,7 +127,7 @@ export class ChangeSuggestionDto extends ChangePendingDto {
 
   @ApiPropertyOptional({
     format: 'date-time',
-    description: 'When it was agreed, kept or retired',
+    description: 'When it was agreed or kept',
   })
   answeredAt?: string;
 

@@ -12,7 +12,7 @@
  *
  * THE EXTREME SIZES. The text column never goes below its longest word: where pin + text + button cannot share one
  * row, the button goes under the text, full width, 12 below (the bar's own column gap) -- the Check-in bar's R12
- * answer, kept. C's `Scan {name}'s code` is under the text at every size, as the reference draws it.
+ * answer, kept. C's two buttons are under the text at every size, side by side where both labels fit (addendum 2).
  */
 package com.showup.imhere
 
@@ -73,7 +73,8 @@ const val IM_HERE_BAR_TILE_TAG = "imhere:bar-tile"
 /** A's `I'm here`, and B's disabled `From {meet − 10}` in the same place. */
 const val IM_HERE_BAR_BUTTON_TAG = "imhere:bar-button"
 
-/** C's `Scan {name}'s code`. */
+/** C's `Show my code` and `Scan {name}'s code`. */
+const val IM_HERE_BAR_SHOW_TAG = "imhere:bar-show"
 const val IM_HERE_BAR_SCAN_TAG = "imhere:bar-scan"
 
 /** `rgba(29,17,41,.86)` over the cream, as one opaque colour. */
@@ -92,8 +93,8 @@ private val BarLine = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineHe
  * `map-pin` 22 / 2.2), the text (Lora 700 18 / 1.15 over Manrope 12.5 / 1.4, 3 below, pretty) and, unless the window
  * has closed, the button (min-h 46, pad 0 18, pill, Manrope 800 15, nowrap): A sunset under `--liq-shadow-cta`,
  * `I’m here`; B white 16 % with `#E8DCF5` ink, no glow, disabled, `From {meet − 10}`. C has no button in the row:
- * `Scan {name}’s code` runs full width under it (min-h 46, pill, white 12 % under a 1 px white 28 % border, `camera`
- * 17 / 2.2 and Manrope 700 14.5, gap 8).
+ * `Show my code` (`users`) and `Scan {name}’s code` (`camera`) share the row under it, gap 8 (min-h 46, pill, white 12 %
+ * under a 1 px white 28 % border, the icon 17 / 2.2 and Manrope 700 14.5, gap 8).
  *
  * [opens] and [closes] are the window's two times as the bar prints them ([imHereClock]).
  */
@@ -104,9 +105,10 @@ fun ImHereBar(
     opens: String,
     closes: String,
     onTap: () -> Unit,
+    onShowCode: () -> Unit,
     onScan: () -> Unit,
     modifier: Modifier = Modifier,
-    /** False from the date's end on (meet + 2 h): the server refuses a scan then, so no button is offered. */
+    /** False from the date's end on (meet + 2 h): the server refuses a scan then, so neither button is offered. */
     scanShown: Boolean = true,
 ) {
     val closed = window == ImHereWindow.Closed
@@ -137,7 +139,7 @@ fun ImHereBar(
                 val title = AnnotatedString(ImHereCopy.named(ImHereCopy.BAR_TITLE, name))
                 Text(title, Modifier.blinkLineBox(BarTitle), style = BarTitle)
                 val line = AnnotatedString(
-                    if (closed) ImHereCopy.named(ImHereCopy.BAR_CLOSED, name) else ImHereCopy.barLine(opens, closes),
+                    if (closed) ImHereCopy.named(ImHereCopy.BAR_CLOSED_BOTH_WAYS, name) else ImHereCopy.barLine(opens, closes),
                 )
                 Text(line, Modifier.padding(top = 3.dp).prettyWrap(line, BarLine).blinkLineBox(BarLine), style = BarLine)
             }
@@ -147,7 +149,16 @@ fun ImHereBar(
                 pin()
                 Box(Modifier.weight(1f)) { text() }
             }
-            if (scanShown) ScanButton(name, onScan)
+            if (scanShown) {
+                // Two equal halves: both pills carry the same 1 px border on each side.
+                FlexPair(
+                    gap = 8.dp,
+                    firstBase = 2.dp,
+                    secondBase = 2.dp,
+                    first = { ClosedButton(BrandIcon.Users, ImHereCopy.SHOW_MY_CODE, IM_HERE_BAR_SHOW_TAG, onShowCode) },
+                    second = { ClosedButton(BrandIcon.Camera, ImHereCopy.named(ImHereCopy.SCAN_CODE, name), IM_HERE_BAR_SCAN_TAG, onScan) },
+                )
+            }
         } else {
             BarRow(pin, text) {
                 if (before) BeforeButton(ImHereCopy.barBefore(opens)) else TapButton(onTap)
@@ -194,25 +205,24 @@ private fun BeforeButton(label: String) {
     }
 }
 
-/** C's `Scan {name}'s code`, full width under the row. */
+/** One of C's two buttons. */
 @Composable
-private fun ScanButton(name: String, onScan: () -> Unit) {
+private fun ClosedButton(icon: BrandIcon, label: String, tag: String, onClick: () -> Unit) {
     val pill = RoundedCornerShape(50)
-    val label = ImHereCopy.named(ImHereCopy.SCAN_CODE, name)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 46.dp)
-            .testTag(IM_HERE_BAR_SCAN_TAG)
-            .pressable(Role.Button, onClick = onScan)
+            .testTag(tag)
+            .pressable(Role.Button, onClick = onClick)
             .background(Color.White.copy(alpha = 0.12f), pill)
-            // CSS draws the 1 px border inside the 46. No side inset, unlike the sheet and card buttons: at 200 % on a
-            // 320 phone this label just fits one line, and an inset wraps it and lifts the bar off the TabBar (fit sweep).
-            .border(1.dp, Color.White.copy(alpha = 0.28f), pill),
+            // CSS draws the 1 px border inside the 46; only 2 more at the sides, so the pair shares one row at 375.
+            .border(1.dp, Color.White.copy(alpha = 0.28f), pill)
+            .padding(horizontal = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(BrandIcon.Camera, 17.dp, tint = Color.White, strokeWidth = 2.2f)
+        Icon(icon, 17.dp, tint = Color.White, strokeWidth = 2.2f)
         Text(label, color = Color.White, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp, textAlign = TextAlign.Center)
     }
 }

@@ -3144,6 +3144,7 @@ class MainActivity : ComponentActivity() {
                                                 opens = imHereClock(d.imHere.opensAt, zone),
                                                 closes = imHereClock(d.imHere.closesAt, zone),
                                                 onTap = { imHere?.tap(ImHereEntry.DateScreen) },
+                                                onShowCode = { imHere?.showMyCode() },
                                                 onScan = { imHere?.openScanner() },
                                                 scanShown = !dateOver(d.meetAt, shown.now),
                                             )

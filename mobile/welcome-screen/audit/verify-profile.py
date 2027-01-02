@@ -23,6 +23,8 @@ import json
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 KT = os.path.join(MOBILE, "android-preview-project", "app", "src", "main", "java", "com", "showup")
@@ -1789,6 +1791,12 @@ for _s in ("We set a fair meeting point for you both", "Halfway between you — 
     check("216 row 2 text is in the second addendum comment: %s" % _s[:30], "`%s`" % _s in _ADD2)
 for _old in ("We pick a fair halfway venue", "neutral ground for both of you"):
     check("216 row 2: the retired sentence %r is gone from both apps" % _old, _old not in loc_kt and _old not in loc_sw)
+# Philipp's line of 2 Jan 2027 on the notifications step: the place never changes, so nothing promises news of it.
+for _f in (os.path.join("android-preview-project", "app", "src", "main", "java", "com", "showup", "profile", "ProfileReachabilityScreen.kt"),
+           os.path.join("ios-app", "ShowUpWelcome", "ProfileReachability.swift")):
+    _joined = re.sub(r'"\s*\+\s*"', "", read(MOBILE, _f))
+    check("notifications step, 2 Jan copy: %s" % _f[-25:], latest("We\u2019ll let you know about new matches, meet time or location changes and date cancellations.") in _joined
+          and "location changes" not in _joined)
 _ROW4 = ("Tap I’m here at the meeting point", "Keep Precise on — you’ll need it to tap I’m here at your date.")
 
 

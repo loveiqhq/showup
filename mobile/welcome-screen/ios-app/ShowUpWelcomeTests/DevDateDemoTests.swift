@@ -33,7 +33,7 @@ final class DevDateDemoTests: XCTestCase {
 
     func testEveryFrameLandsWhereItsPictureIsDrawn() {
         for f in ["221A", "K"] { XCTAssertEqual(demoLanding(f), .timePicker, f) }
-        for f in ["C", "221B", "221C", "221D", "221E", "221G", "221H"] + ChatUpdateSamples.frames { XCTAssertEqual(demoLanding(f), .chat, f) }
+        for f in ["C", "221B", "221C", "221D", "221E", "221G"] + ChatUpdateSamples.frames { XCTAssertEqual(demoLanding(f), .chat, f) }
         for f in ["D", "E", "G", "I", "L", "221F"] { XCTAssertEqual(demoLanding(f), .dateScreen, f) }
     }
 
@@ -49,8 +49,8 @@ final class DevDateDemoTests: XCTestCase {
                      "218A", "218B", "218C", "218D", "218E", "218C-chat", "219A", "219B", "219C", "201", "201-long", "201-three", "201-none"].map { "\($0)=\($0)" }
         // 211's rows are pictures here (Android's are live); 212's are live: A, B, G, J, H, I and D at the end of the scroll.
         expected += ["212A", "212B", "212G", "212J", "212H", "212I", "212D-end"].map { "\($0)=\($0)" }
-        // 216's A rows and B are live; C is the location step, a picture.
-        expected += ["216A", "216A-partner", "216B"].map { "\($0)=\($0)" }
+        // 216's A rows, B and D are live; C is the location step, a picture.
+        expected += ["216A", "216A-partner", "216B", "216D"].map { "\($0)=\($0)" }
         // 215's twelve frames and its two walks (Agree, and a request left to expire) are all live.
         expected += (CallOffFrames.ids + ["215-agree", "215-expire"]).map { "\($0)=\($0)" }
         XCTAssertEqual(live, expected)
@@ -178,7 +178,7 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertFalse(nothingLeft)
     }
 
-    func test221GIsLeoniesEarlyCardAloneAnd221HTheRetiredPlace() async throws {
+    func test221GIsLeoniesEarlyCardAlone() async throws {
         let g = demo("221G")
         let gRead = try await read(g)
         XCTAssertTrue(gRead.coordinateOpen)
@@ -187,9 +187,6 @@ final class DevDateDemoTests: XCTestCase {
         XCTAssertNotNil(early.first?.messagingOpenedAt)
         guard case .success(let messages) = await g.thread(dateId: "x") else { return XCTFail() }
         XCTAssertTrue(messages.isEmpty)
-        guard case .success(let retired) = await demo("221H").suggestions(dateId: "x") else { return XCTFail() }
-        XCTAssertEqual(retired.map(\.status), [.retired])
-        XCTAssertEqual(retired.first?.place?.name, "Bar Lenz")
     }
 
     // ── I'm here (SHOWUP-211) ───────────────────────────────────────────────────────────────
@@ -689,7 +686,7 @@ final class DevDateDemoTests: XCTestCase {
     // ── SHOWUP-216's frames (Date 03 addendum 1), live ──
 
     func testThe216FramesOpenOnTheirKitProps() async throws {
-        XCTAssertEqual(imHereAddendumFrames, ["216A", "216A-partner", "216B"])
+        XCTAssertEqual(imHereAddendumFrames, ["216A", "216A-partner", "216B", "216D"])
         XCTAssertTrue(imHereAddendumFrames.allSatisfy { devLiveFrames.contains($0) })
         // A: 18:56, the window open, nobody here; A-partner has Leonie here already.
         let a = try await read(demo("216A"))
@@ -716,6 +713,19 @@ final class DevDateDemoTests: XCTestCase {
                                                          entry: .dateScreen, clientTime: now, clientId: "c1") else {
             return XCTFail("a tap after meet + 30 is stored")
         }
+    }
+
+    func test216DIsAfterTheWindowWithNobodyHereAndTheCodeAndTheScanBothWork() async throws {
+        let d = demo("216D")
+        let before = try await read(d)
+        XCTAssertEqual(before.imHere.window, .closed)
+        XCTAssertEqual(before.imHere.state, ImHereState.none)
+        XCTAssertFalse(before.imHere.partnerHere)
+        guard case .issued = await d.code(dateId: "demo-date") else { return XCTFail("no code after meet + 30") }
+        guard case .stored = await d.scan(dateId: "demo-date", code: DevDateDemo.demoPartnerCode) else { return XCTFail("the scan is refused") }
+        let after = try await read(d)
+        XCTAssertEqual(after.imHere.state, .both)
+        XCTAssertTrue(after.imHere.met)
     }
 
     func testSuggestingATimeFromATakesTheLinkAwayForGoodAndLeonieAgreeingLeavesItGone() async throws {

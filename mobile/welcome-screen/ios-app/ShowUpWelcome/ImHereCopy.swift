@@ -21,6 +21,13 @@ enum ImHereCopy {
     static let barClosed = "The I’m here window has closed. If {name} is with you, scan {name}’s code."
     static let scanCode = "Scan {name}’s code"
 
+    // MARK: C · after + 30, not tapped (addendum 2, 2 Jan 2027): either person shows, the other scans. `barClosed` stays
+    // the card's line.
+    static let barClosedBothWays = "The I’m here window has closed. With {name}? One of you shows a code, the other scans it."
+    static let showMyCode = "Show my code"
+    /// Under `qrFallbackTitle`, with no I’m here of your own.
+    static let qrClosedBody = "The I’m here window has closed, but a scan still works. When {name} scans this, you’re both confirmed."
+
     // MARK: D · checking
     static let locatingTitle = "Checking your location…"
     static let locatingBody = "Stay at your meeting point, {place}. This takes a few seconds."
@@ -114,6 +121,9 @@ enum ImHereCopy {
     /// copy section, held to it in both directions by `ImHereCopyTests` and `verify-im-here.py`, and the section does not
     /// carry the addendum.
     static let addendum: [String] = [approxTitle, approxBody, openSettings]
+
+    /// Addendum 2's, checked against `2027-01-02-copy-and-addendum-2.md` the same way.
+    static let addendum2: [String] = [barClosedBothWays, showMyCode, qrClosedBody]
 
     /// Every template, for the tests and the checker: no string a screen shows lives outside this list.
     static let all: [String] = [

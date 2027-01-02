@@ -34,7 +34,6 @@ import com.showup.imhere.opensAt
 import com.showup.imhere.windowAt
 import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
 import com.showup.change.ChangeStatus
 import com.showup.change.ChangeStore
@@ -177,7 +176,7 @@ val DATE_UPDATE_FRAMES: Set<String> = setOf("212A", "212B", "212G", "212J", "212
  * the clock at 19:34 with Leonie here since 18:58 and this person not: the closed line, Scan and Open chat. C, the
  * location step, is a picture (it belongs to sign-up and Search).
  */
-val ADDENDUM_FRAMES: Set<String> = setOf("216A", "216A-partner", "216B")
+val ADDENDUM_FRAMES: Set<String> = setOf("216A", "216A-partner", "216B", "216D")
 
 /**
  * SHOWUP-215's frames (Date 11, Call it off together), live on the demo date: A to L as the ticket letters them, each opening
@@ -217,7 +216,7 @@ fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
 fun demoLanding(frame: String): DemoLanding = when (frame) {
     "221A", "K" -> DemoLanding.TimePicker
     in ChatUpdateSamples.FRAMES -> DemoLanding.Chat
-    "C", "221B", "221C", "221D", "221E", "221G", "221H", "217C-chat", "218C-chat" -> DemoLanding.Chat
+    "C", "221B", "221C", "221D", "221E", "221G", "217C-chat", "218C-chat" -> DemoLanding.Chat
     "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire" -> DemoLanding.Chat
     else -> DemoLanding.DateScreen
 }
@@ -272,7 +271,7 @@ class DevDateDemo(
         "218A", "218B", "218C", "218D", "218E", "218C-chat" -> KIT_MEET.plusSeconds(2 * 3600)
         "219B", "219C" -> KIT_MEET.plusSeconds(4 * 60)
         // SHOWUP-216 B: 19:34, four minutes after the window closed.
-        "216B" -> KIT_MEET.plusSeconds(34 * 60)
+        "216B", "216D" -> KIT_MEET.plusSeconds(34 * 60)
         else -> DateSamples.B_NOW
     }
     /** The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent). */
@@ -419,7 +418,6 @@ class DevDateDemo(
             "221C" -> suggestions += ChangeSamples.YOU_KEPT.moved()
             "221D" -> suggestions += ChangeSamples.THEY_KEPT.moved()
             "221G" -> suggestions += ChangeSamples.EARLY_TIME.moved()
-            "221H" -> suggestions += ChangeSamples.RETIRED_PLACE.moved()
             "E", "221B", "221F", "L" -> suggestions += ChangeSamples.THEIRS_TIME.moved()
             "G" -> {
                 suggestions += ChangeSamples.MINE_TIME.moved().copy(status = ChangeStatus.Agreed, answeredAt = start.minusSeconds(60))
@@ -543,8 +541,8 @@ class DevDateDemo(
             if (it.status == ChangeStatus.Pending) it.copy(status = ChangeStatus.Replaced) else it
         }
         val s = ChangeSuggestion(
-            id = id("s"), kind = ChangeKind.Time, byYou = byYou, time = time, place = null,
-            wasTime = meetAt, wasPlaceName = null,
+            id = id("s"), byYou = byYou, time = time,
+            wasTime = meetAt,
             deadline = cutoff, createdAt = now,
         )
         suggestions += s
@@ -929,7 +927,7 @@ class DevDateDemo(
         val opens = s.wasTime.minusSeconds(90 * 60)
         val settled = s.answeredAt ?: s.expiredAt
         return opens.takeIf {
-            chatLocked && s.kind == ChangeKind.Time && s.status != ChangeStatus.Replaced &&
+            chatLocked && s.status != ChangeStatus.Replaced &&
                 s.createdAt < opens && now >= opens && (settled == null || settled >= opens)
         }
     }

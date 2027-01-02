@@ -11,13 +11,6 @@
 import Foundation
 import ShowUpAPI
 
-/// What was suggested. Only a time can be suggested now: `place` is read, never sent -- a place suggestion still open when
-/// places were retired (SHOWUP-221) keeps its card in the thread.
-enum ChangeKind: String, Hashable, Sendable {
-    case time
-    case place
-}
-
 /// §42 `change_entry`: where the picker was opened from. `cancel_sheet` is Date 07's guard sheet.
 enum ChangeEntry: String, Hashable, Sendable {
     case coordinateTile = "coordinate_tile"
@@ -33,35 +26,19 @@ enum AgreeSurface: String, Hashable, Sendable {
     case thread
 }
 
-/// `kept`: the receiver kept the original. `retired`: a place suggestion still open when places were retired.
+/// `kept`: the receiver kept the original.
 enum ChangeStatus: String, Hashable, Sendable {
-    case pending, agreed, kept, replaced, expired, retired
+    case pending, agreed, kept, replaced, expired
 }
 
-/// The three kinds of public place a retired suggestion can name.
-enum PlaceType: String, Hashable, Sendable {
-    case cafe, bar, restaurant
-}
-
-/// A suggested place, as the server stored it.
-struct ChangePlace: Equatable, Sendable {
-    var placeId: String
-    var name: String
-    var type: PlaceType
-    var address: String
-}
-
-/// One suggestion, in every state it can be read in. `time` is set for a time, `place` for a place. The `expired*`
+/// One suggested meet time, in every state it can be read in. The `expired*`
 /// fields are the binding values AT the moment it expired, for the system line. A pending item from the date
 /// payload carries no status history: `status` is pending and the rest nil.
 struct ChangeSuggestion: Equatable, Sendable {
     var id: String
-    var kind: ChangeKind
     var byYou: Bool
     var time: Date?
-    var place: ChangePlace?
     var wasTime: Date
-    var wasPlaceName: String?
     var deadline: Date
     var createdAt: Date
     var status: ChangeStatus = .pending
@@ -223,35 +200,22 @@ private enum ChangeWireError: Error { case unknown }
 private func idText(_ id: String) -> String { id.lowercased() }
 private func idText(_ id: UUID) -> String { id.uuidString.lowercased() }
 
-extension ChangePlace {
-    init?(_ dto: Components.Schemas.ChangePlaceDto) {
-        guard let type = PlaceType(rawValue: dto._type.rawValue) else { return nil }
-        self.init(placeId: dto.placeId, name: dto.name, type: type, address: dto.address)
-    }
-}
-
 extension ChangeSuggestion {
     init?(_ dto: Components.Schemas.ChangeSuggestionDto) {
-        guard let kind = ChangeKind(rawValue: dto.kind.value1.rawValue),
-              let status = ChangeStatus(rawValue: dto.status.value1.rawValue) else { return nil }
+        guard let status = ChangeStatus(rawValue: dto.status.value1.rawValue) else { return nil }
         self.init(
-            id: idText(dto.id), kind: kind, byYou: dto.byYou, time: dto.time,
-            place: dto.place.flatMap { ChangePlace($0.value1) },
-            wasTime: dto.wasTime, wasPlaceName: dto.wasPlace?.value1.name,
-            deadline: dto.deadline, createdAt: dto.createdAt, status: status,
+            id: idText(dto.id), byYou: dto.byYou, time: dto.time,
+            wasTime: dto.wasTime, deadline: dto.deadline, createdAt: dto.createdAt, status: status,
             answeredAt: dto.answeredAt, expiredAt: dto.expiredAt,
             expiredBindingTime: dto.expiredBindingTime,
             messagingOpenedAt: dto.messagingOpenedAt)
     }
 
     /// A pending item of the date payload: the same shape without the status history.
-    init?(_ dto: Components.Schemas.ChangePendingDto) {
-        guard let kind = ChangeKind(rawValue: dto.kind.value1.rawValue) else { return nil }
+    init(_ dto: Components.Schemas.ChangePendingDto) {
         self.init(
-            id: idText(dto.id), kind: kind, byYou: dto.byYou, time: dto.time,
-            place: dto.place.flatMap { ChangePlace($0.value1) },
-            wasTime: dto.wasTime, wasPlaceName: dto.wasPlace?.value1.name,
-            deadline: dto.deadline, createdAt: dto.createdAt)
+            id: idText(dto.id), byYou: dto.byYou, time: dto.time,
+            wasTime: dto.wasTime, deadline: dto.deadline, createdAt: dto.createdAt)
     }
 }
 
@@ -259,6 +223,6 @@ extension DateChange {
     init(_ dto: Components.Schemas.ChangeStateDto) {
         self.init(
             slots: dto.slots, timeWas: dto.timeWas,
-            pending: dto.pending.compactMap { ChangeSuggestion($0) })
+            pending: dto.pending.map { ChangeSuggestion($0) })
     }
 }

@@ -1478,6 +1478,7 @@ private struct TutorialFlow: View {
                                  opens: imHereClock(d.imHere.opensAt, zone: .current),
                                  closes: imHereClock(d.imHere.closesAt, zone: .current),
                                  onTap: { _ = imHereModel?.tap(.dateScreen) },
+                                 onShowCode: { _ = imHereModel?.showMyCode() },
                                  onScan: { _ = imHereModel?.openScanner() },
                                  scanShown: !dateOver(d.meetAt, now: shown.now)))
     }

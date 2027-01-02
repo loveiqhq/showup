@@ -115,6 +115,17 @@ final class ImHereSheetsTests: XCTestCase {
         XCTAssertFalse(shot.has(FitAnchorID.imHereQuiet))
     }
 
+    func testShowMyCodeAfterTheWindowIsIsTitleItsOwnBodyNoEyebrowNoLink() {
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.qrClosedBody, leonie),
+                       "The I’m here window has closed, but a scan still works. When Leonie scans this, you’re both confirmed.")
+        XCTAssertEqual(imHereSheetLabel(.qrClosed, name: leonie), "Show Leonie your code")
+        XCTAssertEqual(imHereQrButtons(.closed, name: leonie), [imHereSpec(.primary, "Done", .close)])
+        let shot = sheet(ui(.qrClosed))
+        XCTAssertTrue(shot.has(FitAnchorID.imHereCode))
+        XCTAssertFalse(shot.has(FitAnchorID.imHereConfirmed))
+        XCTAssertFalse(shot.has(FitAnchorID.imHereQuiet))
+    }
+
     func testLFromTheBarNoEyebrowTheLinkToJ() {
         XCTAssertEqual(imHereHeadline(ImHereCopy.qrArrivedTitle, name: leonie).map { $0.0 }, ["Let Leonie ", "scan your code"])
         XCTAssertEqual(imHereHeadline(ImHereCopy.qrArrivedTitle, name: leonie).map { $0.1 }, [false, true])

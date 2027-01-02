@@ -55,7 +55,7 @@ object SearchCopy {
     const val BE_SURE_LINE_EMPHASIS = "confirmed, binding date %s"
     const val BE_SURE_SUB = "What happens after a match?"
     val BE_SURE_ROWS = listOf(
-        BrandIcon.MapPin to "A safe, curated meeting spot — so you can focus on each other, not on logistics.",
+        BrandIcon.MapPin to "A meeting point halfway between you — so you can focus on each other, not on logistics.",
         BrandIcon.Clock to "A time that fits both of your stated availability windows.",
         BrandIcon.MessageCircle to "Stuck for words? Match Mate has topics, ice breakers, and quick games.",
         BrandIcon.Sparkles to "Only 30 minutes committed. If there's no spark — leave with a smile.",

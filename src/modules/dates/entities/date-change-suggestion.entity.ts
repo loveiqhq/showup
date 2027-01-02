@@ -1,7 +1,5 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-import type { PlaceType } from '../util/change-rules';
-
 /** A GeoJSON point, longitude first. */
 export interface GeoPoint {
   type: 'Point';
@@ -20,8 +18,6 @@ export enum ChangeStatus {
   Kept = 'kept',
   Replaced = 'replaced',
   Expired = 'expired',
-  /** Launch clean-up only: a place suggestion that was open when places stopped changing (migration 48000). */
-  Retired = 'retired',
 }
 
 /** Where the suggestion was made from (analytics `entry`). */
@@ -35,8 +31,8 @@ export enum ChangeEntry {
 
 /**
  * A suggestion to move a date's meet time (Date 05, SHOWUP-196; migration 1717000036000). Place
- * suggestions can no longer be made (SHOWUP-221); the stored ones stay as evidence. A place is stored as a snapshot, never read back from Google: name, address and
- * point are personal data, so they stay in this table and out of logs, events and pushes.
+ * suggestions can no longer be made and a stored one is never read (SHOWUP-221). Name, address and point are
+ * personal data, so they stay in this table and out of logs, events and pushes.
  */
 @Entity('date_change_suggestions')
 @Index('UQ_date_change_suggestions_sender_client', ['senderId', 'clientId'], {
@@ -66,7 +62,7 @@ export class DateChangeSuggestion {
   placeName: string | null;
 
   @Column({ name: 'place_type', type: 'varchar', length: 16, nullable: true })
-  placeType: PlaceType | null;
+  placeType: string | null;
 
   @Column({
     name: 'place_address',

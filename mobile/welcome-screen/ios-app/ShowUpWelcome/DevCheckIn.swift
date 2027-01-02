@@ -164,7 +164,6 @@ let devStates: [DevState] = [
     DevState(id: "221E", ticket: "SHOWUP-221 Change meet time update", label: "E · Expired at meet − 0:45"),
     DevState(id: "221F", ticket: "SHOWUP-221 Change meet time update", label: "F · Their request, chat locked"),
     DevState(id: "221G", ticket: "SHOWUP-221 Change meet time update", label: "G · First card when the chat opens"),
-    DevState(id: "221H", ticket: "SHOWUP-221 Change meet time update", label: "H · Open place suggestion, retired"),
     DevState(id: "213A", ticket: "SHOWUP-213 End date and report", label: "A · End date, locked until the meet time"),
     DevState(id: "213B", ticket: "SHOWUP-213 End date and report", label: "B · Did you meet?"),
     DevState(id: "213C", ticket: "SHOWUP-213 End date and report", label: "C · Thanks for showing up"),
@@ -243,6 +242,7 @@ let devStates: [DevState] = [
     DevState(id: "216A-partner", ticket: "SHOWUP-216 I'm here addendum", label: "A · Precise location is off, {name} is here"),
     DevState(id: "216B", ticket: "SHOWUP-216 I'm here addendum", label: "B · {name} is here, after meet + 30"),
     DevState(id: "216C", ticket: "SHOWUP-216 I'm here addendum", label: "C · The location step, four rows"),
+    DevState(id: "216D", ticket: "SHOWUP-216 I'm here addendum", label: "D · After meet + 30, nobody tapped (addendum 2)"),
     // SHOWUP-215 Call it off together: A to L open live on the demo date (the real chat, Date screen and outcome screens), and two
     // walks run a recording. Android's rows under the same ticket.
     DevState(id: "215A", ticket: "SHOWUP-215 Call it off together", label: "A · Offer, only for the sender"),
@@ -281,7 +281,7 @@ enum DevFrame: Equatable, CaseIterable {
     case chatLoadFailed, chatSendFailed
     case changeC, changeD, changeE, changeG, changeI, changeK, changeL
     case chatUpdateA, chatUpdateB, chatUpdateC, chatUpdateD, chatUpdateE, chatUpdateF
-    case changeUpdateA, changeUpdateB, changeUpdateC, changeUpdateD, changeUpdateE, changeUpdateF, changeUpdateG, changeUpdateH
+    case changeUpdateA, changeUpdateB, changeUpdateC, changeUpdateD, changeUpdateE, changeUpdateF, changeUpdateG
     case endA, endB, endC, endD, endE, endF, endG, endH, endI, endJ, endK, endL
     case cancelA, cancelB, cancelC, cancelD, cancelE, cancelF, cancelG, cancelH
     case partnerEndedA, partnerEndedB, partnerEndedC, partnerEndedD, partnerEndedE, partnerEndedCChat
@@ -293,7 +293,7 @@ enum DevFrame: Equatable, CaseIterable {
     case imHereA, imHereB, imHereC, imHereD, imHereE, imHereF, imHereG, imHereH, imHereI, imHereJ, imHereK, imHereL
     case imHereM, imHereN, imHereO, imHereP, imHereQ, imHereFirst, imHereFirstClosed, imHereGate
     case dateUpdateA, dateUpdateB, dateUpdateG, dateUpdateJ, dateUpdateH, dateUpdateI, dateUpdateEnd
-    case addendumA, addendumAPartner, addendumB, addendumC
+    case addendumA, addendumAPartner, addendumB, addendumC, addendumD
 
     static func of(_ id: String) -> DevFrame? {
         switch id {
@@ -356,7 +356,6 @@ enum DevFrame: Equatable, CaseIterable {
         case "221E": return .changeUpdateE
         case "221F": return .changeUpdateF
         case "221G": return .changeUpdateG
-        case "221H": return .changeUpdateH
         case "213A": return .endA
         case "213B": return .endB
         case "213C": return .endC
@@ -428,6 +427,7 @@ enum DevFrame: Equatable, CaseIterable {
         case "216A-partner": return .addendumAPartner
         case "216B": return .addendumB
         case "216C": return .addendumC
+        case "216D": return .addendumD
         case "215A": return .callOffA
         case "215B": return .callOffB
         case "215C": return .callOffC
@@ -533,7 +533,7 @@ struct CheckInGalleryFrame: View {
             ChangeSamples.frame(String(state.dropFirst(3)))
         case .chatUpdateA?, .chatUpdateB?, .chatUpdateC?, .chatUpdateD?, .chatUpdateE?, .chatUpdateF?:
             ChatUpdateSamples.frame(state)
-        case .changeUpdateA?, .changeUpdateB?, .changeUpdateC?, .changeUpdateD?, .changeUpdateE?, .changeUpdateF?, .changeUpdateG?, .changeUpdateH?:
+        case .changeUpdateA?, .changeUpdateB?, .changeUpdateC?, .changeUpdateD?, .changeUpdateE?, .changeUpdateF?, .changeUpdateG?:
             ChangeSamples.frame(state)
         case .endA?, .endB?, .endC?, .endD?, .endE?, .endF?, .endG?, .endH?, .endI?, .endJ?, .endK?, .endL?:
             DateEndSamples.frame(String(state.dropFirst(3)))
@@ -578,6 +578,7 @@ struct CheckInGalleryFrame: View {
         case .addendumAPartner?: ImHereSamples.frame("approx-partner", leave: leave)
         case .addendumB?: ImHereSamples.frame("N-closed", leave: leave)
         case .addendumC?: ImHereSamples.locationStep(leave: leave)
+        case .addendumD?: ImHereSamples.frame("C", leave: leave)
         // 215's rows open live on the demo date; the picture is the fallback the gallery draws if one is opened here.
         case .callOffA?, .callOffB?, .callOffC?, .callOffD?, .callOffE?, .callOffF?, .callOffG?, .callOffH?, .callOffI?,
              .callOffJ?, .callOffK?, .callOffL?:

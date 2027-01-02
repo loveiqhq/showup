@@ -581,8 +581,8 @@ enum CheckInCopy {
     static let howItWorksPanel: [[(String, Bool)]] = [
         [("We only show you people who are free to date at the ", bold: false), ("same times as you", bold: true), (".", bold: false)],
         [
-            ("Only pick hours when you can ", bold: false), ("actually be at a meeting spot", bold: true),
-            (" — make sure you have time for the transit.", bold: false),
+            ("Only pick hours when you can ", bold: false), ("actually be at the meeting point", bold: true),
+            (" — make sure you have time to get there.", bold: false),
         ],
         [
             ("When you get a Match, we suggest a meet time based on your ", bold: false),

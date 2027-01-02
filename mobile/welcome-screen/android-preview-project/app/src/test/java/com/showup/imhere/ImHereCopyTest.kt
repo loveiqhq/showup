@@ -69,6 +69,19 @@ class ImHereCopyTest {
         for (s in ImHereCopy.ADDENDUM) assertFalse("pronoun in: $s", pronoun.containsMatchIn(s))
     }
 
+    /** Philipp's addendum 2 (2 Jan 2027): the closed bar's line, its new button and the code sheet's body. */
+    @Test
+    fun `addendum 2's strings are Philipp's text, apostrophes typographic`() {
+        val note = File("../../../../design_handoff_showup/date/tickets/2027-01-02-copy-and-addendum-2.md").readText()
+        assertEquals(3, ImHereCopy.ADDENDUM_2.size)
+        val pronoun = Regex("(?i)\\b(he|she|him|her|his|hers|they|them|their|theirs)\\b")
+        for (s in ImHereCopy.ADDENDUM_2 + ImHereCopy.QR_FALLBACK_TITLE + ImHereCopy.QR_NOTE) {
+            assertTrue("in the note: $s", note.contains("`" + s.replace('’', '\'') + "`"))
+            assertFalse("straight apostrophe in: $s", s.contains('\''))
+            assertFalse("pronoun in: $s", pronoun.containsMatchIn(s))
+        }
+    }
+
     @Test
     fun `apostrophes are typographic, and nothing says check-in`() {
         for (s in ImHereCopy.ALL) {

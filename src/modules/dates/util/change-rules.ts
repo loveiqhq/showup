@@ -21,10 +21,6 @@ export function cutoffPassed(bindingAt: Date, now: Date): boolean {
   return now.getTime() >= changeDeadline(bindingAt).getTime();
 }
 
-/** The kinds of place a stored place suggestion can hold: places can no longer change (SHOWUP-221). */
-export const PLACE_TYPES = ['cafe', 'bar', 'restaurant'] as const;
-export type PlaceType = (typeof PLACE_TYPES)[number];
-
 /**
  * `change_allowed` (SHOWUP-221), the one value the Date screen's pill, the chat's chip and guide and the
  * Cancel my date sheet read: a later slot that still fits the 30-minute date, nobody with a stored

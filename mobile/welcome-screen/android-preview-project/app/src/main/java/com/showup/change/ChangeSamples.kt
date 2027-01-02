@@ -1,6 +1,6 @@
 /*
  * ChangeSamples.kt
- * ShowUp · Date 05's frames drawn still, with nothing wired: SHOWUP-221's A to H ([UPDATE_FRAMES]) and those of
+ * ShowUp · Date 05's frames drawn still, with nothing wired: SHOWUP-221's A to G ([UPDATE_FRAMES]) and those of
  * SHOWUP-196 it left as built ([LETTERS]). One copy for the previews
  * ([ChangePreviews]), the debug States page and the fit sweep, as [com.showup.imhere.ImHereSamples] is for 211.
  *
@@ -40,8 +40,8 @@ object ChangeSamples {
 
     /** My 19:30 suggestion, sent 17:41. */
     val MINE_TIME = ChangeSuggestion(
-        id = "s-mine-time", kind = ChangeKind.Time, byYou = true, time = berlin("19:30"), place = null,
-        wasTime = MEET, wasPlaceName = null, deadline = DEADLINE, createdAt = berlin("17:41"),
+        id = "s-mine-time", byYou = true, time = berlin("19:30"),
+        wasTime = MEET, deadline = DEADLINE, createdAt = berlin("17:41"),
     )
 
     /** Leonie's 19:30 suggestion, sent 17:38. */
@@ -58,14 +58,6 @@ object ChangeSamples {
 
     /** 221 G: Leonie's, made at 16:02 and still open when messaging opened at 17:30. */
     val EARLY_TIME = THEIRS_TIME.copy(id = "s-early", createdAt = berlin("16:02"), messagingOpenedAt = berlin("17:30"))
-
-    /** 221 H: Leonie's Bar Lenz suggestion from 16:58, still open when places were retired. */
-    val RETIRED_PLACE = ChangeSuggestion(
-        id = "s-retired", kind = ChangeKind.Place, byYou = false, time = null,
-        place = ChangePlace("p-lenz", "Bar Lenz", PlaceType.Bar, "Lausitzer Platz 9, Kreuzberg"),
-        wasTime = MEET, wasPlaceName = "Cafe Krone", status = ChangeStatus.Retired, deadline = DEADLINE,
-        createdAt = berlin("16:58"), answeredAt = berlin("17:30"),
-    )
 
     private val CHANGE = DateChange(slots = SLOTS, timeWas = null, pending = emptyList())
 
@@ -123,7 +115,6 @@ object ChangeSamples {
             "221E" -> chat(chatUi(EXPIRED_TIME))
             "221F" -> date(dateUi(E_DATE.copy(unread = null), DateSamples.A_NOW))
             "221G" -> chat(chatUi(EARLY_TIME, messages = emptyList()))
-            "221H" -> chat(chatUi(RETIRED_PLACE))
             "C" -> chat(chatUi(MINE_TIME))
             "D" -> date(dateUi(D_DATE))
             "E" -> date(dateUi(E_DATE))
@@ -137,7 +128,7 @@ object ChangeSamples {
     }
 
     /** SHOWUP-221's frames, in the ticket's order. */
-    val UPDATE_FRAMES = ('A'..'H').map { "221$it" }
+    val UPDATE_FRAMES = ('A'..'G').map { "221$it" }
 
     /** SHOWUP-196's frames that 221 did not redraw. */
     val LETTERS = listOf("C", "D", "E", "G", "I", "K", "L")

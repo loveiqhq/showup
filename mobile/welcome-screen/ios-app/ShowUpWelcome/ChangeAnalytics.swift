@@ -18,7 +18,7 @@ enum ChangeAnalytics {
     static func pickerOpened(dateId: String, entry: ChangeEntry, meetAt: Date, now: Date) -> ChatAnalytics.Event {
         (pickerOpenedName, [
             "date_id": dateId,
-            "kind": ChangeKind.time.rawValue,
+            "kind": "time",
             "entry": entry.rawValue,
             "minutes_before_start": minutesBeforeStart(meetAt: meetAt, now: now),
         ].merging(Stamp.of(0)) { a, _ in a })
@@ -28,7 +28,7 @@ enum ChangeAnalytics {
     static func pickerDismissed(dateId: String, entry: ChangeEntry, hadSelection: Bool) -> ChatAnalytics.Event {
         (pickerDismissedName, [
             "date_id": dateId,
-            "kind": ChangeKind.time.rawValue,
+            "kind": "time",
             "entry": entry.rawValue,
             "had_selection": hadSelection,
         ].merging(Stamp.of(0)) { a, _ in a })

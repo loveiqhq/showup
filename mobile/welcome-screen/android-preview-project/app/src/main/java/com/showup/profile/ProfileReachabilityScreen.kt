@@ -172,7 +172,7 @@ internal object ReachCopy {
     // the head names the one thing the card switches instead of naming the category twice.
     const val CARD_TITLE = "Push notifications"
     const val CARD_LINE =
-        "We’ll let you know about new matches, meet time or location changes and date " +
+        "We’ll let you know about new matches, meet time changes and date " +
             "cancellations."
 
     /**

@@ -26,6 +26,19 @@ final class ImHereModelScanTests: ImHereModelHarness {
         XCTAssertEqual(analytics.names(), [])
     }
 
+    func testShowMyCodeOpensOnlyAfterTheWindowAndWithoutAnOwnImHere() async {
+        let m = ready()
+        XCTAssertFalse(m.showMyCode(), "inside the window")
+        now = imHereMeet.addingTimeInterval(34 * 60)
+        XCTAssertTrue(m.showMyCode())
+        XCTAssertEqual(m.ui.popup, .qrClosed)
+        await eventually("the code") { m.ui.code == .ready(imHereTestToken) }
+        let sent = await taps()
+        XCTAssertEqual(sent, [], "no I'm here is stored")
+        XCTAssertFalse(m.openPartnerGuard(), "the other person is not confirmed from here")
+        XCTAssertFalse(ready(imHereBlock(.you)).showMyCode(), "your own I'm here is stored")
+    }
+
     func testAWrongCodeIsPNothingStoredAndTryAgainScansAgain() async {
         await store.queueScans([.refused(.badCode)])
         let m = ready()

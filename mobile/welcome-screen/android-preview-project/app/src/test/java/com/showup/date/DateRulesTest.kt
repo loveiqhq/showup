@@ -4,7 +4,6 @@
  */
 package com.showup.date
 
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeStatus
 import com.showup.change.ChangeSuggestion
 import com.showup.chat.ChatReason
@@ -202,8 +201,8 @@ class DateRulesTest {
     // ── Date 01 update (SHOWUP-212): the pill, the link or its quiet line, the call-off slot ──────
 
     private val request = ChangeSuggestion(
-        id = "s1", kind = ChangeKind.Time, byYou = false,
-        time = meet.plusSeconds(1800), place = null, wasTime = meet, wasPlaceName = null,
+        id = "s1", byYou = false,
+        time = meet.plusSeconds(1800), wasTime = meet,
         deadline = meet.minusSeconds(45 * 60), createdAt = unlock, status = ChangeStatus.Pending,
     )
     private val callOff = CallOff(sentAt = Instant.parse("2026-11-03T16:39:00Z"), deadline = Instant.parse("2026-11-03T18:00:00Z"))

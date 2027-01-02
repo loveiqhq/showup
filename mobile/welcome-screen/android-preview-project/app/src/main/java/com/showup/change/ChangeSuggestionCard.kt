@@ -90,8 +90,7 @@ const val CHANGE_CARD_WAS_TAG = "change-card-was"
 private val HeaderText = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp, letterSpacing = 0.06.sp, color = Purple)
 private val ValueText = TextStyle(fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = (24 * 1.1).sp, color = Fg)
 private val WasText = TextStyle(fontFamily = Manrope, fontSize = 13.sp, color = FgSubtle, textDecoration = TextDecoration.LineThrough)
-private val TypeLine = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, color = Muted)
-/** Kept, replaced and retired: one quiet line, 12.5 / 600. */
+/** Kept and replaced: one quiet line, 12.5 / 600. */
 private val SettledText = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, color = Muted)
 private val StampText = TextStyle(fontFamily = Manrope, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, color = FgSubtle)
 
@@ -115,10 +114,9 @@ fun ChangeSuggestionCard(
     modifier: Modifier = Modifier,
 ) {
     val mine = suggestion.byYou
-    val isTime = suggestion.kind == ChangeKind.Time
     val faded = suggestion.status != ChangeStatus.Pending && suggestion.status != ChangeStatus.Agreed
-    val value = if (isTime) suggestion.time?.let { changeClock(it, zone) }.orEmpty() else suggestion.place?.name.orEmpty()
-    val was = if (isTime) changeClock(suggestion.wasTime, zone) else suggestion.wasPlaceName.orEmpty()
+    val value = suggestion.time?.let { changeClock(it, zone) }.orEmpty()
+    val was = changeClock(suggestion.wasTime, zone)
     val deadline = changeClock(suggestion.deadline, zone)
     val shape = RoundedCornerShape(20.dp)
     Row(modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
@@ -137,10 +135,9 @@ fun ChangeSuggestionCard(
         ) {
             Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 13.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (isTime) BrandIcon.Clock else BrandIcon.MapPin, 13.dp, tint = Purple, strokeWidth = 2.4f)
+                    Icon(BrandIcon.Clock, 13.dp, tint = Purple, strokeWidth = 2.4f)
                     val who = if (mine) ChangeCopy.CARD_YOU else ChangeCopy.CARD_THEY.format(name)
-                    val what = if (isTime) ChangeCopy.CARD_TIME else ChangeCopy.CARD_PLACE
-                    Text("$who · $what".uppercase(), style = HeaderText)
+                    Text("$who · ${ChangeCopy.CARD_TIME}".uppercase(), style = HeaderText)
                 }
                 // The reference's `align-items: baseline; flex-wrap: wrap; gap: 10`: the struck old value on the
                 // value's baseline, dropping to its own line under a long name instead of squeezing.
@@ -151,9 +148,6 @@ fun ChangeSuggestionCard(
                     modifier = Modifier.padding(top = 6.dp),
                     gap = 10.dp,
                 )
-                suggestion.place?.takeIf { !isTime }?.let {
-                    Text("${placeTypeLabel(it.type)} · ${it.address}", modifier = Modifier.padding(top = 3.dp), style = TypeLine)
-                }
             }
             Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (suggestion.status) {
@@ -163,7 +157,6 @@ fun ChangeSuggestionCard(
                         SuccessFg, 13.sp, FontWeight.Bold,
                     )
                     ChangeStatus.Replaced -> Text(ChangeCopy.REPLACED, style = SettledText)
-                    ChangeStatus.Retired -> Text(ChangeCopy.RETIRED, style = SettledText)
                     ChangeStatus.Kept -> Text(if (mine) ChangeCopy.KEPT_THEY.format(name) else ChangeCopy.KEPT_YOU, style = SettledText)
                     ChangeStatus.Expired -> StatusLine(BrandIcon.Clock, 13, 2.4f, ChangeCopy.EXPIRED.format(deadline), Muted, 12.5.sp, FontWeight.Bold)
                     ChangeStatus.Pending -> if (mine) {

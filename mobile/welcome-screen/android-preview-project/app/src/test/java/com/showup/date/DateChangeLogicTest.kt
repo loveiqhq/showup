@@ -13,7 +13,6 @@ import com.showup.api.Outcome
 import com.showup.api.ShowUpApi
 import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
 import com.showup.change.FakeChangeStore
@@ -51,8 +50,8 @@ class DateChangeLogicTest {
     private var now = Instant.parse("2026-11-03T15:00:00Z")
 
     private fun time(byYou: Boolean) = ChangeSuggestion(
-        id = "t1", kind = ChangeKind.Time, byYou = byYou, time = later, place = null,
-        wasTime = meet, wasPlaceName = null, deadline = deadline, createdAt = Instant.parse("2026-11-03T14:00:00Z"),
+        id = "t1", byYou = byYou, time = later,
+        wasTime = meet, deadline = deadline, createdAt = Instant.parse("2026-11-03T14:00:00Z"),
     )
 
     private fun date(

@@ -279,7 +279,6 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("221E", "SHOWUP-221 Change meet time update", "E · Expired at meet − 0:45"),
     DevState("221F", "SHOWUP-221 Change meet time update", "F · Their request, chat locked"),
     DevState("221G", "SHOWUP-221 Change meet time update", "G · First card when the chat opens"),
-    DevState("221H", "SHOWUP-221 Change meet time update", "H · Open place suggestion, retired"),
     DevState("213A", "SHOWUP-213 End date and report", "A · End date, locked until the meet time"),
     DevState("213B", "SHOWUP-213 End date and report", "B · Did you meet?"),
     DevState("213C", "SHOWUP-213 End date and report", "C · Thanks for showing up"),
@@ -371,6 +370,7 @@ val DEV_STATES: List<DevState> = listOf(
     DevState("216A-partner", "SHOWUP-216 I'm here addendum", "A · Precise location is off, {name} already here"),
     DevState("216B", "SHOWUP-216 I'm here addendum", "B · After meet + 30, {name} is here"),
     DevState("216C", "SHOWUP-216 I'm here addendum", "C · The location step, fourth row"),
+    DevState("216D", "SHOWUP-216 I'm here addendum", "D · After meet + 30, nobody tapped (addendum 2)"),
     // Not this ticket's (Search 04 / Profile 12): what location off shows instead of every frame above.
     DevState("211-gate", "SHOWUP-211 I'm here", "Location off · the date location gate"),
 )

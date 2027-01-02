@@ -110,3 +110,15 @@ private fun Sheet(popup: ImHerePopup, partnerHere: Boolean = false, code: QrCode
 
 @Preview(name = "216C · location step, four rows · 430", widthDp = 430, heightDp = 932)
 @Composable private fun PreviewLocationStep430() = ImHereSamples.addendum("C")
+
+@Preview(name = "216D · after meet + 30, nobody here · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewBarBothWays320() = ImHereSamples.addendum("D")
+
+@Preview(name = "216D · after meet + 30, nobody here · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewBarBothWays430() = ImHereSamples.addendum("D")
+
+@Preview(name = "216E · Show my code · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewShowMyCode320() = ImHereSamples.addendum("E")
+
+@Preview(name = "216E · Show my code · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewShowMyCode430() = ImHereSamples.addendum("E")

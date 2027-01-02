@@ -23,11 +23,6 @@ class ChangeRulesTest {
     private val cutoff = meet.minusSeconds(45 * 60)
 
     @Test
-    fun `the place types read Cafe, Bar and Restaurant`() {
-        assertEquals(listOf("Café", "Bar", "Restaurant"), PlaceType.entries.map(::placeTypeLabel))
-    }
-
-    @Test
     fun `the deadline is the binding time less 45 minutes`() {
         assertEquals(Instant.parse("2026-11-17T17:15:00Z"), changeDeadline(Instant.parse("2026-11-17T18:00:00Z")))
     }

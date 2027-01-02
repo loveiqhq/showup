@@ -1,5 +1,5 @@
 // ChangeSamples.swift
-// ShowUp · Date 05's frames drawn still, with nothing wired: SHOWUP-221's A to H (`updateFrames`) and those of SHOWUP-196
+// ShowUp · Date 05's frames drawn still, with nothing wired: SHOWUP-221's A to G (`updateFrames`) and those of SHOWUP-196
 // it left as built (`letters`). One copy for the previews, the debug States page, the fit sweep and the evidence.
 // Android's `ChangeSamples.kt`.
 //
@@ -26,8 +26,8 @@ enum ChangeSamples {
 
     /// My 19:30 suggestion, sent 17:41.
     static let mineTime = ChangeSuggestion(
-        id: "s-mine-time", kind: .time, byYou: true, time: berlin(19, 30), place: nil,
-        wasTime: meet, wasPlaceName: nil, deadline: deadline, createdAt: berlin(17, 41))
+        id: "s-mine-time", byYou: true, time: berlin(19, 30),
+        wasTime: meet, deadline: deadline, createdAt: berlin(17, 41))
 
     /// Leonie's 19:30 suggestion, sent 17:38.
     static let theirsTime: ChangeSuggestion = {
@@ -62,13 +62,6 @@ enum ChangeSamples {
         $0.createdAt = berlin(16, 2)
         $0.messagingOpenedAt = berlin(17, 30)
     }
-
-    /// 221 H: Leonie's Bar Lenz suggestion from 16:58, still open when places were retired.
-    static let retiredPlace = ChangeSuggestion(
-        id: "s-retired", kind: .place, byYou: false, time: nil,
-        place: ChangePlace(placeId: "p-lenz", name: "Bar Lenz", type: .bar, address: "Lausitzer Platz 9, Kreuzberg"),
-        wasTime: meet, wasPlaceName: "Cafe Krone", deadline: deadline, createdAt: berlin(16, 58), status: .retired,
-        answeredAt: berlin(17, 30))
 
     private static func settled(_ from: ChangeSuggestion, _ id: String, _ edit: (inout ChangeSuggestion) -> Void) -> ChangeSuggestion {
         var s = from
@@ -164,7 +157,6 @@ enum ChangeSamples {
         case "221E": chat(chatUi([expiredTime]))
         case "221F": dateScreen(dateUi(lockedRequest, now: DateSamples.aNow))
         case "221G": chat(chatUi([earlyTime], messages: []))
-        case "221H": chat(chatUi([retiredPlace]))
         case "C": chat(chatUi([mineTime]))
         case "D": dateScreen(dateUi(dDate))
         case "E": dateScreen(dateUi(eDate))
@@ -191,7 +183,7 @@ enum ChangeSamples {
     }
 
     /// SHOWUP-221's frames, in the ticket's order.
-    static let updateFrames = ["221A", "221B", "221C", "221D", "221E", "221F", "221G", "221H"]
+    static let updateFrames = ["221A", "221B", "221C", "221D", "221E", "221F", "221G"]
 
     /// SHOWUP-196's frames that 221 did not redraw.
     static let letters = ["C", "D", "E", "G", "I", "K", "L"]

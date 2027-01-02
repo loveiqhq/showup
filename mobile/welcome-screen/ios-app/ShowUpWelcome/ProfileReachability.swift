@@ -75,7 +75,7 @@ enum ReachCopy {
     // the head names the one thing the card switches instead of naming the category twice.
     static let cardTitle = "Push notifications"
     static let cardLine =
-        "We’ll let you know about new matches, meet time or location changes and date "
+        "We’ll let you know about new matches, meet time changes and date "
         + "cancellations."
 
     /// The switch's accessibility name.

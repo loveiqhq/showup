@@ -129,14 +129,12 @@ CASES['change-sent'] = CHANGE_CARD(true, MSG(true, '17:41', 'pending'));
 CASES['change-you-kept'] = CHANGE_CARD(false, MSG(false, '17:38', 'kept'));
 CASES['change-they-kept'] = CHANGE_CARD(true, MSG(true, '17:41', 'kept'));
 CASES['change-expired'] = CHANGE_CARD(true, MSG(true, '17:41', 'expired'));
-CASES['change-retired'] = CHANGE_CARD(false, `{time: '16:58', bindTime: '19:00', bindPlace: 'Cafe Krone', suggestion: {kind: 'place', value: CHANGE_PLACES[0], was: CHANGE_ORIGINAL.place, status: 'retired'}}`);
 for (const open of [true, false]) {
   CASES['guide-' + (open ? 'open' : 'closed')] = PIECE(`React.createElement(CancelGuide, {name: 'Leonie', changeOpen: ${open}})`,
     `(o) => ({ guide: o.firstElementChild, gotit: o.querySelector('button') })`);
 }
 for (const [name, text] of [['kept', 'You kept 19:00.'], ['they-kept', 'Leonie kept 19:00.'], ['expired', 'No answer by 18:15 \u2014 19:00 stays.'],
-  ['opened', "Messaging opened at 17:30 \u2014 answer Leonie's suggestion here or on the main screen."],
-  ['retired', 'Place changes are no longer possible, so Cafe Krone stays.']]) {
+  ['opened', "Messaging opened at 17:30 \u2014 answer Leonie's suggestion here or on the main screen."]]) {
   CASES['line-' + name] = PIECE(`React.createElement(SystemLine, {icon: 'clock'}, ${JSON.stringify(text)})`);
 }
 const PICKER = (err) => ({ shipped: false, w: 390, h: 844, render: `React.createElement(TimeChangeSheet, {name: 'Leonie', initial: '19:30', sendError: ${err}})`,

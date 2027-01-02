@@ -23,7 +23,7 @@ func demoLanding(_ frame: String) -> DemoLanding {
     switch frame {
     case "221A", "K": return .timePicker
     case "220A", "220B", "220C", "220D", "220E", "220F": return .chat
-    case "C", "221B", "221C", "221D", "221E", "221G", "221H", "217C-chat", "218C-chat": return .chat
+    case "C", "221B", "221C", "221D", "221E", "221G", "217C-chat", "218C-chat": return .chat
     // SHOWUP-215: A to D and F to I are the chat; E is the Date screen, J to L land on their outcome by the app's own routing.
     case "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire": return .chat
     default: return .dateScreen
@@ -144,7 +144,7 @@ let dateUpdateFrames: Set<String> = ["212A", "212B", "212G", "212J", "212H", "21
 /// "Precise location is off" sheet seeded over it (the real precise reader is the phone's own setting and is never
 /// faked, so a recording of Precise off uses the ordinary tap); A-partner has Leonie here already. B is the card after
 /// meet + 30: now 19:34, Leonie here at 18:58, this person not. Android's `ADDENDUM_FRAMES`.
-let imHereAddendumFrames: Set<String> = ["216A", "216A-partner", "216B"]
+let imHereAddendumFrames: Set<String> = ["216A", "216A-partner", "216B", "216D"]
 
 /// SHOWUP-215's frames (Date 11, Call it off together), live on the demo date: A to L as the ticket letters them, each opening
 /// on the real screen in its state with every tap working. Two more walk a recording: `215-agree` (B, Leonie agrees five seconds
@@ -172,7 +172,7 @@ func devLiveFrame(_ state: DevState) -> String? {
     if state.id.hasPrefix("212") { return dateUpdateFrames.contains(state.id) ? state.id : nil }
     // 215's frames are the real screens in their states, live on the demo date: Match again, Agree, Keep and Cancel all answer.
     if state.id.hasPrefix("215") { return callOffFrames.contains(state.id) ? state.id : nil }
-    // 216's A and B rows are live too; C is the location step itself, a picture here.
+    // 216's A, B and D rows are live too; C is the location step itself, a picture here.
     if state.id.hasPrefix("216") { return imHereAddendumFrames.contains(state.id) ? state.id : nil }
     if state.id.hasPrefix("220") { return ChatUpdateSamples.frames.contains(state.id) ? state.id : nil }
     if state.id.hasPrefix("221") { return ChangeSamples.updateFrames.contains(state.id) ? state.id : nil }
@@ -282,7 +282,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         case "218A", "218B", "218C", "218D", "218E", "218C-chat": kitNow = Self.kitMeet.addingTimeInterval(120 * Self.minute)
         case "219B", "219C": kitNow = Self.kitMeet.addingTimeInterval(4 * Self.minute)
         // SHOWUP-216 B: 19:34, four minutes past the window's close (meet + 30).
-        case "216B": kitNow = Self.kitMeet.addingTimeInterval(34 * Self.minute)
+        case "216B", "216D": kitNow = Self.kitMeet.addingTimeInterval(34 * Self.minute)
         default: kitNow = DateSamples.bNow
         }
         // The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent).
@@ -406,7 +406,6 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
         case "221C": suggestions = [moved(ChangeSamples.youKept)]
         case "221D": suggestions = [moved(ChangeSamples.theyKept)]
         case "221G": suggestions = [moved(ChangeSamples.earlyTime)]
-        case "221H": suggestions = [moved(ChangeSamples.retiredPlace)]
         case "E", "221B", "221F", "L": suggestions = [moved(ChangeSamples.theirsTime)]
         case "G":
             var agreed = moved(ChangeSamples.mineTime)
@@ -556,8 +555,8 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
             r.status = .replaced
             return r
         }
-        let s = ChangeSuggestion(id: newId("s"), kind: .time, byYou: byYou, time: time, place: nil, wasTime: meetAt,
-                                 wasPlaceName: nil, deadline: cutoff, createdAt: now)
+        let s = ChangeSuggestion(id: newId("s"), byYou: byYou, time: time, wasTime: meetAt,
+                                 deadline: cutoff, createdAt: now)
         suggestions.append(s)
         return s
     }
@@ -942,7 +941,7 @@ actor DevDateDemo: DateStoring, ChatStoring, ChangeStoring, ImHereStoring, Locat
     /// The server's `messagingOpenedAt`: made before meet - 1:30 and still open at that moment.
     private func openedAt(_ s: ChangeSuggestion, _ now: Date) -> Date? {
         let opens = s.wasTime.addingTimeInterval(-90 * Self.minute)
-        guard startedLocked, s.kind == .time, s.status != .replaced, s.createdAt < opens, now >= opens else { return nil }
+        guard startedLocked, s.status != .replaced, s.createdAt < opens, now >= opens else { return nil }
         if let settled = s.answeredAt ?? s.expiredAt, settled < opens { return nil }
         return opens
     }
