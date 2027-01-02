@@ -24,7 +24,7 @@
  */
 package com.showup.date
 
-import com.showup.change.AgreeResult
+import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
 import com.showup.change.ChangeStore
 import com.showup.chat.ChipSurface
@@ -151,6 +151,15 @@ class DateViewModel(
         _state.update { it.copy(date = date, arrivalSeenAt = seenFor(date), now = clock(), loading = false, failed = null, left = false, ended = null) }
     }
 
+    /** The chat read [date] later than this model did: its picker opens on the time that binds now (SHOWUP-221). */
+    fun hold(date: ActiveDate) {
+        if (_state.value.date?.id != date.id) return
+        appliedRead = ++issuedRead
+        _state.update { it.copy(date = date) }
+        // The read a visit was waiting for is now an older one: ask again, or the visit is never reported.
+        if (pendingVisit != null) read()
+    }
+
     /** `Try again` on the failed state: read again, the visit still waiting for it. */
     fun retry() {
         // The message stays up while it reads, and a second tap meanwhile reads nothing (9 Nov 2026).
@@ -222,8 +231,8 @@ class DateViewModel(
         viewModelScope.launch {
             try {
                 when (store.agree(date.id, request.id, AgreeSurface.CoordinateCard)) {
-                    is AgreeResult.Agreed, AgreeResult.Stale -> readNow(++issuedRead)
-                    is AgreeResult.Failed -> _state.update { it.copy(agreeFailed = true) }
+                    is AnswerResult.Done, AnswerResult.Stale -> readNow(++issuedRead)
+                    is AnswerResult.Failed -> _state.update { it.copy(agreeFailed = true) }
                 }
             } finally {
                 _state.update { it.copy(agreeing = false) }

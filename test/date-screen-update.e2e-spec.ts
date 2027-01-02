@@ -310,6 +310,29 @@ describe('The Date screen update (e2e)', () => {
       expect((await screen('leonie')).cancelLinkGone).toBe(false);
     });
 
+    // The chip is hidden then; a resend or an older app can still send it (SHOWUP-220).
+    it('stays, and the message is an ordinary one, when "I can’t make it today" comes after the meet time', async () => {
+      const dateId = await makeDate(-1);
+      const sent = await say('you', dateId, {
+        reason: 'cant_make_it',
+        body: 'I am so sorry',
+      }).expect(201);
+      expect(sent.body).toMatchObject({ reason: null, body: 'I am so sorry' });
+      expect((await screen()).cancelLinkGoneCause).not.toBe('cant_make_it');
+    });
+
+    it('reads it as an ordinary message after your own I’m here, and as the reason after the other person’s', async () => {
+      const dateId = await makeDate(5);
+      await imHereRow(dateId, id.leonie);
+      const late = { reason: 'cant_make_it', body: 'I am so sorry' };
+      expect((await say('leonie', dateId, late).expect(201)).body.reason).toBe(
+        null,
+      );
+      expect((await say('you', dateId, late).expect(201)).body.reason).toBe(
+        'cant_make_it',
+      );
+    });
+
     it('keeps the stronger cause across later messages, scoped to the date and sender', async () => {
       const dateId = await makeDate(70, true);
       await suggestTime('you', dateId);
@@ -415,7 +438,6 @@ describe('The Date screen update (e2e)', () => {
       await imHereRow(dateId, id.leonie);
       const after = await screen();
       expect(after.changeAllowed).toBe(false);
-      expect(after.change.allowed).toBe(false);
     });
   });
 });

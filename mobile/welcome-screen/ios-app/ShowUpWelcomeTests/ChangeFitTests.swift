@@ -1,17 +1,16 @@
 // ChangeFitTests.swift
-// ShowUp · Date 05, change meet time and place, on every phone at every Dynamic Type size (SHOWUP-196). Android's
+// ShowUp · Date 05, change meet time, on every phone at every Dynamic Type size (SHOWUP-196, 221). Android's
 // `ChangeFitTest.kt`, frame for frame.
 //
-// A and B (the pickers), K, M and N (their failures), C, F, H and L's thread variant (the suggestion cards in the
-// chat), the chat's start grid with a `change` block (all eight chips), D, E, G, I, J and L (the Date screen's tags,
-// request card and tiles) -- on every phone of `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes,
-// xSmall to AX5.
+// A and K (the picker and its failure), the suggestion cards in the chat in every status (sent, received, failed, kept,
+// expired, early), D, E, G, I, J and L (the Date screen's tag, request card and pill) -- on every phone of
+// `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes, xSmall to AX5.
 //
 // The rules: every touch area 44 both ways and none partly on another. And this ticket's own:
 //
 //  - the picker footer (the binding note or the error, and both buttons) lies wholly inside the screen, and the
 //    primary and Cancel inside the footer;
-//  - the last slot / place scrolls clear of the footer: the list is a ScrollView above a `safeAreaInset` footer, so
+//  - the last slot scrolls clear of the footer: the list is a ScrollView above a `safeAreaInset` footer, so
 //    at the end of the scroll the list's bottom meets the footer's top, and the last row ends above it;
 //  - at 375 x 667 at the default type the footer and BOTH request-card buttons are wholly on the screen, above the
 //    TabBar (the ticket's evidence line).
@@ -97,8 +96,7 @@ final class ChangeFitTests: XCTestCase {
 
     private func picker(_ label: String, _ ui: ChangePickerUi) -> Frame {
         Frame(label: label, view: AnyView(
-            ChangePickerScreen(ctx: ChangeSamples.ctx, ui: ui, onSelectSlot: { _ in }, onSelectPlace: { _ in },
-                               onQuery: { _ in }, onRetry: {}, onSuggest: {}, onCancel: {})))
+            ChangePickerScreen(ctx: ChangeSamples.ctx, ui: ui, onSelect: { _ in }, onSuggest: {}, onCancel: {})))
     }
 
     private func chat(_ label: String, _ ui: ChatUi) -> Frame {
@@ -111,36 +109,37 @@ final class ChangeFitTests: XCTestCase {
 
     private var pickerFrames: [Frame] {
         [picker("A time picker", ChangeSamples.a),
-         picker("B place picker", ChangeSamples.b),
-         picker("K suggest failed", ChangeSamples.k),
-         picker("M places failed", ChangeSamples.m),
-         picker("N no place found", ChangeSamples.n)]
+         picker("K suggest failed", ChangeSamples.k)]
     }
 
     private var threadFrames: [Frame] {
-        var theirsPlace = ChangeSamples.theirsTime
-        theirsPlace.id = "s-theirs-place"
-        theirsPlace.kind = .place
-        theirsPlace.time = nil
-        theirsPlace.place = ChangeSamples.minePlace.place
-        theirsPlace.wasPlaceName = "Cafe Krone"
+        var keepFailed = ChangeSamples.chatUi([ChangeSamples.theirsTime])
+        keepFailed.keepFailed = [ChangeSamples.theirsTime.id]
         return [
             chat("C sent, waiting", ChangeSamples.chatUi([ChangeSamples.mineTime])),
             chat("F receiver", ChangeSamples.chatUi([ChangeSamples.theirsTime])),
-            chat("F receiver, place", ChangeSamples.chatUi([theirsPlace])),
             chat("H expired", ChangeSamples.chatUi([ChangeSamples.expiredTime])),
             chat("L thread, agree failed", ChangeSamples.chatUi([ChangeSamples.theirsTime], failed: [ChangeSamples.theirsTime.id])),
-            chat("C and F together, both kinds", ChangeSamples.chatUi([ChangeSamples.mineTime, ChangeSamples.minePlace])),
-            chat("Chat start, change chips", ChangeSamples.chatWithChange),
+            chat("L thread, keep failed", keepFailed),
+            chat("221 C and D kept", ChangeSamples.chatUi([ChangeSamples.youKept, ChangeSamples.theyKept])),
+            chat("221 G early", ChangeSamples.chatUi([ChangeSamples.earlyTime], messages: [])),
         ]
+    }
+
+    /// Leonie's request on the locked card with no time left to counter with: `I agree` alone.
+    private var noLaterTime: ActiveDate {
+        var d = ChangeSamples.lockedRequest
+        d.changeAllowed = false
+        return d
     }
 
     private var dateFrames: [Frame] {
         [dateFrame("D yours waiting", ChangeSamples.dateUi(ChangeSamples.dDate)),
          dateFrame("E request, chat open", ChangeSamples.dateUi(ChangeSamples.eDate)),
          dateFrame("G agreed", ChangeSamples.dateUi(ChangeSamples.gDate)),
-         dateFrame("I tiles, locked", ChangeSamples.dateUi(ChangeSamples.date, now: DateSamples.aNow)),
+         dateFrame("I pill, locked", ChangeSamples.dateUi(ChangeSamples.date, now: DateSamples.aNow)),
          dateFrame("J request, chat locked", ChangeSamples.dateUi(ChangeSamples.eDate, now: DateSamples.aNow)),
+         dateFrame("221 F no later time", ChangeSamples.dateUi(noLaterTime, now: DateSamples.aNow)),
          dateFrame("L agree failed", ChangeSamples.dateUi(ChangeSamples.eDate, agreeFailed: true)),
          dateFrame("L agree failed, locked", ChangeSamples.dateUi(ChangeSamples.eDate, now: DateSamples.aNow, agreeFailed: true))]
     }
@@ -177,7 +176,7 @@ final class ChangeFitTests: XCTestCase {
         var found = tapFailures(shot, tag)
 
         // The pickers: the footer whole on the screen with both buttons inside it, the end of the list clear of it.
-        if ["A ", "B ", "K ", "M ", "N "].contains(where: { label.hasPrefix($0) }) {
+        if ["A ", "K "].contains(where: { label.hasPrefix($0) }) {
             guard let footer = f["change:footer"], let primary = f["change:primary"], let cancel = f["change:cancel"] else {
                 return found + ["\(tag): the footer or one of its buttons is NOT DRAWN"]
             }
@@ -192,22 +191,27 @@ final class ChangeFitTests: XCTestCase {
             }
             // The list ends where the footer begins (`safeAreaInset`): scrolled to the end its content's bottom meets
             // that edge, so everything moves up by the overflow, and the last row must then end above it.
-            let lastId = label.hasPrefix("M ") ? "change:try-again" : (label.hasPrefix("N ") ? nil : "change:last-row")
-            if let lastId {
-                guard let list = f["change:list"], let last = f[lastId] else {
-                    return found + ["\(tag): the list's last row (\(lastId)) is NOT DRAWN"]
-                }
-                let shift = max(0, list.maxY - footer.minY)
-                if last.maxY - shift > footer.minY + 0.5 {
-                    found.append("\(tag): the last row ends \(last.maxY - shift - footer.minY) under the footer at the end of the scroll")
-                }
+            guard let list = f["change:list"], let last = f["change:last-row"] else {
+                return found + ["\(tag): the list's last row is NOT DRAWN"]
             }
+            let shift = max(0, list.maxY - footer.minY)
+            if last.maxY - shift > footer.minY + 0.5 {
+                found.append("\(tag): the last row ends \(last.maxY - shift - footer.minY) under the footer at the end of the scroll")
+            }
+        }
+
+        if label == "221 F no later time", f["date:request-first"] != nil || f["date:request-agree"] == nil {
+            found.append("\(tag): I agree should stand alone (first drawn: \(f["date:request-first"] != nil), I agree drawn: \(f["date:request-agree"] != nil))")
         }
 
         // The request card (E, J, L): both buttons wholly on the screen above the TabBar at 375 x 667, default type.
         if label.hasPrefix("E ") || label.hasPrefix("J ") || label.hasPrefix("L agree") {
             guard let first = f["date:request-first"], let agree = f["date:request-agree"] else {
                 return found + ["\(tag): the request card's buttons are NOT DRAWN"]
+            }
+            // 221 F: side by side at the reference's 390 and wider.
+            if label.hasPrefix("J "), type == .large, device.width >= 390, abs(first.minY - agree.minY) > 1 {
+                found.append("\(tag): Suggest another and I agree are not on one row")
             }
             if whole {
                 // At rest the hero and the card's own content leave the buttons under the TabBar on this phone, as the

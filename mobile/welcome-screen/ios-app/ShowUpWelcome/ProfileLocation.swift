@@ -56,8 +56,8 @@ enum LocationCopy {
     /// and the two CTAs are Profile 12's, shared -- the note is curly on both screens, see `privacy`.
     enum App {
         static let aLead = "Allow location to see people ", aEm = "nearby", aTail = "."
-        static let aBody = "We use your location to show you people within your distance, pick a fair "
-            + "halfway venue and guide you there on the day."
+        static let aBody = "We use your location to show you people within your distance, set a fair "
+            + "meeting point halfway between you and guide you there on the day."
         static let bLead = "Location is off for ", bEm = "Show Up", bTail = "."
         static let bBody = "You turned off location access for Show Up, so we can\u{2019}t show you anyone "
             + "nearby or plan a date. Open Settings and allow location \u{2014} you\u{2019}ll pick up right "
@@ -84,7 +84,7 @@ enum LocationCopy {
         static let tail = "."
 
         static func aBody(_ name: String) -> String {
-            "Your date screen needs your location. It gets you to the meeting place and lets you tap I\u{2019}m here when you "
+            "Your date screen needs your location. It gets you to the meeting point and lets you tap I\u{2019}m here when you "
                 + "arrive, so \(name) knows you\u{2019}re there."
         }
 

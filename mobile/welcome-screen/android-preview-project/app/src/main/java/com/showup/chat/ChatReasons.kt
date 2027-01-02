@@ -30,10 +30,9 @@ enum class ReasonTone(val fg: Color, val bg: Color, val chipBorder: Color) {
 
 /**
  * One chip, in the grid's order: its §40 wire value, the ticket's label and the draft its tap puts in
- * the composer. Three have no draft: the two changes are Date 05's, and "I can't make it today" is
- * written by the person after the guide, never pre-filled. [shown] is false for a chip whose ticket
- * has not shipped; all eight have. The two changes are shipped but GATED at run time (Date 05 R7, `ChangeRules`
- * `visibleReasons`): the payload decides whether they show, so [SHOWN_REASONS] is what exists, not what is drawn.
+ * the composer. Two have no draft: the change opens Date 05's picker, and "I can't make it today" is
+ * written by the person after the guide, never pre-filled. Which of them a screen draws right now is
+ * `visibleReasons` (`ChangeRules`).
  */
 enum class ChatReason(
     val wire: String,
@@ -41,16 +40,14 @@ enum class ChatReason(
     val draft: String?,
     val icon: BrandIcon,
     val tone: ReasonTone,
-    val shown: Boolean,
 ) {
-    OnMyWay("on_my_way", "I'm on my way", "On my way now — see you in a few!", BrandIcon.Navigation, ReasonTone.Orange, true),
-    Arrived("arrived", "I arrived at the spot", "I'm here at the meeting spot — see you soon!", BrandIcon.Check, ReasonTone.Orange, true),
-    CantFind("cant_find", "I can't spot you", "I'm here but can't spot you — where are you sitting?", BrandIcon.Binoculars, ReasonTone.Orange, true),
-    WhenArrive("when_arrive", "When will you arrive?", "When do you think you'll get here?", BrandIcon.Walking, ReasonTone.Orange, true),
-    ChangeTime("change_time", "Change meet time", null, BrandIcon.Clock, ReasonTone.Violet, true),
-    ChangePlace("change_place", "Change location", null, BrandIcon.MapPin, ReasonTone.Violet, true),
-    RunningLate("running_late", "I'm running late", "Running about 10 min late — sorry! Almost there.", BrandIcon.Hourglass, ReasonTone.Orange, true),
-    CantMakeIt("cant_make_it", "I can't make it today", null, BrandIcon.Frown, ReasonTone.DarkRed, true),
+    OnMyWay("on_my_way", "I'm on my way", "On my way now — see you in a few!", BrandIcon.Navigation, ReasonTone.Orange),
+    Arrived("arrived", "I arrived", "I'm here at the meeting point — see you soon!", BrandIcon.Check, ReasonTone.Orange),
+    CantFind("cant_find", "I can't spot you", "I'm here but can't spot you — where are you sitting?", BrandIcon.Binoculars, ReasonTone.Orange),
+    WhenArrive("when_arrive", "When will you arrive?", "When do you think you'll get here?", BrandIcon.Walking, ReasonTone.Orange),
+    ChangeTime("change_time", "Change meet time", null, BrandIcon.Clock, ReasonTone.Violet),
+    RunningLate("running_late", "I'm running late", "Running about 10 min late — sorry! Almost there.", BrandIcon.Hourglass, ReasonTone.Orange),
+    CantMakeIt("cant_make_it", "I can't make it today", null, BrandIcon.Frown, ReasonTone.DarkRed),
     ;
 
     companion object {
@@ -62,6 +59,3 @@ enum class ChatReason(
         fun fromWire(wire: String?): ChatReason? = entries.firstOrNull { it.wire == wire }
     }
 }
-
-/** The chips that exist, in the grid's order. What a screen draws is `visibleReasons`: the two changes need the payload. */
-val SHOWN_REASONS: List<ChatReason> = ChatReason.entries.filter { it.shown }

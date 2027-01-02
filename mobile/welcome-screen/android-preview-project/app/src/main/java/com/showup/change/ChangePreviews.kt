@@ -1,99 +1,99 @@
 /*
  * ChangePreviews.kt
- * ShowUp · every frame of Date 05 (SHOWUP-196), A to N, at the narrowest phone (320 x 686) and the widest
- * (430 x 932), from [ChangeSamples]. The fit sweep (ChangeFitTest) measures all the sizes between.
+ * ShowUp · every frame of Date 05 (SHOWUP-196, 221) at the narrowest phone (320 x 686) and the widest (430 x 932),
+ * from [ChangeSamples]. The fit sweep (ChangeFitTest) measures all the sizes between.
  */
 package com.showup.change
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 
-@Preview(name = "Date 05 · A · Time picker · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewA320() = ChangeSamples.frame("A")
+@Preview(name = "Date 05 · 221A · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221AAt320() = ChangeSamples.frame("221A")
 
-@Preview(name = "Date 05 · A · Time picker · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewA430() = ChangeSamples.frame("A")
+@Preview(name = "Date 05 · 221A · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221AAt430() = ChangeSamples.frame("221A")
 
-@Preview(name = "Date 05 · B · Place picker · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewB320() = ChangeSamples.frame("B")
+@Preview(name = "Date 05 · 221B · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221BAt320() = ChangeSamples.frame("221B")
 
-@Preview(name = "Date 05 · B · Place picker · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewB430() = ChangeSamples.frame("B")
+@Preview(name = "Date 05 · 221B · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221BAt430() = ChangeSamples.frame("221B")
 
-@Preview(name = "Date 05 · C · Sent, waiting · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewC320() = ChangeSamples.frame("C")
+@Preview(name = "Date 05 · 221C · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221CAt320() = ChangeSamples.frame("221C")
 
-@Preview(name = "Date 05 · C · Sent, waiting · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewC430() = ChangeSamples.frame("C")
+@Preview(name = "Date 05 · 221C · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221CAt430() = ChangeSamples.frame("221C")
 
-@Preview(name = "Date 05 · D · Date screen, yours waiting · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewD320() = ChangeSamples.frame("D")
+@Preview(name = "Date 05 · 221D · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221DAt320() = ChangeSamples.frame("221D")
 
-@Preview(name = "Date 05 · D · Date screen, yours waiting · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewD430() = ChangeSamples.frame("D")
+@Preview(name = "Date 05 · 221D · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221DAt430() = ChangeSamples.frame("221D")
 
-@Preview(name = "Date 05 · E · Change request, chat open · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewE320() = ChangeSamples.frame("E")
+@Preview(name = "Date 05 · 221E · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221EAt320() = ChangeSamples.frame("221E")
 
-@Preview(name = "Date 05 · E · Change request, chat open · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewE430() = ChangeSamples.frame("E")
+@Preview(name = "Date 05 · 221E · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221EAt430() = ChangeSamples.frame("221E")
 
-@Preview(name = "Date 05 · F · Answering in the chat · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewF320() = ChangeSamples.frame("F")
+@Preview(name = "Date 05 · 221F · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221FAt320() = ChangeSamples.frame("221F")
 
-@Preview(name = "Date 05 · F · Answering in the chat · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewF430() = ChangeSamples.frame("F")
+@Preview(name = "Date 05 · 221F · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221FAt430() = ChangeSamples.frame("221F")
 
-@Preview(name = "Date 05 · G · Agreed · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewG320() = ChangeSamples.frame("G")
+@Preview(name = "Date 05 · 221G · 320", widthDp = 320, heightDp = 686)
+@Composable private fun Preview221GAt320() = ChangeSamples.frame("221G")
 
-@Preview(name = "Date 05 · G · Agreed · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewG430() = ChangeSamples.frame("G")
+@Preview(name = "Date 05 · 221G · 430", widthDp = 430, heightDp = 932)
+@Composable private fun Preview221GAt430() = ChangeSamples.frame("221G")
 
-@Preview(name = "Date 05 · H · Expired · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewH320() = ChangeSamples.frame("H")
+@Preview(name = "Date 05 · C · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewCAt320() = ChangeSamples.frame("C")
 
-@Preview(name = "Date 05 · H · Expired · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewH430() = ChangeSamples.frame("H")
+@Preview(name = "Date 05 · C · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewCAt430() = ChangeSamples.frame("C")
 
-@Preview(name = "Date 05 · I · Before the chat opens · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewI320() = ChangeSamples.frame("I")
+@Preview(name = "Date 05 · D · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewDAt320() = ChangeSamples.frame("D")
 
-@Preview(name = "Date 05 · I · Before the chat opens · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewI430() = ChangeSamples.frame("I")
+@Preview(name = "Date 05 · D · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewDAt430() = ChangeSamples.frame("D")
 
-@Preview(name = "Date 05 · J · Change request, chat locked · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewJ320() = ChangeSamples.frame("J")
+@Preview(name = "Date 05 · E · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewEAt320() = ChangeSamples.frame("E")
 
-@Preview(name = "Date 05 · J · Change request, chat locked · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewJ430() = ChangeSamples.frame("J")
+@Preview(name = "Date 05 · E · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewEAt430() = ChangeSamples.frame("E")
 
-@Preview(name = "Date 05 · K · Suggest failed · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewK320() = ChangeSamples.frame("K")
+@Preview(name = "Date 05 · G · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewGAt320() = ChangeSamples.frame("G")
 
-@Preview(name = "Date 05 · K · Suggest failed · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewK430() = ChangeSamples.frame("K")
+@Preview(name = "Date 05 · G · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewGAt430() = ChangeSamples.frame("G")
 
-@Preview(name = "Date 05 · L · I agree failed · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewL320() = ChangeSamples.frame("L")
+@Preview(name = "Date 05 · I · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewIAt320() = ChangeSamples.frame("I")
 
-@Preview(name = "Date 05 · L · I agree failed · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewL430() = ChangeSamples.frame("L")
+@Preview(name = "Date 05 · I · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewIAt430() = ChangeSamples.frame("I")
 
-@Preview(name = "Date 05 · L-thread · I agree failed, thread · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewLthread320() = ChangeSamples.frame("L-thread")
+@Preview(name = "Date 05 · K · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewKAt320() = ChangeSamples.frame("K")
 
-@Preview(name = "Date 05 · L-thread · I agree failed, thread · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewLthread430() = ChangeSamples.frame("L-thread")
+@Preview(name = "Date 05 · K · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewKAt430() = ChangeSamples.frame("K")
 
-@Preview(name = "Date 05 · M · Places couldn't load · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewM320() = ChangeSamples.frame("M")
+@Preview(name = "Date 05 · L · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewLAt320() = ChangeSamples.frame("L")
 
-@Preview(name = "Date 05 · M · Places couldn't load · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewM430() = ChangeSamples.frame("M")
+@Preview(name = "Date 05 · L · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewLAt430() = ChangeSamples.frame("L")
 
-@Preview(name = "Date 05 · N · No place found · 320", widthDp = 320, heightDp = 686)
-@Composable private fun PreviewN320() = ChangeSamples.frame("N")
+@Preview(name = "Date 05 · L-thread · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewLthreadAt320() = ChangeSamples.frame("L-thread")
 
-@Preview(name = "Date 05 · N · No place found · 430", widthDp = 430, heightDp = 932)
-@Composable private fun PreviewN430() = ChangeSamples.frame("N")
+@Preview(name = "Date 05 · L-thread · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewLthreadAt430() = ChangeSamples.frame("L-thread")

@@ -21,6 +21,7 @@ final class DateProfileModel {
     private let zone: () -> TimeZone
     private let clips: ClipPlayback
     private var readTask: Task<Void, Never>?
+    private var record: ShowUpRecord?
 
     init(
         store: any DateStoring,
@@ -39,9 +40,11 @@ final class DateProfileModel {
         clips.ended = { [weak self] in self?.stopPlayback() }
     }
 
-    /// `See {name}'s full profile`: one visit, reported on the tap. A second tap while open is nothing.
-    func open() {
+    /// `See {name}'s full profile`: one visit, reported on the tap. A second tap while open is nothing. `record` is the Date
+    /// screen's own 4/5, so the profile over it says the same.
+    func open(record: ShowUpRecord? = nil) {
         guard state == nil else { return }
+        self.record = record
         state = SearchUiState(loading: true)
         analytics?.report(ProfileAnalytics.screenViewed(.searchProfile, referrer: .dateScreen))
         read()
@@ -99,7 +102,8 @@ final class DateProfileModel {
             guard let self, !Task.isCancelled, self.state != nil else { return }
             self.state?.loading = false
             switch answer {
-            case .success(let profile):
+            case .success(var profile):
+                profile.showUp = self.record
                 self.state?.failure = nil
                 self.state?.queue = [profile]
             case .failure(let why):

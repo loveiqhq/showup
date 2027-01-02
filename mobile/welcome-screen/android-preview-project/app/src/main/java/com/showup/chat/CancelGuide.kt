@@ -28,18 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.showup.date.DrawnSmall
 import com.showup.date.IconTile
 import com.showup.designsystem.Elevated
-import com.showup.designsystem.Fg
 import com.showup.designsystem.FgSubtle
 import com.showup.designsystem.Manrope
 import com.showup.designsystem.Muted
@@ -55,10 +51,10 @@ private val ItemText = TextStyle(fontFamily = Manrope, fontSize = 12.5.sp, lineH
  * D. Waiting for `Got it`: the dark-red 9% card with its 28% border 1.5, radius 16, pad 10 12, gap 5 --
  * the frown tile 26 / 8, the title 14.5 / 700 in dark red, the two paragraphs with their bold runs, and
  * `Got it` full width, at least 40 (answering at 48), 3 below the text. After it: one centred line,
- * `check` 12 / 2.6 and the reminder, 12 / 600 subtle.
+ * `check` 12 / 2.6 and the reminder, 12 / 600 subtle. The second paragraph offers a later time only while [changeOpen].
  */
 @Composable
-internal fun CancelGuide(name: String, acked: Boolean, onAck: () -> Unit) {
+internal fun CancelGuide(name: String, acked: Boolean, changeOpen: Boolean, onAck: () -> Unit) {
     val tone = ReasonTone.DarkRed
     if (acked) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
@@ -92,7 +88,7 @@ internal fun CancelGuide(name: String, acked: Boolean, onAck: () -> Unit) {
             Text(ChatCopy.GUIDE_TITLE, color = tone.fg, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
         }
         Paragraph(withBold(ChatCopy.GUIDE_1.format(name), ChatCopy.GUIDE_1_BOLD))
-        Paragraph(withBold(ChatCopy.GUIDE_2, ChatCopy.GUIDE_2_BOLD))
+        Paragraph(if (changeOpen) withBold(ChatCopy.GUIDE_2, ChatCopy.GUIDE_2_BOLD) else withBold(ChatCopy.GUIDE_2_CLOSED, ChatCopy.GUIDE_2_CLOSED_BOLD))
         DrawnSmall(ChatCopy.GOT_IT, onAck, Modifier.padding(top = 3.dp).fillMaxWidth(), touch = Modifier.testTag(CHAT_GOT_IT_TAG)) { press ->
             Box(
                 press

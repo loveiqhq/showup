@@ -17,7 +17,6 @@ import { AnalyticsModule } from '../analytics/analytics.module';
 import { CheckInsModule } from '../check-ins/check-ins.module';
 import { LocationModule } from '../location/location.module';
 import { NotificationsModule } from '../notifications/notifications.module';
-import { PlacesModule } from '../places/places.module';
 import { ImHereAnnouncer } from './im-here-announcer';
 import { ImHereService } from './im-here.service';
 import { ShowUpRecordService } from './show-up-record.service';
@@ -82,7 +81,6 @@ import { CoordinateUnlockScheduler } from './jobs/coordinate-unlock.scheduler';
     LocationModule,
     AnalyticsModule,
     NotificationsModule,
-    PlacesModule,
   ],
   controllers: [DatesController],
   providers: [

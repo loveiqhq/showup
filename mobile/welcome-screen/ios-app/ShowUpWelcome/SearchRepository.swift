@@ -61,6 +61,8 @@ struct SearchProfile: Equatable, Sendable {
     var interests: [String]
     /// "Charms from past dates" have no source until post-date ratings ship: always empty today.
     var charms: [Charm] = []
+    /// The match's last 5 counted dates, set by the Date screen: the meet card draws it for `attendedCount`. Nil in Search.
+    var showUp: ShowUpRecord? = nil
 }
 
 /// The viewer's own vibes and interests, for marking what a profile shares with them.

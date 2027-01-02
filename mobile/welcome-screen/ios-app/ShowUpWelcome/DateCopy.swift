@@ -26,7 +26,7 @@ enum DateCopy {
     static func coordLockedLineTomorrow(_ time: String) -> String { "Messaging available tomorrow from \(time)" }
     /// The locked card's change line, over the one Change meet time pill (8 Dec 2026: the place no longer changes).
     static let coordChangeLine = "Request to change the meet time."
-    static func coordOpenSub(_ name: String) -> String { "Running late / Can't find your date at the spot? Tell \(name) here!" }
+    static func coordOpenSub(_ name: String) -> String { "Running late / Can't find your date at the meeting point? Tell \(name) here!" }
     static let openChat = "Open chat"
     static let unreadOne = "New message"
     static func unreadMany(_ n: Int) -> String { "\(n) new" }

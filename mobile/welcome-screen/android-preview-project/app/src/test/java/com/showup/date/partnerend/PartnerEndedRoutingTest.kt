@@ -55,7 +55,6 @@ import com.showup.date.end.LandedOnce
 import com.showup.date.EndDateResult
 import com.showup.date.end.EndOption
 import com.showup.date.CancelResult
-import com.showup.api.Outcome
 import com.showup.imhere.FakeImHereStore
 import com.showup.imhere.ImHereEntry
 import com.showup.imhere.ImHerePopup
@@ -390,7 +389,7 @@ class PartnerEndedRoutingTest {
         waitForIdle()
         runOnUiThread {
             nav.navigate(AppRoute.Chat("open_chat"))
-            nav.navigate(AppRoute.ChangePicker("time", "chat_chip"))
+            nav.navigate(AppRoute.ChangePicker("chat_chip"))
         }
         waitForIdle()
         runOnUiThread { nav.showPartnerEnded(AppRoute.PartnerEnded("d1", "Leonie", "ended_not_confirmed", null)) }

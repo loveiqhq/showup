@@ -13,10 +13,11 @@ private let itemSize: CGFloat = 12.5
 /// D. Waiting for `Got it`: the dark-red 9% card with its 28% border 1.5, radius 16, pad 10 12, gap 5 -- the
 /// frown tile 26 / 8, the title 14.5 / 700 in dark red, the two paragraphs with their bold runs, and `Got it`
 /// full width, at least 40 (answering at 44), 3 below the text. After it: one centred line, `check` 12 / 2.6
-/// and the reminder, 12 / 600 subtle.
+/// and the reminder, 12 / 600 subtle. The second paragraph offers a later time only while `changeOpen`.
 struct CancelGuide: View {
     let name: String
     let acked: Bool
+    let changeOpen: Bool
     let onAck: () -> Void
 
     var body: some View {
@@ -37,7 +38,11 @@ struct CancelGuide: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 paragraph(ChatCopy.guide1(name), ChatCopy.guide1Bold)
-                paragraph(ChatCopy.guide2, ChatCopy.guide2Bold)
+                if changeOpen {
+                    paragraph(ChatCopy.guide2, ChatCopy.guide2Bold)
+                } else {
+                    paragraph(ChatCopy.guide2Closed, ChatCopy.guide2ClosedBold)
+                }
                 Button(action: onAck) {
                     Text(ChatCopy.gotIt).font(F.manrope(14.5, .bold)).foregroundColor(.white)
                         .frame(maxWidth: .infinity, minHeight: 40)

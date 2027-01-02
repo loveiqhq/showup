@@ -23,6 +23,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -85,7 +87,7 @@ def without_comments(src):
 
 
 # ── the copy, quoted from the tickets ──────────────────────────────────────────────────────────
-ticket = read(TICKET)
+ticket = latest(read(TICKET))
 update = read(UPDATE_TICKET)
 section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
 update_section = update.split("## Copy", 1)[1].split("\n## ", 1)[0]
@@ -104,6 +106,7 @@ NOT_COPY |= {"NSCalendarsUsageDescription", "Show Up only adds your date to your
 RETIRED_OLD = [
     "Meeting place:",
     "Request to change the location or meet time.",
+    "Change location",
     "Cancel this date",
     "A public place — a café, bar or restaurant.",
     "Check in when you arrive",
@@ -113,7 +116,7 @@ RETIRED_OLD = [
 # `(was `Meeting place:`)` names a superseded string beside its replacement; it is not copy to draw.
 update_quoted = [q for q in update_quoted if q not in RETIRED_OLD]
 # The absent check looks for these literal runs in the Date screen's own code.
-RETIRED_RUNS = ["Meeting place:", "Request to change the location or meet time.", "Cancel this date",
+RETIRED_RUNS = ["Meeting place:", "Change location", "Request to change the location or meet time.", "Cancel this date",
                 "A public place — a café, bar or restaurant.", "Check in when you arrive", "Tap Check-in at the spot",
                 "then a short review", "dates attended"]
 UPDATE_NAMES = ["Meeting place:", "Request to change the location or meet time.", "Cancel this date",

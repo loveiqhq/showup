@@ -36,8 +36,10 @@ struct ChatScreen: View {
     var onResend: (String) -> Void = { _ in }
     /// Date 05: `I agree` on a card in the thread, by suggestion id.
     var onAgree: (String) -> Void = { _ in }
-    /// Date 05: `Suggest another` on a card in the thread, with its kind.
-    var onCounter: (ChangeKind) -> Void = { _ in }
+    /// SHOWUP-221: `Keep the original` on a card in the thread, by suggestion id.
+    var onKeep: (String) -> Void = { _ in }
+    /// Date 05: `Suggest another` on a card in the thread, by the id of the suggestion it answers.
+    var onCounter: (String) -> Void = { _ in }
 
     @FocusState private var fieldFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -96,7 +98,7 @@ struct ChatScreen: View {
                            lineHeight: 14 * 1.5, color: .liqMuted, centered: true)
                     .frame(maxWidth: 290)
                     .padding(.top, 8)
-                ChipGrid(reasons: visibleReasons(ui.date?.change, now: ui.now), selected: nil, compact: false) { onPick($0, .entry) }
+                ChipGrid(reasons: visibleReasons(ui.date, now: ui.now), selected: nil, compact: false) { onPick($0, .entry) }
                     .padding(.top, 20)
                 LockLine(text: ChatCopy.startPrivacy)
                     .padding(.top, 18)
@@ -116,7 +118,7 @@ struct ChatScreen: View {
         let guide = ui.selected == .cantMakeIt
         let waiting = guide && ui.guide == .locked
         // Messages, suggestion cards and system lines in one time order (a suggestion is not a message).
-        let items = buildThread(messages: ui.messages, suggestions: ui.suggestions, zone: zone)
+        let items = buildThread(messages: ui.messages, suggestions: ui.suggestions, name: date.match.name, zone: zone)
         // The mode is in the key: the card changes in place, and the thread reveals it when it does.
         let cardMode = guide ? nil : ui.cardMode
         let footKey: String? = guide ? (ui.guide == .acked ? "guide-acked" : "guide-locked")
@@ -141,14 +143,16 @@ struct ChatScreen: View {
                         }
                     case .card(let suggestion):
                         ChangeSuggestionCard(suggestion: suggestion, name: date.match.name, bindingTime: date.meetAt,
-                                             bindingPlace: date.place?.name ?? "", zone: zone, width: width,
+                                             zone: zone, width: width,
                                              agreeing: ui.agreeing.contains(suggestion.id),
-                                             agreeFailed: ui.agreeFailed.contains(suggestion.id),
+                                             keeping: ui.keeping.contains(suggestion.id),
+                                             failed: answerFailure(suggestion.id),
                                              onAgree: { onAgree(suggestion.id) },
-                                             // Suggest another only while a new suggestion can still be made
-                                             // (the tiles' and chips' one rule); I agree stays until the deadline.
-                                             onCounter: changeKindAvailable(date.change, kind: suggestion.kind, now: ui.now)
-                                                 ? { onCounter(suggestion.kind) } : nil)
+                                             onKeep: { onKeep(suggestion.id) },
+                                             // Suggest another only while a new suggestion can still be made (the
+                                             // chip's one rule); the card stays answerable with I agree or Keep the
+                                             // original until its own deadline.
+                                             onCounter: changeOpen(date, now: ui.now) ? { onCounter(suggestion.id) } : nil)
                     case .system(_, let text, let agreed, _):
                         SystemLine(text: text, icon: agreed ? .check : .clock, success: agreed, width: width)
                     }
@@ -156,7 +160,8 @@ struct ChatScreen: View {
             },
             foot: { width in
                 if guide {
-                    CancelGuide(name: date.match.name, acked: ui.guide == .acked, onAck: onAckGuide)
+                    CancelGuide(name: date.match.name, acked: ui.guide == .acked,
+                                changeOpen: changeOpen(date, now: ui.now), onAck: onAckGuide)
                 } else if let cardMode {
                     CallOffCard(mode: cardMode, name: date.match.name, meet: meetTime(date.meetAt, zone: zone), width: width,
                                 sending: ui.callOffSending, failed: ui.callOffFailed,
@@ -167,6 +172,14 @@ struct ChatScreen: View {
             })
             .background(Color.liqElevated)
             .fitAnchor("chat:thread")
+    }
+
+    /// The card's red line, or nil: the answer that did not land, and the same answer again. The ticket gives no line for
+    /// a keep that did not land: the chat's own send error, which fits.
+    private func answerFailure(_ id: String) -> (line: String, retry: () -> Void)? {
+        if ui.agreeFailed.contains(id) { return (ChangeCopy.agreeFailed, { onAgree(id) }) }
+        if ui.keepFailed.contains(id) { return (ChatCopy.sendFailed, { onKeep(id) }) }
+        return nil
     }
 
     /// The avatar ends a run of the match's messages: the next item is not another message of theirs.
@@ -198,8 +211,8 @@ struct ChatScreen: View {
     /// Pad 2 14 10, plus the 1 the field's row gives up (its 9 is 8 here): the top row's chips answer 3 above
     /// themselves, and where the chips scroll the scroll clips at its top. Android's `DockChips`.
     private var dockChips: some View {
-        // The two change chips come and go with the payload and the clock (Date 05 R7), in place.
-        ChipGrid(reasons: visibleReasons(ui.date?.change, now: ui.now), selected: ui.selected, compact: true) { onPick($0, .dock) }
+        // Change meet time and I can't make it today go with the payload and the clock, in place (SHOWUP-220).
+        ChipGrid(reasons: visibleReasons(ui.date, now: ui.now), selected: ui.selected, compact: true) { onPick($0, .dock) }
             .padding(EdgeInsets(top: 3, leading: 14, bottom: 10, trailing: 14))
     }
 

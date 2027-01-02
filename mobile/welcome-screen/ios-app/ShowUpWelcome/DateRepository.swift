@@ -27,8 +27,10 @@ protocol DateStoring: Sendable {
     /// Debug only: the test match taps I'm here at the meeting point through the real tap (SHOWUP-211, `POST
     /// /dev/date/im-here`): window, 50 m, event and push are production's, so it is refused outside meet − 10 … + 30.
     func partnerChecksIn() async -> Bool
-    /// Debug only (Date 05): the test match suggests a later time or another place, so the request card shows.
-    func matchSuggests(kind: ChangeKind) async -> Bool
+    /// Debug only (Date 05): the test match suggests a later time, so the request card shows.
+    func matchSuggests() async -> Bool
+    /// Debug only (SHOWUP-221): the test match keeps the original on the viewer's pending suggestion.
+    func matchKeeps() async -> Bool
     /// Debug only (Date 05): the test match agrees to the viewer's earliest-deadline pending suggestion.
     func matchAgrees() async -> Bool
     /// Debug only (Date 05): every pending suggestion is past its deadline and the expiry runs once.
@@ -127,11 +129,13 @@ struct DateRepository: DateStoring {
         return true
     }
 
-    func matchSuggests(kind: ChangeKind) async -> Bool {
-        // By wire value, not case name: a regenerated enum case must not change what is sent.
-        guard let wire = Components.Schemas.ChangeKind(rawValue: kind.rawValue) else { return false }
-        let dto = Components.Schemas.DevDateChangeDto(kind: .init(value1: wire))
-        guard case .noContent? = try? await api.client.createDevDateChange(body: .json(dto)) else { return false }
+    func matchSuggests() async -> Bool {
+        guard case .noContent? = try? await api.client.createDevDateChange(body: .json(.init())) else { return false }
+        return true
+    }
+
+    func matchKeeps() async -> Bool {
+        guard case .noContent? = try? await api.client.keepDevDateOriginal() else { return false }
         return true
     }
 
@@ -224,7 +228,7 @@ extension ActiveDate {
             },
             chatTutorialSeen: dto.chatTutorialSeen,
             change: dto.change.map { DateChange($0.value1) },
-            changeRequest: dto.changeRequest.flatMap { ChangeSuggestion($0.value1) },
+            changeRequest: dto.changeRequest.map { ChangeSuggestion($0.value1) },
             endsEnabled: dto.endsEnabled,
             imHereBlock: here,
             changeAllowed: dto.changeAllowed,

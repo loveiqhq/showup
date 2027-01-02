@@ -1,13 +1,13 @@
 /*
  * DevDateDemo.kt
- * ShowUp · an in-memory date server, so SHOWUP-196's frames open live on a phone with no backend (debug only)
+ * ShowUp · an in-memory date server, so Date 05's frames open live on a phone with no backend (debug only)
  *
  * The States page draws every frame as a still picture: right pixels, nothing wired. Date 05's frames are a flow --
  * pick a time, suggest it, agree, tap I'm here -- and a picture of a flow reads as a broken app. This stands in for the
  * date, chat, change and I'm here calls so each frame opens in its state with every tap working: the real host
  * routing, the real view models, only the server swapped, as [DevCheckInStore] does for the Check-In.
  *
- * The values are the kit's (ChangeSamples): Leonie, Cafe Krone, the slots, the five places. The TIMES are the kit's
+ * The values are the kit's (ChangeSamples): Leonie, Cafe Krone, the slots. The TIMES are the kit's
  * moved to today: the sheet's clock (17:42, or 15:55 while the chat is locked) is now, so 19:00 is 1h18 away and
  * every rule that counts from the clock -- the unlock, the 45-minute cutoff, the expiry -- runs for real.
  *
@@ -32,22 +32,19 @@ import com.showup.imhere.LocationFixReader
 import com.showup.imhere.closesAt
 import com.showup.imhere.opensAt
 import com.showup.imhere.windowAt
-import com.showup.change.AgreeResult
+import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
-import com.showup.change.ChangeKind
-import com.showup.change.ChangePlace
 import com.showup.change.ChangeSamples
 import com.showup.change.ChangeStatus
 import com.showup.change.ChangeStore
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
-import com.showup.change.PlacesList
 import com.showup.change.SuggestRequest
 import com.showup.change.SuggestResult
-import com.showup.change.placeTypeLabel
 import com.showup.chat.ChatMessage
 import com.showup.chat.ChatReason
 import com.showup.chat.ChatStore
+import com.showup.chat.ChatUpdateSamples
 import com.showup.date.ActiveDate
 import com.showup.date.CancelResult
 import com.showup.date.CancelStore
@@ -82,13 +79,13 @@ import java.time.Duration
 import java.time.Instant
 
 /** Where a frame opens once its date is read: the screen the sheet draws it on. */
-enum class DemoLanding { DateScreen, Chat, TimePicker, PlacePicker }
+enum class DemoLanding { DateScreen, Chat, TimePicker }
 
 /**
  * What the host does after landing so a SHOWUP-213 or 214 frame shows its sheet at its step. Each is one public call
  * on the real view models (`DateEndViewModel`, `CancelViewModel`), the call the same tap makes: no second code path.
  */
-enum class DemoStep { OpenCallOffCancel, ConfirmCallOffCancel, OpenWrap, OpenReport, PickMet, PickNoShow, PickUncomfortable, ConfirmWait, OpenCancel, TypeNote, ConfirmCancel }
+enum class DemoStep { PickCantMakeIt, OpenCallOffCancel, ConfirmCallOffCancel, OpenWrap, OpenReport, PickMet, PickNoShow, PickUncomfortable, ConfirmWait, OpenCancel, TypeNote, ConfirmCancel }
 
 /** The steps a frame performs, in order, once its date is read; empty for a frame that is the Date screen itself. */
 fun demoSteps(frame: String): List<DemoStep> = when (frame) {
@@ -111,6 +108,8 @@ fun demoSteps(frame: String): List<DemoStep> = when (frame) {
     "214E", "214F" -> listOf(DemoStep.OpenCancel, DemoStep.TypeNote, DemoStep.ConfirmCancel)
     // SHOWUP-215: G is F with Cancel my date asked once; H confirms it, the first answer failing so H is seen and retried.
     "215G" -> listOf(DemoStep.OpenCallOffCancel)
+    // SHOWUP-220: C and D are the start grid with I can't make it today tapped, before and after meet - 0:45.
+    "220C", "220D" -> listOf(DemoStep.PickCantMakeIt)
     "215H" -> listOf(DemoStep.OpenCallOffCancel, DemoStep.ConfirmCallOffCancel)
     else -> emptyList()
 }
@@ -177,7 +176,7 @@ val DATE_UPDATE_FRAMES: Set<String> = setOf("212A", "212B", "212G", "212J", "212
  * the clock at 19:34 with Leonie here since 18:58 and this person not: the closed line, Scan and Open chat. C, the
  * location step, is a picture (it belongs to sign-up and Search).
  */
-val ADDENDUM_FRAMES: Set<String> = setOf("216A", "216A-partner", "216B")
+val ADDENDUM_FRAMES: Set<String> = setOf("216A", "216A-partner", "216B", "216D")
 
 /**
  * SHOWUP-215's frames (Date 11, Call it off together), live on the demo date: A to L as the ticket letters them, each opening
@@ -188,7 +187,7 @@ val CALL_OFF_FRAMES: Set<String> = ('A'..'L').map { "215$it" }.toSet() + setOf("
 
 /** Every frame id a launch can carry: Date 05's letters, and the tickets' prefixed ids. */
 val DEV_LIVE_FRAMES: Set<String> =
-    (ChangeSamples.LETTERS + DateEndSamples.LETTERS.map { "213$it" } + CancelSamples.LETTERS.map { "214$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES + ADDENDUM_FRAMES + CALL_OFF_FRAMES).toSet()
+    (ChangeSamples.LETTERS + ChangeSamples.UPDATE_FRAMES + ChatUpdateSamples.FRAMES + DateEndSamples.LETTERS.map { "213$it" } + CancelSamples.LETTERS.map { "214$it" } + PARTNER_END_FRAMES + MATCH_MATE_FRAMES + IM_HERE_FRAMES + DATE_UPDATE_FRAMES + ADDENDUM_FRAMES + CALL_OFF_FRAMES).toSet()
 
 /**
  * Frames drawn after both were already confirmed (a scan or "{name} is here" earlier on): "You're both here" was seen
@@ -215,17 +214,17 @@ fun demoDeck(frame: String, dateId: String): com.showup.date.matchmate.Deck? {
 }
 
 fun demoLanding(frame: String): DemoLanding = when (frame) {
-    "A", "K" -> DemoLanding.TimePicker
-    "B", "M", "N" -> DemoLanding.PlacePicker
-    "C", "F", "H", "217C-chat", "218C-chat" -> DemoLanding.Chat
+    "221A", "K" -> DemoLanding.TimePicker
+    in ChatUpdateSamples.FRAMES -> DemoLanding.Chat
+    "C", "221B", "221C", "221D", "221E", "221G", "217C-chat", "218C-chat" -> DemoLanding.Chat
     "215A", "215B", "215C", "215D", "215F", "215G", "215H", "215I", "215-agree", "215-expire" -> DemoLanding.Chat
     else -> DemoLanding.DateScreen
 }
 
-/** The search a frame's picker opens on: N is drawn as a search for "sushi" that finds nothing. */
-fun demoQuery(frame: String): String? = if (frame == "N") "sushi" else null
+/** The chat frames drawn with no earlier message: the start grid (220 A to D), and the early card first (221 G). */
+private val NO_SEED = setOf("220A", "220B", "220C", "220D", "221G")
 
-/** The launch extra that opens one of Date 05's frames live: the frame's letter, "A" to "N". */
+/** The launch extra that opens a frame live: its id in [DEV_LIVE_FRAMES]. */
 data class DevDateLaunch(val frame: String) {
     companion object {
         const val EXTRA_FRAME = "dev_date_frame"
@@ -247,15 +246,19 @@ class DevDateDemo(
 
     private val start = clock()
 
-    /** The sheet's clock for this frame: 15:55 while the chat is locked (I, J), past the 18:15 deadline in H. */
+    /** The sheet's clock for this frame: 15:55 while the chat is locked (I, 221F), past the 18:15 deadline in 221E. */
     private val kitNow: Instant = when (frame) {
-        "I", "J", "214A", "214B" -> DateSamples.A_NOW
-        "H" -> KIT_MEET.minusSeconds(29 * 60)
+        "I", "221F", "214A", "214B" -> DateSamples.A_NOW
+        "221E" -> KIT_MEET.minusSeconds(29 * 60)
         // SHOWUP-213 (the kit's clocks): A and K at 18:56, inside I'm here's window and before the meet time; F, G and H at 19:14,
         // past meet + 10 where the guide's end button is open; the rest at 19:04. 214D is 25 minutes before the meet time, past the cutoff.
         "213A", "213K" -> KIT_MEET.minusSeconds(4 * 60)
         "213F", "213G", "213H" -> KIT_MEET.plusSeconds(14 * 60)
         "213B", "213C", "213D", "213E", "213I", "213J", "213L" -> KIT_MEET.plusSeconds(4 * 60)
+        // SHOWUP-220: B inside I'm here's window, D past meet - 0:45, F just after the meet time.
+        "220B" -> KIT_MEET.minusSeconds(4 * 60)
+        "220D" -> KIT_MEET.minusSeconds(30 * 60)
+        "220F" -> KIT_MEET.plusSeconds(2 * 60)
         "214D" -> KIT_MEET.minusSeconds(25 * 60)
         // SHOWUP-211: B is before the window (meet - 30), C, O and P after it (meet + 40), the rest inside it (meet - 5).
         "211B" -> KIT_MEET.minusSeconds(30 * 60)
@@ -268,11 +271,11 @@ class DevDateDemo(
         "218A", "218B", "218C", "218D", "218E", "218C-chat" -> KIT_MEET.plusSeconds(2 * 3600)
         "219B", "219C" -> KIT_MEET.plusSeconds(4 * 60)
         // SHOWUP-216 B: 19:34, four minutes after the window closed.
-        "216B" -> KIT_MEET.plusSeconds(34 * 60)
+        "216B", "216D" -> KIT_MEET.plusSeconds(34 * 60)
         else -> DateSamples.B_NOW
     }
     /** The frames drawn with the chat still locked (nothing unlocked it yet, nothing could have been sent). */
-    private val chatLocked = frame in setOf("I", "J", "214A", "214B", "212A", "212H", "212D-end")
+    private val chatLocked = frame in setOf("I", "221F", "214A", "214B", "212A", "212H", "212D-end")
     private val shift: Duration = Duration.between(kitNow, start)
 
     /** A kit time, moved to today. */
@@ -281,7 +284,6 @@ class DevDateDemo(
     private var meetAt = kit(KIT_MEET)
     private var place: DatePlace = DateSamples.DATE.place!!
     private var timeWas: Instant? = null
-    private var placeWas: String? = null
     /** Leonie's availability ends at the kit's 22:00, so the last slot is 21:30. */
     private val availableUntil = kit(KIT_MEET.plusSeconds(3 * 3600))
 
@@ -292,7 +294,7 @@ class DevDateDemo(
     private var readAt: Instant = start.minusSeconds(120)
     /**
      * The server's `coordinate_unlocked_at`: once the chat has opened it stays open, even when a later time is agreed.
-     * Every frame but I and J is drawn with the chat open, so it has opened already (G's at the original 19:00).
+     * Every frame but I and 221F is drawn with the chat open, so it has opened already (G's at the original 19:00).
      */
     private var unlockStamped = !chatLocked
     private var tutorialSeen = true
@@ -384,14 +386,13 @@ class DevDateDemo(
     // The failure frames fail once, so the retry is walked too.
     private var failSuggest = frame == "K"
     private var failAgree = frame == "L"
-    private var failPlaces = frame == "M"
     /** J's end and E's cancel fail once, so the retry is walked too. */
     private var failEnd = frame == "213H"
     private var failCancel = frame == "214E"
 
     init {
-        if (!chatLocked) messages += ChangeSamples.SEED.copy(sentAt = kit(ChangeSamples.SEED.sentAt))
-        // E and L draw her running-late message, unread, under the request (ChangeSamples.E_DATE). J's chat is still
+        if (!chatLocked && frame !in NO_SEED) messages += ChangeSamples.SEED.copy(sentAt = kit(ChangeSamples.SEED.sentAt))
+        // E and L draw her running-late message, unread, under the request (ChangeSamples.E_DATE). 221F's chat is still
         // locked, so nothing could have been sent yet.
         if (frame in setOf("E", "L")) {
             messages += ChatMessage("demo-unread", ChatReason.RunningLate, DateSamples.UNREAD_BODY, fromYou = false, sentAt = start.minusSeconds(60), read = null)
@@ -404,7 +405,7 @@ class DevDateDemo(
             messages += ChatMessage("demo-cant-leonie", ChatReason.CantMakeIt, com.showup.chat.ChatSamples.MATCH_CANT_MAKE_IT, fromYou = false, sentAt = kit(KIT_MEET.minusSeconds(81 * 60)), read = null)
         }
         // SHOWUP-215: your own "I can't make it today" (A, B, F, G, H and the two walks), or Leonie's (C, D, E, I).
-        if (frame in setOf("215A", "215B", "215F", "215G", "215H", "215-agree", "215-expire")) {
+        if (frame in setOf("220E", "215A", "215B", "215F", "215G", "215H", "215-agree", "215-expire")) {
             messages += ChatMessage("demo-cant", ChatReason.CantMakeIt, CALL_OFF_CANT_MAKE_IT, fromYou = true, sentAt = kit(KIT_MEET.minusSeconds(82 * 60)), read = false)
         }
         if (frame in setOf("215C", "215D", "215E", "215I")) {
@@ -413,14 +414,17 @@ class DevDateDemo(
         when (frame) {
             "212H" -> suggestions += ChangeSamples.MINE_TIME.moved()
             "C" -> suggestions += ChangeSamples.MINE_TIME.moved()
-            "D" -> suggestions += listOf(ChangeSamples.MINE_TIME.moved(), ChangeSamples.MINE_PLACE.moved())
-            "E", "F", "J", "L" -> suggestions += ChangeSamples.THEIRS_TIME.moved()
+            "D" -> suggestions += ChangeSamples.MINE_TIME.moved()
+            "221C" -> suggestions += ChangeSamples.YOU_KEPT.moved()
+            "221D" -> suggestions += ChangeSamples.THEY_KEPT.moved()
+            "221G" -> suggestions += ChangeSamples.EARLY_TIME.moved()
+            "E", "221B", "221F", "L" -> suggestions += ChangeSamples.THEIRS_TIME.moved()
             "G" -> {
                 suggestions += ChangeSamples.MINE_TIME.moved().copy(status = ChangeStatus.Agreed, answeredAt = start.minusSeconds(60))
                 timeWas = meetAt
                 meetAt = kit(ChangeSamples.SLOTS[1])
             }
-            "H" -> suggestions += ChangeSamples.EXPIRED_TIME.moved()
+            "221E" -> suggestions += ChangeSamples.EXPIRED_TIME.moved()
         }
     }
 
@@ -432,6 +436,7 @@ class DevDateDemo(
         answeredAt = answeredAt?.let(::kit),
         expiredAt = expiredAt?.let(::kit),
         expiredBindingTime = expiredBindingTime?.let(::kit),
+        messagingOpenedAt = messagingOpenedAt?.let(::kit),
     )
 
     private fun id(prefix: String) = "demo-$prefix-${nextId++}"
@@ -442,8 +447,8 @@ class DevDateDemo(
     private val unlockAt: Instant get() = meetAt.minusSeconds(90 * 60)
     private val committed: Boolean get() = myHereAt != null
 
-    /** New suggestions close at the cutoff and after either person's I'm here. */
-    private fun allowed(now: Instant) = now.isBefore(cutoff) && !committed && partnerArrivedAt == null
+    /** The server's `change_allowed`: before meet - 0:45, nobody here, a later slot left. */
+    private fun allowed(now: Instant) = now.isBefore(cutoff) && !committed && partnerArrivedAt == null && slots().isNotEmpty()
 
     /** Every 15 minutes after the binding time, until 30 minutes before Leonie's availability ends. */
     private fun slots(): List<Instant> =
@@ -459,7 +464,7 @@ class DevDateDemo(
     }
 
     private fun expired(s: ChangeSuggestion, at: Instant) = s.copy(
-        status = ChangeStatus.Expired, expiredAt = at, expiredBindingTime = meetAt, expiredBindingPlaceName = place.name,
+        status = ChangeStatus.Expired, expiredAt = at, expiredBindingTime = meetAt,
     )
 
     private fun pending() = suggestions.filter { it.status == ChangeStatus.Pending }
@@ -479,11 +484,10 @@ class DevDateDemo(
             unread = theirs.lastOrNull()?.let { DateUnread(theirs.size, it.reason, it.body, it.sentAt) },
             chatTutorialSeen = tutorialSeen,
             endsEnabled = true,
-            change = DateChange(cutoff, allowed(now), slots(), timeWas, placeWas, pending),
+            change = DateChange(slots(), timeWas, pending),
             changeRequest = pending.filter { !it.byYou }.minByOrNull { it.deadline },
             imHere = imHere(now),
-            // The server's three conditions for the Change meet time pill (SHOWUP-212): before meet - 0:45, nobody here, a slot left.
-            changeAllowed = now.isBefore(meetAt.minusSeconds(45 * 60)) && myHereAt == null && partnerArrivedAt == null && slots().isNotEmpty(),
+            changeAllowed = allowed(now),
             cancelLinkGone = cancelGone,
             callOff = callOff,
             // The server's rule: the sender of "I can't make it today", no request yet, the chat open, before the meet time.
@@ -519,23 +523,26 @@ class DevDateDemo(
             if (timeWas == null) timeWas = meetAt
             meetAt = it
         }
-        s.place?.let {
-            if (placeWas == null) placeWas = place.name
-            place = DatePlace(it.name, it.address)
-        }
         val done = s.copy(status = ChangeStatus.Agreed, answeredAt = now)
         suggestions.replaceAll { if (it.id == s.id) done else it }
         return done
     }
 
-    /** A new suggestion replaces the same person's open one of that kind (one open per kind, the newest). */
-    private fun add(kind: ChangeKind, byYou: Boolean, time: Instant?, placeOf: ChangePlace?, now: Instant): ChangeSuggestion {
+    /** The receiver keeps the original: the suggestion closes, the binding time stays. */
+    private fun kept(s: ChangeSuggestion, now: Instant): ChangeSuggestion {
+        val done = s.copy(status = ChangeStatus.Kept, answeredAt = now)
+        suggestions.replaceAll { if (it.id == s.id) done else it }
+        return done
+    }
+
+    /** A new suggestion replaces the open one, from either side (one is open at a time, the newest). */
+    private fun add(byYou: Boolean, time: Instant, now: Instant): ChangeSuggestion {
         suggestions.replaceAll {
-            if (it.status == ChangeStatus.Pending && it.kind == kind && it.byYou == byYou) it.copy(status = ChangeStatus.Replaced) else it
+            if (it.status == ChangeStatus.Pending) it.copy(status = ChangeStatus.Replaced) else it
         }
         val s = ChangeSuggestion(
-            id = id("s"), kind = kind, byYou = byYou, time = time, place = placeOf,
-            wasTime = meetAt, wasPlaceName = if (kind == ChangeKind.Place) place.name else null,
+            id = id("s"), byYou = byYou, time = time,
+            wasTime = meetAt,
             deadline = cutoff, createdAt = now,
         )
         suggestions += s
@@ -586,7 +593,6 @@ class DevDateDemo(
             meetAt = now.plusSeconds(minutes * 60L)
             place = DateSamples.DATE.place!!
             timeWas = null
-            placeWas = null
             suggestions.clear()
             messages.clear()
             myHereAt = null
@@ -692,19 +698,18 @@ class DevDateDemo(
         },
     )
 
-    override suspend fun matchSuggests(kind: ChangeKind): Result<Boolean> = Result.success(
+    override suspend fun matchSuggests(): Result<Boolean> = Result.success(
         locked { now ->
             if (!allowed(now)) return@locked false
-            when (kind) {
-                ChangeKind.Time -> {
-                    val at = slots().getOrNull(1) ?: slots().firstOrNull() ?: return@locked false
-                    add(ChangeKind.Time, byYou = false, time = at, placeOf = null, now = now)
-                }
-                ChangeKind.Place -> {
-                    val o = ChangeSamples.PLACES.first { it.name != place.name }
-                    add(ChangeKind.Place, byYou = false, time = null, placeOf = ChangePlace(o.placeId, o.name, o.type, o.address), now = now)
-                }
-            }
+            add(byYou = false, time = slots().let { it.getOrNull(1) ?: it.first() }, now = now)
+            true
+        },
+    )
+
+    override suspend fun matchKeeps(): Result<Boolean> = Result.success(
+        locked { now ->
+            val mine = pending().firstOrNull { it.byYou } ?: return@locked false
+            kept(mine, now)
             true
         },
     )
@@ -871,21 +876,6 @@ class DevDateDemo(
 
     // ── ChangeStore ─────────────────────────────────────────────────────────────────────────
 
-    override suspend fun places(dateId: String, query: String?): Outcome<PlacesList> {
-        delay(latencyMs)
-        return locked {
-            if (failPlaces) {
-                failPlaces = false
-                return@locked Outcome.Failed(CallFailure.Network)
-            }
-            val q = query?.trim().orEmpty().lowercase()
-            val found = ChangeSamples.PLACES.filter { o ->
-                o.name != place.name && (q.isEmpty() || listOf(o.name, placeTypeLabel(o.type), o.address).any { it.lowercase().contains(q) })
-            }
-            Outcome.Ok(PlacesList(google = true, places = found))
-        }
-    }
-
     override suspend fun suggest(dateId: String, request: SuggestRequest): SuggestResult {
         delay(latencyMs)
         return locked { now ->
@@ -895,42 +885,51 @@ class DevDateDemo(
                 failSuggest = false
                 return@locked SuggestResult.Failed(CallFailure.Network)
             }
-            val s = when (request.kind) {
-                ChangeKind.Time -> {
-                    val at = request.time?.takeIf { it in slots() } ?: return@locked SuggestResult.Stale
-                    add(ChangeKind.Time, byYou = true, time = at, placeOf = null, now = now)
-                }
-                ChangeKind.Place -> {
-                    val o = ChangeSamples.PLACES.firstOrNull { it.placeId == request.placeId && it.name != place.name }
-                        ?: return@locked SuggestResult.Stale
-                    add(ChangeKind.Place, byYou = true, time = null, placeOf = ChangePlace(o.placeId, o.name, o.type, o.address), now = now)
-                }
-            }
+            // Suggest another answers one suggestion: refused once that one is settled.
+            if (request.answersId != null && pending().none { it.id == request.answersId }) return@locked SuggestResult.Stale
+            if (request.time !in slots()) return@locked SuggestResult.Stale
+            val s = add(byYou = true, time = request.time, now = now)
             clientIds[request.clientId] = s.id
-            if (s.kind == ChangeKind.Time) markGone(CancelLinkGone.SuggestedTime)
+            markGone(CancelLinkGone.SuggestedTime)
             SuggestResult.Sent(s)
         }
     }
 
-    override suspend fun agree(dateId: String, suggestionId: String, surface: AgreeSurface): AgreeResult {
+    override suspend fun agree(dateId: String, suggestionId: String, surface: AgreeSurface): AnswerResult {
         delay(latencyMs)
         return locked { now ->
             val s = suggestions.firstOrNull { it.id == suggestionId }
-            if (s?.status == ChangeStatus.Agreed && !s.byYou) return@locked AgreeResult.Agreed(s)
-            if (s == null || s.status != ChangeStatus.Pending || s.byYou || committed || partnerArrivedAt != null) {
-                return@locked AgreeResult.Stale
-            }
+            if (s?.status == ChangeStatus.Agreed && !s.byYou) return@locked AnswerResult.Done(s)
+            if (s == null || s.status != ChangeStatus.Pending || s.byYou) return@locked AnswerResult.Stale
             if (failAgree) {
                 failAgree = false
-                return@locked AgreeResult.Failed(CallFailure.Network)
+                return@locked AnswerResult.Failed(CallFailure.Network)
             }
-            AgreeResult.Agreed(agreed(s, now))
+            AnswerResult.Done(agreed(s, now))
+        }
+    }
+
+    override suspend fun keep(dateId: String, suggestionId: String): AnswerResult {
+        delay(latencyMs)
+        return locked { now ->
+            val s = pending().firstOrNull { it.id == suggestionId && !it.byYou } ?: return@locked AnswerResult.Stale
+            AnswerResult.Done(kept(s, now))
         }
     }
 
     override suspend fun suggestions(dateId: String): Outcome<List<ChangeSuggestion>> {
         delay(latencyMs / 3)
-        return Outcome.Ok(locked { suggestions.sortedBy { it.createdAt } })
+        return Outcome.Ok(locked { now -> suggestions.map { it.copy(messagingOpenedAt = it.messagingOpenedAt ?: openedAt(it, now)) }.sortedBy { it.createdAt } })
+    }
+
+    /** The server's `messagingOpenedAt`: made before meet - 1:30 and still open at that moment. */
+    private fun openedAt(s: ChangeSuggestion, now: Instant): Instant? {
+        val opens = s.wasTime.minusSeconds(90 * 60)
+        val settled = s.answeredAt ?: s.expiredAt
+        return opens.takeIf {
+            chatLocked && s.status != ChangeStatus.Replaced &&
+                s.createdAt < opens && now >= opens && (settled == null || settled >= opens)
+        }
     }
 
     // ── ImHereStore and the fix (SHOWUP-211) ─────────────────────────────────────────────────

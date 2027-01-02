@@ -212,8 +212,7 @@ final class DateRulesTests: XCTestCase {
     }
 
     private var request: ChangeSuggestion {
-        ChangeSuggestion(id: "s1", kind: .time, byYou: false, time: meet.addingTimeInterval(1800), place: nil, wasTime: meet,
-                         wasPlaceName: nil, deadline: meet.addingTimeInterval(-45 * 60), createdAt: unlock)
+        ChangeSuggestion(id: "s1", byYou: false, time: meet.addingTimeInterval(1800), wasTime: meet, deadline: meet.addingTimeInterval(-45 * 60), createdAt: unlock)
     }
 
     private var callOff: CallOff {
@@ -222,7 +221,6 @@ final class DateRulesTests: XCTestCase {
 
     func testThePillShowsInAWhileTheServerAllowsItUpToButNotAtMeetMinus45() {
         let d = updateDate(changeAllowed: true)
-        XCTAssertEqual(changePillClosesMin, 45)
         XCTAssertTrue(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-(45 * 60 + 1))))
         XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet.addingTimeInterval(-45 * 60)))
         XCTAssertFalse(changePillShown(date: d, state: .locked, now: meet))

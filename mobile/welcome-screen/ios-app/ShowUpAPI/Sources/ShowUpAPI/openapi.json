@@ -36,10 +36,10 @@
                 "$ref": "#/components/schemas/ChangeStateDto"
               }
             ],
-            "description": "Date 05: the change-time and change-place state -- cutoff, whether suggesting is allowed, the time slots, the originals after an agreed change, and the open suggestions. Absent from servers before Date 05."
+            "description": "Date 05: the change-time state -- cutoff, the time slots, the original after an agreed change, and the open suggestion. `changeAllowed` says whether one can be made. Absent from servers before Date 05."
           },
           "changeAllowed": {
-            "description": "Date 01 update: the Change meet time pill may show -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.",
+            "description": "`change_allowed`, the one value the Change meet time pill, the chat chip, the cancel guide and the Cancel my date sheet read -- before meet - 0:45, a later slot exists, and neither person has a stored I’m here. False from a server with no change block.",
             "type": "boolean"
           },
           "changeRequest": {
@@ -48,7 +48,7 @@
                 "$ref": "#/components/schemas/ChangePendingDto"
               }
             ],
-            "description": "Date 05: the match's open suggestion with the earliest deadline (time first on a tie), for the hoisted request card; null when there is none",
+            "description": "Date 05: the match's open suggestion, for the hoisted request card; null when there is none",
             "nullable": true,
             "type": "object"
           },
@@ -473,13 +473,6 @@
         ],
         "type": "string"
       },
-      "ChangeKind": {
-        "enum": [
-          "time",
-          "place"
-        ],
-        "type": "string"
-      },
       "ChangePendingDto": {
         "properties": {
           "byYou": {
@@ -500,34 +493,15 @@
             "type": "string"
           },
           "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeKind"
-              }
-            ]
-          },
-          "place": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangePlaceDto"
-              }
+            "enum": [
+              "time"
             ],
-            "description": "kind `place`: the suggested place"
-          },
-          "time": {
-            "description": "kind `time`: the suggested meet time",
-            "format": "date-time",
             "type": "string"
           },
-          "wasPlace": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeWasPlaceDto"
-              }
-            ],
-            "description": "The meet place in force when this was suggested",
-            "nullable": true,
-            "type": "object"
+          "time": {
+            "description": "The suggested meet time",
+            "format": "date-time",
+            "type": "string"
           },
           "wasTime": {
             "description": "The meet time in force when this was suggested",
@@ -540,83 +514,13 @@
           "kind",
           "byYou",
           "wasTime",
-          "wasPlace",
           "deadline",
           "createdAt"
         ],
         "type": "object"
       },
-      "ChangePlaceDto": {
-        "properties": {
-          "address": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "placeId": {
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "cafe",
-              "bar",
-              "restaurant"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "placeId",
-          "name",
-          "type",
-          "address"
-        ],
-        "type": "object"
-      },
-      "ChangePlaceWasDto": {
-        "properties": {
-          "address": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "ChangePlacesDto": {
-        "properties": {
-          "attribution": {
-            "description": "'google' only when Google answered, and its terms ask for the attribution line; null for fixtures.",
-            "enum": [
-              "google"
-            ],
-            "nullable": true,
-            "type": "string"
-          },
-          "places": {
-            "items": {
-              "$ref": "#/components/schemas/PlaceOptionDto"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "attribution",
-          "places"
-        ],
-        "type": "object"
-      },
       "ChangeStateDto": {
         "properties": {
-          "allowed": {
-            "description": "False once either person has a stored I'm here",
-            "type": "boolean"
-          },
           "cutoffAt": {
             "description": "Meet time - 0:45: from here nobody can suggest or agree",
             "format": "date-time",
@@ -628,16 +532,8 @@
             },
             "type": "array"
           },
-          "placeWas": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangePlaceWasDto"
-              }
-            ],
-            "description": "The meet place before the first agreed place change"
-          },
           "slots": {
-            "description": "Meet times you can suggest: 15-minute starts inside the match's free hours, after the meet time, before local midnight. Empty hides `Change meet time` only.",
+            "description": "Meet times you can suggest: 15-minute starts inside the match's free hours, after the meet time, before local midnight, with 30 minutes of them left. `changeAllowed` says whether one can be suggested now.",
             "items": {
               "format": "date-time",
               "type": "string"
@@ -652,7 +548,6 @@
         },
         "required": [
           "cutoffAt",
-          "allowed",
           "slots",
           "pending"
         ],
@@ -662,6 +557,7 @@
         "enum": [
           "pending",
           "agreed",
+          "kept",
           "replaced",
           "expired"
         ],
@@ -670,7 +566,7 @@
       "ChangeSuggestionDto": {
         "properties": {
           "answeredAt": {
-            "description": "When it was agreed",
+            "description": "When it was agreed or kept",
             "format": "date-time",
             "type": "string"
           },
@@ -692,14 +588,6 @@
             "format": "date-time",
             "type": "string"
           },
-          "expiredBindingPlace": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeWasPlaceDto"
-              }
-            ],
-            "description": "Expired: the meet place that stayed binding"
-          },
           "expiredBindingTime": {
             "description": "Expired: the meet time that stayed binding",
             "format": "date-time",
@@ -710,19 +598,15 @@
             "type": "string"
           },
           "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeKind"
-              }
-            ]
-          },
-          "place": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangePlaceDto"
-              }
+            "enum": [
+              "time"
             ],
-            "description": "kind `place`: the suggested place"
+            "type": "string"
+          },
+          "messagingOpenedAt": {
+            "description": "When messaging opened, on a suggestion made before that and still open then: its card is the first in the thread",
+            "format": "date-time",
+            "type": "string"
           },
           "status": {
             "allOf": [
@@ -732,19 +616,9 @@
             ]
           },
           "time": {
-            "description": "kind `time`: the suggested meet time",
+            "description": "The suggested meet time",
             "format": "date-time",
             "type": "string"
-          },
-          "wasPlace": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeWasPlaceDto"
-              }
-            ],
-            "description": "The meet place in force when this was suggested",
-            "nullable": true,
-            "type": "object"
           },
           "wasTime": {
             "description": "The meet time in force when this was suggested",
@@ -757,21 +631,9 @@
           "kind",
           "byYou",
           "wasTime",
-          "wasPlace",
           "deadline",
           "createdAt",
           "status"
-        ],
-        "type": "object"
-      },
-      "ChangeWasPlaceDto": {
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
         ],
         "type": "object"
       },
@@ -1562,24 +1424,14 @@
       },
       "DevDateChangeDto": {
         "properties": {
-          "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeKind"
-              }
-            ]
-          },
           "minutesLater": {
             "default": 30,
-            "description": "kind `time`: minutes after the meet time, moved to a listed slot when there is one",
+            "description": "Minutes after the meet time, moved to a listed slot when there is one",
             "maximum": 720,
             "minimum": 1,
             "type": "integer"
           }
         },
-        "required": [
-          "kind"
-        ],
         "type": "object"
       },
       "DevDateMessageDto": {
@@ -2819,44 +2671,6 @@
         ],
         "type": "object"
       },
-      "PlaceOptionDto": {
-        "properties": {
-          "address": {
-            "example": "Lausitzer Platz 9, Kreuzberg",
-            "type": "string"
-          },
-          "distanceMeters": {
-            "description": "Whole metres from the date’s current meet place; the clients format it.",
-            "example": 350,
-            "type": "number"
-          },
-          "name": {
-            "example": "Bar Lenz",
-            "type": "string"
-          },
-          "placeId": {
-            "description": "The provider's stable id for the place.",
-            "example": "ChIJ_bar_lenz",
-            "type": "string"
-          },
-          "type": {
-            "enum": [
-              "cafe",
-              "bar",
-              "restaurant"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "placeId",
-          "name",
-          "type",
-          "address",
-          "distanceMeters"
-        ],
-        "type": "object"
-      },
       "PlanTier": {
         "enum": [
           "freemium",
@@ -3912,6 +3726,11 @@
       },
       "SuggestChangeDto": {
         "properties": {
+          "answersId": {
+            "description": "`Suggest another`: the suggestion this one answers. 409 when it is no longer open, so a counter never replaces a newer one the person has not seen.",
+            "format": "uuid",
+            "type": "string"
+          },
           "clientId": {
             "description": "The id the phone gave this Suggest tap, the same on every resend: a resend is answered with the stored suggestion and fires nothing",
             "format": "uuid",
@@ -3925,23 +3744,15 @@
             ],
             "description": "Where the person started the suggestion (analytics `entry`, §42)"
           },
-          "fromSearch": {
-            "description": "kind `place`: picked from a search result rather than the nearby list",
-            "type": "boolean"
-          },
           "kind": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ChangeKind"
-              }
-            ]
-          },
-          "placeId": {
-            "description": "kind `place`: the id of a place from `GET /dates/:id/change/places`; the server fetches the place itself, so nothing else about it is trusted from the phone.",
+            "description": "Only the meet time can change (SHOWUP-221)",
+            "enum": [
+              "time"
+            ],
             "type": "string"
           },
           "time": {
-            "description": "kind `time`: the new meet time, one of the `change.slots` of the date payload (the match's free hours).",
+            "description": "The new meet time, one of the `change.slots` of the date payload (the match's free hours).",
             "format": "date-time",
             "type": "string"
           },
@@ -3953,6 +3764,7 @@
         },
         "required": [
           "kind",
+          "time",
           "entry",
           "clientId"
         ],
@@ -6050,82 +5862,6 @@
         ]
       }
     },
-    "/dates/{id}/change/places": {
-      "get": {
-        "operationId": "listChangePlaces",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Search text; empty or absent lists what is nearby.",
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "maxLength": 100,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChangePlacesDto"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Request validation failed."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Missing, malformed or expired bearer token."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorDto"
-                }
-              }
-            },
-            "description": "Unexpected server error."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "",
-        "tags": [
-          "dates"
-        ]
-      }
-    },
     "/dates/{id}/chat": {
       "get": {
         "operationId": "listDateChatMessages",
@@ -7306,6 +7042,80 @@
         ]
       }
     },
+    "/dates/{id}/suggestions/{sid}/keep": {
+      "post": {
+        "operationId": "keepDateOriginal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sid",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeSuggestionDto"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Request validation failed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dates"
+        ]
+      }
+    },
     "/dev/date": {
       "post": {
         "operationId": "createDevDate",
@@ -7549,6 +7359,46 @@
     "/dev/date/change/expire": {
       "post": {
         "operationId": "expireDevDateChange",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Missing, malformed or expired bearer token."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorDto"
+                }
+              }
+            },
+            "description": "Unexpected server error."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "",
+        "tags": [
+          "dev"
+        ]
+      }
+    },
+    "/dev/date/change/keep": {
+      "post": {
+        "operationId": "keepDevDateOriginal",
         "parameters": [],
         "responses": {
           "204": {

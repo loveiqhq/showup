@@ -11,17 +11,13 @@ import com.showup.api.CallFailure
 import com.showup.api.InMemoryTokenStore
 import com.showup.api.Outcome
 import com.showup.api.ShowUpApi
-import com.showup.change.AgreeResult
+import com.showup.change.AnswerResult
 import com.showup.change.AgreeSurface
-import com.showup.change.ChangeKind
-import com.showup.change.ChangePlace
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
 import com.showup.change.FakeChangeStore
-import com.showup.change.PlaceType
 import com.showup.change.counterCardRoute
 import com.showup.chat.ChatEntry
-import com.showup.chat.ChatReason
 import com.showup.chat.chatEntryFor
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -50,18 +46,12 @@ class DateChangeLogicTest {
     private val meet = Instant.parse("2026-11-03T18:00:00Z")
     private val unlock = Instant.parse("2026-11-03T16:30:00Z")
     private val later = Instant.parse("2026-11-03T18:30:00Z")
-    private val deadline = Instant.parse("2026-11-03T17:30:00Z")
+    private val deadline = Instant.parse("2026-11-03T17:15:00Z")
     private var now = Instant.parse("2026-11-03T15:00:00Z")
 
     private fun time(byYou: Boolean) = ChangeSuggestion(
-        id = "t1", kind = ChangeKind.Time, byYou = byYou, time = later, place = null,
-        wasTime = meet, wasPlaceName = null, deadline = deadline, createdAt = Instant.parse("2026-11-03T14:00:00Z"),
-    )
-
-    private fun place(byYou: Boolean) = ChangeSuggestion(
-        id = "p1", kind = ChangeKind.Place, byYou = byYou, time = null,
-        place = ChangePlace("pl", "Bar Lenz", PlaceType.Bar, "Reichenberger Str. 9"),
-        wasTime = meet, wasPlaceName = "Cafe Krone", deadline = deadline, createdAt = Instant.parse("2026-11-03T14:00:00Z"),
+        id = "t1", byYou = byYou, time = later,
+        wasTime = meet, deadline = deadline, createdAt = Instant.parse("2026-11-03T14:00:00Z"),
     )
 
     private fun date(
@@ -75,7 +65,7 @@ class DateChangeLogicTest {
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term", sharedVibes = emptyList(), sharedInterests = emptyList(),
         unread = unread, chatTutorialSeen = true,
-        change = DateChange(meet.minusSeconds(1800), true, listOf(later), timeWas, null, pending), changeRequest = request,
+        change = DateChange(listOf(later), timeWas, pending), changeRequest = request,
     )
 
     // ── rules ─────────────────────────────────────────────────────────────────────────────────
@@ -93,34 +83,29 @@ class DateChangeLogicTest {
 
     @Test
     fun `an own pending time gives a waiting tag, the match's gives none, an agreed one gives Changed was`() {
-        val waiting = changeTagFor(date(pending = listOf(time(true))), ChangeKind.Time, now, berlin)
+        val waiting = changeTagFor(date(pending = listOf(time(true))), now, berlin)
         assertEquals(ChangeTagText.Waiting("19:30"), waiting)
-        assertNull(changeTagFor(date(pending = listOf(time(false))), ChangeKind.Time, now, berlin))
-        assertEquals(ChangeTagText.Waiting("Bar Lenz"), changeTagFor(date(pending = listOf(place(true))), ChangeKind.Place, now, berlin))
+        assertNull(changeTagFor(date(pending = listOf(time(false))), now, berlin))
         val agreed = date(timeWas = Instant.parse("2026-11-03T17:30:00Z"))
-        assertEquals(ChangeTagText.Changed("18:30"), changeTagFor(agreed, ChangeKind.Time, now, berlin))
-        assertNull("hidden after the meet time", changeTagFor(agreed, ChangeKind.Time, meet, berlin))
-        assertNull(changeTagFor(agreed, ChangeKind.Place, now, berlin))
+        assertEquals(ChangeTagText.Changed("18:30"), changeTagFor(agreed, now, berlin))
+        assertNull("hidden after the meet time", changeTagFor(agreed, meet, berlin))
     }
 
     @Test
-    fun `one binding note for any own pending, with the current binding values and deadline`() {
+    fun `one binding note for an own pending, with the current binding values and deadline`() {
         assertNull(bindingNoteFor(date(pending = listOf(time(false))), berlin))
-        assertEquals(BindingNoteValues("19:00", "Cafe Krone", "18:15"), bindingNoteFor(date(pending = listOf(time(true), place(true))), berlin))
+        assertEquals(BindingNoteValues("19:00", "18:15"), bindingNoteFor(date(pending = listOf(time(true))), berlin))
     }
 
     @Test
     fun `the request card text carries every ticket value`() {
-        val t = requestCardText(date(request = place(false)), place(false), now, berlin)
-        assertEquals(ChatReason.ChangePlace, t.reason)
+        val t = requestCardText(date(request = time(false)), time(false), now, berlin)
         assertEquals("needs your answer · 15:00", t.needs)
-        assertEquals("Bar Lenz", t.value)
-        assertEquals("Cafe Krone", t.was)
-        assertEquals("Bar · Reichenberger Str. 9", t.placeLine)
-        assertEquals("18:30", t.deadline)
+        assertEquals("19:30", t.value)
+        assertEquals("19:00", t.was)
+        assertEquals("18:15", t.deadline)
         assertEquals("19:00", t.bindingTime)
         assertEquals("Messaging opens at 17:30", t.opensLine)
-        assertNull(requestCardText(date(), time(false), now, berlin).placeLine)
     }
 
     @Test
@@ -143,8 +128,8 @@ class DateChangeLogicTest {
     fun `Open chat on the request card is read_reply, and Suggest another opens the counter_card picker`() {
         assertEquals(ChatEntry.ReadReply, chatEntryFor(date(request = time(false)), null))
         assertEquals(ChatEntry.OpenChat, chatEntryFor(date(request = time(false)), now))
-        val route = counterCardRoute(ChangeKind.Place)
-        assertEquals("place", route.kind)
+        val route = counterCardRoute("t1")
+        assertEquals("t1", route.answers)
         assertEquals("counter_card", route.entry)
     }
 
@@ -187,7 +172,7 @@ class DateChangeLogicTest {
     fun `a 409 re-reads only, with no error`() = runTest(dispatcher) {
         val vm = vm()
         shown(vm)
-        changes.agree = AgreeResult.Stale
+        changes.agree = AnswerResult.Stale
         val before = store.reads
         vm.agreeRequest()
         advanceUntilIdle()
@@ -200,14 +185,14 @@ class DateChangeLogicTest {
     fun `a failure shows the line and changes nothing, and a retry that succeeds clears it`() = runTest(dispatcher) {
         val vm = vm()
         shown(vm)
-        changes.agree = AgreeResult.Failed(CallFailure.Network)
+        changes.agree = AnswerResult.Failed(CallFailure.Network)
         val before = store.reads
         vm.agreeRequest()
         advanceUntilIdle()
         assertTrue(vm.state.value.agreeFailed)
         assertEquals("no re-read, the card stays", before, store.reads)
         assertEquals("t1", vm.state.value.date?.changeRequest?.id)
-        changes.agree = AgreeResult.Agreed(time(false))
+        changes.agree = AnswerResult.Done(time(false))
         store.read = Outcome.Ok(DateRead.Active(date(request = null)))
         vm.agreeRequest()
         advanceUntilIdle()
@@ -251,15 +236,13 @@ class DateChangeLogicTest {
         try {
             val repo = DateRepository(ShowUpApi(baseUrl = server.url("/").toString(), tokens = InMemoryTokenStore(access = "t")))
             repeat(4) { server.enqueue(MockResponse().setResponseCode(204)) }
-            assertTrue(repo.matchSuggests(ChangeKind.Time).getOrThrow())
-            assertTrue(repo.matchSuggests(ChangeKind.Place).getOrThrow())
+            assertTrue(repo.matchSuggests().getOrThrow())
+            assertTrue(repo.matchKeeps().getOrThrow())
             assertTrue(repo.matchAgrees().getOrThrow())
             assertTrue(repo.expireSuggestions().getOrThrow())
             val calls = List(4) { server.takeRequest() }
-            assertEquals(listOf("POST /dev/date/change", "POST /dev/date/change", "POST /dev/date/change/agree", "POST /dev/date/change/expire"),
+            assertEquals(listOf("POST /dev/date/change", "POST /dev/date/change/keep", "POST /dev/date/change/agree", "POST /dev/date/change/expire"),
                 calls.map { "${it.method} ${it.path}" })
-            assertTrue(calls[0].body.readUtf8().contains("\"kind\":\"time\""))
-            assertTrue(calls[1].body.readUtf8().contains("\"kind\":\"place\""))
         } finally {
             server.shutdown()
         }

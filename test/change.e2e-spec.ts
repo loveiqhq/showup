@@ -99,16 +99,15 @@ describe('Date 05 change time and place (e2e)', () => {
       });
   const suggestTime = (who: string, time: string, extra = {}) =>
     suggest(who, { kind: 'time', time, ...extra });
-  const suggestPlace = (
-    who: string,
-    placeId = 'fixture:bar-lenz',
-    extra = {},
-  ) => suggest(who, { kind: 'place', placeId, fromSearch: false, ...extra });
   const agree = (who: string, sid: string, surface = 'coordinate_card') =>
     request(server)
       .post(`/dates/${dateId}/suggestions/${sid}/agree`)
       .set('Authorization', as(who))
       .send({ surface });
+  const keep = (who: string, sid: string) =>
+    request(server)
+      .post(`/dates/${dateId}/suggestions/${sid}/keep`)
+      .set('Authorization', as(who));
   const thread = async (who: string) =>
     (
       await request(server)
@@ -262,7 +261,6 @@ describe('Date 05 change time and place (e2e)', () => {
         status: 'pending',
         time: slot,
         wasTime: bindingAt.toISOString(),
-        wasPlace: { name: VENUE_NAME },
         deadline: new Date(bindingAt.getTime() - 45 * MINUTE).toISOString(),
       });
       const date = await dateRow();
@@ -281,7 +279,6 @@ describe('Date 05 change time and place (e2e)', () => {
         offset_min: Math.round(
           (new Date(slot).getTime() - bindingAt.getTime()) / MINUTE,
         ),
-        from_search: null,
         minutes_to_deadline: expect.any(Number),
         minutes_before_start: expect.any(Number),
       });
@@ -300,35 +297,6 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(params.name).toBe('Max');
       expect(params.deadline).toMatch(/^\d\d:\d\d$/);
       expect(data).toEqual({ type: 'date_change_suggested', dateId });
-    });
-
-    it('stores a place suggestion as a snapshot, with from_search and no time', async () => {
-      const res = await suggestPlace('you', 'fixture:bar-lenz', {
-        fromSearch: true,
-        entry: 'coordinate_tile',
-      }).expect(201);
-      expect(res.body).toMatchObject({
-        kind: 'place',
-        place: {
-          placeId: 'fixture:bar-lenz',
-          name: 'Bar Lenz',
-          type: 'bar',
-          address: 'Lausitzer Platz 9, Kreuzberg',
-        },
-      });
-      expect(res.body.time).toBeUndefined();
-      const row = await rowOf(res.body.id);
-      expect(row.was_place_name).toBe(VENUE_NAME);
-      expect(row.was_venue_id).toBe(venueId);
-      const [event] = named('change_suggested');
-      expect(event.properties).toMatchObject({
-        kind: 'place',
-        entry: 'coordinate_tile',
-        offset_min: null,
-        from_search: true,
-      });
-      // The push carries no place at all.
-      expect(JSON.stringify(pushes)).not.toMatch(/Lenz|Kreuzberg/);
     });
 
     it('replaces the open same-kind one whoever sent it, and says whose', async () => {
@@ -354,12 +322,29 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(named('change_suggested')[0].properties?.replaces).toBe('own');
     });
 
-    it('keeps one open suggestion per kind: a place does not replace a time', async () => {
-      const [slot] = await slotsFor('you');
-      const time = (await suggestTime('you', slot).expect(201)).body;
-      await suggestPlace('you').expect(201);
-      expect((await rowOf(time.id)).status).toBe('pending');
-      expect(named('change_suggested')[1].properties?.replaces).toBe('none');
+    it('Suggest another on one that was replaced a moment earlier is a 409, and touches nothing', async () => {
+      const [a, b, c] = await slotsFor('you');
+      const first = (await suggestTime('leonie', a).expect(201)).body;
+      const second = (await suggestTime('leonie', b).expect(201)).body;
+      await suggestTime('you', c, { answersId: first.id }).expect(409);
+      expect((await rowOf(second.id)).status).toBe('pending');
+      // Someone else's date, or no such suggestion: the same answer.
+      await suggestTime('you', c, { answersId: randomUUID() }).expect(409);
+      await suggestTime('you', c, { answersId: 'x' }).expect(400);
+      await suggestTime('you', c, { answersId: second.id }).expect(201);
+      expect((await rowOf(second.id)).status).toBe('replaced');
+    });
+
+    it('the same Suggest another sent twice at once is stored once, and both answers are that row', async () => {
+      const [a, b] = await slotsFor('you');
+      const theirs = (await suggestTime('leonie', a).expect(201)).body;
+      const twin = { answersId: theirs.id, clientId: randomUUID() };
+      const [one, two] = await Promise.all([
+        suggestTime('you', b, twin),
+        suggestTime('you', b, twin),
+      ]);
+      expect([one.status, two.status]).toEqual([201, 201]);
+      expect(two.body.id).toBe(one.body.id);
     });
 
     it('is idempotent on clientId: the stored row, no second event or push', async () => {
@@ -386,7 +371,6 @@ describe('Date 05 change time and place (e2e)', () => {
         'you',
         new Date(Date.now() + 45 * MINUTE).toISOString(),
       ).expect(409);
-      await suggestPlace('you').expect(409);
       expect(named('change_suggested')).toHaveLength(0);
     });
 
@@ -398,7 +382,7 @@ describe('Date 05 change time and place (e2e)', () => {
         [dateId, id.leonie],
       );
       await suggestTime('you', slot).expect(409);
-      expect((await screen('you')).change.allowed).toBe(false);
+      expect((await screen('you')).changeAllowed).toBe(false);
     });
 
     it('answers 409 for a time that is not one of the slots', async () => {
@@ -410,23 +394,21 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(named('change_suggested')).toHaveLength(0);
     });
 
-    it('answers 409 for the current place, and the list leaves it out', async () => {
-      await suggestPlace('you', BINDING_PLACE_ID).expect(409);
-      const list = await request(server)
-        .get(`/dates/${dateId}/change/places`)
-        .set('Authorization', as('you'))
-        .expect(200);
-      const ids = list.body.places.map((p: { placeId: string }) => p.placeId);
-      expect(ids).toHaveLength(4);
-      expect(ids).not.toContain(BINDING_PLACE_ID);
-    });
-
-    it('answers 400 for a place that is not public and for a missing value', async () => {
-      await suggestPlace('you', 'fixture:no-such-place').expect(400);
-      await suggest('you', { kind: 'place' }).expect(400);
+    it('answers 400 for a place, whatever it carries, and for a missing time', async () => {
+      const [slot] = await slotsFor('you');
+      await suggest('you', { kind: 'place', placeId: 'g1' }).expect(400);
+      await suggest('you', { kind: 'place', time: slot }).expect(400);
       await suggest('you', { kind: 'time' }).expect(400);
       await suggest('you', { kind: 'time', time: 'soon' }).expect(400);
       await suggest('you', { kind: 'other' }).expect(400);
+      expect(named('change_suggested')).toHaveLength(0);
+    });
+
+    it('has no change-places route any more', async () => {
+      await request(server)
+        .get(`/dates/${dateId}/change/places`)
+        .set('Authorization', as('you'))
+        .expect(404);
     });
 
     it('answers 403 to a stranger, 404 for an unknown date, 401 without a token', async () => {
@@ -444,10 +426,9 @@ describe('Date 05 change time and place (e2e)', () => {
   });
 
   describe('agree', () => {
-    it('a time on the card moves the meet time, the open place deadline, and stamps an open chat', async () => {
+    it('a time on the card moves the meet time and stamps an open chat', async () => {
       const [, slot] = await slotsFor('you');
       const time = (await suggestTime('you', slot).expect(201)).body;
-      const place = (await suggestPlace('you').expect(201)).body;
       events = [];
       pushes = [];
 
@@ -459,8 +440,8 @@ describe('Date 05 change time and place (e2e)', () => {
       const date = await dateRow();
       expect(date.scheduledAt.toISOString()).toBe(slot);
       expect(date.venueId).toBe(venueId);
-      // The open place suggestion now answers to the NEW meet time - 0:45.
-      expect((await rowOf(place.id)).deadline.toISOString()).toBe(
+      // The next deadline counts from the NEW meet time.
+      expect((await screen('you')).change.cutoffAt).toBe(
         new Date(new Date(slot).getTime() - 45 * MINUTE).toISOString(),
       );
       // The chat was open by the old time (an hour away) and is stamped now, so the later time
@@ -504,36 +485,6 @@ describe('Date 05 change time and place (e2e)', () => {
       expect((await dateRow()).coordinateUnlockedAt).toBeNull();
       expect(named('coordinate_unlocked')).toHaveLength(0);
       expect(named('change_agreed')[0].properties?.surface).toBe('thread');
-    });
-
-    it('a place upserts the venue by place id and moves the meet place', async () => {
-      const place = (await suggestPlace('you').expect(201)).body;
-      await agree('leonie', place.id, 'thread').expect(200);
-
-      const date = await dateRow();
-      expect(date.venueId).not.toBe(venueId);
-      const [venue] = await db.query<Array<Record<string, any>>>(
-        `SELECT name, address, place_id, place_type,
-                ST_Y(location::geometry) AS lat FROM venues WHERE id = $1`,
-        [date.venueId],
-      );
-      expect(venue).toMatchObject({
-        name: 'Bar Lenz',
-        address: 'Lausitzer Platz 9, Kreuzberg',
-        place_id: 'fixture:bar-lenz',
-        place_type: 'bar',
-      });
-      expect(Number(venue.lat)).toBeCloseTo(52.4994, 4);
-      // The time is untouched.
-      expect(date.scheduledAt.getTime()).toBe(bindingAt.getTime());
-
-      // Agreeing the same place again from another suggestion reuses the venue row.
-      await suggestPlace('leonie', BINDING_PLACE_ID).expect(201);
-      await suggestPlace('you', 'fixture:bar-lenz').expect(409); // now the current place
-      const venues = await db.query(
-        `SELECT 1 FROM venues WHERE place_id = 'fixture:bar-lenz'`,
-      );
-      expect(venues).toHaveLength(1);
     });
 
     it('answers 409 and fires nothing for a settled one, the sender, and a late race', async () => {
@@ -590,7 +541,7 @@ describe('Date 05 change time and place (e2e)', () => {
       );
       const me = await screen('leonie');
       // New suggestions are over, but the open request is still on the card.
-      expect(me.change.allowed).toBe(false);
+      expect(me.changeAllowed).toBe(false);
       expect(me.changeRequest.id).toBe(fresh.id);
       await agree('leonie', fresh.id).expect(200);
       expect((await dateRow()).scheduledAt.toISOString()).toBe(b);
@@ -610,12 +561,104 @@ describe('Date 05 change time and place (e2e)', () => {
     });
   });
 
+  describe('keep the original', () => {
+    it('closes it as kept for both, moves nothing, fires change_kept once and pushes nobody', async () => {
+      const [slot] = await slotsFor('you');
+      const time = (await suggestTime('you', slot).expect(201)).body;
+      const before = await dateRow();
+      events = [];
+      pushes = [];
+
+      const res = await keep('leonie', time.id).expect(200);
+
+      expect(res.body).toMatchObject({
+        id: time.id,
+        status: 'kept',
+        byYou: false,
+        answeredAt: expect.any(String),
+      });
+      const after = await dateRow();
+      expect(after.scheduledAt.getTime()).toBe(before.scheduledAt.getTime());
+      expect(after.venueId).toBe(before.venueId);
+      expect(events.map((e) => [e.eventName, e.userId, e.properties])).toEqual([
+        [
+          'change_kept',
+          id.leonie,
+          {
+            date_id: dateId,
+            suggestion_id: time.id,
+            kind: 'time',
+            seconds_since_suggested: expect.any(Number),
+            minutes_to_deadline: expect.any(Number),
+          },
+        ],
+      ]);
+      expect(pushes).toHaveLength(0);
+      for (const who of ['you', 'leonie']) {
+        expect((await thread(who))[0].status).toBe('kept');
+        const me = await screen(who);
+        expect(me.changeRequest).toBeNull();
+        expect(me.change.pending).toEqual([]);
+        // Nothing limits how often: a time can be suggested again.
+        expect(me.changeAllowed).toBe(true);
+      }
+      // Kept, it never expires and nobody can agree or keep again.
+      await db.query(
+        `UPDATE date_change_suggestions SET deadline = now() - interval '1 minute' WHERE id = $1`,
+        [time.id],
+      );
+      expect(await app.get(ChangeSuggestionsService).expireDue()).toBe(0);
+      await agree('leonie', time.id).expect(409);
+      await keep('leonie', time.id).expect(409);
+      expect(named('change_kept')).toHaveLength(1);
+      expect(named('change_agreed')).toHaveLength(0);
+      expect(named('change_expired')).toHaveLength(0);
+      await suggestTime('you', slot).expect(201);
+    });
+
+    it('is refused for the sender, a replaced, agreed or late one, a finished date and a stranger', async () => {
+      const [a, b] = await slotsFor('you');
+      const first = (await suggestTime('you', a).expect(201)).body;
+      await keep('you', first.id).expect(409);
+      await keep('stranger', first.id).expect(403);
+      await keep('leonie', randomUUID()).expect(404);
+      const second = (await suggestTime('you', b).expect(201)).body;
+      events = [];
+      await keep('leonie', first.id).expect(409);
+      await db.query(
+        `UPDATE date_change_suggestions SET deadline = now() - interval '1 minute' WHERE id = $1`,
+        [second.id],
+      );
+      await keep('leonie', second.id).expect(409);
+      const third = (await suggestTime('you', a).expect(201)).body;
+      await agree('leonie', third.id).expect(200);
+      await keep('leonie', third.id).expect(409);
+      const fourth = (await suggestTime('you', b).expect(201)).body;
+      await dates.update({ id: dateId }, { status: DateStatus.Cancelled });
+      await keep('leonie', fourth.id).expect(409);
+      expect(named('change_kept')).toHaveLength(0);
+    });
+
+    it('agree and keep at the same moment: exactly one wins', async () => {
+      const [slot] = await slotsFor('you');
+      const time = (await suggestTime('you', slot).expect(201)).body;
+      events = [];
+      const results = await Promise.all([
+        agree('leonie', time.id),
+        keep('leonie', time.id),
+      ]);
+      expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+      expect(named('change_agreed').length + named('change_kept').length).toBe(
+        1,
+      );
+    });
+  });
+
   describe('expiry', () => {
     it('expires only pending rows past the deadline, snapshots the binding, one event and both pushes', async () => {
       const [a, b] = await slotsFor('you');
       const replaced = (await suggestTime('you', a).expect(201)).body;
       const time = (await suggestTime('you', b).expect(201)).body; // replaces `replaced`
-      const place = (await suggestPlace('you').expect(201)).body;
       // The replaced one is past its deadline too: it must never expire.
       await db.query(
         `UPDATE date_change_suggestions SET deadline = now() - interval '5 minutes'
@@ -634,7 +677,6 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(row.expired_binding_time.getTime()).toBe(bindingAt.getTime());
       expect(row.expired_binding_place_name).toBe(VENUE_NAME);
       expect((await rowOf(replaced.id)).status).toBe('replaced');
-      expect((await rowOf(place.id)).status).toBe('pending');
 
       expect(named('change_expired')).toHaveLength(1);
       expect(named('change_expired')[0].properties).toEqual({
@@ -691,10 +733,9 @@ describe('Date 05 change time and place (e2e)', () => {
 
       expect(mine.change).toMatchObject({
         cutoffAt: new Date(bindingAt.getTime() - 45 * MINUTE).toISOString(),
-        allowed: true,
       });
       expect(mine.change.timeWas).toBeUndefined();
-      expect(mine.change.placeWas).toBeUndefined();
+      expect(mine.changeAllowed).toBe(true);
       expect(mine.change.pending).toHaveLength(1);
       expect(mine.change.pending[0]).toMatchObject({
         id: time.id,
@@ -710,34 +751,61 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(theirs.change.pending[0].byYou).toBe(false);
     });
 
-    it('the request is the earliest deadline, time first on a tie, and agreed changes fill timeWas / placeWas', async () => {
+    it('an agreed change fills timeWas and clears the request', async () => {
       const [a] = await slotsFor('you');
       const time = (await suggestTime('you', a).expect(201)).body;
-      const place = (await suggestPlace('you').expect(201)).body;
-      // Same deadline (both meet - 0:45): time first.
-      expect((await screen('leonie')).changeRequest.id).toBe(time.id);
-      // Make the place due sooner.
-      await db.query(
-        `UPDATE date_change_suggestions SET deadline = deadline - interval '5 minutes' WHERE id = $1`,
-        [place.id],
-      );
-      expect((await screen('leonie')).changeRequest.id).toBe(place.id);
-
-      await agree('leonie', place.id).expect(200);
-      let me = await screen('you');
-      expect(me.change.placeWas).toEqual({
-        name: VENUE_NAME,
-        address: 'Manteuffelstr. 30, Kreuzberg',
-      });
-      expect(me.change.timeWas).toBeUndefined();
-      expect(me.place.name).toBe('Bar Lenz');
-
       await agree('leonie', time.id).expect(200);
-      me = await screen('you');
+      const me = await screen('you');
       expect(me.change.timeWas).toBe(bindingAt.toISOString());
       expect(me.meetAt).toBe(a);
       expect(me.changeRequest).toBeNull();
       expect(me.change.pending).toEqual([]);
+    });
+
+    it('one made before messaging opened says when it did, once it has; one made after does not', async () => {
+      const [a] = await slotsFor('you');
+      const early = (await suggestTime('you', a).expect(201)).body;
+      // The date is an hour away, so messaging opened half an hour ago. Made two hours ago:
+      await db.query(
+        `UPDATE date_change_suggestions SET created_at = now() - interval '2 hours' WHERE id = $1`,
+        [early.id],
+      );
+      const opened = new Date(bindingAt.getTime() - 90 * MINUTE).toISOString();
+      for (const who of ['you', 'leonie']) {
+        expect((await thread(who))[0].messagingOpenedAt).toBe(opened);
+      }
+      const late = (await suggestTime('leonie', a).expect(201)).body;
+      const items = await thread('you');
+      expect(items.map((i) => [i.id, i.messagingOpenedAt])).toEqual([
+        [early.id, opened],
+        [late.id, undefined],
+      ]);
+    });
+
+    it('a stored place suggestion is never read: not in the thread, not on the Date screen, and not answerable', async () => {
+      const store = (status: string) =>
+        db.query<Array<{ id: string }>>(
+          `INSERT INTO date_change_suggestions
+             (date_id, sender_id, kind, place_id, place_name, place_type, place_address, place_location,
+              was_time, was_venue_id, was_place_name, status, deadline, entry, client_id, answered_at)
+           VALUES ($1, $2, 'place', 'g1', 'Bar Lenz', 'bar', 'Lausitzer Platz 9, Kreuzberg',
+                   ST_SetSRID(ST_MakePoint(13.42, 52.49), 4326)::geography,
+                   $3, $4, $5, $6::change_status, now() + interval '10 minutes', 'chat_chip',
+                   gen_random_uuid(), now())
+           RETURNING id`,
+          [dateId, id.leonie, bindingAt, venueId, VENUE_NAME, status],
+        );
+      for (const status of ['agreed', 'replaced', 'expired']) {
+        await store(status);
+      }
+      const [open] = await store('pending');
+      expect(await thread('you')).toEqual([]);
+      const me = await screen('you');
+      expect(me.changeRequest).toBeNull();
+      expect(me.change.pending).toEqual([]);
+      expect(me.change.timeWas).toBeUndefined();
+      await agree('you', open.id).expect(404);
+      await keep('you', open.id).expect(404);
     });
 
     it('the thread lists every suggestion with its history, oldest first', async () => {
@@ -745,10 +813,11 @@ describe('Date 05 change time and place (e2e)', () => {
       const first = (await suggestTime('you', a).expect(201)).body;
       const second = (await suggestTime('leonie', b).expect(201)).body;
       await agree('you', second.id, 'thread').expect(200);
-      const place = (await suggestPlace('you').expect(201)).body;
+      const [c] = await slotsFor('you');
+      const third = (await suggestTime('you', c).expect(201)).body;
       await db.query(
         `UPDATE date_change_suggestions SET deadline = now() - interval '1 minute' WHERE id = $1`,
-        [place.id],
+        [third.id],
       );
       await app.get(ChangeSuggestionsService).expireDue();
 
@@ -756,18 +825,16 @@ describe('Date 05 change time and place (e2e)', () => {
       expect(items.map((i) => [i.id, i.status])).toEqual([
         [first.id, 'replaced'],
         [second.id, 'agreed'],
-        [place.id, 'expired'],
+        [third.id, 'expired'],
       ]);
       expect(items[1]).toMatchObject({
         byYou: false,
         answeredAt: expect.any(String),
       });
       expect(items[2]).toMatchObject({
-        kind: 'place',
         expiredAt: expect.any(String),
-        // What stayed binding when it expired: the agreed time, and the original place.
+        // What stayed binding when it expired: the agreed time.
         expiredBindingTime: b,
-        expiredBindingPlace: { name: VENUE_NAME },
       });
       expect((await thread('leonie'))[1].byYou).toBe(true);
       await request(server)
@@ -786,7 +853,7 @@ describe('Date 05 change time and place (e2e)', () => {
   });
 
   describe('dev routes (the test match)', () => {
-    it('suggest, agree and expire for the caller through the real path', async () => {
+    it('suggest, agree, keep and expire for the caller through the real path', async () => {
       const dev = (path: string, body: object = {}) =>
         request(server)
           .post(`/dev/date${path}`)
@@ -796,7 +863,7 @@ describe('Date 05 change time and place (e2e)', () => {
       await dates.update({ id: dateId }, { status: DateStatus.Cancelled });
       await dev('', { minutesFromNow: 120 }).expect(204);
 
-      await dev('/change', { kind: 'time', minutesLater: 30 }).expect(204);
+      await dev('/change', { minutesLater: 30 }).expect(204);
       let me = await screen('you');
       expect(me.changeRequest).toMatchObject({ kind: 'time', byYou: false });
       const wanted = new Date(me.meetAt).getTime() + 30 * MINUTE;
@@ -805,6 +872,7 @@ describe('Date 05 change time and place (e2e)', () => {
       );
       // The match agrees to the CALLER's suggestion, and the caller has none yet.
       await dev('/change/agree').expect(404);
+      await dev('/change/keep').expect(404);
 
       // The caller answers hers on the real route.
       await request(server)
@@ -815,31 +883,28 @@ describe('Date 05 change time and place (e2e)', () => {
       me = await screen('you');
       expect(me.change.timeWas).toBeDefined();
 
-      // The caller suggests a place; the match agrees to it through the dev route.
-      const listed = await request(server)
-        .get(`/dates/${me.id}/change/places`)
-        .set('Authorization', as('you'))
-        .expect(200);
-      const pick = listed.body.places[0];
-      await request(server)
-        .post(`/dates/${me.id}/suggestions`)
-        .set('Authorization', as('you'))
-        .send({
-          kind: 'place',
-          placeId: pick.placeId,
-          entry: 'coordinate_tile',
-          clientId: randomUUID(),
-        })
-        .expect(201);
-      await dev('/change/agree').expect(204);
-      me = await screen('you');
-      expect(me.place.name).toBe(pick.name);
-      expect(me.change.pending).toEqual([]);
+      // The caller suggests twice; the match agrees to the first and keeps the original on the second.
+      for (const [path, status] of [
+        ['/change/agree', 'agreed'],
+        ['/change/keep', 'kept'],
+      ]) {
+        const slot = me.change.slots[0];
+        const sent = await suggest(
+          'you',
+          { kind: 'time', time: slot },
+          me.id,
+        ).expect(201);
+        await dev(path).expect(204);
+        expect((await rowOf(sent.body.id)).status).toBe(status);
+        const before = me.meetAt;
+        me = await screen('you');
+        expect(me.meetAt).toBe(status === 'agreed' ? slot : before);
+        expect(me.change.pending).toEqual([]);
+      }
 
-      await dev('/change', { kind: 'place' }).expect(204);
+      await dev('/change').expect(204);
       me = await screen('you');
-      expect(me.changeRequest).toMatchObject({ kind: 'place' });
-      expect(me.changeRequest.place.name).not.toBe('Cafe Krone');
+      expect(me.changeRequest).toMatchObject({ kind: 'time' });
 
       await dev('/change/expire').expect(204);
       me = await screen('you');

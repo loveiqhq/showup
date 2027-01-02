@@ -2,9 +2,11 @@ import * as DateEvents from './date-events';
 import {
   CHANGE_AGREED,
   CHANGE_EXPIRED,
+  CHANGE_KEPT,
   CHANGE_SUGGESTED,
   changeAgreedEvent,
   changeExpiredEvent,
+  changeKeptEvent,
   changeSuggestedEvent,
   ARRIVAL_CONFIRMED,
   arrivalConfirmedEvent,
@@ -205,15 +207,13 @@ describe('date analytics events', () => {
     ).toEqual([]);
   });
 
-  it('the Date 05 events carry exactly their registry properties, never a place (1.4.28)', () => {
+  it('the Date 05 events carry exactly their registry properties, never a place (1.4.45)', () => {
     const suggested = changeSuggestedEvent({
       dateId: 'd1',
       suggestionId: 's1',
-      kind: 'time',
       entry: 'chat_chip',
       replaces: 'theirs',
       offsetMin: 30,
-      fromSearch: null,
       minutesToDeadline: 90,
       minutesBeforeStart: 120,
     });
@@ -226,29 +226,14 @@ describe('date analytics events', () => {
         entry: 'chat_chip',
         replaces: 'theirs',
         offset_min: 30,
-        from_search: null,
         minutes_to_deadline: 90,
         minutes_before_start: 120,
       },
     });
     expect(
-      changeSuggestedEvent({
-        dateId: 'd1',
-        suggestionId: 's2',
-        kind: 'place',
-        entry: 'coordinate_tile',
-        replaces: 'none',
-        offsetMin: null,
-        fromSearch: true,
-        minutesToDeadline: 5,
-        minutesBeforeStart: 35,
-      }).properties,
-    ).toMatchObject({ offset_min: null, from_search: true });
-    expect(
       changeAgreedEvent({
         dateId: 'd1',
         suggestionId: 's1',
-        kind: 'place',
         surface: 'coordinate_card',
         secondsSinceSuggested: 61,
         minutesToDeadline: 10,
@@ -258,13 +243,30 @@ describe('date analytics events', () => {
       properties: {
         date_id: 'd1',
         suggestion_id: 's1',
-        kind: 'place',
+        kind: 'time',
         surface: 'coordinate_card',
         seconds_since_suggested: 61,
         minutes_to_deadline: 10,
       },
     });
-    expect(changeExpiredEvent('d1', 's1', 'time')).toEqual({
+    expect(
+      changeKeptEvent({
+        dateId: 'd1',
+        suggestionId: 's1',
+        secondsSinceSuggested: 61,
+        minutesToDeadline: 10,
+      }),
+    ).toEqual({
+      eventName: CHANGE_KEPT,
+      properties: {
+        date_id: 'd1',
+        suggestion_id: 's1',
+        kind: 'time',
+        seconds_since_suggested: 61,
+        minutes_to_deadline: 10,
+      },
+    });
+    expect(changeExpiredEvent('d1', 's1')).toEqual({
       eventName: CHANGE_EXPIRED,
       properties: { date_id: 'd1', suggestion_id: 's1', kind: 'time' },
     });

@@ -14,19 +14,14 @@ const stored = (over: Record<string, unknown> = {}) => ({
   senderId: 'them',
   kind: ChangeKind.Time,
   valueTime: new Date('2026-11-17T19:30:00Z'),
-  placeId: null,
-  placeName: null,
-  placeType: null,
-  placeAddress: null,
   wasTime: new Date('2026-11-17T19:00:00Z'),
-  wasPlaceName: 'Cafe',
   status: ChangeStatus.Pending,
   deadline: new Date('2026-11-17T18:15:00Z'),
   createdAt: new Date('2026-11-17T17:00:00Z'),
   answeredAt: null,
+  replacedAt: null,
   expiredAt: null,
   expiredBindingTime: null,
-  expiredBindingPlaceName: null,
   ...over,
 });
 
@@ -42,7 +37,6 @@ function build(opts: {
     { findOne: opts.rowsFindOne ?? jest.fn() } as never,
     { findOne: jest.fn().mockResolvedValue(DATE) } as never,
     { findOne: jest.fn().mockResolvedValue(null) } as never,
-    { details: jest.fn() } as never,
     {} as never,
     analytics as never,
     dispatch as never,
@@ -59,7 +53,7 @@ const uniqueViolation = () => {
 
 describe('ChangeSuggestionsService.suggest, concurrent resend', () => {
   const dto = {
-    kind: ChangeKind.Time,
+    kind: ChangeKind.Time as const,
     time: '2026-11-17T19:30:00Z',
     entry: ChangeEntry.ChatChip,
     clientId: '11111111-1111-4111-8111-111111111111',
@@ -145,5 +139,22 @@ describe('ChangeSuggestionsService.agree, a repeat of an agree', () => {
     await expect(
       run(stored({ status: ChangeStatus.Agreed, senderId: 'me' })).result,
     ).rejects.toMatchObject({ status: 409 });
+  });
+});
+
+describe('ChangeSuggestionsService.keep, losing to the expiry job', () => {
+  it('is a 409 with no event when the row was settled between the read and the write', async () => {
+    const em = {
+      findOne: jest
+        .fn()
+        .mockResolvedValueOnce({ ...DATE, status: 'confirmed' })
+        .mockResolvedValueOnce(stored()),
+      update: jest.fn().mockResolvedValue({ affected: 0 }),
+    };
+    const t = build({ transaction: (cb) => Promise.resolve(cb(em)) });
+    await expect(
+      t.service.keep('d1', 's1', 'me', new Date('2026-11-17T17:10:00Z')),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(t.analytics.trackServerEvent).not.toHaveBeenCalled();
   });
 });

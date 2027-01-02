@@ -10,13 +10,14 @@ import XCTest
 @MainActor
 final class ImHereBarsTests: XCTestCase {
     private func bar(_ window: ImHereWindow) -> ImHereShot {
-        imHereShot(ImHereBar(name: "Leonie", window: window, opens: "18:50", closes: "19:30", onTap: {}, onScan: {}))
+        imHereShot(ImHereBar(name: "Leonie", window: window, opens: "18:50", closes: "19:30", onTap: {}, onShowCode: {}, onScan: {}))
     }
 
     func testCHasNoScanFromTheDatesEndOnOnlyTheClosedLine() {
         let shot = imHereShot(ImHereBar(name: "Leonie", window: .closed, opens: "18:50", closes: "19:30",
-                                        onTap: {}, onScan: {}, scanShown: false))
+                                        onTap: {}, onShowCode: {}, onScan: {}, scanShown: false))
         XCTAssertFalse(shot.has(FitAnchorID.imHereBarScan), "the server refuses a scan from meet + 2 h")
+        XCTAssertFalse(shot.has(FitAnchorID.imHereBarShow))
         XCTAssertFalse(shot.has(FitAnchorID.imHereBarButton))
         XCTAssertTrue(shot.has(FitAnchorID.imHereBar))
     }
@@ -48,16 +49,21 @@ final class ImHereBarsTests: XCTestCase {
         XCTAssertTrue(shot.taps.isEmpty, "B answers nothing: disabled")
     }
 
-    func testCAfterTheWindowTheClosedLineAndScanLeoniesCodeUnderItFullWidth() throws {
-        XCTAssertEqual(ImHereCopy.named(ImHereCopy.barClosed, "Leonie"),
-                       "The I’m here window has closed. If Leonie is with you, scan Leonie’s code.")
+    func testCAfterTheWindowTheClosedLineAndTwoEqualButtonsInOneRowUnderIt() throws {
+        XCTAssertEqual(ImHereCopy.named(ImHereCopy.barClosedBothWays, "Leonie"),
+                       "The I’m here window has closed. With Leonie? One of you shows a code, the other scans it.")
+        XCTAssertEqual(ImHereCopy.showMyCode, "Show my code")
         XCTAssertEqual(ImHereCopy.named(ImHereCopy.scanCode, "Leonie"), "Scan Leonie’s code")
         let shot = bar(.closed)
         let whole = try XCTUnwrap(shot.frames[FitAnchorID.imHereBar])
         let scan = try XCTUnwrap(shot.frames[FitAnchorID.imHereBarScan])
         let text = try XCTUnwrap(shot.frames[FitAnchorID.imHereBarText])
         XCTAssertFalse(shot.has(FitAnchorID.imHereBarButton), "no I'm here in the row")
-        XCTAssertEqual(scan.width, whole.width - 32, accuracy: 0.5, "full width inside the 16 padding")
+        let show = try XCTUnwrap(shot.frames[FitAnchorID.imHereBarShow])
+        XCTAssertEqual(show.minY, scan.minY, accuracy: 0.5, "one row")
+        XCTAssertEqual(show.width, scan.width, accuracy: 1, "equal halves")
+        XCTAssertEqual(scan.minX - show.maxX, 8, accuracy: 0.5)
+        XCTAssertEqual(scan.maxX - show.minX, whole.width - 32, accuracy: 0.5, "full width inside the 16 padding")
         XCTAssertGreaterThanOrEqual(scan.minY, text.maxY + 11.5, "under the text, 12 below")
         XCTAssertGreaterThanOrEqual(scan.height, 45.5)
         assertImHereTouchFloor(shot, "C")

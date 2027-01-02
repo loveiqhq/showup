@@ -223,8 +223,8 @@ private fun ScreensPage(
                 DevTextButton("Leonie can't make it (her message only, needs B)") { onDateAction(DevDateAction.MatchCantMakeIt) }
                 DevTextButton("Leonie taps I'm here (N, her card)") { onDateAction(DevDateAction.PartnerChecksIn) }
                 DevTextButton("Leonie suggests a later time (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsTime) }
-                DevTextButton("Leonie suggests another place (SHOWUP-196 E / J)") { onDateAction(DevDateAction.MatchSuggestsPlace) }
                 DevTextButton("Leonie agrees to your time (SHOWUP-196 G, SHOWUP-212)") { onDateAction(DevDateAction.MatchAgrees) }
+                DevTextButton("Leonie keeps the original (SHOWUP-221 D)") { onDateAction(DevDateAction.MatchKeeps) }
                 DevTextButton("Expire suggestions now (SHOWUP-196 H)") { onDateAction(DevDateAction.ExpireSuggestions) }
                 DevTextButton("Leonie cancels this date (SHOWUP-214 G / H)") { onDateAction(DevDateAction.PartnerCancels) }
                 DevTextButton("Leonie ends the date: We met (SHOWUP-217)") { onDateAction(DevDateAction.PartnerEnds(com.showup.date.EndReason.Met)) }

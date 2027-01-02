@@ -44,7 +44,7 @@ struct MatchMeansMeetView: View {
                 VStack(alignment: .leading, spacing: Spacing.xl) {
                     RuleRow(rule: "You decide who you like", consequence: "if you match, you will meet")
                     RuleRow(rule: "We suggest the time", consequence: "a date and time that works for both of your schedules")
-                    RuleRow(rule: "We pick the place", consequence: "a safe, public spot halfway between you")
+                    RuleRow(rule: "We set the meeting point", consequence: "halfway between you")
                 }
             },
             art: { IllustrationPlaceholder() }

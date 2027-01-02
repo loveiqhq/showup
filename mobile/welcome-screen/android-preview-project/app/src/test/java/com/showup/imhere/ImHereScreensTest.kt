@@ -79,7 +79,7 @@ class ImHereScreensTest {
     @Test
     fun `A - the bar's copy with the window's times, and I'm here taps`() = runComposeUiTest {
         var taps = 0
-        setContent { ImHereBar("Leonie", ImHereWindow.Open, "18:50", "19:30", onTap = { taps++ }, onScan = {}) }
+        setContent { ImHereBar("Leonie", ImHereWindow.Open, "18:50", "19:30", onTap = { taps++ }, onShowCode = {}, onScan = {}) }
         assertText("Your date with Leonie", "Tap at your meeting point — from 18:50 to 19:30.", "I’m here")
         onNodeWithTag(IM_HERE_BAR_BUTTON_TAG).performClick()
         assertEquals(1, taps)
@@ -90,7 +90,7 @@ class ImHereScreensTest {
     @Test
     fun `B - before the window the button reads From 18 50 and is disabled`() = runComposeUiTest {
         var taps = 0
-        setContent { ImHereBar("Leonie", ImHereWindow.Before, "18:50", "19:30", onTap = { taps++ }, onScan = {}) }
+        setContent { ImHereBar("Leonie", ImHereWindow.Before, "18:50", "19:30", onTap = { taps++ }, onShowCode = {}, onScan = {}) }
         onNodeWithText("From 18:50").assertExists()
         onNodeWithTag(IM_HERE_BAR_BUTTON_TAG).assertIsNotEnabled()
         onNodeWithTag(IM_HERE_BAR_BUTTON_TAG).performClick()
@@ -99,25 +99,35 @@ class ImHereScreensTest {
     }
 
     @Test
-    fun `C - after the window, the closed line and Scan Leonie's code under it, full width`() = runComposeUiTest {
+    fun `C - after the window, the closed line and the two buttons side by side under it, equal and full width`() = runComposeUiTest {
         var scans = 0
-        setContent { ImHereBar("Leonie", ImHereWindow.Closed, "18:50", "19:30", onTap = {}, onScan = { scans++ }) }
-        assertText("Your date with Leonie", "The I’m here window has closed. If Leonie is with you, scan Leonie’s code.", "Scan Leonie’s code")
+        var shows = 0
+        setContent { ImHereBar("Leonie", ImHereWindow.Closed, "18:50", "19:30", onTap = {}, onShowCode = { shows++ }, onScan = { scans++ }) }
+        assertText(
+            "Your date with Leonie", "The I’m here window has closed. With Leonie? One of you shows a code, the other scans it.",
+            "Show my code", "Scan Leonie’s code",
+        )
         onAllNodesWithTag(IM_HERE_BAR_BUTTON_TAG).assertCountEquals(0)
         val bar = onNodeWithTag(IM_HERE_BAR_TAG).fetchSemanticsNode().boundsInRoot
         val scan = onNodeWithTag(IM_HERE_BAR_SCAN_TAG).fetchSemanticsNode().boundsInRoot
         val sixteen = with(density) { 16.dp.toPx() }
-        assertEquals("full width inside the 16 padding", bar.width - 2 * sixteen, scan.width, 1f)
+        val show = onNodeWithTag(IM_HERE_BAR_SHOW_TAG).fetchSemanticsNode().boundsInRoot
+        assertEquals("one row", show.top, scan.top, 0.5f)
+        assertEquals("full width inside the 16 padding", bar.width - 2 * sixteen, scan.right - show.left, 1f)
+        assertEquals("gap 8", sixteen / 2, scan.left - show.right, 1f)
+        assertEquals("equal halves", show.width, scan.width, 1f)
         assertTrue("under the text", scan.top > onNodeWithTag(IM_HERE_BAR_TILE_TAG).fetchSemanticsNode().boundsInRoot.bottom)
         onNodeWithTag(IM_HERE_BAR_SCAN_TAG).performClick()
-        assertEquals(1, scans)
+        onNodeWithTag(IM_HERE_BAR_SHOW_TAG).performClick()
+        assertEquals(1 to 1, scans to shows)
         assertTargets()
     }
 
     @Test
-    fun `C - from the date's end on there is no Scan button, only the closed line`() = runComposeUiTest {
-        setContent { ImHereBar("Leonie", ImHereWindow.Closed, "18:50", "19:30", onTap = {}, onScan = {}, scanShown = false) }
-        assertText("Your date with Leonie", "The I’m here window has closed. If Leonie is with you, scan Leonie’s code.")
+    fun `C - from the date's end on there is no button, only the closed line`() = runComposeUiTest {
+        setContent { ImHereBar("Leonie", ImHereWindow.Closed, "18:50", "19:30", onTap = {}, onShowCode = {}, onScan = {}, scanShown = false) }
+        assertText("Your date with Leonie", "The I’m here window has closed. With Leonie? One of you shows a code, the other scans it.")
+        onAllNodesWithTag(IM_HERE_BAR_SHOW_TAG).assertCountEquals(0)
         onAllNodesWithTag(IM_HERE_BAR_SCAN_TAG).assertCountEquals(0)
         onAllNodesWithTag(IM_HERE_BAR_BUTTON_TAG).assertCountEquals(0)
     }
@@ -270,6 +280,17 @@ class ImHereScreensTest {
     fun `I - not confirmed - no eyebrow, no link`() = runComposeUiTest {
         sheet(ui(ImHerePopup.QrFallback))
         assertText("Show Leonie your code", "Your location couldn’t confirm you. When Leonie scans this, you’re both confirmed.", "Done")
+        onAllNodesWithTag(IM_HERE_CONFIRMED_TAG).assertCountEquals(0)
+        onAllNodesWithText("Confirm Leonie is here instead").assertCountEquals(0)
+    }
+
+    @Test
+    fun `Show my code after the window - I's title, its own body, no eyebrow, no link`() = runComposeUiTest {
+        sheet(ui(ImHerePopup.QrClosed))
+        assertText(
+            "Show Leonie your code", "The I’m here window has closed, but a scan still works. When Leonie scans this, you’re both confirmed.",
+            "Only works for this date, tonight.", "Done",
+        )
         onAllNodesWithTag(IM_HERE_CONFIRMED_TAG).assertCountEquals(0)
         onAllNodesWithText("Confirm Leonie is here instead").assertCountEquals(0)
     }

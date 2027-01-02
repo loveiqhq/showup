@@ -24,12 +24,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import com.showup.imhere.IM_HERE_BAR_TAG
 import com.showup.imhere.hereAt
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeSamples
-import com.showup.change.ChangePlace
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DateChange
-import com.showup.change.PlaceType
 import com.showup.chat.ChatReason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -48,31 +45,24 @@ import java.time.ZoneId
 class DateChangeScreenTest {
     private val berlin = ZoneId.of("Europe/Berlin")
 
-    // The binding meet time is 19:00 Berlin; the chat opens at 17:30; a suggestion is 19:30, answer by 18:30.
+    // The binding meet time is 19:00 Berlin; the chat opens at 17:30; a suggestion is 19:30, answer by 18:15.
     private val meet = Instant.parse("2026-11-03T18:00:00Z")
     private val unlock = Instant.parse("2026-11-03T16:30:00Z")
     private val locked = Instant.parse("2026-11-03T15:00:00Z")
     private val open = Instant.parse("2026-11-03T16:45:00Z")
     private val laterTime = Instant.parse("2026-11-03T18:30:00Z")
-    private val deadline = Instant.parse("2026-11-03T17:30:00Z")
+    private val deadline = Instant.parse("2026-11-03T17:15:00Z")
     private val sent = Instant.parse("2026-11-03T14:00:00Z")
 
     private fun timeSuggestion(byYou: Boolean, id: String = "t1") = ChangeSuggestion(
-        id = id, kind = ChangeKind.Time, byYou = byYou, time = laterTime, place = null,
-        wasTime = meet, wasPlaceName = null, deadline = deadline, createdAt = sent,
-    )
-
-    private fun placeSuggestion(byYou: Boolean, id: String = "p1") = ChangeSuggestion(
-        id = id, kind = ChangeKind.Place, byYou = byYou, time = null,
-        place = ChangePlace("pl1", "Bar Lenz", PlaceType.Bar, "Reichenberger Str. 9"),
-        wasTime = meet, wasPlaceName = "Cafe Krone", deadline = deadline, createdAt = sent,
+        id = id, byYou = byYou, time = laterTime,
+        wasTime = meet, deadline = deadline, createdAt = sent,
     )
 
     private fun change(
         pending: List<ChangeSuggestion> = emptyList(),
         timeWas: Instant? = null,
-        placeWas: String? = null,
-    ) = DateChange(meet.minusSeconds(1800), true, listOf(laterTime), timeWas, placeWas, pending)
+    ) = DateChange(listOf(laterTime), timeWas, pending)
 
     private fun date(
         change: DateChange? = change(),
@@ -80,10 +70,9 @@ class DateChangeScreenTest {
         unread: DateUnread? = null,
         arrival: Instant? = null,
         meetAt: Instant = meet,
-        placeName: String = "Cafe Krone",
     ) = ActiveDate(
         id = "d1", meetAt = meetAt, meetDay = "today", unlockAt = unlock, coordinateOpen = false,
-        place = DatePlace(placeName, "Oranienstrasse 42, Kreuzberg"),
+        place = DatePlace("Cafe Krone", "Oranienstrasse 42, Kreuzberg"),
         match = DateMatch("u2", "Leonie", 28, "Neukölln", 1, null, ShowUpRecord(4, 5)),
         motivationYou = "long_term", motivationThem = "long_term",
         sharedVibes = emptyList(), sharedInterests = emptyList(),
@@ -97,43 +86,26 @@ class DateChangeScreenTest {
     // ── D · the viewer's own waiting suggestions ──────────────────────────────────────────────
 
     @Test
-    fun `D two own pending suggestions show two waiting tags and exactly one compact note, the binding values stay big`() = runComposeUiTest {
-        val d = date(change = change(pending = listOf(timeSuggestion(true), placeSuggestion(true))))
-        setContent { DateScreen(ui(d), zone = berlin) }
-        onAllNodesWithText("Waiting for Leonie to agree").assertCountEquals(2)
-        onNodeWithText("You suggested 19:30").assertExists()
-        onNodeWithText("You suggested Bar Lenz").assertExists()
-        // The note is one, with the CURRENT binding values and the binding deadline (19:00 - 0:45).
-        onAllNodesWithTag(DATE_BINDING_NOTE_TAG).assertCountEquals(1)
-        onNodeWithText("19:00 at Cafe Krone stays binding unless Leonie agrees by 18:15.", substring = true).assertExists()
-        // Big values are the BINDING ones: the suggested values appear only inside the tags.
-        onNodeWithText("19:00").assertExists()
-        onNodeWithText("Cafe Krone").assertExists()
-        onAllNodesWithText("19:30").assertCountEquals(0)
-        onAllNodesWithText("Bar Lenz").assertCountEquals(0)
-        // The tags sit under their value, inside the card; the note is the card's last element.
-        val note = onNodeWithTag(DATE_BINDING_NOTE_TAG).fetchSemanticsNode().positionInRoot.y
-        assertTrue(onNodeWithTag(DATE_TIME_TAG).fetchSemanticsNode().positionInRoot.y < onNodeWithTag(DATE_PLACE_TAG).fetchSemanticsNode().positionInRoot.y)
-        assertTrue(onNodeWithTag(DATE_PLACE_TAG).fetchSemanticsNode().positionInRoot.y < note)
-    }
-
-    @Test
     fun `D one own time suggestion shows one tag and the note`() = runComposeUiTest {
         setContent { DateScreen(ui(date(change = change(pending = listOf(timeSuggestion(true))))), zone = berlin) }
         onAllNodesWithText("Waiting for Leonie to agree").assertCountEquals(1)
-        onAllNodesWithTag(DATE_PLACE_TAG).assertCountEquals(0)
+        onNodeWithText("You suggested 19:30").assertExists()
         onAllNodesWithTag(DATE_BINDING_NOTE_TAG).assertCountEquals(1)
+        onNodeWithText("19:00 stays unless Leonie agrees by 18:15.").assertExists()
+        // The big value is the BINDING one: the suggested time appears only inside the tag, above the note.
+        onNodeWithText("19:00").assertExists()
+        onAllNodesWithText("19:30").assertCountEquals(0)
+        assertTrue(onNodeWithTag(DATE_TIME_TAG).fetchSemanticsNode().positionInRoot.y < onNodeWithTag(DATE_BINDING_NOTE_TAG).fetchSemanticsNode().positionInRoot.y)
     }
 
     @Test
     fun `the match's pending suggestion never appears on the purple card`() = runComposeUiTest {
         // It is in the payload's pending list (both people's are), but not in changeRequest: the card is gone, as after a read.
-        val d = date(change = change(pending = listOf(timeSuggestion(false), placeSuggestion(false))))
+        val d = date(change = change(pending = listOf(timeSuggestion(false))))
         setContent { DateScreen(ui(d), zone = berlin) }
         onAllNodesWithText("Waiting for Leonie to agree").assertCountEquals(0)
         onAllNodesWithText("Waiting for you to agree").assertCountEquals(0)
         onAllNodesWithTag(DATE_TIME_TAG).assertCountEquals(0)
-        onAllNodesWithTag(DATE_PLACE_TAG).assertCountEquals(0)
         onAllNodesWithTag(DATE_BINDING_NOTE_TAG).assertCountEquals(0)
         onAllNodesWithText("19:30").assertCountEquals(0)
     }
@@ -142,12 +114,10 @@ class DateChangeScreenTest {
 
     @Test
     fun `G the new value is big with Changed was the original, and no Agreed pill`() = runComposeUiTest {
-        val d = date(meetAt = laterTime, placeName = "Bar Lenz", change = change(timeWas = meet, placeWas = "Cafe Krone"))
+        val d = date(meetAt = laterTime, change = change(timeWas = meet))
         setContent { DateScreen(ui(d), zone = berlin) }
         onNodeWithText("19:30").assertExists()
-        onNodeWithText("Bar Lenz").assertExists()
         onNodeWithText("Changed · was 19:00").assertExists()
-        onNodeWithText("Changed · was Cafe Krone").assertExists()
         onAllNodesWithText("Agreed", substring = true).assertCountEquals(0)
         onAllNodesWithTag(DATE_BINDING_NOTE_TAG).assertCountEquals(0)
     }
@@ -174,9 +144,11 @@ class DateChangeScreenTest {
         onNodeWithText("CHANGE MEET TIME").assertExists()
         onNodeWithText("Leonie suggested").assertExists()
         onNodeWithText("19:30").assertExists()
-        onNodeWithText("Answer by 18:30").assertExists()
-        onNodeWithText("Until you agree, 19:00 at Cafe Krone stays binding. Not being there counts as a no-show.", substring = true).assertExists()
+        onNodeWithText("Answer by 18:15").assertExists()
+        onNodeWithText("Until you agree, 19:00 stays.", substring = true).assertExists()
         onNodeWithText("1").assertExists()
+        // Keep the original is the thread card's only.
+        onAllNodesWithText("Keep the original").assertCountEquals(0)
         // No locked line, no Suggest another, no `Messaging opens at` while the chat is open.
         onAllNodesWithText("Messaging opens at 17:30").assertCountEquals(0)
         onAllNodesWithText("Suggest another").assertCountEquals(0)
@@ -195,17 +167,6 @@ class DateChangeScreenTest {
     }
 
     @Test
-    fun `E a place request shows the value, the old place struck and the type and address`() = runComposeUiTest {
-        val d = date(request = placeSuggestion(false))
-        setContent { DateScreen(ui(d, now = open), zone = berlin) }
-        onNodeWithText("CHANGE LOCATION").assertExists()
-        onNodeWithText("Bar Lenz").assertExists()
-        onNodeWithText("Bar · Reichenberger Str. 9").assertExists()
-        // The old place is the card's struck one next to the value, and the purple card's value: two.
-        onAllNodesWithText("Cafe Krone").assertCountEquals(2)
-    }
-
-    @Test
     fun `E the request card is hoisted above the time and place card`() = runComposeUiTest {
         setContent { DateScreen(ui(date(request = timeSuggestion(false)), now = open), zone = berlin) }
         val coordinate = onNodeWithTag(DATE_COORDINATE_TAG, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
@@ -217,8 +178,8 @@ class DateChangeScreenTest {
 
     @Test
     fun `J locked, Suggest another is first, I agree second and Messaging opens at shows, in place of the locked card`() = runComposeUiTest {
-        val d = date(request = timeSuggestion(false), change = change(pending = listOf(timeSuggestion(false))))
-        val counters = mutableListOf<ChangeKind>()
+        val d = date(request = timeSuggestion(false), change = change(pending = listOf(timeSuggestion(false)))).copy(changeAllowed = true)
+        val counters = mutableListOf<String>()
         setContent { DateScreen(ui(d, now = locked), zone = berlin, onSuggestAnother = { counters += it }) }
         onNodeWithText("Suggest another").assertExists()
         onNodeWithText("I agree").assertExists()
@@ -226,14 +187,41 @@ class DateChangeScreenTest {
         onAllNodesWithText("Open chat").assertCountEquals(0)
         onAllNodesWithText("Messaging available from 17:30").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
-        // First in reading order: left of I agree when the two share a row, above it when they stack
-        // (Robolectric's 320 dp default cannot fit "Suggest another" in half the card, so it stacks).
+        // 221 F at 390: side by side, Suggest another left of I agree.
         val first = onNodeWithTag(DATE_REQUEST_FIRST_TAG).fetchSemanticsNode().boundsInRoot
         val agree = onNodeWithTag(DATE_REQUEST_AGREE_TAG).fetchSemanticsNode().boundsInRoot
-        val sameRow = first.top == agree.top
-        assertTrue(if (sameRow) first.left < agree.left else first.bottom <= agree.top)
+        assertEquals("on one row", first.top, agree.top, 1f)
+        assertTrue(first.right < agree.left)
         onNodeWithTag(DATE_REQUEST_FIRST_TAG).performClick()
-        assertEquals(listOf(ChangeKind.Time), counters)
+        assertEquals(listOf("t1"), counters)
+    }
+
+    @Test
+    fun `J locked with no later time, Suggest another is gone and I agree stands alone, full width, and answers`() = runComposeUiTest {
+        val agrees = mutableListOf<Unit>()
+        var d by mutableStateOf(date(request = timeSuggestion(false)).copy(changeAllowed = true))
+        setContent { DateScreen(ui(d), zone = berlin, onAgree = { agrees += Unit }) }
+        val first = onNodeWithTag(DATE_REQUEST_FIRST_TAG).fetchSemanticsNode().boundsInRoot
+        val beside = onNodeWithTag(DATE_REQUEST_AGREE_TAG).fetchSemanticsNode().boundsInRoot
+        // The next read: the server says no new time can be suggested. The request itself stays open.
+        d = date(request = timeSuggestion(false), change = DateChange(emptyList(), null, emptyList()))
+        waitForIdle()
+        onAllNodesWithText("Suggest another").assertCountEquals(0)
+        onAllNodesWithTag(DATE_REQUEST_FIRST_TAG).assertCountEquals(0)
+        onNodeWithText("Messaging opens at 17:30").assertExists()
+        val alone = onNodeWithTag(DATE_REQUEST_AGREE_TAG).fetchSemanticsNode()
+        assertEquals(minOf(first.left, beside.left), alone.boundsInRoot.left, 1f)
+        assertEquals(maxOf(first.right, beside.right), alone.boundsInRoot.right, 1f)
+        assertEquals(48f, alone.size.height / alone.layoutInfo.density.density, 0.5f)
+        onNodeWithTag(DATE_REQUEST_AGREE_TAG).performClick()
+        assertEquals(1, agrees.size)
+    }
+
+    @Test
+    fun `E the chat open, Open chat stays when no later time is left`() = runComposeUiTest {
+        setContent { DateScreen(ui(date(request = timeSuggestion(false)), now = open), zone = berlin) }
+        onNodeWithText("Open chat").assertExists()
+        onNodeWithText("I agree").assertExists()
     }
 
     // ── I · the locked card's pill ──────────────────────────────────────────────────────────
@@ -250,7 +238,7 @@ class DateChangeScreenTest {
 
     @Test
     fun `I the pill is replaced by the request card while one is open`() = runComposeUiTest {
-        setContent { DateScreen(ui(date(request = placeSuggestion(false)).copy(changeAllowed = true)), zone = berlin) }
+        setContent { DateScreen(ui(date(request = timeSuggestion(false)).copy(changeAllowed = true)), zone = berlin) }
         onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onNodeWithText("Suggest another").assertExists()
     }
@@ -313,12 +301,12 @@ class DateChangeScreenTest {
 
     // ── the States pictures ─────────────────────────────────────────────────────────────────
 
-    /** The spec sheet draws Date 03's bar in every Date-screen frame (D, E, G, I, J, L): since SHOWUP-211 the I'm here bar. */
+    /** The spec sheet draws Date 03's bar in every Date-screen frame (196 D, E, G, I, L and 221 F): since SHOWUP-211 the I'm here bar. */
     @Test
     fun `every Date-screen frame carries the I'm here bar, as the sheet draws it`() = runComposeUiTest {
         var frame by mutableStateOf("D")
         setContent { ChangeSamples.frame(frame) }
-        for (id in listOf("D", "E", "G", "I", "J", "L")) {
+        for (id in listOf("D", "E", "G", "I", "L", "221F")) {
             frame = id
             waitForIdle()
             onNodeWithTag(IM_HERE_BAR_TAG, useUnmergedTree = true).assertExists("frame $id has no I'm here bar")

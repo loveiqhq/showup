@@ -14,6 +14,8 @@ actor FakeChatStore: ChatStoring {
     private(set) var sendFails: CallFailure?
     /// The server keeps the message but the answer is lost: the phone sees a failure.
     private(set) var landsThenFails = false
+    /// As the server after the meet time on its own clock: the reason is dropped, the text kept (SHOWUP-220).
+    private(set) var storesNoReason = false
     /// How long a send takes to answer: the message on its way.
     private(set) var sendDelay: Double = 0
     private(set) var clientIds: [String] = []
@@ -24,6 +26,7 @@ actor FakeChatStore: ChatStoring {
     func setThread(_ value: Result<[ChatMessage], CallFailure>) { thread = value }
     func setSendFails(_ value: CallFailure?) { sendFails = value }
     func setLandsThenFails(_ value: Bool) { landsThenFails = value }
+    func setStoresNoReason(_ value: Bool) { storesNoReason = value }
     func setSendDelay(_ value: Double) { sendDelay = value }
 
     func thread(dateId: String) async -> Result<[ChatMessage], CallFailure> {
@@ -41,7 +44,7 @@ actor FakeChatStore: ChatStoring {
         if case .success(let list) = thread, let copy = list.first(where: { $0.clientId == clientId }) { return .success(copy) }
         sent.append("\(reason?.rawValue ?? "none"):\(body)")
         next += 1
-        let message = ChatMessage(id: "s\(next)", reason: reason, body: body, fromYou: true, sentAt: Date(), read: false,
+        let message = ChatMessage(id: "s\(next)", reason: storesNoReason ? nil : reason, body: body, fromYou: true, sentAt: Date(), read: false,
                                   clientId: clientId)
         // The server has it from now on: the next read returns it.
         if case .success(let list) = thread { thread = .success(list + [message]) }

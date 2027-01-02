@@ -74,7 +74,7 @@ fun MatchMeansMeetScreen(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xl)) {
                 RuleRow("You decide who you like", "if you match, you will meet")
                 RuleRow("We suggest the time", "a date and time that works for both of your schedules")
-                RuleRow("We pick the place", "a safe, public spot halfway between you")
+                RuleRow("We set the meeting point", "halfway between you")
             }
         },
         art = { IllustrationPlaceholder() },

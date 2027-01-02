@@ -90,7 +90,6 @@ const PROTECTED: Route[] = [
   { method: 'post', path: `/dates/${ID}/confirm` },
   { method: 'post', path: `/dates/${ID}/no-show` },
   { method: 'get', path: `/dates/${ID}/chat` },
-  { method: 'get', path: `/dates/${ID}/change/places` },
   { method: 'post', path: `/dates/${ID}/chat` },
   // SHOWUP-193 -- the Date screen: the active date and the match's profile are the viewer's own.
   { method: 'post', path: `/dates/${ID}/chat/read` },
@@ -113,11 +112,13 @@ const PROTECTED: Route[] = [
   { method: 'get', path: `/dates/${ID}/im-here/code` },
   { method: 'post', path: `/dates/${ID}/im-here/scan` },
   { method: 'post', path: `/dates/${ID}/im-here/partner` },
-  // SHOWUP-196 -- change meet time / place: suggest, agree, the thread's history, the dev routes.
+  // SHOWUP-196 -- change meet time: suggest, agree, keep the original (SHOWUP-221), the thread's history, the dev routes.
   { method: 'post', path: `/dates/${ID}/suggestions` },
   { method: 'get', path: `/dates/${ID}/suggestions` },
   { method: 'post', path: `/dates/${ID}/suggestions/${ID}/agree` },
+  { method: 'post', path: `/dates/${ID}/suggestions/${ID}/keep` },
   { method: 'post', path: '/dev/date/change' },
+  { method: 'post', path: '/dev/date/change/keep' },
   { method: 'post', path: '/dev/date/change/agree' },
   { method: 'post', path: '/dev/date/change/expire' },
   // SHOWUP-197 -- Date 06: end the date, Stay for now, and the test match's end.

@@ -146,6 +146,23 @@ class DateViewModelTest {
     }
 
     @Test
+    fun `the chat's newer date is held for the picker, an older read in flight does not undo it, and another date is not taken`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.seed(date())
+        val old = CompletableDeferred<Outcome<DateRead>>()
+        store.nextRead = old
+        vm.foreground()
+        advanceUntilIdle()
+        val moved = date().copy(meetAt = date().meetAt.plusSeconds(1800))
+        vm.hold(moved)
+        old.complete(Outcome.Ok(DateRead.Active(date())))
+        advanceUntilIdle()
+        assertEquals(moved.meetAt, vm.state.value.date?.meetAt)
+        vm.hold(date().copy(id = "other"))
+        assertEquals(moved.id, vm.state.value.date?.id)
+    }
+
+    @Test
     fun `an old active date cannot reopen after a newer read says it ended`() = runTest(dispatcher) {
         val vm = vm()
         vm.seed(date())
@@ -576,7 +593,8 @@ class FakeDateStore : DateStore {
         return Result.success(true)
     }
 
-    override suspend fun matchSuggests(kind: com.showup.change.ChangeKind) = Result.success(true)
+    override suspend fun matchSuggests() = Result.success(true)
+    override suspend fun matchKeeps() = Result.success(true)
     override suspend fun matchAgrees() = Result.success(true)
     override suspend fun expireSuggestions() = Result.success(true)
 }

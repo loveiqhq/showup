@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.showup.analytics.AnalyticsTracker
 import com.showup.api.Outcome
+import com.showup.designsystem.ShowUpRecord
 import com.showup.profile.MediaKind
 import com.showup.profile.MediaPlayerFactory
 import com.showup.profile.ProfileAnalytics
@@ -49,9 +50,15 @@ class DateProfileViewModel(
         ended = { stopPlayback() },
     )
 
-    /** `See {name}'s full profile`: one visit, reported on the tap. A second tap while open is nothing. */
-    fun open() {
+    private var record: ShowUpRecord? = null
+
+    /**
+     * `See {name}'s full profile`: one visit, reported on the tap. A second tap while open is nothing. [record] is the Date
+     * screen's own 4/5, so the profile over it says the same.
+     */
+    fun open(record: ShowUpRecord? = null) {
         if (_state.value != null) return
+        this.record = record
         _state.value = SearchUiState(loading = true)
         analytics?.report(ProfileAnalytics.screenViewed(ProfileScreen.SearchProfile, ProfileScreen.DateScreen))
         read()
@@ -107,7 +114,7 @@ class DateProfileViewModel(
             _state.update { s ->
                 s ?: return@update null
                 when (answer) {
-                    is Outcome.Ok -> s.copy(loading = false, failure = null, queue = listOf(answer.value))
+                    is Outcome.Ok -> s.copy(loading = false, failure = null, queue = listOf(answer.value.copy(showUp = record)))
                     is Outcome.Failed -> s.copy(loading = false, failure = answer.why)
                 }
             }

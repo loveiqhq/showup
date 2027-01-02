@@ -416,8 +416,15 @@ private struct MeetCard: View {
                             .fitAnchor(FitAnchorID.searchMeetLine)
                     }
                     .accessibilityElement(children: .combine)
-                    ShowUpCount(count: profile.attendedCount, size: .xs)
-                        .fitAnchor(FitAnchorID.searchMeetCount)
+                    // One view either way: the row lays out exactly two.
+                    ZStack {
+                        if let record = profile.showUp {
+                            ShowUpRecordCount(record: record, size: .xs)
+                        } else {
+                            ShowUpCount(count: profile.attendedCount, size: .xs)
+                        }
+                    }
+                    .fitAnchor(FitAnchorID.searchMeetCount)
                 }
             }
         }

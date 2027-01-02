@@ -21,11 +21,11 @@ import com.showup.chat.CHAT_THREAD_TAG
 import com.showup.chat.ChatMessage
 import com.showup.chat.ChatReason
 import com.showup.chat.ChatSamples
+import com.showup.chat.ChatUpdateSamples
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
 import com.showup.chat.ChatUi
 import com.showup.chat.Guide
-import com.showup.chat.SHOWN_REASONS
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,9 +55,9 @@ class ChatFitTest {
 
     private val chats: List<Pair<String, ChatUi>> = listOf(
         "B start" to ChatSamples.B,
-        // A payload with a `change` block shows all eight chips (the two change chips included); the one above
-        // has none and fits six, so the 8-chip grid and dock were never measured before Date 05 (SHOWUP-196).
-        "B start, change chips" to com.showup.change.ChangeSamples.CHAT_WITH_CHANGE,
+        "B start, one chip fewer" to ChatSamples.B.copy(date = ChatSamples.DATE.copy(changeAllowed = false)),
+        "220 F five chips" to ChatUpdateSamples.F,
+        "220 D guide, no later time" to ChatUpdateSamples.D,
         "C thread" to ChatSamples.C,
         "D guide" to ChatSamples.D,
         "D after Got it" to ChatSamples.D.copy(guide = Guide.Acked),
@@ -243,7 +243,7 @@ class ChatFitTest {
     fun `the chat with the keyboard up is clean on every phone`() {
         // Only where a person can type: not B (no field), D (the field waits), F and K (the sheet is up) or I
         // (no field until the chat has loaded).
-        val typing = chats.filter { (name, _) -> name !in setOf("B start", "B start, change chips", "D guide", "F end sheet", "I couldn't load", "K end didn't go through") }
+        val typing = chats.filter { (name, _) -> name !in setOf("B start", "B start, one chip fewer", "220 D guide, no later time", "D guide", "F end sheet", "I couldn't load", "K end didn't go through") }
         val fresh = mutableListOf<String>()
         for (scale in listOf(1f, 1.3f, 2f)) phones.filter { it.height >= FULL_SCREEN_DP }.forEach { d ->
             val keys = keyboardOn(d)
@@ -268,6 +268,6 @@ class ChatFitTest {
         const val FULL_SCREEN_DP = 500
         /** The thread's padding while the guide waits (6 above, 6 below), and the 12 over the guide. */
         const val GUIDE_PADDING = 12f
-        val DOCK_CHIP_TAGS = SHOWN_REASONS.map { com.showup.chat.chipTag(it, com.showup.chat.ChipSurface.Dock) }
+        val DOCK_CHIP_TAGS = com.showup.chat.ChatReason.entries.map { com.showup.chat.chipTag(it, com.showup.chat.ChipSurface.Dock) }
     }
 }

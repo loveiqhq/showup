@@ -52,3 +52,27 @@ private fun Chat(ui: ChatUi) = ChatScreen(ui, Berlin, {}, { _, _ -> }, {}, {}, {
 
 @Preview(name = "Date 02 · J · didn't send · 430", widthDp = 430, heightDp = 932)
 @Composable private fun PreviewSendFailed430() = Chat(ChatSamples.J)
+
+@Preview(name = "Date 02 update · B · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewUpdateB320() = ChatUpdateSamples.frame("220B")
+
+@Preview(name = "Date 02 update · B · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewUpdateB430() = ChatUpdateSamples.frame("220B")
+
+@Preview(name = "Date 02 update · D · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewUpdateD320() = ChatUpdateSamples.frame("220D")
+
+@Preview(name = "Date 02 update · D · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewUpdateD430() = ChatUpdateSamples.frame("220D")
+
+@Preview(name = "Date 02 update · F · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewUpdateF320() = ChatUpdateSamples.frame("220F")
+
+@Preview(name = "Date 02 update · F · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewUpdateF430() = ChatUpdateSamples.frame("220F")
+
+@Preview(name = "Date 02 update · G · 320", widthDp = 320, heightDp = 686)
+@Composable private fun PreviewUpdateG320() = ChatUpdateSamples.frame("220G")
+
+@Preview(name = "Date 02 update · G · 430", widthDp = 430, heightDp = 932)
+@Composable private fun PreviewUpdateG430() = ChatUpdateSamples.frame("220G")

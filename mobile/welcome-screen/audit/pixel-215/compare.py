@@ -1,4 +1,5 @@
-"""Compares the rendered reference with Android's Robolectric render of Date 11's outcome frames J, K and L (SHOWUP-215).
+"""Compares the rendered reference with Android's Robolectric render of Date 11's outcome frames J, K and L (SHOWUP-215),
+and of the Date 02 and Date 05 updates' new pieces (SHOWUP-220, SHOWUP-221; see PIXEL-220-221.md).
 
 Usage:  python -P compare.py <out_dir>
 Reads   <out_dir>/reference.json, reference-<case>.png     (render_reference.js, Chrome)
@@ -34,12 +35,20 @@ PARTS = {"J": _with_extra(2), "K": _with_extra(2), "L": _parts(3),
          "card-declined": {"card": "calloff:card", "primary": "calloff:primary", "secondary": "calloff:secondary"}, "card-kept": {},
          "sheet-G": {"keep": "calloff:sheet-keep", "confirm": "calloff:sheet-confirm"},
          "sheet-H": {"keep": "calloff:sheet-keep", "confirm": "calloff:sheet-confirm", "error": "calloff:sheet-error"}}
+_ANSWERS = {"card": "change-card", "counter": "change-card-counter", "agree": "change-card-agree"}
+PARTS.update({"change-received": _ANSWERS, "change-agree-failed": _ANSWERS})
+PARTS.update({k: {"card": "change-card"} for k in ("change-sent", "change-you-kept", "change-they-kept", "change-expired")})
+PARTS.update({k: {"guide": "chat:guide", "gotit": "chat:got-it"} for k in ("guide-open", "guide-closed")})
+PARTS.update({k: {} for k in ("line-kept", "line-they-kept", "line-expired", "line-opened")})
+PARTS.update({k: {"footer": "change-footer", "primary": "change-primary", "cancel": "change-cancel"} for k in ("picker-A", "picker-K")})
 NOT_COMPARED = {}
 UNMEASURED = {"L": "the avatar's initial: the reference draws Leonie's photo (photoFor), the sample date has no photo URL"}
 SHELL = {}
 ANDROID_EXTRAS_OK = {}
 # A measuring difference, not a design ruling: Android's `error` box is the EndErrorBox composable, which carries the reference's 14 px bottom margin inside itself.
 APPROVED_BOX = {("sheet-H", "error"): ("h", "the box's own 14 dp bottom margin is inside Android's tagged box (61.8 + 14 = 75.8)")}
+# `Got it` is drawn 40 high as in the reference and answers at the 44 floor: the tag is on the touch box (2 dp above and below).
+APPROVED_BOX.update({(k, "gotit"): ("yh", "the 44 touch box around the 40 pill") for k in ("guide-open", "guide-closed")})
 
 
 def _colours(rows):
@@ -56,6 +65,17 @@ _PILL = lambda n: [(f"{n} left", n, 0, 0.5, 12, 0, "px"), (f"{n} right", n, 1, 0
 COLOURS.update({"card-offer": _CARD + _PILL("primary"), "card-waiting": _CARD, "card-received": _CARD + _PILL("primary") + _PILL("secondary"),
                 "card-declined": _CARD + _PILL("primary") + _PILL("secondary"), "card-kept": [],
                 "sheet-G": _PILL("keep"), "sheet-H": _PILL("keep") + [("error fill", "error", 0.5, 0, 0, 3, "px")]})
+COLOURS.update({k: [] for k in PARTS if k.startswith("line-")})
+COLOURS.update({k: _CARD + [("card foot", "card", 0.5, 1, 0, -4, "px")] for k in PARTS if k.startswith("change-")})
+for _k in ("change-received", "change-agree-failed"):
+    # 6 in, not 12: the label starts 11.6 from the pill's end.
+    COLOURS[_k] = _CARD + [("counter left", "counter", 0, 0.5, 6, 0, "px"), ("counter right", "counter", 1, 0.5, -6, 0, "px")] + _PILL("agree")
+COLOURS.update({k: [("guide fill", "guide", 0.5, 0, 0, 5, "px")] + _PILL("gotit") for k in ("guide-open", "guide-closed")})
+COLOURS.update({k: _PILL("primary") + _PILL("cancel") for k in ("picker-A", "picker-K")})
+# The sunset pill's glow, 5 under it at both ends and the middle: one colour all along (SHOWUP-221; it followed the gradient).
+_GLOW = lambda n: [(f"{n} glow {x}", n, x, 1, 0, 3, "px") for x in (0.15, 0.5, 0.85)]
+for _k, _n in (("change-received", "agree"), ("change-agree-failed", "agree"), ("picker-A", "primary")):
+    COLOURS[_k] = COLOURS[_k] + _GLOW(_n)
 TOKEN_COLOUR = {}
 COLOUR_TOL = {}
 
@@ -64,7 +84,7 @@ COLOUR_TOL = {}
 # 4.5 in this 3-line pretty-wrapped body (offset 17.0, its content area 20.5 tall, not 21): the same style gets two baselines in
 # one browser. The app follows the rule the other bodies show (16.0, and PIXEL-211 passes it), so this one paragraph is held to
 # 1.0 dp, and the pictures show the dp (diff-sheet-approx.png). Needs a ruling from Esma / Philipp: see PIXEL-216.md.
-BASELINE_TIE = {}
+BASELINE_TIE = {("change-agree-failed", "Couldn't agree."): 1.0}  # 12 / 16.2: the baseline is at 256.4, Chrome rounds the ascent down (256), Android up (257)
 
 
 def parts_for(case):

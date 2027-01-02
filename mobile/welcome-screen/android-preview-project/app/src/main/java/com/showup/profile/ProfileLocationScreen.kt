@@ -204,8 +204,8 @@ internal object LocationCopy {
         const val A_LEAD = "Allow location to see people "
         const val A_EM = "nearby"
         const val A_TAIL = "."
-        const val A_BODY = "We use your location to show you people within your distance, pick a fair " +
-            "halfway venue and guide you there on the day."
+        const val A_BODY = "We use your location to show you people within your distance, set a fair " +
+            "meeting point halfway between you and guide you there on the day."
 
         const val B_LEAD = "Location is off for "
         const val B_EM = "Show Up"
@@ -240,7 +240,7 @@ internal object LocationCopy {
         const val EM = "date information"
         const val TAIL = "."
 
-        fun aBody(name: String) = "Your date screen needs your location. It gets you to the meeting place and " +
+        fun aBody(name: String) = "Your date screen needs your location. It gets you to the meeting point and " +
             "lets you tap I’m here when you arrive, so $name knows you’re there."
 
         fun bBody(name: String) = "Location is off for Show Up, so your date screen is locked. Turn it on to see " +

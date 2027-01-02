@@ -73,7 +73,7 @@ enum ImHereSamples {
         AnyView(ImHereBar(name: date.match.name, window: windowAt(opensAt(date.meetAt), closesAt(date.meetAt), now),
                           opens: imHereClock(opensAt(date.meetAt), zone: zone),
                           closes: imHereClock(closesAt(date.meetAt), zone: zone),
-                          onTap: {}, onScan: {}))
+                          onTap: {}, onShowCode: {}, onScan: {}))
     }
 
     /// The date status bar: K (`{name} is here` over End date), or M with `waiting` false.
@@ -109,7 +109,7 @@ enum ImHereSamples {
     /// once Leonie is here, H while the code loads, J while Yes is on its way, K with the end routes off, N once this
     /// person is here too, Q with no list.
     static let variants = ["G-partner", "H-loading", "J-busy", "K-no-end", "N-you-here", "Q-no-list", "approx",
-                           "approx-partner", "N-closed"]
+                           "approx-partner", "N-closed", "code-closed"]
 
     /// The date every frame draws: the kit's `coordOpen` (the chat open, its tutorial seen), the end routes on, at the
     /// viewer's `state`; `partnerAt` Leonie's I'm here.
@@ -204,6 +204,8 @@ enum ImHereSamples {
         case "N-you-here": screen(frameDate(.both, partnerAt: partnerAt), now: openNow)
         // Addendum 1 frame B: the same card after meet + 30, no I'm here.
         case "N-closed": screen(frameDate(partnerAt: addendumPartnerAt), now: addendumClosedNow)
+        // Addendum 2: `Show my code` over C.
+        case "code-closed": over(ui(.qrClosed), actions: acts) { screen(none, now: addendumClosedNow) }
         // O and P, the scanner, full screen.
         case "O": over(ui(.scanner, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
         case "P": over(ui(.scanFailed, partnerHere: true), actions: acts) { screen(partner, now: openNow, cleared: true) }
@@ -310,6 +312,14 @@ enum ImHereSamples {
 
 #Preview("I'm here · closed card · 430") {
     ImHereSamples.frame("N-closed").frame(width: 430, height: 932)
+}
+
+#Preview("I'm here · Show my code · 320") {
+    ImHereSamples.frame("code-closed").frame(width: 320, height: 568)
+}
+
+#Preview("I'm here · Show my code · 430") {
+    ImHereSamples.frame("code-closed").frame(width: 430, height: 932)
 }
 
 #Preview("Location step · four rows · 320") {

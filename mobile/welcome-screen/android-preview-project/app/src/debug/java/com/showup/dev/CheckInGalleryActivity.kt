@@ -55,7 +55,6 @@ import com.showup.checkin.SlotTier
 import com.showup.checkin.checkInDays
 import com.showup.checkin.gridOf
 import com.showup.chat.ChatSamples
-import com.showup.profile.LocationState
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatTutorialScreen
 import com.showup.chat.ChatUi
@@ -156,20 +155,9 @@ internal fun CheckInGalleryFrame(state: String, leave: () -> Unit = {}) {
         "194J" -> ChatFrame(ChatSamples.J, leave)
         "215-agree", "215-expire" -> com.showup.date.calloff.CallOffSamples.frame("A")
         in DEV_STATES.filter { it.id.startsWith("215") && it.id.length == 4 }.map { it.id } -> com.showup.date.calloff.CallOffSamples.frame(state.removePrefix("215"))
-        "196A" -> ChangeSamples.frame("A")
-        "196B" -> ChangeSamples.frame("B")
-        "196C" -> ChangeSamples.frame("C")
-        "196D" -> ChangeSamples.frame("D")
-        "196E" -> ChangeSamples.frame("E")
-        "196F" -> ChangeSamples.frame("F")
-        "196G" -> ChangeSamples.frame("G")
-        "196H" -> ChangeSamples.frame("H")
-        "196I" -> ChangeSamples.frame("I")
-        "196J" -> ChangeSamples.frame("J")
-        "196K" -> ChangeSamples.frame("K")
-        "196L" -> ChangeSamples.frame("L")
-        "196M" -> ChangeSamples.frame("M")
-        "196N" -> ChangeSamples.frame("N")
+        in ChangeSamples.LETTERS.map { "196$it" } -> ChangeSamples.frame(state.removePrefix("196"))
+        in ChangeSamples.UPDATE_FRAMES -> ChangeSamples.frame(state)
+        in com.showup.chat.ChatUpdateSamples.FRAMES -> com.showup.chat.ChatUpdateSamples.frame(state)
         "213A" -> DateEndSamples.frame("A")
         "213B" -> DateEndSamples.frame("B")
         "213C" -> DateEndSamples.frame("C")

@@ -40,28 +40,25 @@ enum ReasonTone: Equatable, Sendable {
     }
 }
 
-/// One chip, in the grid's order; `rawValue` is its §40 wire value. Three have no draft: the two changes
-/// are Date 05's, and "I can't make it today" is written by the person after the guide, never pre-filled.
-/// `shown` is false for the chips whose ticket has not shipped -- the two changes are Date 05's -- so the grid
-/// shows six until they do (`arrived` joined it with Date 03).
+/// One chip, in the grid's order; `rawValue` is its §40 wire value. Two have no draft: the change opens
+/// Date 05's picker, and "I can't make it today" is written by the person after the guide, never pre-filled. Which of
+/// them a screen draws right now is `visibleReasons` (`ChangeRules`).
 enum ChatReason: String, CaseIterable, Sendable {
     case onMyWay = "on_my_way"
     case arrived = "arrived"
     case cantFind = "cant_find"
     case whenArrive = "when_arrive"
     case changeTime = "change_time"
-    case changePlace = "change_place"
     case runningLate = "running_late"
     case cantMakeIt = "cant_make_it"
 
     var label: String {
         switch self {
         case .onMyWay: return "I'm on my way"
-        case .arrived: return "I arrived at the spot"
+        case .arrived: return "I arrived"
         case .cantFind: return "I can't spot you"
         case .whenArrive: return "When will you arrive?"
         case .changeTime: return "Change meet time"
-        case .changePlace: return "Change location"
         case .runningLate: return "I'm running late"
         case .cantMakeIt: return "I can't make it today"
         }
@@ -70,11 +67,11 @@ enum ChatReason: String, CaseIterable, Sendable {
     var draft: String? {
         switch self {
         case .onMyWay: return "On my way now — see you in a few!"
-        case .arrived: return "I'm here at the meeting spot — see you soon!"
+        case .arrived: return "I'm here at the meeting point — see you soon!"
         case .cantFind: return "I'm here but can't spot you — where are you sitting?"
         case .whenArrive: return "When do you think you'll get here?"
         case .runningLate: return "Running about 10 min late — sorry! Almost there."
-        case .changeTime, .changePlace, .cantMakeIt: return nil
+        case .changeTime, .cantMakeIt: return nil
         }
     }
 
@@ -85,7 +82,6 @@ enum ChatReason: String, CaseIterable, Sendable {
         case .cantFind: return .binoculars
         case .whenArrive: return .walking
         case .changeTime: return .clock
-        case .changePlace: return .mapPin
         case .runningLate: return .hourglass
         case .cantMakeIt: return .frown
         }
@@ -93,16 +89,11 @@ enum ChatReason: String, CaseIterable, Sendable {
 
     var tone: ReasonTone {
         switch self {
-        case .changeTime, .changePlace: return .violet
+        case .changeTime: return .violet
         case .cantMakeIt: return .darkRed
         default: return .orange
         }
     }
-
-    /// False for a chip whose ticket has not shipped; all eight have. The two changes are shipped but GATED at run
-    /// time (Date 05 R7, `visibleReasons`): the payload decides whether they show, so `shownReasons` is what exists,
-    /// not what is drawn.
-    var shown: Bool { true }
 
     /// The chip a wire value names, or nil for none: a message sent with no chip, and a name this build
     /// does not know. Nil, not the reference's first-entry fallback -- a badge saying "I'm on my way"
@@ -111,6 +102,3 @@ enum ChatReason: String, CaseIterable, Sendable {
         wire.flatMap(ChatReason.init(rawValue:))
     }
 }
-
-/// The chips that exist, in the grid's order. What a screen draws is `visibleReasons`: the two changes need the payload.
-let shownReasons: [ChatReason] = ChatReason.allCases.filter(\.shown)

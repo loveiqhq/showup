@@ -93,8 +93,7 @@ struct ActiveDate: Equatable, Sendable {
     var unread: DateUnread?
     /// The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial.
     var chatTutorialSeen: Bool
-    /// Date 05: the cutoff, the later slots and the open suggestions. Nil from a server before Date 05, which shows
-    /// no change tile or chip (the one gate, `ChangeRules`).
+    /// Date 05: the later slots, the open suggestion and the original time. Nil from a server before Date 05.
     var change: DateChange? = nil
     /// Date 05: the match's open suggestion with the earliest deadline, for the hoisted request card.
     var changeRequest: ChangeSuggestion? = nil
@@ -103,8 +102,8 @@ struct ActiveDate: Equatable, Sendable {
     /// The payload's Date 03 `imHere` block as read (SHOWUP-211); nil for a date built without one (samples, previews,
     /// tests). Read it through `imHere`.
     var imHereBlock: ImHere? = nil
-    /// Date 01 update (SHOWUP-212): the Change meet time pill may show (the server's three conditions; false from a
-    /// server with no `change` block).
+    /// A later time can still be suggested, the server's word (SHOWUP-212, 221). Read through `changeOpen` (`ChangeRules`),
+    /// never alone.
     var changeAllowed: Bool = false
     /// Date 01 update: Cancel my date is gone for good, and why. Nil while the link is there.
     var cancelLinkGone: CancelLinkGone? = nil

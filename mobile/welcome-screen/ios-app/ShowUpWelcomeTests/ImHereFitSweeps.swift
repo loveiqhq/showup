@@ -1,5 +1,5 @@
 // ImHereFitSweeps.swift
-// ShowUp · Date 03's fit sweep (SHOWUP-211 and SHOWUP-216): the 34 frames of `ImHereFitHarness.swift` on all 35 phones at all
+// ShowUp · Date 03's fit sweep (SHOWUP-211 and SHOWUP-216): the 35 frames of `ImHereFitHarness.swift` on all 35 phones at all
 // twelve Dynamic Type sizes, held to its rules. Android's `ImHereFitTest`.
 //
 // TWELVE CLASSES, ONE TEST PER TWO SIZES. The runner cuts a test off at about ten minutes and reports the class failed
@@ -116,8 +116,8 @@ final class ImHereFitEvidencePhoneTests: ImHereFitCase {
         let named = ImHereSamples.letters + ImHereSamples.extras.filter { $0 != "gate" } + ImHereSamples.variants
         XCTAssertEqual(swept.count, Set(swept).count, "a frame swept twice")
         XCTAssertEqual(Set(swept), Set(named))
-        XCTAssertTrue(Set(["approx", "approx-partner", "N-closed"]).isSubset(of: Set(swept)))
-        XCTAssertEqual(swept.count + ImHereFit.gates.count, 34)
+        XCTAssertTrue(Set(["approx", "approx-partner", "N-closed", "code-closed"]).isSubset(of: Set(swept)))
+        XCTAssertEqual(swept.count + ImHereFit.gates.count, 35)
         for id in swept { XCTAssertFalse(ImHereFit.primary(id).isEmpty, id) }
         let types = (ImHereFit.small + ImHereFit.mid + ImHereFit.large).flatMap { $0 }
         XCTAssertEqual(types.count, Set(types).count)

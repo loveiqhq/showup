@@ -97,9 +97,9 @@ enum ImHereErrorKind: Equatable, Sendable {
     case noFix, far, save, approx
 }
 
-/// H (first to tap, confirmed), I (Show your code instead, not confirmed) and L (from K's `{name} is here`).
+/// H (first to tap, confirmed), I (Show your code instead, not confirmed), the bar's `Show my code` after + 30 and L (from K's `{name} is here`).
 enum ImHereQrKind: Equatable, Sendable {
-    case confirmed, fallback, arrived
+    case confirmed, fallback, closed, arrived
 }
 
 /// D: `Cancel`.
@@ -126,7 +126,8 @@ func imHereErrorButtons(_ kind: ImHereErrorKind, name: String, partnerHere: Bool
 /// H, I and L: `Done`, and on H and L the link `Confirm {name} is here instead`.
 func imHereQrButtons(_ kind: ImHereQrKind, name: String) -> [ImHereButtonSpec] {
     var buttons = [ImHereButtonSpec(kind: .primary, label: ImHereCopy.done, verb: .close)]
-    if kind != .fallback {
+    // Confirming {name} needs your own I'm here, which I and the closed window do not have.
+    if kind == .confirmed || kind == .arrived {
         buttons.append(ImHereButtonSpec(kind: .quiet, label: ImHereCopy.named(ImHereCopy.confirmInstead, name),
                                         verb: .partnerGuard))
     }
@@ -146,7 +147,8 @@ func imHereBothButtons() -> [ImHereButtonSpec] {
 
 /// The popups drawn as a sheet; the other two are the full-screen scanner.
 let imHereSheetPopups: Set<ImHerePopup> = [
-    .locating, .noFix, .notSaved, .tooFar, .approx, .qrFirst, .qrFallback, .qrArrived, .partnerGuard, .bothHere,
+    .locating, .noFix, .notSaved, .tooFar, .approx, .qrFirst, .qrFallback, .qrClosed, .qrArrived, .partnerGuard,
+    .bothHere,
 ]
 
 /// O and P.
@@ -172,7 +174,7 @@ func imHereSheetLabel(_ popup: ImHerePopup, name: String) -> String {
     case .tooFar: template = ImHereCopy.tooFarTitle
     case .approx: template = ImHereCopy.approxTitle
     case .qrFirst: template = ImHereCopy.qrFirstTitle
-    case .qrFallback: template = ImHereCopy.qrFallbackTitle
+    case .qrFallback, .qrClosed: template = ImHereCopy.qrFallbackTitle
     case .qrArrived: template = ImHereCopy.qrArrivedTitle
     case .partnerGuard: template = ImHereCopy.guardTitle
     case .bothHere: template = ImHereCopy.bothTitle
@@ -320,6 +322,8 @@ struct ImHereSheetHost: View {
             ImHereQrSheet(kind: .confirmed, name: name, code: ui.code, actions: actions)
         case .qrFallback:
             ImHereQrSheet(kind: .fallback, name: name, code: ui.code, actions: actions)
+        case .qrClosed:
+            ImHereQrSheet(kind: .closed, name: name, code: ui.code, actions: actions)
         case .qrArrived:
             ImHereQrSheet(kind: .arrived, name: name, code: ui.code, actions: actions)
         case .partnerGuard:
@@ -565,7 +569,7 @@ struct ImHereQrSheet: View {
     private var title: String {
         switch kind {
         case .confirmed: return ImHereCopy.qrFirstTitle
-        case .fallback: return ImHereCopy.qrFallbackTitle
+        case .fallback, .closed: return ImHereCopy.qrFallbackTitle
         case .arrived: return ImHereCopy.qrArrivedTitle
         }
     }
@@ -574,6 +578,7 @@ struct ImHereQrSheet: View {
         switch kind {
         case .confirmed: return ImHereCopy.qrFirstBody
         case .fallback: return ImHereCopy.qrFallbackBody
+        case .closed: return ImHereCopy.qrClosedBody
         case .arrived: return ImHereCopy.qrArrivedBody
         }
     }

@@ -42,7 +42,6 @@ enum DateUpdateSamples {
     private static func mine() -> ActiveDate {
         var d = ChangeSamples.date
         d.endsEnabled = true
-        d.changeAllowed = true
         d.cancelLinkGone = .suggestedTime
         d.change?.pending = [ChangeSamples.mineTime]
         return d

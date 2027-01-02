@@ -75,14 +75,14 @@ func hereAt(_ meetAt: Date, you: Bool = false, partnerAt: Date? = nil, met: Bool
 
 /// A date with Leonie at Cafe Krone carrying `imHere`.
 func imHereDate(id: String = "d1", imHere: ImHere = imHereBlock(), meetAt: Date = imHereMeet,
-                change: DateChange? = nil, endsEnabled: Bool = false) -> ActiveDate {
+                change: DateChange? = nil, endsEnabled: Bool = false, changeAllowed: Bool = false) -> ActiveDate {
     ActiveDate(id: id, meetAt: meetAt, meetDay: "today", unlockAt: meetAt.addingTimeInterval(-90 * 60), coordinateOpen: true,
                place: DatePlace(name: "Cafe Krone", address: nil),
                match: DateMatch(userId: "u2", name: "Leonie", age: 28, district: nil, distanceKm: 1, photoUrl: nil,
                                 showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                motivationYou: nil, motivationThem: nil, sharedVibes: [], sharedInterests: [], unread: nil,
                chatTutorialSeen: true, change: change,
-               endsEnabled: endsEnabled, imHereBlock: imHere)
+               endsEnabled: endsEnabled, imHereBlock: imHere, changeAllowed: changeAllowed)
 }
 
 // MARK: - the fakes

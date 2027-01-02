@@ -41,7 +41,7 @@ final class DateLocationGateTests: XCTestCase {
                 + "and tap I\u{2019}m here when you arrive, so Leonie knows you\u{2019}re there.")
         XCTAssertEqual(
             LocationCopy.Date.aBody("Leonie"),
-            "Your date screen needs your location. It gets you to the meeting place and lets you tap I\u{2019}m here when you "
+            "Your date screen needs your location. It gets you to the meeting point and lets you tap I\u{2019}m here when you "
                 + "arrive, so Leonie knows you\u{2019}re there.")
         XCTAssertEqual(
             LocationCopy.Date.cBody("Leonie"),

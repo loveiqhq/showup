@@ -30,7 +30,7 @@ object DateCopy {
 
     /** The locked card's change line, over the one Change meet time pill (8 Dec 2026: the place no longer changes). */
     const val COORD_CHANGE_LINE = "Request to change the meet time."
-    const val COORD_OPEN_SUB = "Running late / Can't find your date at the spot? Tell %s here!"
+    const val COORD_OPEN_SUB = "Running late / Can't find your date at the meeting point? Tell %s here!"
     const val OPEN_CHAT = "Open chat"
     const val UNREAD_ONE = "New message"
     const val UNREAD_MANY = "%d new"

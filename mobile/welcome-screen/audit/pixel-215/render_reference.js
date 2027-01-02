@@ -42,18 +42,20 @@ function extract(src, start) {
 }
 
 const FILES = ['tokens/colors_and_type.css', 'components/shared.jsx', 'date/screen-imhere-reference.jsx',
-               'date/screen-cancel-my-date-reference.jsx', 'date/screen-call-off-reference.jsx'];
+               'date/screen-cancel-my-date-reference.jsx', 'date/screen-call-off-reference.jsx', 'date/screen-change-update-reference.jsx'];
 for (const rel of FILES) fs.copyFileSync(path.join(design, rel), path.join(work, path.basename(rel)));
 
 // ReviewCTA is E's button and is not defined anywhere in the handoff. SHIPPED is set per case before the render.
 // The call-off reference leans on four pieces that live in other references: lifted verbatim, so their own top-level names cannot collide.
 const searchRef = fs.readFileSync(path.join(design, 'search/screen-search-profile-reference.jsx'), 'utf8');
 const chatRef = fs.readFileSync(path.join(design, 'date/screen-chat-reference.jsx'), 'utf8');
+// CancelGuide is cut at its closing column-0 brace: an apostrophe in its text (`there's`) opens a string for `extract`.
+const chatUpdateRef = fs.readFileSync(path.join(design, 'date/screen-chat-update-reference.jsx'), 'utf8');
 const endRef = fs.readFileSync(path.join(design, 'date/screen-end-report-reference.jsx'), 'utf8');
 fs.writeFileSync(path.join(work, 'deps.jsx'), [
   extract(searchRef, 'function ModalShell('), extract(chatRef, 'const REASON_TONES = {'), extract(chatRef, 'function SystemLine('),
-  extract(endRef, 'function EndErrorBox('),
-  'Object.assign(window, { ModalShell, REASON_TONES, SystemLine, EndErrorBox });',
+  extract(endRef, 'function EndErrorBox('), extract(chatRef, 'function revealInThread('), chatUpdateRef.match(/function CancelGuide\([\s\S]*?\n\}/)[0],
+  'Object.assign(window, { ModalShell, REASON_TONES, SystemLine, EndErrorBox, CancelGuide });',
 ].join('\n\n'), 'utf8');
 fs.writeFileSync(path.join(work, 'harness.jsx'), `Object.assign(window, {});`, 'utf8');
 
@@ -75,6 +77,7 @@ html,body{margin:0;background:#FFFBF7}
 <script type="text/babel" src="screen-imhere-reference.jsx" data-presets="react"></script>
 <script type="text/babel" src="screen-cancel-my-date-reference.jsx" data-presets="react"></script>
 <script type="text/babel" src="screen-call-off-reference.jsx" data-presets="react"></script>
+<script type="text/babel" src="screen-change-update-reference.jsx" data-presets="react"></script>
 <script type="text/babel" src="harness.jsx" data-presets="react"></script>
 </body></html>`, 'utf8');
 
@@ -112,6 +115,33 @@ const SHEET = (err) => ({ shipped: false, w: 390, h: 844,
     return { keep: b[0], confirm: b[1], error: alert }; }` });
 CASES['sheet-G'] = SHEET(false);
 CASES['sheet-H'] = SHEET(true);
+
+// SHOWUP-220 and 221, at the chat thread's 362 (390 less its 14 gutters): the suggestion card in every state the update adds or
+// rewords, the two guides, the thread's new lines, and the picker (A, K) on the whole 390 x 844.
+const MSG = (mine, time, status, extra = '') => `{time: '${time}', bindTime: '19:00', bindPlace: 'Cafe Krone', suggestion: {kind: 'time', value: '19:30', was: '19:00', status: '${status}'}${extra}}`;
+const PIECE = (el, parts) => ({ shipped: false, w: 362, h: 320, render: `React.createElement('div', {style: {width: 362, display: 'flow-root', background: '#fff'}}, ${el})`,
+  origin: `(s) => s.firstElementChild`, parts: parts || `(o) => ({})` });
+const CHANGE_CARD = (mine, msg, buttons) => PIECE(`React.createElement(ChangeSuggestionCard, {msg: ${msg}, mine: ${mine}, name: 'Leonie'})`,
+  `(o) => { const b = o.querySelectorAll('button'); return ${buttons ? "{ card: o.firstElementChild.firstElementChild, counter: b[0], agree: b[1] }" : "{ card: o.firstElementChild.firstElementChild }"}; }`);
+CASES['change-received'] = CHANGE_CARD(false, MSG(false, '17:38', 'pending'), true);
+CASES['change-agree-failed'] = CHANGE_CARD(false, MSG(false, '17:38', 'pending', ', agreeError: true'), true);
+CASES['change-sent'] = CHANGE_CARD(true, MSG(true, '17:41', 'pending'));
+CASES['change-you-kept'] = CHANGE_CARD(false, MSG(false, '17:38', 'kept'));
+CASES['change-they-kept'] = CHANGE_CARD(true, MSG(true, '17:41', 'kept'));
+CASES['change-expired'] = CHANGE_CARD(true, MSG(true, '17:41', 'expired'));
+for (const open of [true, false]) {
+  CASES['guide-' + (open ? 'open' : 'closed')] = PIECE(`React.createElement(CancelGuide, {name: 'Leonie', changeOpen: ${open}})`,
+    `(o) => ({ guide: o.firstElementChild, gotit: o.querySelector('button') })`);
+}
+for (const [name, text] of [['kept', 'You kept 19:00.'], ['they-kept', 'Leonie kept 19:00.'], ['expired', 'No answer by 18:15 \u2014 19:00 stays.'],
+  ['opened', "Messaging opened at 17:30 \u2014 answer Leonie's suggestion here or on the main screen."]]) {
+  CASES['line-' + name] = PIECE(`React.createElement(SystemLine, {icon: 'clock'}, ${JSON.stringify(text)})`);
+}
+const PICKER = (err) => ({ shipped: false, w: 390, h: 844, render: `React.createElement(TimeChangeSheet, {name: 'Leonie', initial: '19:30', sendError: ${err}})`,
+  origin: `(s) => s.firstElementChild`,
+  parts: `(o) => { const f = o.lastElementChild, b = f.querySelectorAll('button'); return { footer: f, primary: b[0], cancel: b[1] }; }` });
+CASES['picker-A'] = PICKER(false);
+CASES['picker-K'] = PICKER(true);
 
 // ── measuring, in the page ───────────────────────────────────────────────────────────────────────────────────────
 const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
@@ -181,7 +211,7 @@ const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
 
 (async () => {
   const assets = new Set(['index.html', 'deps.jsx', 'colors_and_type.css', 'shared.jsx', 'harness.jsx', 'screen-imhere-reference.jsx',
-                          'screen-cancel-my-date-reference.jsx', 'screen-call-off-reference.jsx']);
+                          'screen-cancel-my-date-reference.jsx', 'screen-call-off-reference.jsx', 'screen-change-update-reference.jsx']);
   const server = http.createServer((req, res) => {
     const name = req.url.split('?')[0].slice(1) || 'index.html';
     if (name === 'favicon.ico') { res.writeHead(204); res.end(); return; }
@@ -200,7 +230,7 @@ const MEASURE = `({originSrc, partsSrc, groundSrc, scopeSrc}) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') console.log('console:', m.text().slice(0, 400)); });
     await page.goto(url);
-    await page.waitForFunction('window.ProofOutcome !== undefined && window.ScreenCalledOffTogether !== undefined && window.CallOffCard !== undefined', null, { timeout: 60000 });
+    await page.waitForFunction('window.ProofOutcome !== undefined && window.ScreenCalledOffTogether !== undefined && window.CallOffCard !== undefined && window.ChangeSuggestionCard !== undefined && window.CancelGuide !== undefined', null, { timeout: 60000 });
     await page.evaluate(({w, h, render, shipped}) => {
       window.SHIPPED = shipped;
       const stage = document.getElementById('stage');

@@ -99,7 +99,6 @@ import com.showup.profile.INTERESTS_B
 import com.showup.profile.INTERESTS_C
 import com.showup.profile.INTERESTS_D
 import com.showup.profile.LIFE_B
-import com.showup.profile.PickUiState
 import com.showup.profile.ProfileInterestsScreen
 import com.showup.profile.ProfileLifeAheadScreen
 import com.showup.profile.ProfileLifeNowScreen
@@ -1209,7 +1208,7 @@ class EvidenceScreenshots {
         // ticket adds that the sheet does not draw.
         shoot("SHOWUP-193", "E-profile") {
             com.showup.search.SearchProfileScreen(
-                state = com.showup.search.SearchUiState(loading = false, queue = listOf(com.showup.search.SearchSamples.FULL)),
+                state = com.showup.search.SearchUiState(loading = false, queue = listOf(com.showup.search.SearchSamples.FULL.copy(showUp = com.showup.designsystem.ShowUpRecord(4, 5)))),
                 zone = zone, readOnly = true, backLabel = com.showup.date.DateCopy.PROFILE_BACK,
                 disabledTabs = com.showup.date.DATE_LOCKED_TABS, disabledHint = com.showup.date.DateCopy.TAB_HINT,
             )
@@ -1287,23 +1286,47 @@ class EvidenceScreenshots {
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 
-    /**
-     * SHOWUP-196's evidence: A to N at the three frames the acceptance criteria name -- 42 images, named
-     * `<letter>-<name>` (the iOS twin writes the same names). The frames are [com.showup.change.ChangeSamples],
-     * the ticket's kit props; the animations are frozen as everywhere here.
-     */
+    /** SHOWUP-196's evidence: the frames SHOWUP-221 left as built, at the three frames, named `<letter>-<name>`. */
     @Test
-    fun `SHOWUP-196 change meet time and place, A to N`() {
+    fun `SHOWUP-196 change meet time, the frames 221 left as built`() {
         val names = listOf(
-            "A" to "time-picker", "B" to "place-picker", "C" to "sent-waiting", "D" to "date-yours-waiting",
-            "E" to "request-chat-open", "F" to "answer-in-chat", "G" to "agreed", "H" to "expired",
-            "I" to "locked-tiles", "J" to "request-chat-locked", "K" to "suggest-failed", "L" to "agree-failed",
-            "M" to "places-failed", "N" to "no-place-found",
+            "C" to "sent-waiting", "D" to "date-yours-waiting", "E" to "request-chat-open", "G" to "agreed",
+            "I" to "locked-pill", "K" to "suggest-failed", "L" to "agree-failed", "L-thread" to "agree-failed-in-chat",
         )
         val before = written.size
         for ((letter, name) in names) shoot("SHOWUP-196", "$letter-$name") { com.showup.change.ChangeSamples.frame(letter) }
+        assertRendered(before, 24)
+    }
+
+    /**
+     * SHOWUP-220's evidence: A to F at 375 x 667 and 390 x 844 (and 430 x 932). The frames are [com.showup.chat.ChatUpdateSamples].
+     */
+    @Test
+    fun `SHOWUP-220 the coordinate chat after End the date, A to F`() {
+        val names = listOf(
+            "A" to "start-seven-chips", "B" to "arrived-runs-im-here", "C" to "guide-time-open", "D" to "guide-time-closed",
+            "E" to "call-off-card", "F" to "after-meet-time",
+        )
+        val before = written.size
+        for ((letter, name) in names) shoot("SHOWUP-220", "$letter-$name") { com.showup.chat.ChatUpdateSamples.frame("220$letter") }
+        assertRendered(before, 18)
+    }
+
+    /** SHOWUP-221's evidence: A to G at the three frames (the ticket asks F at 390 x 844 only). */
+    @Test
+    fun `SHOWUP-221 change meet time only, A to G`() {
+        val names = listOf(
+            "A" to "time-picker", "B" to "received", "C" to "you-kept", "D" to "they-kept", "E" to "expired",
+            "F" to "request-chat-locked", "G" to "early-card-first",
+        )
+        val before = written.size
+        for ((letter, name) in names) shoot("SHOWUP-221", "$letter-$name") { com.showup.change.ChangeSamples.frame("221$letter") }
+        assertRendered(before, 21)
+    }
+
+    private fun assertRendered(before: Int, count: Int) {
         val images = written.drop(before)
-        assertEquals("A to N at the three frames", 42, images.size)
+        assertEquals("every frame at the three sizes", count, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 
@@ -1568,7 +1591,8 @@ class EvidenceScreenshots {
     /**
      * SHOWUP-216's evidence (Date 03 addendum 1): frame A (Precise location is off) at 375 x 667 and 390 x 844, its partner
      * variant (`Scan {name}'s code`) at 390 x 844, B (the {name}-is-here card after meet + 30) and C (the location step
-     * with its fourth row) at both -- seven images. The frames are [com.showup.imhere.ImHereSamples.addendum].
+     * with its fourth row) at both; then addendum 2's D (the bar after meet + 30, nobody here) and E (`Show my code`) at
+     * both -- eleven images. The frames are [com.showup.imhere.ImHereSamples.addendum].
      */
     @Test
     fun `SHOWUP-216 the I'm here addendum, A A-partner B and C`() {
@@ -1585,8 +1609,10 @@ class EvidenceScreenshots {
         shoot("SHOWUP-216", "B-after-meet-30", devices = both, scrolled = closedCard,
             scrollToTag = com.showup.date.DATE_ARRIVAL_TAG) { com.showup.imhere.ImHereSamples.addendum("B", scroll = closedCard) }
         shoot("SHOWUP-216", "C-location-step", devices = both) { com.showup.imhere.ImHereSamples.addendum("C") }
+        shoot("SHOWUP-216", "D-bar-after-window", devices = both) { com.showup.imhere.ImHereSamples.addendum("D") }
+        shoot("SHOWUP-216", "E-show-my-code", devices = both) { com.showup.imhere.ImHereSamples.addendum("E") }
         val images = written.drop(before)
-        assertEquals("A at two sizes, A-partner at one, B and C at two", 7, images.size)
+        assertEquals("A at two sizes, A-partner at one, B to E at two", 11, images.size)
         images.forEach { name -> assertTrue("$name is too small to be a rendered screen", File(out, name).length() > 5_000) }
     }
 }

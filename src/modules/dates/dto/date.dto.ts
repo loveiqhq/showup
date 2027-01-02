@@ -140,7 +140,7 @@ export class DateDto {
 
 /**
  * Body for a chat message (Date 02): the text, and the chip's reason when one was selected. A message
- * typed with no chip carries none; `change_time` / `change_place` are refused, they open a picker.
+ * typed with no chip carries none; `change_time` (it opens a picker) and `change_place` (retired) are refused.
  */
 export class SendChatMessageDto {
   @ApiPropertyOptional({

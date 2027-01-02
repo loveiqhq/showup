@@ -1,12 +1,12 @@
 {
-  "taxonomy_version": "1.4.43",
+  "taxonomy_version": "1.4.45",
   "changed_in_1_4_43": [
     "Date 12 — account blocked or deleted during the date, 16 Dec 2026.",
     "date_ended — also fired with end_reason account_gone, entry account_closed (server). No new events; event_count 310."
   ],
   "reconciled_against": "loveiqhq/showup main @ c195089",
   "generated": "2026-09-25",
-  "event_count": 310,
+  "event_count": 309,
   "changed_in_1_4_42": [
     "Date 11 — Call it off together (new), 10 Dec 2026.",
     "NEW: calloff_requested · calloff_answered (§56, §57) · date_called_off · calloff_cancel_confirm_shown · match_again_answered — family K.",
@@ -4556,7 +4556,7 @@
             },
             {
               "name": "kind",
-              "type": "\"time\"|\"place\""
+              "type": "\"time\" — place changes retired 1.4.45 (Date 05 update)"
             },
             {
               "name": "entry",
@@ -4569,7 +4569,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "The full-screen time or place picker is shown. Fires after action_chip_used when it was opened from a chat chip or a Coordinate-card tile; on its own when it was opened by Suggest another. NEW 1.4.28, Date 05, 10 Nov 2026.",
+          "trigger": "The full-screen time or place picker is shown. Fires after action_chip_used when it was opened from a chat chip or a Coordinate-card tile; on its own when it was opened by Suggest another. NEW 1.4.28, Date 05, 10 Nov 2026. UPDATED 1.4.45: time picker only.",
           "implemented": true
         },
         {
@@ -4584,7 +4584,7 @@
             },
             {
               "name": "kind",
-              "type": "\"time\"|\"place\""
+              "type": "\"time\" — place changes retired 1.4.45 (Date 05 update)"
             },
             {
               "name": "entry",
@@ -4597,7 +4597,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "The picker closed WITHOUT a suggestion being sent — Cancel, back gesture or swipe. Nothing is stored. Sending closes the picker and fires change_suggested instead, never this. NEW 1.4.28, Date 05, 10 Nov 2026.",
+          "trigger": "The picker closed WITHOUT a suggestion being sent — Cancel, back gesture or swipe. Nothing is stored. Sending closes the picker and fires change_suggested instead, never this. NEW 1.4.28, Date 05, 10 Nov 2026. UPDATED 1.4.45: time picker only.",
           "implemented": true
         },
         {
@@ -4616,7 +4616,7 @@
             },
             {
               "name": "kind",
-              "type": "\"time\"|\"place\""
+              "type": "\"time\" — place changes retired 1.4.45 (Date 05 update)"
             },
             {
               "name": "entry",
@@ -4628,15 +4628,11 @@
             },
             {
               "name": "offset_min",
-              "type": "int|null — time only: suggested − binding meet time, in minutes (always > 0); null for place"
-            },
-            {
-              "name": "from_search",
-              "type": "bool|null — place only: picked from a search result rather than the nearby list; null for time"
+              "type": "int — suggested − binding meet time, in minutes (always > 0)"
             },
             {
               "name": "minutes_to_deadline",
-              "type": "int — until binding meet time − 0:30"
+              "type": "int — until binding meet time − 0:45 (was − 0:30 before 1.4.45)"
             },
             {
               "name": "minutes_before_start",
@@ -4645,7 +4641,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "A time or place suggestion is stored. Server, on the accepted write. The binding values do NOT change. Never the place name, address, coordinates or distance. NEW 1.4.28, Date 05, 10 Nov 2026.",
+          "trigger": "A time or place suggestion is stored. Server, on the accepted write. The binding values do NOT change. Never the place name, address, coordinates or distance. NEW 1.4.28, Date 05, 10 Nov 2026. UPDATED 1.4.45 (Date 05 update, 28 Dec 2026): time only; from_search removed.",
           "implemented": true
         },
         {
@@ -4664,7 +4660,7 @@
             },
             {
               "name": "kind",
-              "type": "\"time\"|\"place\""
+              "type": "\"time\" — place changes retired 1.4.45 (Date 05 update)"
             },
             {
               "name": "surface",
@@ -4676,12 +4672,44 @@
             },
             {
               "name": "minutes_to_deadline",
-              "type": "int — before the deadline that applied to this suggestion"
+              "type": "int — before binding meet time − 0:45"
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
           "trigger": "I agree accepted: the suggestion becomes binding and the system line is posted. Server, on the accepted write — a tap the server rejects (already replaced or expired) fires nothing. NEW 1.4.28, Date 05, 10 Nov 2026.",
+          "implemented": true
+        },
+        {
+          "name": "change_kept",
+          "code_anchor": null,
+          "source": "server",
+          "tier": "T2",
+          "payload": [
+            {
+              "name": "date_id",
+              "type": "str"
+            },
+            {
+              "name": "suggestion_id",
+              "type": "str"
+            },
+            {
+              "name": "kind",
+              "type": "\"time\" — place changes retired 1.4.45 (Date 05 update)"
+            },
+            {
+              "name": "seconds_since_suggested",
+              "type": "int"
+            },
+            {
+              "name": "minutes_to_deadline",
+              "type": "int — before binding meet time − 0:45"
+            }
+          ],
+          "sensitivity_class": 0,
+          "backend_status": "Built (SHOWUP-221)",
+          "trigger": "Keep the original accepted on the suggestion card in the chat: the suggestion is closed, the original stays binding, and the kept line is posted for both (\"You kept {time}.\" / \"{name} kept {time}.\"). Server, on the accepted write — a tap the server rejects (already replaced, agreed or expired) fires nothing. Only on the thread card; the Coordinate card has no Keep the original. NEW 1.4.45, Date 05 update, 28 Dec 2026.",
           "implemented": true
         },
         {
@@ -4700,12 +4728,12 @@
             },
             {
               "name": "kind",
-              "type": "\"time\"|\"place\""
+              "type": "\"time\" — place changes retired 1.4.45 (Date 05 update)"
             }
           ],
           "sensitivity_class": 0,
           "backend_status": "Not built",
-          "trigger": "The expiry job found a suggestion still pending at binding meet time − 0:30. The original stays binding; the system line is posted. A replaced suggestion never expires. NEW 1.4.28, Date 05, 10 Nov 2026.",
+          "trigger": "The expiry job found a suggestion still pending at binding meet time − 0:45 (was − 0:30 before 1.4.45). The original stays binding; the system line is posted. A replaced or kept suggestion never expires. The one-off launch clean-up of open place suggestions (1.4.45) fires NOTHING. NEW 1.4.28, Date 05, 10 Nov 2026 · UPDATED 1.4.45, 28 Dec 2026.",
           "implemented": true
         }
       ]
@@ -4803,7 +4831,7 @@
           ],
           "sensitivity_class": 0,
           "backend_status": "Client only",
-          "trigger": "An action chip is tapped in the chat — on the tap, whatever it then opens: change_time / change_place open the Date 05 picker, arrived before check-in runs the Date 03 gate, cant_make_it shows the cancel guide. chip_id REMOVED → reason (§40). Respecified 1.4.26, Date 02, 5 Nov 2026. coordinate_card: the two change tiles on the locked Coordinate card (Date 01, reason change_time | change_place only) — the same act before the chat opens. UPDATED 8 Dec 2026 (1.4.39, Date 01 update): coordinate_card is now the single Change meet time pill on the locked Coordinate card — reason change_time only; change_place no longer comes from coordinate_card.",
+          "trigger": "An action chip is tapped in the chat — on the tap, whatever it then opens: change_time / change_place open the Date 05 picker, arrived before check-in runs the Date 03 gate, cant_make_it shows the cancel guide. chip_id REMOVED → reason (§40). Respecified 1.4.26, Date 02, 5 Nov 2026. coordinate_card: the two change tiles on the locked Coordinate card (Date 01, reason change_time | change_place only) — the same act before the chat opens. UPDATED 8 Dec 2026 (1.4.39, Date 01 update): coordinate_card is now the single Change meet time pill on the locked Coordinate card — reason change_time only; change_place no longer comes from coordinate_card. UPDATED 1.4.44 (Date 02 update, 18 Dec 2026): only visible chips can fire — cant_make_it is hidden from the meet time on and after your own I'm here; change_time is hidden when no time change is possible; change_place no longer exists. arrived runs I'm here only inside the window.",
           "implemented": true
         },
         {
@@ -4929,54 +4957,6 @@
             }
           ],
           "trigger": "“Got it” tapped on the cancel guide shown after the “I can't make it today” chip. Unlocks the message field. NEW 1.4.26, Date 02, 5 Nov 2026."
-        },
-        {
-          "name": "end_date_sheet_opened",
-          "source": "client",
-          "code_anchor": null,
-          "tier": "T1",
-          "sensitivity_class": 0,
-          "backend_status": "Client only",
-          "implemented": true,
-          "payload": [
-            {
-              "name": "date_id",
-              "type": "str"
-            },
-            {
-              "name": "cant_make_it_from",
-              "type": "\"self\"|\"match\" — who sent the I can't make it today message that made the card appear"
-            },
-            {
-              "name": "minutes_before_start",
-              "type": "int — from the latest agreed meet time; negative after it"
-            }
-          ],
-          "trigger": "“End the date” tapped on the in-thread card → the End the date sheet opens. The card exists ONLY after a cant_make_it message. Keeping the date = this event with no date_ended_in_chat. NEW 1.4.26, Date 02, 5 Nov 2026."
-        },
-        {
-          "name": "date_ended_in_chat",
-          "source": "server",
-          "code_anchor": null,
-          "tier": "T1",
-          "sensitivity_class": 0,
-          "backend_status": "Built (SHOWUP-194)",
-          "implemented": true,
-          "payload": [
-            {
-              "name": "date_id",
-              "type": "str"
-            },
-            {
-              "name": "cant_make_it_from",
-              "type": "\"self\"|\"match\" — relative to the user who ended it"
-            },
-            {
-              "name": "minutes_before_start",
-              "type": "int — from the latest agreed meet time; negative after it"
-            }
-          ],
-          "trigger": "The date is ended from the chat sheet. Ends the date for both, no review (flow 10 is NOT entered), Search / Likes / Instant open again for both. Distinct from date_cancelled (Date 07). NEW 1.4.26, Date 02, 5 Nov 2026."
         },
         {
           "name": "chat_closed",
@@ -6937,5 +6917,18 @@
   "reconciled_with_code": "ShowUp app + server tracking catalogue, 7 September 2026 (35 events). Names for the built flows follow the code; unbuilt events keep their spec names.",
   "implemented_count": 35,
   "code_delta_count": 31,
-  "screen_identity_note": "Two properties, on purpose. screen_id is the stable machine key and never changes. screen_name is the human label and is what a person searches for in the analytics tool. Only screen_viewed carries both; every other event carries screen_id alone and joins to it. Both values come from the enums.json §11 registry — never typed at a call site."
+  "screen_identity_note": "Two properties, on purpose. screen_id is the stable machine key and never changes. screen_name is the human label and is what a person searches for in the analytics tool. Only screen_viewed carries both; every other event carries screen_id alone and joins to it. Both values come from the enums.json §11 registry — never typed at a call site.",
+  "changed_in_1_4_45": [
+    "Date 05 — Change meet time update (proof rework), 28 Dec 2026.",
+    "change_kept — NEW, server: Keep the original on the suggestion card in the chat.",
+    "change_picker_opened · change_picker_dismissed · change_suggested · change_agreed · change_expired — kind is \"time\" only (place changes retired); change_suggested.from_search REMOVED; deadline meet − 0:45 (was − 0:30).",
+    "The one-off launch clean-up of open place suggestions fires nothing.",
+    "event_count 308 → 309."
+  ],
+  "changed_in_1_4_44": [
+    "Date 02 — Coordinate chat update (proof rework), 18 Dec 2026.",
+    "RETIRED (removed): end_date_sheet_opened · date_ended_in_chat — End the date in the chat is gone; Call it off together (Date 11) replaces it. Do not reuse the names.",
+    "action_chip_used — fires only for visible chips (see trigger); §40 change_place retired.",
+    "event_count 310 → 308."
+  ]
 }

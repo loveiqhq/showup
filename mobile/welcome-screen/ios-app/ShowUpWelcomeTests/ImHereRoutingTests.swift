@@ -12,9 +12,8 @@ final class ImHereRoutingTests: XCTestCase {
 
     private func date(_ imHere: ImHere? = nil, allowed: Bool = true) -> ActiveDate {
         imHereDate(imHere: imHere ?? hereAt(meet),
-                   change: DateChange(cutoffAt: meet.addingTimeInterval(-1_800), allowed: allowed,
-                                      slots: [meet.addingTimeInterval(900)], timeWas: nil, placeWas: nil, pending: []),
-                   endsEnabled: true)
+                   change: DateChange(slots: [meet.addingTimeInterval(900)], timeWas: nil, pending: []),
+                   endsEnabled: true, changeAllowed: allowed)
     }
 
     private func ui(_ state: ImHereState = ImHereState.none, met: Bool = false, partnerAt: Date? = nil) -> ImHereUi {
@@ -33,7 +32,7 @@ final class ImHereRoutingTests: XCTestCase {
         XCTAssertTrue(shown.youHere)
         XCTAssertEqual(footerFor(shown.imHere.state), .statusWaiting)
         XCTAssertFalse(cancelLinkShown(shown), "the link goes with your own I'm here")
-        XCTAssertEqual(shown.change?.allowed, false)
+        XCTAssertFalse(shown.changeAllowed)
     }
 
     func testAReadThatIsBehindNeverTakesAFactBack() {
@@ -51,7 +50,7 @@ final class ImHereRoutingTests: XCTestCase {
 
     func testTheOtherPersonsImHereAloneClosesNewSuggestionsAsTheServersBlockDoes() {
         let shown = imHereView(date(), ui(partnerAt: inside))
-        XCTAssertEqual(shown.change?.allowed, false)
+        XCTAssertFalse(shown.changeAllowed)
         XCTAssertEqual(shown.imHere.state, ImHereState.none, "not your own")
         XCTAssertFalse(shown.youHere)
         XCTAssertTrue(shown.imHere.partnerHere)

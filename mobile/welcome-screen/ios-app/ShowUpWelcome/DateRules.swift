@@ -36,26 +36,13 @@ func requestShown(_ date: ActiveDate, arrival: Date?) -> Bool {
     arrival == nil && date.callOffForYou == nil && date.changeRequest != nil
 }
 
-/// Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). Android's
-/// `CHANGE_PILL_CLOSES_MIN`.
-let changePillClosesMin = 45
-
 /// The locked card's one `Change meet time` pill, and the line over it (R3): in A only (nothing hoisted: a request or a
 /// call-off takes the slot), while the server says a change is allowed (no stored I'm here, a later slot exists) and the
 /// device clock is before meet - 0:45, so it hides in place as the clock passes. In B and C the chat's chip does the job.
 func changePillShown(date: ActiveDate, state: DateState, now: Date) -> Bool {
     state == .locked
         && date.changeRequest == nil && date.callOffForYou == nil
-        && timeChangePossible(date, now: now)
-}
-
-/// A later time can still be asked for: the server's three conditions (`changeAllowed`: nobody has a stored I'm here, a
-/// later slot exists) and the clock before meet - 0:45. ONE check for the Date screen's pill and Date 07's `Change meet
-/// time` tile (SHOWUP-214 R6), so the sheet never offers what the screen has already taken away. Android's tile reads
-/// Date 05's `changeKindAvailable` instead; the server builds `changeAllowed` and `change` from the same facts (no I'm
-/// here, a later slot, before meet - 0:45), so the two agree.
-func timeChangePossible(_ date: ActiveDate, now: Date) -> Bool {
-    date.changeAllowed && now < date.meetAt.addingTimeInterval(-TimeInterval(changePillClosesMin * 60))
+        && changeOpen(date, now: now)
 }
 
 /// What the end of the scroll holds in place of Date 07's old link (R6 to R8).
@@ -263,61 +250,50 @@ enum ChangeTagText: Equatable, Sendable {
     case changed(String)
 }
 
-/// The tag under the `kind`'s value (the reference's `shownTag`). The match's pending suggestion never gets one: purple
-/// is what is real, orange what needs a reaction (3 Nov 2026). The viewer's own waiting suggestion wins over an earlier
-/// agreed change of the same kind: it is the one that needs an answer from the match. `Changed` is hidden after the
-/// meet time, and appears only once a change was agreed (the server sends the original then).
-func changeTagFor(_ date: ActiveDate, kind: ChangeKind, now: Date, zone: TimeZone) -> ChangeTagText? {
+/// The tag under the meet time (the reference's `shownTag`). The match's pending suggestion never gets one: purple is
+/// what is real, orange what needs a reaction (3 Nov 2026). The viewer's own waiting suggestion wins over an earlier
+/// agreed change: it is the one that needs an answer from the match. `Changed` is hidden after the meet time, and
+/// appears only once a change was agreed (the server sends the original then).
+func changeTagFor(_ date: ActiveDate, now: Date, zone: TimeZone) -> ChangeTagText? {
     guard let change = date.change else { return nil }
-    if let own = change.pending.first(where: { $0.byYou && $0.kind == kind && $0.status == .pending }) {
-        let value = kind == .time ? own.time.map { changeClock($0, zone: zone) } : own.place?.name
-        return value.map { ChangeTagText.waiting($0) }
+    if let own = change.pending.first(where: { $0.byYou && $0.status == .pending }) {
+        return own.time.map { ChangeTagText.waiting(changeClock($0, zone: zone)) }
     }
-    let was = kind == .time ? change.timeWas.map { changeClock($0, zone: zone) } : change.placeWas
-    if let was, now < date.meetAt { return ChangeTagText.changed(was) }
+    if let was = change.timeWas, now < date.meetAt { return ChangeTagText.changed(changeClock(was, zone: zone)) }
     return nil
 }
 
-/// The compact binding note's values: the CURRENT binding time and place and the binding deadline (D).
+/// The compact binding note's values: the CURRENT binding time and its deadline (D).
 struct BindingNoteValues: Equatable, Sendable {
     var time: String
-    var place: String
     var deadline: String
 }
 
-/// One note at the card's bottom while the viewer has ANY own pending suggestion -- one, even with a time and a place.
+/// One note at the card's bottom while the viewer has an own pending suggestion.
 func bindingNoteFor(_ date: ActiveDate, zone: TimeZone) -> BindingNoteValues? {
     let pending = date.change?.pending.contains { $0.byYou && $0.status == .pending } ?? false
     guard pending else { return nil }
-    return BindingNoteValues(time: changeClock(date.meetAt, zone: zone), place: date.place?.name ?? "",
+    return BindingNoteValues(time: changeClock(date.meetAt, zone: zone),
                              deadline: changeClock(changeDeadline(binding: date.meetAt), zone: zone))
 }
 
 /// Every string the request card (E, J) draws from the date and the request.
 struct RequestCardText: Equatable, Sendable {
-    var reason: ChatReason
     var needs: String
     var value: String
     var was: String
-    /// `{Type} · {address}`, a place's only.
-    var placeLine: String?
     var deadline: String
     var bindingTime: String
-    var bindingPlace: String
     /// J's `Messaging opens at {opensAt}`: the unlock, meet - 1:30.
     var opensLine: String
 }
 
 func requestCardText(_ date: ActiveDate, request: ChangeSuggestion, now: Date, zone: TimeZone) -> RequestCardText {
-    let isTime = request.kind == .time
-    return RequestCardText(
-        reason: isTime ? .changeTime : .changePlace,
+    RequestCardText(
         needs: ChangeCopy.needsAnswer(unreadTime(sentAt: request.createdAt, now: now, zone: zone)),
-        value: isTime ? request.time.map { changeClock($0, zone: zone) } ?? "" : request.place?.name ?? "",
-        was: isTime ? changeClock(request.wasTime, zone: zone) : request.wasPlaceName ?? "",
-        placeLine: isTime ? nil : request.place.map { "\(placeTypeLabel($0.type)) \u{00B7} \($0.address)" },
+        value: request.time.map { changeClock($0, zone: zone) } ?? "",
+        was: changeClock(request.wasTime, zone: zone),
         deadline: changeClock(request.deadline, zone: zone),
         bindingTime: changeClock(date.meetAt, zone: zone),
-        bindingPlace: date.place?.name ?? "",
         opensLine: ChangeCopy.messagingOpens(changeClock(date.unlockAt, zone: zone)))
 }

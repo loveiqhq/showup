@@ -6,7 +6,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Query,
 } from '@nestjs/common';
 import {
   DateCallOffDto,
@@ -25,8 +24,6 @@ import {
 
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../users/entities/user.entity';
-import { PlacesService } from '../places/places.service';
-import { ChangePlacesDto, ChangePlacesQueryDto } from './dto/change-places.dto';
 import {
   AgreeChangeDto,
   ChangeSuggestionDto,
@@ -65,7 +62,6 @@ export class DatesController {
   constructor(
     private readonly dates: DatesService,
     private readonly imHere: ImHereService,
-    private readonly places: PlacesService,
     private readonly changes: ChangeSuggestionsService,
     private readonly ends: DateEndService,
     private readonly cancels: DateCancelService,
@@ -377,27 +373,10 @@ export class DatesController {
   }
 
   /**
-   * Cafes, bars and restaurants a date could move to (Date 05, SHOWUP-196), nearest first, measured
-   * from the date's CURRENT meet place. `q` empty lists what is nearby; otherwise it searches.
-   * `attribution` is `google` only when Google answered. 404 unknown date, 403 not yours, 409 when the
-   * date has no meet place with a location to measure from, 503 when places cannot be fetched.
-   */
-  @Get('dates/:id/change/places')
-  @ApiOperation({ operationId: 'listChangePlaces' })
-  @ApiOkResponse({ type: ChangePlacesDto })
-  async changePlaces(
-    @CurrentUser() user: User,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Query() query: ChangePlacesQueryDto,
-  ): Promise<ChangePlacesDto> {
-    return this.places.listFor(id, user.id, query.q);
-  }
-
-  /**
-   * Suggest a new meet time or place (Date 05). The binding values do not change until the other
-   * person agrees. 404 unknown date, 403 not yours, 400 a missing value or a non-public place, 409 past
-   * meet - 0:45, once either person is here (I'm here), for a time outside the slots or for the current place, 503 when
-   * places cannot be fetched. A resend of a `clientId` answers 201 with the stored suggestion.
+   * Suggest a new meet time (Date 05). The binding time does not change until the other person
+   * agrees. 404 unknown date, 403 not yours, 400 a missing time or a `kind` other than `time`, 409 past
+   * meet - 0:45, once either person is here (I'm here), for a time outside the slots, or for an
+   * `answersId` that is no longer open. A resend of a `clientId` answers 201 with the stored suggestion.
    */
   @Post('dates/:id/suggestions')
   @ApiOperation({ operationId: 'suggestDateChange' })
@@ -412,9 +391,8 @@ export class DatesController {
   }
 
   /**
-   * `I agree` to the other person's pending suggestion (Date 05): it becomes the binding time or
-   * place. 409 when it is not pending any more (replaced, expired, agreed), is your own, or someone has
-   * arrived; the phone re-reads and shows the real state.
+   * `I agree` to the other person's pending suggestion (Date 05): it becomes the binding time.
+   * 409 when it is not pending any more (kept, replaced, expired) or is your own; the phone re-reads and shows the real state.
    */
   @Post('dates/:id/suggestions/:sid/agree')
   @ApiOperation({ operationId: 'agreeDateChange' })
@@ -427,6 +405,23 @@ export class DatesController {
     @Body() dto: AgreeChangeDto,
   ): Promise<ChangeSuggestionDto> {
     return this.changes.agree(id, sid, user.id, dto);
+  }
+
+  /**
+   * `Keep the original` on the other person's pending suggestion (SHOWUP-221): it closes as `kept` and the
+   * binding time stays. 409 when it is not pending any more (agreed, kept, replaced, expired) or is your
+   * own; the phone re-reads and shows the real state.
+   */
+  @Post('dates/:id/suggestions/:sid/keep')
+  @ApiOperation({ operationId: 'keepDateOriginal' })
+  @HttpCode(200)
+  @ApiOkResponse({ type: ChangeSuggestionDto })
+  async keepOriginal(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('sid', ParseUUIDPipe) sid: string,
+  ): Promise<ChangeSuggestionDto> {
+    return this.changes.keep(id, sid, user.id);
   }
 
   /**

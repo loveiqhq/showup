@@ -11,8 +11,6 @@
  */
 package com.showup.date
 
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.IntrinsicSize
 import com.showup.chat.ChatReason
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.InfiniteRepeatableSpec
@@ -93,7 +91,6 @@ import com.showup.imhere.dateOver
 import com.showup.imhere.hereClosed
 import com.showup.change.BindingNote
 import com.showup.change.ChangeCopy
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeRetryLine
 import com.showup.change.ChangeSuggestion
 import com.showup.change.DeadlineBox
@@ -127,6 +124,7 @@ import com.showup.designsystem.PrimaryButton
 import com.showup.designsystem.PrimaryButtonVariant
 import com.showup.designsystem.ShowUpCount
 import com.showup.change.changeClock
+import com.showup.change.changeOpen
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import com.showup.designsystem.ShowUpCountSize
@@ -312,7 +310,7 @@ internal fun TimePlaceCard(
                 style = SerifBold.copy(fontSize = 20.sp, lineHeight = (20 * 1.15).sp),
             )
         }
-        val timeTag = changeTagFor(date, ChangeKind.Time, now, zone)
+        val timeTag = changeTagFor(date, now, zone)
         Row(verticalAlignment = Alignment.Top) {
             IconTile(40.dp, 13.dp, SolidColor(Elevated), BrandIcon.Clock, 19.dp, Purple, 2.2f)
             Spacer(Modifier.width(12.dp))
@@ -324,7 +322,6 @@ internal fun TimePlaceCard(
         if (timeTag is ChangeTagText.Waiting) ChangeTag(timeTag, date.match.name, DATE_TIME_TAG)
         date.place?.let { place ->
             Box(Modifier.padding(vertical = 10.dp).fillMaxWidth().height(1.dp).background(Fg.copy(alpha = 0.10f)))
-            val placeTag = changeTagFor(date, ChangeKind.Place, now, zone)
             Row(verticalAlignment = Alignment.Top) {
                 IconTile(40.dp, 13.dp, SolidColor(Elevated), BrandIcon.MapPin, 19.dp, Purple, 2.2f)
                 Spacer(Modifier.width(12.dp))
@@ -336,15 +333,13 @@ internal fun TimePlaceCard(
                     } else {
                         Box(Modifier.padding(top = 3.dp)) { CopyAddress(copied, onCopy) }
                     }
-                    if (placeTag is ChangeTagText.Changed) ChangeTag(placeTag, date.match.name, DATE_PLACE_TAG)
                 }
             }
-            if (placeTag is ChangeTagText.Waiting) ChangeTag(placeTag, date.match.name, DATE_PLACE_TAG)
         }
         // ONE compact note while the viewer has any own suggestion waiting, with the CURRENT binding values.
         bindingNoteFor(date, zone)?.let {
             BindingNote(
-                date.match.name, it.time, it.place, it.deadline,
+                date.match.name, it.time, it.deadline,
                 Modifier.padding(top = 12.dp).testTag(DATE_BINDING_NOTE_TAG), compact = true,
             )
         }
@@ -352,11 +347,10 @@ internal fun TimePlaceCard(
 }
 
 const val DATE_TIME_TAG = "date:time-change-tag"
-const val DATE_PLACE_TAG = "date:place-change-tag"
 const val DATE_BINDING_NOTE_TAG = "date:binding-note"
 
 /**
- * The line under the time or place value while a change is live (`ChangeTag`). Waiting: the amber box (pad 9 11,
+ * The line under the time while a change is live (`ChangeTag`). Waiting: the amber box (pad 9 11,
  * radius 12, `clock` 15 / 2.4, gap 9), `Waiting for {name} to agree` 13.5 / 700 over `You suggested {value}`
  * 12.5 / 500 with the value bold. Changed: `refresh` 12 / 2.4, gap 6, 4 above, 12.5 muted, `Changed` bold in ink and
  * `was {original}` struck. Changed sits under the value, in the text column. Waiting is the card's full width under
@@ -491,8 +485,8 @@ internal fun CoordinateModule(
     agreeing: Boolean = false,
     agreeFailed: Boolean = false,
     onAgree: () -> Unit = {},
-    /** `Suggest another` while the chat is locked: the picker of the request's kind (the host's route). */
-    onSuggestAnother: (ChangeKind) -> Unit = {},
+    /** `Suggest another` while the chat is locked: the picker (the host's route), with the id of the request it answers. */
+    onSuggestAnother: (String) -> Unit = {},
     /**
      * Date 03 N: when the other person's I'm here was stored, while this phone has not cleared the card (`DateUi.arrival`);
      * null draws no N.
@@ -524,7 +518,7 @@ internal fun CoordinateModule(
     date.changeRequest?.takeIf { requestShown(date, arrival) }?.let { request ->
         RequestCoordinate(
             date, request, state == DateState.Locked, now, zone, agreeing, agreeFailed, onOpenChat, onAgree,
-            { onSuggestAnother(request.kind) }, modifier,
+            if (changeOpen(date, now)) { { onSuggestAnother(request.id) } } else null, modifier,
         )
         return
     }
@@ -720,12 +714,14 @@ const val DATE_REQUEST_RETRY_TAG = "date:request-retry"
 const val DATE_REQUEST_OPENS_TAG = "date:request-opens"
 
 /**
- * Date 05 E and J: the match suggested a new time or place. The hoisted card's frame in orange whatever the reason
+ * Date 05 E and J: the match suggested a new time. The hoisted card's frame in orange whatever the reason
  * (one look for every "needs a reaction" card; the badge inside keeps its own tone), count 1 with the pulse, the 4
  * rail. Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its
- * baseline, a place's `{Type} · {address}`. Under it the amber deadline box, then two 48 pills, gap 8: the first
+ * baseline. Under it the amber deadline box, then two 48 pills, gap 8: the first
  * `Open chat` (the chat is open, E) or `Suggest another` (locked, J), the second `I agree` -- the binding action
- * sits second, so a quick tap on the first never agrees. L's red line retries; J adds `Messaging opens at {opensAt}`.
+ * sits second, so a quick tap on the first never agrees. Locked with no new suggestion possible (the picker would be
+ * empty), [onSuggestAnother] is null and `I agree` stands alone, full width. L's red line retries; J adds
+ * `Messaging opens at {opensAt}`.
  */
 @Composable
 private fun RequestCoordinate(
@@ -738,7 +734,7 @@ private fun RequestCoordinate(
     agreeFailed: Boolean,
     onOpenChat: () -> Unit,
     onAgree: () -> Unit,
-    onSuggestAnother: () -> Unit,
+    onSuggestAnother: (() -> Unit)?,
     modifier: Modifier,
 ) {
     val tone = ReasonTone.Orange
@@ -747,7 +743,7 @@ private fun RequestCoordinate(
         date.match, 1, tone, ChangeCopy.REQUEST_TAG, text.needs, modifier,
         footer = {
             Spacer(Modifier.height(10.dp))
-            DeadlineBox(text.deadline, text.bindingTime, text.bindingPlace)
+            DeadlineBox(text.deadline, text.bindingTime)
             Spacer(Modifier.height(14.dp))
             RequestButtons(tone, locked, agreeing, if (locked) onSuggestAnother else onOpenChat, onAgree)
             if (agreeFailed) {
@@ -766,7 +762,7 @@ private fun RequestCoordinate(
             }
         },
     ) {
-        ReasonBadge(text.reason, onLight = true)
+        ReasonBadge(ChatReason.ChangeTime, onLight = true)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(ChangeCopy.CARD_THEY.format(date.match.name), color = Muted, fontFamily = Manrope, fontSize = 13.sp)
             val value = TextStyle(fontFamily = Lora, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = (22 * 1.15).sp, color = Fg)
@@ -777,7 +773,6 @@ private fun RequestCoordinate(
                 },
                 gap = 10.dp,
             )
-            text.placeLine?.let { Text(it, color = Muted, fontFamily = Manrope, fontSize = 12.5.sp) }
         }
     }
 }
@@ -787,9 +782,13 @@ private fun RequestCoordinate(
  * one node per button for TalkBack -- and `I agree` sits at .6, as the 194 End date and 195 waits do.
  */
 @Composable
-private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean, onFirst: () -> Unit, onAgree: () -> Unit) {
+private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean, onFirst: (() -> Unit)?, onAgree: () -> Unit) {
     val pill = RoundedCornerShape(50)
     val inert = Modifier.semantics(mergeDescendants = true) { role = Role.Button; disabled() }
+    if (onFirst == null) {
+        RequestAgree(tone, agreeing, inert, onAgree, Modifier.fillMaxWidth())
+        return
+    }
     // Side by side while both labels fit a half, stacked full width (the first on top, the binding I agree below)
     // when one does not: a pill is 48 as drawn and grows with its text, never truncated (the 196 fit sweep).
     ButtonPair(
@@ -802,7 +801,9 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
                     .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onFirst))
                     .background(Elevated, pill)
                     .border(1.5.dp, tone.chipBorder, pill)
-                    .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
+                    // Only the border: the reference centres the label with no side padding, and at 390 `Suggest another`
+                    // fits its half only that way (221 F draws the two side by side).
+                    .padding(horizontal = 1.5.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -813,23 +814,26 @@ private fun RequestButtons(tone: ReasonTone, locked: Boolean, agreeing: Boolean,
                 )
             }
         },
-        second = {
-            Row(
-                Modifier
-                    .heightIn(min = 48.dp)
-                    .alpha(if (agreeing) 0.6f else 1f)
-                    .testTag(DATE_REQUEST_AGREE_TAG)
-                    .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onAgree))
-                    .pillShadows(SolidColor(tone.fg), ShadowCta)
-                    .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(BrandIcon.Check, 17.dp, tint = Elevated, strokeWidth = 2.6f)
-                Text(ChangeCopy.I_AGREE, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            }
-        },
+        second = { RequestAgree(tone, agreeing, inert, onAgree) },
     )
+}
+
+@Composable
+private fun RequestAgree(tone: ReasonTone, agreeing: Boolean, inert: Modifier, onAgree: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .heightIn(min = 48.dp)
+            .alpha(if (agreeing) 0.6f else 1f)
+            .testTag(DATE_REQUEST_AGREE_TAG)
+            .then(if (agreeing) inert else Modifier.pressable(Role.Button, onClick = onAgree))
+            .pillShadows(SolidColor(tone.fg), ShadowCta)
+            .padding(horizontal = PAIR_BUTTON_PADDING, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(BrandIcon.Check, 17.dp, tint = Elevated, strokeWidth = 2.6f)
+        Text(ChangeCopy.I_AGREE, color = Elevated, fontFamily = Manrope, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    }
 }
 
 const val DATE_IM_HERE_TAP_TAG = "date:im-here-tap"

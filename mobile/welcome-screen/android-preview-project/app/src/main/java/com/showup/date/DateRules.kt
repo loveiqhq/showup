@@ -9,12 +9,11 @@
 package com.showup.date
 
 import com.showup.change.ChangeCopy
-import com.showup.change.ChangeKind
 import com.showup.change.ChangeStatus
 import com.showup.change.ChangeSuggestion
 import com.showup.change.changeClock
 import com.showup.change.changeDeadline
-import com.showup.chat.ChatReason
+import com.showup.change.changeOpen
 import com.showup.date.cancel.cancelLinkShown
 import com.showup.search.interestLabel
 import com.showup.search.meetTime
@@ -61,9 +60,6 @@ fun callOffShown(date: ActiveDate, arrival: Instant?): Boolean = arrival == null
 fun requestShown(date: ActiveDate, arrival: Instant?): Boolean =
     arrival == null && date.callOffRequest == null && date.changeRequest != null
 
-/** Minutes before the meet time at which the Change meet time pill hides in place: the server's cutoff (R3). */
-const val CHANGE_PILL_CLOSES_MIN = 45L
-
 /**
  * The locked card's one `Change meet time` pill, and the line over it (R3): in A only (nothing hoisted: a request or a
  * call-off takes the slot), while the server says a change is allowed (no stored I'm here, a later slot exists) and the
@@ -72,8 +68,7 @@ const val CHANGE_PILL_CLOSES_MIN = 45L
 fun changePillShown(date: ActiveDate, state: DateState, now: Instant): Boolean =
     state == DateState.Locked &&
         date.changeRequest == null && date.callOffRequest == null &&
-        date.changeAllowed &&
-        now < date.meetAt.minusSeconds(CHANGE_PILL_CLOSES_MIN * 60)
+        changeOpen(date, now)
 
 /** What the end of the scroll holds in place of Date 07's old link (R6 to R8). */
 sealed interface CancelSlot {
@@ -235,7 +230,7 @@ fun withBreakableNames(date: ActiveDate): ActiveDate = date.copy(
 
 // ── Date 05: the purple card's change tags and note, and the request card's text ─────────────
 
-/** What sits under the time or place value on the purple card: the viewer's own waiting suggestion, or the agreed change. */
+/** What sits under the time value on the purple card: the viewer's own waiting suggestion, or the agreed change. */
 sealed interface ChangeTagText {
     /** `Waiting for {name} to agree` / `You suggested {value}`: amber, the BINDING value stays big above it. */
     data class Waiting(val value: String) : ChangeTagText
@@ -245,58 +240,49 @@ sealed interface ChangeTagText {
 }
 
 /**
- * The tag under the [kind]'s value (the reference's `shownTag`). The match's pending suggestion never gets one: purple
+ * The tag under the meet time (the reference's `shownTag`). The match's pending suggestion never gets one: purple
  * is what is real, orange what needs a reaction (3 Nov 2026). The viewer's own waiting suggestion wins over an earlier
- * agreed change of the same kind: it is the one that needs an answer from the match. `Changed` is hidden after the
+ * agreed change: it is the one that needs an answer from the match. `Changed` is hidden after the
  * meet time, and appears only once a change was agreed (the server sends the original then).
  */
-fun changeTagFor(date: ActiveDate, kind: ChangeKind, now: Instant, zone: ZoneId): ChangeTagText? {
+fun changeTagFor(date: ActiveDate, now: Instant, zone: ZoneId): ChangeTagText? {
     val change = date.change ?: return null
-    val own = change.pending.firstOrNull { it.byYou && it.kind == kind && it.status == ChangeStatus.Pending }
+    val own = change.pending.firstOrNull { it.byYou && it.status == ChangeStatus.Pending }
     if (own != null) {
-        val value = if (kind == ChangeKind.Time) own.time?.let { changeClock(it, zone) } else own.place?.name
-        return value?.let { ChangeTagText.Waiting(it) }
+        return own.time?.let { changeClock(it, zone) }?.let { ChangeTagText.Waiting(it) }
     }
-    val was = if (kind == ChangeKind.Time) change.timeWas?.let { changeClock(it, zone) } else change.placeWas
+    val was = change.timeWas?.let { changeClock(it, zone) }
     return if (was != null && now < date.meetAt) ChangeTagText.Changed(was) else null
 }
 
-/** The compact binding note's values: the CURRENT binding time and place and the binding deadline (D). */
-data class BindingNoteValues(val time: String, val place: String, val deadline: String)
+/** The compact binding note's values: the CURRENT binding time and its deadline (D). */
+data class BindingNoteValues(val time: String, val deadline: String)
 
-/** One note at the card's bottom while the viewer has ANY own pending suggestion -- one, even with a time and a place. */
+/** One note at the card's bottom while the viewer has an own pending suggestion. */
 fun bindingNoteFor(date: ActiveDate, zone: ZoneId): BindingNoteValues? {
     val pending = date.change?.pending?.any { it.byYou && it.status == ChangeStatus.Pending } == true
     if (!pending) return null
-    return BindingNoteValues(changeClock(date.meetAt, zone), date.place?.name.orEmpty(), changeClock(changeDeadline(date.meetAt), zone))
+    return BindingNoteValues(changeClock(date.meetAt, zone), changeClock(changeDeadline(date.meetAt), zone))
 }
 
 /** Every string the request card (E, J) draws from the date and the request. */
 data class RequestCardText(
-    val reason: ChatReason,
     val needs: String,
     val value: String,
     val was: String,
-    /** `{Type} · {address}`, a place's only. */
-    val placeLine: String?,
     val deadline: String,
     val bindingTime: String,
-    val bindingPlace: String,
     /** J's `Messaging opens at {opensAt}`: the unlock, meet - 1:30. */
     val opensLine: String,
 )
 
 fun requestCardText(date: ActiveDate, request: ChangeSuggestion, now: Instant, zone: ZoneId): RequestCardText {
-    val isTime = request.kind == ChangeKind.Time
     return RequestCardText(
-        reason = if (isTime) ChatReason.ChangeTime else ChatReason.ChangePlace,
         needs = ChangeCopy.NEEDS_ANSWER.format(unreadTime(request.createdAt, now, zone)),
-        value = if (isTime) request.time?.let { changeClock(it, zone) }.orEmpty() else request.place?.name.orEmpty(),
-        was = if (isTime) changeClock(request.wasTime, zone) else request.wasPlaceName.orEmpty(),
-        placeLine = request.place?.takeIf { !isTime }?.let { "${com.showup.change.placeTypeLabel(it.type)} · ${it.address}" },
+        value = request.time?.let { changeClock(it, zone) }.orEmpty(),
+        was = changeClock(request.wasTime, zone),
         deadline = changeClock(request.deadline, zone),
         bindingTime = changeClock(date.meetAt, zone),
-        bindingPlace = date.place?.name.orEmpty(),
         opensLine = ChangeCopy.MESSAGING_OPENS.format(changeClock(date.unlockAt, zone)),
     )
 }

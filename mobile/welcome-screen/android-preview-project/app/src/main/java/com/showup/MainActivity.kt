@@ -96,7 +96,6 @@ import com.showup.date.partnerend.PartnerEndedRoute
 import com.showup.date.partnerend.meetClockOf
 import com.showup.date.partnerend.partnerEndedScreenId
 import com.showup.date.partnerend.showPartnerEnded
-import com.showup.date.OutcomeReason
 import com.showup.date.ApiCancelStore
 import com.showup.date.CancelStore
 import com.showup.date.cancel.CancelActions
@@ -145,7 +144,6 @@ import com.showup.imhere.partnerButtonShown
 import com.showup.chat.ChatViewModel
 import com.showup.change.ApiChangeStore
 import com.showup.change.ChangeEntry
-import com.showup.change.ChangeKind
 import com.showup.change.ChangePickerScreen
 import com.showup.change.ChangePickerViewModel
 import com.showup.change.ChangeSheetContext
@@ -166,7 +164,6 @@ import com.showup.date.calloff.CallOffStore
 import com.showup.date.calloff.SharedPrefsCallOffLedger
 import com.showup.date.calloff.showCalledOff
 import com.showup.date.calloff.showCallOffExpired
-import com.showup.date.partnerend.meetClockOf
 import com.showup.chat.partnerEndedReferrer
 import com.showup.chat.partnerEndedRoute
 import androidx.navigation.toRoute
@@ -224,9 +221,7 @@ import com.showup.profile.AndroidPhotoAccess
 import com.showup.profile.BasicsRepository
 import com.showup.profile.CameraAccess
 import com.showup.profile.CameraAskLog
-import com.showup.profile.MediaCapability
 import com.showup.profile.MediaCaptureScreen
-import com.showup.profile.MediaEntryPoint
 import com.showup.profile.MediaKind
 import com.showup.profile.MediaPermission
 import com.showup.profile.MediaRepository
@@ -282,7 +277,6 @@ import com.showup.dev.DemoStep
 import com.showup.dev.demoLanding
 import com.showup.dev.demoPartnerEnd
 import com.showup.dev.demoSteps
-import com.showup.dev.demoQuery
 import com.showup.dev.devLiveFrame
 import com.showup.date.DateStore
 import com.showup.change.ChangeStore
@@ -1559,6 +1553,8 @@ class MainActivity : ComponentActivity() {
 
             // DEBUG ONLY: a Date 05 frame opened live lands, once its date is read, where its picture is drawn: the
             // Date screen, the chat, or a picker over the chat (entry `chat_chip`, as the dock's chips open it).
+            // The effect starts before the date is read, when there is no chat model yet: the steps read the live one.
+            val liveChat by androidx.compose.runtime.rememberUpdatedState(chat)
             LaunchedEffect(devDate) {
                 if (!BuildConfig.DEBUG) return@LaunchedEffect
                 val frame = devDate?.frame ?: return@LaunchedEffect
@@ -1579,6 +1575,7 @@ class MainActivity : ComponentActivity() {
                     date.foreground()
                     return@LaunchedEffect
                 }
+                if (demoLanding(frame) == DemoLanding.Chat) openChat()
                 // SHOWUP-213 and 214: the sheet the frame draws, opened by the calls its own taps make. Each model
                 // is bound to the date by the host's own effect, so wait for that first.
                 val steps = demoSteps(frame)
@@ -1597,21 +1594,20 @@ class MainActivity : ComponentActivity() {
                         DemoStep.ConfirmCancel -> dateCancel.cancel()
                         // SHOWUP-215: G (and H) are the chat's own sheet, opened by the call the declined card's button makes.
                         DemoStep.OpenCallOffCancel -> {
-                            chat?.ui?.first { it.date != null && it.callOffMode != null }
-                            chat?.openCancelSheet()
+                            liveChat?.ui?.first { it.date != null && it.callOffMode != null }
+                            liveChat?.openCancelSheet()
                         }
-                        DemoStep.ConfirmCallOffCancel -> chat?.confirmCancel()
+                        DemoStep.ConfirmCallOffCancel -> liveChat?.confirmCancel()
+                        // SHOWUP-220 C and D: the tap on the chip, so the guide is up.
+                        DemoStep.PickCantMakeIt -> {
+                            liveChat?.ui?.first { it.date != null && !it.loading }
+                            liveChat?.pick(com.showup.chat.ChatReason.CantMakeIt, com.showup.chat.ChipSurface.Entry)
+                        }
                     }
                 }
-                val kind = when (demoLanding(frame)) {
-                    DemoLanding.DateScreen -> return@LaunchedEffect
-                    DemoLanding.Chat -> null
-                    DemoLanding.TimePicker -> ChangeKind.Time
-                    DemoLanding.PlacePicker -> ChangeKind.Place
-                }
-                openChat()
-                if (kind != null) {
-                    navController.navigate(AppRoute.ChangePicker(kind.wire, ChangeEntry.ChatChip.wire, demoQuery(frame))) { launchSingleTop = true }
+                if (demoLanding(frame) == DemoLanding.TimePicker) {
+                    openChat()
+                    navController.navigate(AppRoute.ChangePicker(ChangeEntry.ChatChip.wire)) { launchSingleTop = true }
                 }
             }
 
@@ -3035,7 +3031,7 @@ class MainActivity : ComponentActivity() {
                         LaunchedEffect(cancelUi.openPicker) {
                             if (!cancelUi.openPicker) return@LaunchedEffect
                             dateCancel.consumePicker()
-                            navController.navigate(AppRoute.ChangePicker(ChangeKind.Time.wire, ChangeEntry.CancelSheet.wire)) { launchSingleTop = true }
+                            navController.navigate(AppRoute.ChangePicker(ChangeEntry.CancelSheet.wire)) { launchSingleTop = true }
                         }
                         // Message {name}: the sheet is closed, nothing is cancelled, the chat opens.
                         LaunchedEffect(cancelUi.openChat) {
@@ -3148,6 +3144,7 @@ class MainActivity : ComponentActivity() {
                                                 opens = imHereClock(d.imHere.opensAt, zone),
                                                 closes = imHereClock(d.imHere.closesAt, zone),
                                                 onTap = { imHere?.tap(ImHereEntry.DateScreen) },
+                                                onShowCode = { imHere?.showMyCode() },
                                                 onScan = { imHere?.openScanner() },
                                                 scanShown = !dateOver(d.meetAt, shown.now),
                                             )
@@ -3185,8 +3182,8 @@ class MainActivity : ComponentActivity() {
                                     onOpenChat = ::openChatFromCard,
                                     onAgree = date::agreeRequest,
                                     // Only `change_picker_opened`: no chip was tapped (the ticket's tracking rule).
-                                    onSuggestAnother = { kind ->
-                                        navController.navigate(com.showup.change.counterCardRoute(kind)) { launchSingleTop = true }
+                                    onSuggestAnother = { answered ->
+                                        navController.navigate(com.showup.change.counterCardRoute(answered)) { launchSingleTop = true }
                                     },
                                     // `action_chip_used` first, then the picker (whose own open fires `change_picker_opened`).
                                     // The call-off card's `Keep the date` / `Agree` (Date 11, entry date_screen); null while an answer is on its way draws them inert.
@@ -3224,7 +3221,7 @@ class MainActivity : ComponentActivity() {
                                             date.copied()
                                         }
                                     },
-                                    onSeeProfile = dateProfile::open,
+                                    onSeeProfile = { dateProfile.open(shown.date?.match?.showUp) },
                                     // Locked tabs never call this: only Settings does, and it fires nothing --
                                     // `tab_switched` needs a tab it switched from, and no tab is active here.
                                     onTab = { tab -> if (tab == Tab.Settings) goTo(FlowScreen.CheckInSettings) },
@@ -3371,6 +3368,9 @@ class MainActivity : ComponentActivity() {
                 BackHandler(onBack = leave)
                 // The chat's reads are the freshest while it is up (the Date model does not poll then).
                 LaunchedEffect(ui.date) { ui.date?.let(gate::bind) }
+                // And what this phone just stored (an I'm here from the chip) reaches the chat at once, before its next read:
+                // the chips it closes hide in place (SHOWUP-220).
+                LaunchedEffect(ui.date, imHereUi) { ui.date?.let { vm.hold(imHereView(it, imHereUi)) } }
                 // Ended from anywhere -- this phone, the match, a second tap -- or gone some other way.
                 LaunchedEffect(ui.outcome) {
                     ui.outcome?.let {
@@ -3406,7 +3406,7 @@ class MainActivity : ComponentActivity() {
                     ui = ui,
                     zone = zone,
                     onBack = leave,
-                    // `I arrived at the spot` before this person's own I'm here is the one tap (entry `chat_chip`, R4):
+                    // `I arrived` before this person's own I'm here is the one tap (entry `chat_chip`, R4):
                     // the chip's event first, then I'm here's.
                     onPick = { r, s ->
                         val picker = changePickerRoute(r, s)
@@ -3416,8 +3416,11 @@ class MainActivity : ComponentActivity() {
                             vm.pick(r, s)
                             focus.clearFocus()
                             keyboard?.hide()
+                            ui.date?.let(date::hold)
                             navController.navigate(picker) { launchSingleTop = true }
                         } else {
+                            // The window on this tap's clock: under the chat nothing else moves it between reads.
+                            gate.tick()
                             val taps = chipTaps(r, gate.ui.value)
                             vm.pick(r, s, taps)
                             if (taps) {
@@ -3434,11 +3437,13 @@ class MainActivity : ComponentActivity() {
                     onRetry = vm::retry,
                     onResend = vm::resend,
                     onAgree = vm::agree,
+                    onKeep = vm::keep,
                     // Suggest another on a card in the thread: change_picker_opened only, entry counter_thread.
-                    onCounter = { kind ->
+                    onCounter = { answered ->
                         focus.clearFocus()
                         keyboard?.hide()
-                        navController.navigate(counterThreadRoute(kind)) { launchSingleTop = true }
+                        ui.date?.let(date::hold)
+                        navController.navigate(counterThreadRoute(answered)) { launchSingleTop = true }
                     },
                     callOff = com.showup.chat.CallOffActions(
                         onOffer = vm::requestCallOff,
@@ -3455,9 +3460,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // THE TIME OR PLACE PICKER (SHOWUP-196, Date 05), pushed over the Date screen or the chat with the
+            // THE TIME PICKER (SHOWUP-196, Date 05), pushed over the Date screen or the chat with the
             // chat's push and pop, and back is Cancel. The model is the route entry's, so a rotation keeps the
-            // selection; the route carries only the kind and where it was opened from.
+            // selection; the route carries only where it was opened from and, for Suggest another, what it answers.
             composable<AppRoute.ChangePicker>(
                 enterTransition = {
                     val ms = if (motion.enabled) Motion.SCREEN else 0
@@ -3469,13 +3474,12 @@ class MainActivity : ComponentActivity() {
                 },
             ) { entry ->
                 val route = entry.toRoute<AppRoute.ChangePicker>()
-                val kind = ChangeKind.fromWire(route.kind)
                 val from = ChangeEntry.fromWire(route.entry)
                 val d = dateState.date
                 // A route this build cannot read is popped. A date that is not here YET is waited for: after process
                 // death the route is restored before the launch read has landed, and popping then threw away the
                 // picker. Only a read that has finished with no date (ended elsewhere) leaves.
-                if (kind == null || from == null || (d == null && !dateState.loading)) {
+                if (from == null || (d == null && !dateState.loading)) {
                     LaunchedEffect(Unit) { navController.popBackStack() }
                     return@composable
                 }
@@ -3488,7 +3492,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val vm: ChangePickerViewModel = viewModel(
                     factory = viewModelFactory {
-                        initializer { ChangePickerViewModel(kind, from, changeStore, analytics = AppAnalytics, saved = createSavedStateHandle()) }
+                        initializer { ChangePickerViewModel(from, changeStore, analytics = AppAnalytics, saved = createSavedStateHandle(), answersId = route.answers) }
                     },
                 )
                 val ui by vm.ui.collectAsStateWithLifecycle()
@@ -3510,12 +3514,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(ui.closed) { if (ui.closed) navController.popBackStack() }
                 BackHandler(onBack = vm::cancel)
                 ChangePickerScreen(
-                    ctx = ChangeSheetContext(d.match.name, d.meetAt, d.place?.name.orEmpty(), d.change?.slots.orEmpty(), zone),
+                    ctx = ChangeSheetContext(d.match.name, d.meetAt, d.change?.slots.orEmpty(), zone),
                     ui = ui,
-                    onSelectSlot = vm::selectSlot,
-                    onSelectPlace = vm::selectPlace,
-                    onQuery = vm::setQuery,
-                    onRetry = vm::retryPlaces,
+                    onSelect = vm::selectSlot,
                     onSuggest = vm::suggest,
                     onCancel = vm::cancel,
                 )
@@ -3870,8 +3871,8 @@ class MainActivity : ComponentActivity() {
                                     DevDateAction.Message -> dateStore.messageFromMatch(com.showup.chat.ChatReason.RunningLate, DateSamples.UNREAD_BODY)
                                     DevDateAction.MatchCantMakeIt -> dateStore.messageFromMatch(com.showup.chat.ChatReason.CantMakeIt, ChatSamples.MATCH_CANT_MAKE_IT)
                                     DevDateAction.PartnerChecksIn -> dateStore.partnerChecksIn()
-                                    DevDateAction.MatchSuggestsTime -> dateStore.matchSuggests(com.showup.change.ChangeKind.Time)
-                                    DevDateAction.MatchSuggestsPlace -> dateStore.matchSuggests(com.showup.change.ChangeKind.Place)
+                                    DevDateAction.MatchSuggestsTime -> dateStore.matchSuggests()
+                                    DevDateAction.MatchKeeps -> dateStore.matchKeeps()
                                     DevDateAction.MatchAgrees -> dateStore.matchAgrees()
                                     DevDateAction.ExpireSuggestions -> dateStore.expireSuggestions()
                                     DevDateAction.PartnerCancels -> dateStore.partnerCancels()

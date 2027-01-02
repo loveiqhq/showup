@@ -78,6 +78,9 @@ enum class ImHerePopup {
     /** I: Show your code instead (not confirmed yet). */
     QrFallback,
 
+    /** Show my code, from the bar after meet + 30 with no I'm here of your own (addendum 2). */
+    QrClosed,
+
     /** L: Let {name} scan your code (from K's button). */
     QrArrived,
 
@@ -280,6 +283,18 @@ class ImHereViewModel(
 
     // ── the code (H, I, L) and "{name} is here" (J) ──────────────────────────────────────────
 
+    /**
+     * C's `Show my code`: after the window, with no I'm here of your own, your code for {name} to scan (addendum 2). One
+     * scan confirms both, so nothing is stored here. Reported as `fallback`: §54 has no value of its own for it.
+     */
+    fun showMyCode(): Boolean {
+        val ui = _ui.value
+        if (dateId == null || ui.state != ImHereState.None || windowNow(ui) != ImHereWindow.Closed) return false
+        if (ui.busy || ui.popup == ImHerePopup.Locating) return false
+        showCode(ImHerePopup.QrClosed, ImHereCodeReason.Fallback)
+        return true
+    }
+
     /** K's `{name} is here`: L, your code for {name} to scan. */
     fun partnerArrived(): Boolean {
         val ui = _ui.value
@@ -442,9 +457,17 @@ class ImHereViewModel(
         }
     }
 
-    /** E, F, G or P, and its `arrival_check_failed`. Nothing was stored and the state is as it was. */
+    /**
+     * E, F, G or P, and its `arrival_check_failed`. A read that landed while the check ran may already say you are here (the
+     * other person confirmed you, or the tap was stored and its answer lost): that shows instead, never an error over it.
+     */
     private fun failed(sheet: ImHerePopup) {
         val id = dateId ?: return
+        val state = _ui.value.state
+        if (state == ImHereState.Both || (state == ImHereState.You && last is Attempt.Tap)) {
+            _ui.update { it.copy(popup = sheet, busy = false) }
+            return settle()
+        }
         val reason = when (sheet) {
             ImHerePopup.NoFix -> ImHereFailReason.NoFix
             ImHerePopup.Approx -> ImHereFailReason.Approximate
@@ -557,6 +580,6 @@ class ImHereViewModel(
 
     private companion object {
         val ERROR_SHEETS = setOf(ImHerePopup.NoFix, ImHerePopup.Approx, ImHerePopup.NotSaved, ImHerePopup.TooFar)
-        val CODE_SHEETS = setOf(ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrArrived)
+        val CODE_SHEETS = setOf(ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrClosed, ImHerePopup.QrArrived)
     }
 }

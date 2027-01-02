@@ -340,6 +340,25 @@ final class CallOffModelTests: XCTestCase {
         XCTAssertNil(model.state.date?.callOffForYou, "kept leaves the Date screen's slot")
     }
 
+    func testAReadAskedBeforeKeepDoesNotBringTheRequestBack() async {
+        let kept = CallOff(sentAt: meet.addingTimeInterval(-81 * 60), deadline: meet, requestedByYou: false, status: .kept)
+        let store = FakeCallOffStore(requested: asked(byYou: true), answered: .kept(kept))
+        let dates = FakeDateStore()
+        let before = date(asked(byYou: false))
+        await dates.setRead(.success(.active(before)))
+        let model = DateModel(store: dates, clock: { [unowned self] in self.now }, pollEvery: 60, callOffs: store)
+        model.arrived(referrer: nil)
+        await settle()
+        await dates.pauseNextRead()
+        model.foreground() // a read on its way
+        await settle(0.05)
+        model.answerCallOff(.keep)
+        await settle(0.05)
+        await dates.resumeRead(.success(.active(before)))
+        await settle(0.05)
+        XCTAssertNil(model.state.date?.callOffForYou)
+    }
+
     // MARK: Match again
 
     func testEveryTapIsSentAndShownAtOnceAndAFailedTapPutsTheStoredAnswerBack() async {

@@ -185,22 +185,20 @@ export function arrivalConfirmedEvent(p: {
 
 export const CHANGE_SUGGESTED = 'change_suggested';
 export const CHANGE_AGREED = 'change_agreed';
+export const CHANGE_KEPT = 'change_kept';
 export const CHANGE_EXPIRED = 'change_expired';
 
 /**
- * `change_suggested` (Date 05, registry 1.4.28, server). On the accepted write only; the binding
- * values do not change. `offset_min` is time only (suggested minus the binding time, always > 0),
- * `from_search` place only; the other kind's field is null. Never a place name, address, coordinate
- * or distance.
+ * `change_suggested` (Date 05, server). On the accepted write only; the binding time does not change.
+ * `kind` is always `time` since places stopped changing (taxonomy 1.4.45). `offset_min` is the suggested
+ * minus the binding time, always > 0.
  */
 export function changeSuggestedEvent(p: {
   dateId: string;
   suggestionId: string;
-  kind: 'time' | 'place';
   entry: string;
   replaces: 'none' | 'own' | 'theirs';
-  offsetMin: number | null;
-  fromSearch: boolean | null;
+  offsetMin: number;
   minutesToDeadline: number;
   minutesBeforeStart: number;
 }): AnalyticsEventSpec {
@@ -209,11 +207,10 @@ export function changeSuggestedEvent(p: {
     properties: {
       date_id: p.dateId,
       suggestion_id: p.suggestionId,
-      kind: p.kind,
+      kind: 'time',
       entry: p.entry,
       replaces: p.replaces,
       offset_min: p.offsetMin,
-      from_search: p.fromSearch,
       minutes_to_deadline: p.minutesToDeadline,
       minutes_before_start: p.minutesBeforeStart,
     },
@@ -224,7 +221,6 @@ export function changeSuggestedEvent(p: {
 export function changeAgreedEvent(p: {
   dateId: string;
   suggestionId: string;
-  kind: 'time' | 'place';
   surface: 'coordinate_card' | 'thread';
   secondsSinceSuggested: number;
   minutesToDeadline: number;
@@ -234,7 +230,7 @@ export function changeAgreedEvent(p: {
     properties: {
       date_id: p.dateId,
       suggestion_id: p.suggestionId,
-      kind: p.kind,
+      kind: 'time',
       surface: p.surface,
       seconds_since_suggested: p.secondsSinceSuggested,
       minutes_to_deadline: p.minutesToDeadline,
@@ -242,15 +238,33 @@ export function changeAgreedEvent(p: {
   };
 }
 
-/** `change_expired`: the expiry job found it still pending at meet - 0:45. A replaced one never expires. */
+/** `change_kept` (taxonomy 1.4.45): `Keep the original` accepted. A tap the server rejects fires nothing. */
+export function changeKeptEvent(p: {
+  dateId: string;
+  suggestionId: string;
+  secondsSinceSuggested: number;
+  minutesToDeadline: number;
+}): AnalyticsEventSpec {
+  return {
+    eventName: CHANGE_KEPT,
+    properties: {
+      date_id: p.dateId,
+      suggestion_id: p.suggestionId,
+      kind: 'time',
+      seconds_since_suggested: p.secondsSinceSuggested,
+      minutes_to_deadline: p.minutesToDeadline,
+    },
+  };
+}
+
+/** `change_expired`: the expiry job found it still pending at meet - 0:45. A replaced or kept one never expires. */
 export function changeExpiredEvent(
   dateId: string,
   suggestionId: string,
-  kind: 'time' | 'place',
 ): AnalyticsEventSpec {
   return {
     eventName: CHANGE_EXPIRED,
-    properties: { date_id: dateId, suggestion_id: suggestionId, kind },
+    properties: { date_id: dateId, suggestion_id: suggestionId, kind: 'time' },
   };
 }
 

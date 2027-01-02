@@ -136,14 +136,6 @@ class DateScreenTest {
         onAllNodesWithText("Open chat").assertCountEquals(0)
     }
 
-    private fun withChange(slots: Int = 1, allowed: Boolean = true, cutoff: Instant = meet.minusSeconds(1800)) = ui().let {
-        it.copy(
-            date = it.date!!.copy(
-                change = com.showup.change.DateChange(cutoff, allowed, List(slots) { n -> meet.plusSeconds(900L * (n + 1)) }, null, null, emptyList()),
-            ),
-        )
-    }
-
     private fun allowed(now: Instant = locked, change: Boolean = true) =
         ui(now).let { it.copy(date = it.date!!.copy(changeAllowed = change)) }
 
@@ -196,7 +188,7 @@ class DateScreenTest {
         onAllNodesWithText("Request to change the meet time.").assertCountEquals(0)
         onAllNodesWithText("Change meet time").assertCountEquals(0)
         val layouts = mutableListOf<TextLayoutResult>()
-        onNodeWithText("Running late / Can't find your date at the spot? Tell Leonie here!", useUnmergedTree = true)
+        onNodeWithText("Running late / Can't find your date at the meeting point? Tell Leonie here!", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val hint = layouts.single()
         assertTrue("the full hint wraps at 390", hint.lineCount >= 2)

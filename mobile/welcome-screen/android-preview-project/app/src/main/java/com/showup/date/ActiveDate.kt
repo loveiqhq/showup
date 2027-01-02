@@ -87,8 +87,7 @@ data class ActiveDate(
     /** The viewer has opened the chat past its tutorial on this date (Date 02); false shows the tutorial. */
     val chatTutorialSeen: Boolean,
     /**
-     * Date 05: the cutoff, the later slots and the open suggestions. Null from a server before Date 05, which
-     * shows no change tile or chip (the one gate, `ChangeRules`).
+     * Date 05: the later slots, the open suggestion and the original time. Null from a server before Date 05.
      */
     val change: DateChange? = null,
     /** Date 05: the match's open suggestion with the earliest deadline, for the hoisted request card. */
@@ -101,7 +100,7 @@ data class ActiveDate(
      * person's card). A date built without one (samples, previews) has nobody here yet, its window from [meetAt].
      */
     val imHere: ImHere = ImHere.initial(meetAt),
-    /** Date 01 update (SHOWUP-212): the Change meet time pill may show (the server's three conditions; false from a server with no `change` block). */
+    /** A later time can still be suggested, the server's word (SHOWUP-212, 221). Read through `changeOpen` (`ChangeRules`), never alone. */
     val changeAllowed: Boolean = false,
     /** Date 01 update: Cancel my date is gone for good, and why. Null while the link is there. */
     val cancelLinkGone: CancelLinkGone? = null,

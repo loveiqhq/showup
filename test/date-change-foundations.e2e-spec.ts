@@ -1,7 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { randomUUID } from 'crypto';
 import request from 'supertest';
 import { DataSource, In, Repository } from 'typeorm';
 
@@ -9,16 +8,11 @@ import { AppModule } from './../src/app.module';
 import { DateChangeService } from './../src/modules/dates/date-change.service';
 import { DateEntity } from './../src/modules/dates/entities/date.entity';
 import { DateStatus } from './../src/modules/dates/util/date-lifecycle';
-import {
-  PLACES_PROVIDER,
-  PlacesProvider,
-  PlacesUnavailableError,
-} from './../src/modules/places/places.provider';
 import { User } from './../src/modules/users/entities/user.entity';
 
 /**
- * Date 05 foundations (SHOWUP-196) through the real app and database: the change-places route and
- * the match's slot list. The pure rules are `change-slots.spec.ts` and `change-rules.spec.ts`.
+ * Date 05 foundations (SHOWUP-196) through the real app and database: the match's slot
+ * list. The pure rules are `change-slots.spec.ts` and `change-rules.spec.ts`.
  */
 const PHONES = {
   you: '+491701960001',
@@ -44,7 +38,6 @@ describe('Date 05 foundations (e2e)', () => {
   let venueId: string;
   let dateId: string;
 
-  const as = (who: string) => `Bearer ${token[who]}`;
   const signIn = async (who: keyof typeof PHONES) => {
     const start = await request(server)
       .post('/auth/phone/start')
@@ -57,11 +50,6 @@ describe('Date 05 foundations (e2e)', () => {
     token[who] = verify.body.accessToken;
     id[who] = verify.body.user.id;
   };
-  const places = (who: string, q?: string, date = dateId) =>
-    request(server)
-      .get(`/dates/${date}/change/places`)
-      .query(q === undefined ? {} : { q })
-      .set('Authorization', as(who));
 
   const addWindow = async (
     userId: string,
@@ -148,82 +136,6 @@ describe('Date 05 foundations (e2e)', () => {
   });
 
   afterEach(() => jest.restoreAllMocks());
-
-  describe('GET /dates/:id/change/places', () => {
-    it('lists the three types nearest first, in whole metres, with no attribution for fixtures', async () => {
-      const res = await places('you').expect(200);
-      expect(res.body.attribution).toBeNull();
-      const list = res.body.places as Array<{
-        placeId: string;
-        type: string;
-        distanceMeters: number;
-      }>;
-      expect(list).toHaveLength(5);
-      expect(new Set(list.map((p) => p.type))).toEqual(
-        new Set(['cafe', 'bar', 'restaurant']),
-      );
-      const metres = list.map((p) => p.distanceMeters);
-      expect(metres).toEqual([...metres].sort((a, b) => a - b));
-      expect(metres.every(Number.isInteger)).toBe(true);
-      expect(Object.keys(res.body.places[0]).sort()).toEqual([
-        'address',
-        'distanceMeters',
-        'name',
-        'placeId',
-        'type',
-      ]);
-    });
-
-    it('searches by a trimmed q, and an empty q is nearby', async () => {
-      const found = await places('leonie', '  lenz ').expect(200);
-      expect(found.body.places.map((p: { name: string }) => p.name)).toEqual([
-        'Bar Lenz',
-      ]);
-      const empty = await places('you', '   ').expect(200);
-      expect(empty.body.places).toHaveLength(5);
-    });
-
-    it('validates q: an array or more than 100 characters is 400, a valid q is 200', async () => {
-      await request(server)
-        .get(`/dates/${dateId}/change/places?q=a&q=b`)
-        .set('Authorization', as('you'))
-        .expect(400);
-      await places('you', 'x'.repeat(101)).expect(400);
-      await places('you', 'x'.repeat(100)).expect(200);
-      await places('you', 'lenz').expect(200);
-    });
-
-    it('answers 401 without a token, 403 to a stranger, 404 for an unknown date', async () => {
-      await request(server).get(`/dates/${dateId}/change/places`).expect(401);
-      await places('stranger').expect(403);
-      await places('you', undefined, randomUUID()).expect(404);
-    });
-
-    it('answers 409 when the date has no meet place to measure from', async () => {
-      const bare = await dates.save(
-        dates.create({
-          userAId: id.you,
-          userBId: id.stranger,
-          scheduledAt: BINDING,
-          venueId: null,
-          status: DateStatus.Confirmed,
-        }),
-      );
-      try {
-        await places('you', undefined, bare.id).expect(409);
-      } finally {
-        await dates.delete({ id: bare.id });
-      }
-    });
-
-    it('answers 503 when the provider cannot answer', async () => {
-      const provider = app.get<PlacesProvider>(PLACES_PROVIDER);
-      jest
-        .spyOn(provider, 'nearby')
-        .mockRejectedValue(new PlacesUnavailableError('down'));
-      await places('you').expect(503);
-    });
-  });
 
   describe('DateChangeService.matchSlots', () => {
     it("is the match's hours from their latest committed window: 19:15 to 21:30", async () => {

@@ -5,7 +5,7 @@
 // show. Lengths are UTF-16 code units (`utf16.count`), as the server's JS `.length` and Kotlin's `String.length` count
 // them, never Swift's `String.count` (R3, R7): an emoji is two units here and one `Character`.
 //
-// The time tile follows `timeChangePossible` -- the Date screen's pill and Date 05's gate, one check, never a copy --
+// The time tile follows `changeOpen` -- the Date screen's pill and Date 05's gate, one check, never a copy --
 // and `Message {name}` follows the chat alone. `minutesBeforeStart` is the Date screen's (`DateRules.swift`).
 
 import Foundation
@@ -47,8 +47,8 @@ func cancelChatOpen(_ date: ActiveDate, now: Date) -> Bool {
 }
 
 /// `Change meet time` and its line show while a time change is possible: before meet - 0:45, neither person here, a later
-/// slot in the other person's availability. The Date screen's own check (`timeChangePossible`).
-func cancelTimeTileShown(_ date: ActiveDate, now: Date) -> Bool { timeChangePossible(date, now: now) }
+/// slot in the other person's availability. The Date screen's own check (`changeOpen`).
+func cancelTimeTileShown(_ date: ActiveDate, now: Date) -> Bool { changeOpen(date, now: now) }
 
 /// The solution box holds the tile (with its line), `Message {name}` (with its line), or both; with neither there is
 /// no box -- a heading with nothing under it is never drawn (decided 21 Dec 2026, reported to Esma).

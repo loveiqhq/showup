@@ -354,6 +354,24 @@ class ImHereViewModelTest {
     }
 
     @Test
+    fun `Show my code opens the code only after the window and without an own I'm here, and a read of both becomes Q`() = runTest(dispatcher) {
+        val vm = ready()
+        assertFalse("inside the window", vm.showMyCode())
+        now = MEET.plusSeconds(34 * 60)
+        vm.tick()
+        assertTrue(vm.showMyCode()); runCurrent()
+        assertEquals(ImHerePopup.QrClosed, vm.popup)
+        assertEquals(QrCode.Ready(FakeImHereStore.TOKEN), vm.ui.value.code)
+        assertEquals(0, store.taps.size)
+        assertFalse("the other person is not confirmed from here", vm.openPartnerGuard())
+        vm.bind(date(imHere = imHereBlock(ImHereState.Both, met = true))); runCurrent()
+        assertEquals(ImHerePopup.BothHere, vm.popup)
+
+        val here = ready(imHereBlock(ImHereState.You))
+        assertFalse("your own I'm here is stored", here.showMyCode())
+    }
+
+    @Test
     fun `an accuracy worse than 100 m is E with no_fix and no server call, exactly 100 and no accuracy go through`() = runTest(dispatcher) {
         for ((accuracy, sent) in listOf(99.9 to true, 100.0 to true, null to true, 100.1 to false, 250.0 to false)) {
             store.taps.clear()
@@ -391,6 +409,29 @@ class ImHereViewModelTest {
         assertEquals(ImHerePopup.NoFix, vm.popup)
         advanceTimeBy(60_000); runCurrent()
         assertEquals(emptyList<FakeImHereStore.Tap>(), store.taps)
+    }
+
+    @Test
+    fun `a check that fails after the other person confirmed you shows Q, never an error over it`() = runTest(dispatcher) {
+        readAnswer = { delay(LOCATION_FIX_TIMEOUT_MS + 1); fix }
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        vm.bind(date(imHere = imHereBlock(ImHereState.Both, met = true)))
+        assertEquals(ImHerePopup.Locating, vm.popup)
+        advanceTimeBy(LOCATION_FIX_TIMEOUT_MS + 1); runCurrent()
+        assertEquals(ImHerePopup.BothHere, vm.popup)
+        assertEquals(listOf(submitted()), analytics.all())
+    }
+
+    @Test
+    fun `a tap that was stored but whose answer was lost shows H when a read already brought it`() = runTest(dispatcher) {
+        readAnswer = { delay(LOCATION_FIX_TIMEOUT_MS + 1); fix }
+        val vm = ready()
+        vm.tap(ImHereEntry.DateScreen); runCurrent()
+        vm.bind(date(imHere = imHereBlock(ImHereState.You)))
+        advanceTimeBy(LOCATION_FIX_TIMEOUT_MS + 1); runCurrent()
+        assertEquals(ImHerePopup.QrFirst, vm.popup)
+        assertEquals(listOf(submitted(), codeShown(ImHereCodeReason.First)), analytics.all())
     }
 
     @Test

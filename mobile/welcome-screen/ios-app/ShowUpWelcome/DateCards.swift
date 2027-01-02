@@ -172,7 +172,7 @@ struct TimePlaceCard: View {
                     .accessibilityAddTraits(.isHeader)
             }
             .padding(.bottom, 13)
-            let timeTag = changeTagFor(date, kind: .time, now: now, zone: zone)
+            let timeTag = changeTagFor(date, now: now, zone: zone)
             HStack(alignment: .top, spacing: 12) {
                 IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .clock, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                 VStack(alignment: .leading, spacing: 0) {
@@ -188,7 +188,6 @@ struct TimePlaceCard: View {
             }
             if let place = date.place {
                 Rectangle().fill(Color.liqFg.opacity(0.10)).frame(height: 1).padding(.vertical, 10)
-                let placeTag = changeTagFor(date, kind: .place, now: now, zone: zone)
                 HStack(alignment: .top, spacing: 12) {
                     IconTile(size: 40, radius: 13, fill: Color.liqElevated, icon: .mapPin, iconSize: 19, tint: .liqPurple, stroke: 2.2)
                     VStack(alignment: .leading, spacing: 0) {
@@ -213,19 +212,13 @@ struct TimePlaceCard: View {
                             }
                         }
                         .padding(.top, 3)
-                        if let tag = placeTag, !tag.isWaiting {
-                            ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
-                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let tag = placeTag, tag.isWaiting {
-                    ChangeTag(tag: tag, name: date.match.name).fitAnchor("date:place-change-tag")
                 }
             }
             // ONE compact note while the viewer has any own suggestion waiting, with the CURRENT binding values.
             if let note = bindingNoteFor(date, zone: zone) {
-                BindingNote(name: date.match.name, time: note.time, place: note.place, deadline: note.deadline, compact: true)
+                BindingNote(name: date.match.name, time: note.time, deadline: note.deadline, compact: true)
                     .padding(.top, 12)
                     .fitAnchor("date:binding-note")
             }
@@ -413,8 +406,8 @@ struct CoordinateModule: View {
     var agreeing = false
     var agreeFailed = false
     var onAgree: () -> Void = {}
-    /// `Suggest another` while the chat is locked: the picker of the request's kind (the host's route).
-    var onSuggestAnother: (ChangeKind) -> Void = { _ in }
+    /// `Suggest another` while the chat is locked: the picker (the host's route), with the id of the request it answers.
+    var onSuggestAnother: (String) -> Void = { _ in }
     /// Date 03 N: when the other person's I'm here was stored, while this phone has not cleared the card
     /// (`DateUi.arrival`); nil draws no N.
     var arrival: Date? = nil
@@ -441,7 +434,7 @@ struct CoordinateModule: View {
             // Date 05 E / J: the match's change request outranks an unread message (R8), locked or not.
             RequestCoordinate(date: date, request: request, locked: state == .locked, now: now, zone: zone,
                               agreeing: agreeing, agreeFailed: agreeFailed, onOpenChat: onOpenChat, onAgree: onAgree,
-                              onSuggestAnother: { onSuggestAnother(request.kind) })
+                              onSuggestAnother: changeOpen(date, now: now) ? { onSuggestAnother(request.id) } : nil)
         } else if state == .unread, let unread = date.unread {
             UnreadCoordinate(match: date.match, unread: unread, now: now, zone: zone, onOpenChat: onOpenChat)
         } else {
@@ -613,12 +606,13 @@ private struct UnreadCoordinate: View {
     }
 }
 
-/// Date 05 E and J: the match suggested a new time or place. The hoisted card's frame in orange whatever the reason (one
+/// Date 05 E and J: the match suggested a new time. The hoisted card's frame in orange whatever the reason (one
 /// look for every "needs a reaction" card; the badge inside keeps its own tone), count 1 with the pulse, the 4 rail.
-/// Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its baseline,
-/// a place's `{Type} · {address}`. Under it the amber deadline box, then two 48 pills, gap 8: the first `Open chat`
+/// Panel: the reason badge, `{name} suggested`, the value (Lora 700 22 / 1.15) with the old one struck on its baseline.
+/// Under it the amber deadline box, then two 48 pills, gap 8: the first `Open chat`
 /// (the chat is open, E) or `Suggest another` (locked, J), the second `I agree` -- the binding action sits second, so a
-/// quick tap on the first never agrees. L's red line retries; J adds `Messaging opens at {opensAt}`. Android's
+/// quick tap on the first never agrees. Locked with no new suggestion possible (the picker would be empty),
+/// `onSuggestAnother` is nil and `I agree` stands alone, full width. L's red line retries; J adds `Messaging opens at {opensAt}`. Android's
 /// `RequestCoordinate`.
 private struct RequestCoordinate: View {
     let date: ActiveDate
@@ -630,7 +624,7 @@ private struct RequestCoordinate: View {
     let agreeFailed: Bool
     let onOpenChat: () -> Void
     let onAgree: () -> Void
-    let onSuggestAnother: () -> Void
+    let onSuggestAnother: (() -> Void)?
 
     var body: some View {
         let tone = ReasonTone.orange
@@ -638,7 +632,7 @@ private struct RequestCoordinate: View {
         HoistedCoordinate(match: date.match, count: 1, tone: tone, tag: ChangeCopy.requestTag, line: text.needs,
                           footer: {
             VStack(alignment: .leading, spacing: 0) {
-                DeadlineBox(deadline: text.deadline, time: text.bindingTime, place: text.bindingPlace)
+                DeadlineBox(deadline: text.deadline, time: text.bindingTime)
                     .padding(.top, 10)
                 RequestButtons(tone: tone, locked: locked, agreeing: agreeing,
                                onFirst: locked ? onSuggestAnother : onOpenChat, onAgree: onAgree)
@@ -659,13 +653,10 @@ private struct RequestCoordinate: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }) {
-            ReasonBadge(reason: text.reason, onLight: true)
+            ReasonBadge(reason: .changeTime, onLight: true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(ChangeCopy.cardThey(date.match.name)).font(F.manrope(13, .regular)).foregroundColor(.liqMuted)
                 valueRow(text)
-                if let line = text.placeLine {
-                    Text(line).font(F.manrope(12.5, .regular)).foregroundColor(.liqMuted)
-                }
             }
         }
     }
@@ -701,45 +692,56 @@ private struct RequestButtons: View {
     let tone: ReasonTone
     let locked: Bool
     let agreeing: Bool
-    let onFirst: () -> Void
+    /// Nil: no new suggestion is possible (the picker would be empty), and `I agree` stands alone, full width.
+    let onFirst: (() -> Void)?
     let onAgree: () -> Void
 
     var body: some View {
-        // Side by side while both labels fit a half, stacked full width (the first on top, the binding I agree below)
-        // when one does not: a pill is 48 as drawn and grows with its text, never truncated (the 196 fit sweep).
-        ButtonPair(gap: 8) {
-            Button(action: onFirst) {
-                HStack(spacing: 7) {
-                    BrandIconView(icon: locked ? .refresh : .messageCircle, size: 17, stroke: 2.2, tint: tone.fg)
-                    Text(locked ? ChangeCopy.suggestAnother : DateCopy.openChat)
-                        .font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+        if let onFirst {
+            // Side by side while both labels fit a half, stacked full width (the first on top, the binding I agree below)
+            // when one does not: a pill is 48 as drawn and grows with its text, never truncated (the 196 fit sweep).
+            ButtonPair(gap: 8) {
+                Button(action: onFirst) {
+                    HStack(spacing: 7) {
+                        BrandIconView(icon: locked ? .refresh : .messageCircle, size: 17, stroke: 2.2, tint: tone.fg)
+                        Text(locked ? ChangeCopy.suggestAnother : DateCopy.openChat)
+                            .font(F.manrope(15, .bold)).foregroundColor(tone.fg)
+                    }
+                    // Only the border: the reference centres the label with no side padding, and at 390 `Suggest another`
+                    // fits its half only that way (221 F draws the two side by side).
+                    .padding(.horizontal, 1.5).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(Capsule().fill(Color.liqElevated))
+                    .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
                 }
-                .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Capsule().fill(Color.liqElevated))
-                .overlay(Capsule().strokeBorder(tone.chipBorder, lineWidth: 1.5))
+                .buttonStyle(PressScale())
+                .fitTapArea()
+                .fitAnchor("date:request-first")
+                .disabled(agreeing)
+                .accessibilityIdentifier("date:request-first")
+                agreeButton
             }
-            .buttonStyle(PressScale())
-            .fitTapArea()
-            .fitAnchor("date:request-first")
-            .disabled(agreeing)
-            .accessibilityIdentifier("date:request-first")
-            Button(action: onAgree) {
-                HStack(spacing: 7) {
-                    BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
-                    Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
-                }
-                .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
-                .opacity(agreeing ? 0.6 : 1)
-            }
-            .buttonStyle(PressScale())
-            .fitTapArea()
-            .fitAnchor("date:request-agree")
-            .disabled(agreeing)
-            .accessibilityIdentifier("date:request-agree")
+        } else {
+            agreeButton
         }
+    }
+
+    private var agreeButton: some View {
+        Button(action: onAgree) {
+            HStack(spacing: 7) {
+                BrandIconView(icon: .check, size: 17, stroke: 2.6, tint: .liqElevated)
+                Text(ChangeCopy.iAgree).font(F.manrope(15, .bold)).foregroundColor(.liqElevated)
+            }
+            .padding(.horizontal, pairButtonPadding).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background(ShadowedPill(fill: tone.fg, shadows: shadowCta))
+            .opacity(agreeing ? 0.6 : 1)
+        }
+        .buttonStyle(PressScale())
+        .fitTapArea()
+        .fitAnchor("date:request-agree")
+        .disabled(agreeing)
+        .accessibilityIdentifier("date:request-agree")
     }
 }
 

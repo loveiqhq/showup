@@ -89,9 +89,9 @@ class ImHerePixelProbe {
         }
 
     private val cases: Map<String, Case> = linkedMapOf(
-        "bar-open" to Case(375, 240, IM_HERE_BAR_TAG, foot = true) { ImHereBar(name, ImHereWindow.Open, "18:50", "19:30", {}, {}) },
-        "bar-before" to Case(375, 240, IM_HERE_BAR_TAG, foot = true) { ImHereBar(name, ImHereWindow.Before, "18:50", "19:30", {}, {}) },
-        "bar-closed" to Case(375, 260, IM_HERE_BAR_TAG, foot = true) { ImHereBar(name, ImHereWindow.Closed, "18:50", "19:30", {}, {}) },
+        "bar-open" to Case(375, 240, IM_HERE_BAR_TAG, foot = true) { ImHereBar(name, ImHereWindow.Open, "18:50", "19:30", {}, {}, {}) },
+        "bar-before" to Case(375, 240, IM_HERE_BAR_TAG, foot = true) { ImHereBar(name, ImHereWindow.Before, "18:50", "19:30", {}, {}, {}) },
+        "bar-closed" to Case(375, 260, IM_HERE_BAR_TAG, foot = true) { ImHereBar(name, ImHereWindow.Closed, "18:50", "19:30", {}, {}, {}) },
         "status-k" to Case(375, 200, END_BAR_TAG, foot = true) { DateStatusBar(name, onEnd = {}, onPartnerHere = {}) },
         "status-m" to Case(375, 160, END_BAR_TAG, foot = true) { DateStatusBar(name, onEnd = {}) },
         "sheet-D" to sheet(ImHerePopup.Locating),

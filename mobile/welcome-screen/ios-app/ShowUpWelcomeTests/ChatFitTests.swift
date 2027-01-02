@@ -88,7 +88,11 @@ final class ChatFitTests: XCTestCase {
         } + [ChatSamples.cancelSent]
         var unsentLong = ChatSamples.c
         unsentLong.messages = long.messages + [ChatSamples.unsent]
-        return [("B start", ChatSamples.b), ("C thread", ChatSamples.c), ("D guide", ChatSamples.d),
+        var fewer = ChatSamples.b
+        fewer.date?.changeAllowed = false
+        return [("B start", ChatSamples.b), ("B start, one chip fewer", fewer), ("220 F five chips", ChatUpdateSamples.f),
+                ("220 D guide, no later time", ChatUpdateSamples.d),
+                ("C thread", ChatSamples.c), ("D guide", ChatSamples.d),
                 ("D after Got it", acked),
                 ("long thread", long), ("I couldn't load", ChatSamples.i), ("J didn't send", ChatSamples.j),
                 ("J didn't send, long thread", unsentLong)]
@@ -189,7 +193,9 @@ final class ChatFitTests: XCTestCase {
         var failures: [String] = []
         // Only where a person can type: not B (no field), D (the field waits), F and K (the sheet is up) or I
         // (no field until the chat has loaded).
-        let typing = chats.filter { !["B start", "D guide", "F end sheet", "I couldn't load", "K end didn't go through"].contains($0.0) }
+        let noTyping = ["B start", "B start, one chip fewer", "D guide", "220 D guide, no later time", "F end sheet",
+                        "I couldn't load", "K end didn't go through"]
+        let typing = chats.filter { !noTyping.contains($0.0) }
         for type in [DynamicTypeSize.large, .xxxLarge, .accessibility2] {
             for device in phones where device.height >= 500 {
                 // About two fifths of a phone, as the iOS keyboard and Gboard take, 250 to 330.

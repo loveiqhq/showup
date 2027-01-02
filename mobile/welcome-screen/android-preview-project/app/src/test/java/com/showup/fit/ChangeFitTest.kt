@@ -1,10 +1,10 @@
 /*
  * ChangeFitTest.kt
- * ShowUp · Date 05, change meet time and place, on every phone at every type size (SHOWUP-196)
+ * ShowUp · Date 05, change meet time, on every phone at every type size (SHOWUP-196, 221)
  *
- * The ticket's fourteen frames from [ChangeSamples]: A and B (the pickers), K, M and N (their failures), C, F, H
- * and L's thread variant (the suggestion cards in the chat), D, E, G, I, J and L (the Date screen's tags, request
- * card and tiles) -- on every phone of [DEVICES] and [EDGE_DEVICES], all seven Android font steps, and every
+ * The frames from [ChangeSamples]: A and K (the time picker and its failure), the suggestion cards in the chat in every
+ * status (sent, received, failed, kept, expired, early), D, E, G, I, J and L (the Date screen's tag, request
+ * card and pill) -- on every phone of [DEVICES] and [EDGE_DEVICES], all seven Android font steps, and every
  * Android from 11 to 15.
  *
  * The rules are the 193 / 194 / 195 sweeps': every touch area 44 dp both ways (never 48) and none partly on
@@ -13,7 +13,7 @@
  *
  *  - the picker footer (the binding note or the error, and both buttons) lies wholly inside the screen, and the
  *    primary and Cancel inside the footer, on every phone and type size;
- *  - the last slot / place scrolls clear of the footer: at the end of the list's scroll its bottom is above the
+ *  - the last slot scrolls clear of the footer: at the end of the list's scroll its bottom is above the
  *    footer's top (the ticket's "280" bottom padding, or the footer's own height when that is more);
  *  - at 375 x 667 at the default type, the footer and BOTH request-card buttons are wholly on the screen (above
  *    the TabBar), as the ticket's evidence line asks it to be stated.
@@ -28,11 +28,9 @@ import androidx.compose.runtime.Composable
 import com.showup.change.CHANGE_CANCEL_TAG
 import com.showup.change.CHANGE_FOOTER_TAG
 import com.showup.change.CHANGE_PRIMARY_TAG
-import com.showup.change.CHANGE_TRY_AGAIN_TAG
 import com.showup.change.ChangePickerUi
 import com.showup.change.ChangeSamples
 import com.showup.change.ChangePickerScreen
-import com.showup.change.placeRowTag
 import com.showup.change.slotTag
 import com.showup.chat.ChatScreen
 import com.showup.chat.ChatUi
@@ -62,7 +60,7 @@ class ChangeFitTest {
 
     private fun picker(label: String, ui: ChangePickerUi): Frame {
         val scroll = ScrollState(0)
-        return Frame(label, scroll) { ChangePickerScreen(ChangeSamples.CTX, ui, {}, {}, {}, {}, {}, {}, scroll) }
+        return Frame(label, scroll) { ChangePickerScreen(ChangeSamples.CTX, ui, {}, {}, {}, scroll) }
     }
 
     private fun chat(label: String, ui: ChatUi) =
@@ -75,23 +73,17 @@ class ChangeFitTest {
 
     private val pickerFrames = listOf(
         { picker("A time picker", ChangeSamples.A) },
-        { picker("B place picker", ChangeSamples.B) },
         { picker("K suggest failed", ChangeSamples.K) },
-        { picker("M places failed", ChangeSamples.M) },
-        { picker("N no place found", ChangeSamples.N) },
     )
 
     private val threadFrames = listOf(
         { chat("C sent, waiting", ChangeSamples.chatUi(ChangeSamples.MINE_TIME)) },
         { chat("F receiver", ChangeSamples.chatUi(ChangeSamples.THEIRS_TIME)) },
-        { chat("F receiver, place", ChangeSamples.chatUi(ChangeSamples.THEIRS_TIME.copy(
-            id = "s-theirs-place", kind = com.showup.change.ChangeKind.Place, time = null,
-            place = ChangeSamples.MINE_PLACE.place, wasPlaceName = "Cafe Krone",
-        ))) },
         { chat("H expired", ChangeSamples.chatUi(ChangeSamples.EXPIRED_TIME)) },
         { chat("L thread, agree failed", ChangeSamples.chatUi(ChangeSamples.THEIRS_TIME, failed = setOf(ChangeSamples.THEIRS_TIME.id))) },
-        { chat("C and F together, both kinds", ChangeSamples.chatUi(ChangeSamples.MINE_TIME, ChangeSamples.MINE_PLACE)) },
-        { chat("Chat start, change chips", ChangeSamples.CHAT_WITH_CHANGE) },
+        { chat("L thread, keep failed", ChangeSamples.chatUi(ChangeSamples.THEIRS_TIME).copy(keepFailed = setOf(ChangeSamples.THEIRS_TIME.id))) },
+        { chat("221 C and D kept", ChangeSamples.chatUi(ChangeSamples.YOU_KEPT, ChangeSamples.THEY_KEPT)) },
+        { chat("221 G early", ChangeSamples.chatUi(ChangeSamples.EARLY_TIME, messages = emptyList())) },
     )
 
     private val dateFrames = listOf(
@@ -100,6 +92,7 @@ class ChangeFitTest {
         { date("G agreed", ChangeSamples.dateUi(ChangeSamples.G_DATE)) },
         { date("I tiles, locked", ChangeSamples.dateUi(ChangeSamples.DATE, DateSamples.A_NOW)) },
         { date("J request, chat locked", ChangeSamples.dateUi(ChangeSamples.E_DATE, DateSamples.A_NOW)) },
+        { date("221 F no later time", ChangeSamples.dateUi(ChangeSamples.E_DATE.copy(changeAllowed = false), DateSamples.A_NOW)) },
         { date("L agree failed", ChangeSamples.dateUi(ChangeSamples.E_DATE, agreeFailed = true)) },
         { date("L agree failed, locked", ChangeSamples.dateUi(ChangeSamples.E_DATE, DateSamples.A_NOW, agreeFailed = true)) },
     )
@@ -154,7 +147,7 @@ class ChangeFitTest {
         // 3. The pickers: the footer whole on the screen with both buttons inside it, and the end of the list
         // clear of it.
         val footer = f.tagged(CHANGE_FOOTER_TAG)
-        if (frame.label.first() in "ABKMN") {
+        if (frame.label.first() in "AK") {
             if (footer == null) {
                 fail("the footer", "NOT DRAWN", frame.label)
             } else {
@@ -173,13 +166,7 @@ class ChangeFitTest {
                 if (scroll != null) {
                     f.settle { scroll.dispatchRawDelta(1e7f) }
                     val footerNow = f.tagged(CHANGE_FOOTER_TAG)!!
-                    val lastTags = when {
-                        frame.label.startsWith("A") || frame.label.startsWith("K") -> listOf(slotTag(ChangeSamples.SLOTS.last()))
-                        frame.label.startsWith("B") -> listOf(placeRowTag(ChangeSamples.PLACES.last().placeId))
-                        frame.label.startsWith("M") -> listOf(CHANGE_TRY_AGAIN_TAG)
-                        else -> emptyList()
-                    }
-                    lastTags.forEach { t ->
+                    listOf(slotTag(ChangeSamples.SLOTS.last())).forEach { t ->
                         val last = f.tagged(t)
                         if (last == null) fail(t, "NOT DRAWN", frame.label)
                         else if (last.bottom > footerNow.top + SLACK) {
@@ -195,6 +182,9 @@ class ChangeFitTest {
         val first = f.tagged(DATE_REQUEST_FIRST_TAG)
         val agree = f.tagged(DATE_REQUEST_AGREE_TAG)
         val tab = f.tagged(TAB_BAR_TAG)
+        if (frame.label == "221 F no later time" && (first != null || agree == null)) {
+            fail("I agree alone", "WRONG BUTTONS", "first drawn: ${first != null}, I agree drawn: ${agree != null}")
+        }
         if (frame.label.first() in "EJ" || frame.label.startsWith("L agree")) {
             if (first == null || agree == null) fail("the request card's buttons", "NOT DRAWN", frame.label)
             else if (whole) {
@@ -243,12 +233,12 @@ class ChangeFitTest {
     }
 
     @Test
-    fun `A, B, K, M and N, the pickers, are clean on every phone at every type size`() {
+    fun `A and K, the picker, are clean on every phone at every type size`() {
         report(sweep(pickerFrames, scales), "change-fit-pickers.txt")
     }
 
     @Test
-    fun `C, F, H and the 8-chip chat are clean on every phone at every type size`() {
+    fun `the thread cards, in every status, are clean on every phone at every type size`() {
         report(sweep(threadFrames, scales), "change-fit-thread.txt")
     }
 

@@ -143,10 +143,8 @@ export class DateScreenService {
     );
     if (!partner) return null;
     const own = windows.get(viewerId);
-    // Either person confirmed (a stored I'm here) closes new change suggestions (Date 05, R3).
-    const anyConfirmed = imHere.state !== 'none' || imHere.partnerHere;
     const { change, changeRequest, suggestedTime } =
-      await this.changes.payloadFor(date, viewerId, tz, anyConfirmed);
+      await this.changes.payloadFor(date, viewerId, tz);
 
     const cantMakeIt = sentCantMakeIt(messages, viewerId);
     return toActiveDate({

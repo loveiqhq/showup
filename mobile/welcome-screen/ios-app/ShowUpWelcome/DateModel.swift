@@ -125,6 +125,15 @@ final class DateModel {
     /// The app came back to the foreground: re-read, report nothing.
     func foreground() { read() }
 
+    /// The chat read `date` later than this model did: its picker opens on the time that binds now (SHOWUP-221).
+    func hold(_ date: ActiveDate) {
+        guard state.date?.id == date.id else { return }
+        appliedRead = nextRead()
+        state.date = date
+        // The read a visit was waiting for is now an older one: ask again, or the visit is never reported.
+        if pendingVisit != nil { read() }
+    }
+
     /// The clock moved. The state follows it; nothing is reported.
     func tick() { state.now = clock() }
 
@@ -242,7 +251,7 @@ final class DateModel {
             let result = await changes.agree(dateId: dateId, suggestionId: requestId, surface: .coordinateCard)
             guard let self else { return }
             switch result {
-            case .agreed, .stale:
+            case .done, .stale:
                 await self.readNow(self.nextRead())
             case .failed:
                 self.state.agreeFailed = true
@@ -266,6 +275,8 @@ final class DateModel {
             switch result {
             case .kept(let callOff):
                 self.state.date?.callOff = callOff
+                // A read already on its way was answered before this: it must not bring the card back.
+                self.appliedRead = self.nextRead()
             case .agreed(let outcome):
                 self.state.ended = outcome
             case .refused:

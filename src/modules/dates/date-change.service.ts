@@ -12,7 +12,7 @@ export interface ChangeableDate {
   scheduledAt: Date;
 }
 
-/** Date 05 (SHOWUP-196): reads behind the change-time and change-place surfaces. */
+/** Date 05 (SHOWUP-196): the reads behind changing the meet time. */
 @Injectable()
 export class DateChangeService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
@@ -21,7 +21,7 @@ export class DateChangeService {
    * The meet times `viewerId` can suggest for this date (R6): 15-minute starts after the binding
    * time that fall inside the MATCH's free hours (the other person's check-in runs from their latest
    * committed window that touch the date's local day in `tz`), before local midnight. Empty when
-   * the match has no hours left that day, which hides `Change meet time` only.
+   * the match has no hours left that day, which hides `Change meet time`.
    */
   async matchSlots(
     date: ChangeableDate,

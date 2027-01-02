@@ -46,8 +46,12 @@ actor FakeDateStore: DateStoring {
         partnerCheckIns += 1
         return true
     }
-    func matchSuggests(kind: ChangeKind) async -> Bool {
-        devChangeCalls.append("suggest:\(kind.rawValue)")
+    func matchSuggests() async -> Bool {
+        devChangeCalls.append("suggest")
+        return true
+    }
+    func matchKeeps() async -> Bool {
+        devChangeCalls.append("keep")
         return true
     }
     func matchAgrees() async -> Bool {
@@ -342,10 +346,6 @@ final class DateModelTests: XCTestCase {
         XCTAssertFalse(names(analytics).contains("date_quick_action_tapped"))
     }
 
-    func testAServerWithNoChangeBlockShowsNoTile() {
-        XCTAssertTrue(changeTilesFor(nil, now: meet.addingTimeInterval(-3 * 3600)).isEmpty)
-    }
-
     func testOpenTheChatMarksTheHeldDatesTutorialAsSeenAtOnce() async {
         let store = FakeDateStore()
         await store.setRead(.success(.active(date())))
@@ -418,6 +418,25 @@ final class DateModelTests: XCTestCase {
         await settle(0.2)
         XCTAssertFalse(m.state.copied)
         XCTAssertEqual(Motion.copied, 1.6)
+    }
+
+    func testTheChatsNewerDateIsHeldForThePickerAndAnOlderReadInFlightDoesNotUndoIt() async {
+        let store = FakeDateStore()
+        let m = model(store, RecordingAnalytics(), TestClock(meet))
+        m.seed(date())
+        await store.pauseNextRead()
+        m.foreground()
+        await settle()
+        var moved = date()
+        moved.meetAt = moved.meetAt.addingTimeInterval(1800)
+        m.hold(moved)
+        await store.resumeRead(.success(.active(date())))
+        await settle()
+        XCTAssertEqual(m.state.date?.meetAt, moved.meetAt)
+        var other = date()
+        other.id = "other"
+        m.hold(other)
+        XCTAssertEqual(m.state.date?.id, moved.id, "another date is not taken")
     }
 
     func testADateSeededFromTheLaunchReadDrawsAtOnceAndTheVisitReportsFromTheReRead() async {
@@ -609,6 +628,18 @@ final class DateModelTests: XCTestCase {
         await settle()
         XCTAssertEqual(m.state?.current, SearchSamples.full)
         XCTAssertEqual(analytics.entries.filter { $0.event == "screen_viewed" }.count, 1, "one visit, one view")
+    }
+
+    func testItCarriesTheDateScreensRecordThroughARetryToo() async {
+        let store = FakeDateStore()
+        await store.setProfile(.failure(.server))
+        let m = profileModel(store, RecordingAnalytics())
+        m.open(record: ShowUpRecord(confirmed: 4, counted: 5))
+        await settle()
+        await store.setProfile(.success(SearchSamples.full))
+        m.retry()
+        await settle()
+        XCTAssertEqual(m.state?.current?.showUp, ShowUpRecord(confirmed: 4, counted: 5))
     }
 
     func testItsPhotosOpenAndPageWithNoEvent() async {

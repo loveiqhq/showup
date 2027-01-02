@@ -42,6 +42,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -725,7 +727,7 @@ kit_strings += re.findall(r"\{name\} may be waiting", kit)
 # The gate BODIES are Philipp's of 21 Dec 2026 (03-addendum-1-comment-2 §1), which replaced the kit excerpt's "lets you check
 # in when you arrive": read from that comment at run time, so a reworded body fails here on both platforms. The kit's
 # headlines, buttons and pills stay the authority for everything the comment does not restate.
-C2 = read(os.path.join(ROOT, "design_handoff_showup", "date", "tickets", "03-addendum-1-comment-2.md"))
+C2 = latest(read(os.path.join(ROOT, "design_handoff_showup", "date", "tickets", "03-addendum-1-comment-2.md")))
 c2_bodies = [m.replace("{name}", "{name}") for m in re.findall(r"\|\s*`Urgent![^|]*\|\s*`([^`]+)`\s*\|", C2)]
 check("the comment's three gate bodies were read", len(set(c2_bodies)) == 3)
 kit_strings = [x for x in kit_strings if "check in when you arrive" not in x] + c2_bodies

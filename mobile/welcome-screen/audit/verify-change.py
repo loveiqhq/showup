@@ -1,22 +1,24 @@
 """
-verify-change.py -- Date 05, change meet time and place (SHOWUP-196) against its ticket, on both apps.
+verify-change.py -- Date 05, change meet time (SHOWUP-196, updated by SHOWUP-221) against its tickets, on both apps.
 
-Reads the ticket's `## Copy -- final strings` section AT RUN TIME (design_handoff_showup/date/tickets/
-05-change-time-place.md) and checks every backticked string of it in the Kotlin and the Swift change, chat and date
+Reads the `## Copy -- final strings` sections of both tickets AT RUN TIME (design_handoff_showup/date/tickets/
+05-change-time-place.md and its update 05-change-update.md, which wins) and checks every backticked string of it in the Kotlin and the Swift change, chat and date
 sources, so an edit to the ticket fails both platforms until they follow. A string with a `{name}` / `{time}`
 placeholder is checked as its literal runs, because each app fills them its own way. Apostrophes, curly quotes,
 middle dots and dashes compare as one character however each language spells them. Nothing is exempt silently:
 EXEMPT lists every string left out, with its reason.
 
 Then the rules a reading can check:
-  - the Google attribution text `Google Maps`, drawn in `#5E5E5E` with the rule that mandates that grey beside it
+  - what SHOWUP-221 retired (the place picker, its failures, the Google attribution, every "no-show" and "stays binding"
+    sentence) is in neither app's code; each retired string is named by the old ticket, so the list cannot go stale
+  - Keep the original is on the thread card only, never on the Date screen's request card
   - section 42's `change_entry` values used by both apps are a subset of the registry's, and the four of this ticket
   - no place name / address / coordinate / distance key in any change analytics payload builder (client)
   - change_picker_opened / change_picker_dismissed carry exactly the registry's payload keys
-  - no message_sent / message_received reported for a suggestion (the thread, the card, the agree flow)
-  - the five events are in events.json family K and marked implemented
+  - no message_sent / message_received reported for a suggestion (the thread, the card, the agree and keep flows)
+  - the six events are in events.json family K and marked implemented
 
-And it proves each group can fail: the copy, attribution, entry, payload-key, never-emitted and registry checks are
+And it proves each group can fail: the copy, retired, entry, payload-key, never-emitted and registry checks are
 each run once more against a deliberately broken input and must report it.
 """
 import glob
@@ -26,11 +28,15 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
 HANDOFF = os.path.join(ROOT, "design_handoff_showup")
 TICKET = os.path.join(HANDOFF, "date", "tickets", "05-change-time-place.md")
+# SHOWUP-221: the update's copy table wins over the old ticket's strings.
+CHANGE_UPDATE = os.path.join(HANDOFF, "date", "tickets", "05-change-update.md")
 # SHOWUP-212: Date 01's update is the newer authority for the Date screen. What its `## Retire` section backticks is no
 # longer drawn there, so this older ticket's copy line for it is checked ABSENT from the Date screen, not present.
 UPDATE_TICKET = os.path.join(HANDOFF, "date", "tickets", "01-date-screen-update.md")
@@ -78,9 +84,7 @@ def runs(s):
 # styles it). Each piece is still required, and the join is checked below; the ticket's string is not exempt.
 PIECES = {
     "You suggested · Meet time": ["You suggested", "Meet time"],
-    "{name} suggested · Meeting place": [" suggested", "Meeting place"],
-    "Until you agree, {time} at {place} stays binding. Not being there counts as a no-show.":
-        ["Until you agree, ", "stays binding.", " Not being there counts as a no-show."],
+    "{name} suggested · Meeting point": [" suggested", "Meeting point"],
 }
 
 
@@ -118,9 +122,33 @@ kt_all = norm(joined_literals("\n".join(read(p) for p in kt_files)))
 sw_all = norm(joined_literals("\n".join(read(p) for p in sw_files)))
 
 # ── the ticket's copy, run by run ───────────────────────────────────────────────────────────────
-ticket = read(TICKET)
+ticket = latest(read(TICKET))
 section = ticket.split("## Copy", 1)[1].split("\n## ", 1)[0]
 quoted = [norm(q) for q in re.findall(r"`([^`]+)`", section)]
+# The update: its `Changed` table (the last cell of each row is what is drawn now), then its New and Unchanged lists.
+update_copy = read(CHANGE_UPDATE).split("## Copy", 1)[1].split("\n## ", 1)[0].split("**Changed:**", 1)[1]
+rows = [r for r in update_copy.splitlines() if r.startswith("| ") and "`" in r]
+now = [norm(re.findall(r"`([^`]+)`", r)[-1]) for r in rows]
+was = [norm(re.findall(r"`([^`]+)`", r)[-2]) for r in rows]
+rest = "\n".join(l for l in update_copy.splitlines() if not l.startswith("|"))
+update_strings = now + [norm(q) for q in re.findall(r"`([^`]+)`", rest)]
+check("the update's four changed strings and its new ones were read", len(rows) == 4 and len(update_strings) >= 25
+      and "Keep the original" in update_strings)
+# Retired by the update: the literal that must be gone from both apps' code, and the old ticket's strings that hold it.
+RETIRED = ["stays binding", "counts as a no-show", "Suggest a new place", "Your current meet place", "Choose a public place",
+           "Search cafés", "Nearby public places", "Pick a place", "Meeting place is now", "Couldn't load places",
+           "No cafés, bars or restaurants", "Try another name", "Change location"]
+for r in RETIRED:
+    check("the old ticket still quotes the retired %r" % r, any(r in q for q in quoted))
+# Whole strings, too short to look for inside others.
+RETIRED_WHOLE = ["Results", "Google Maps"]
+# 2 Jan 2027: the update's own retired-place card and line (frame H) are removed again.
+REMOVED = ["No longer possible", "Place changes are no longer possible", "suggested · Meeting point"]
+for r in REMOVED:
+    check("the update ticket still quotes the removed %r" % r, any(r in q for q in quoted + update_strings))
+update_strings = [q for q in update_strings if not any(r in q for r in REMOVED)]
+RETIRED += REMOVED
+quoted = [q for q in quoted if q not in was and q not in RETIRED_WHOLE and not any(r in q for r in RETIRED)] + update_strings
 # A placeholder on its own is a definition (`{name}` is the match's first name), not copy.
 strings = [q for q in dict.fromkeys(quoted) if not re.fullmatch(r"\{[^}]*\}", q)]
 
@@ -131,7 +159,7 @@ EXEMPT = {
     "{address} · {distance}": "a row's placeholders only; the literal run is the separator",
 }
 strings = [s for s in strings if s not in EXEMPT]
-check("the ticket's copy section was read (%d strings)" % len(strings), len(strings) >= 45)
+check("the tickets' copy sections were read (%d strings)" % len(strings), len(strings) >= 40)
 for want in ("Couldn't send your suggestion", "I agree", "Messaging opens at"):
     check("the ticket spells %r" % want, any(want in s for s in strings))
 
@@ -172,28 +200,33 @@ for label, card in (("Android", read(os.path.join(KT_ROOT, "change", "ChangeSugg
                     ("iOS", read(os.path.join(SW, "ChangeSuggestionCard.swift")))):
     check("%s: the card header joins its two texts with the ticket's middle dot" % label, "·" in norm(card) or "u00B7" in card.upper())
 
-# ── the Google attribution ──────────────────────────────────────────────────────────────────────
-kt_sheets = read(os.path.join(KT_ROOT, "change", "ChangeSheets.kt"))
-sw_sheets = read(os.path.join(SW, "ChangeSheets.swift"))
-kt_copy = read(os.path.join(KT_ROOT, "change", "ChangeCopy.kt"))
-sw_copy = read(os.path.join(SW, "ChangeCopy.swift"))
-check("Android: the attribution text is `Google Maps`", '"Google Maps"' in kt_copy)
-check("iOS: the attribution text is `Google Maps`", '"Google Maps"' in sw_copy)
+# ── what SHOWUP-221 retired is gone ─────────────────────────────────────────────────────────────
+def code(files):
+    return norm(joined_literals("\n".join(strip_comments(read(p)) for p in files)))
 
 
-def grey_with_reason(src, literal):
-    """The #5E5E5E literal, with a comment naming Google's rule within the lines just above it."""
-    m = re.search(literal, src)
-    if not m:
-        return False
-    above = src[max(0, m.start() - 700):m.start()]
-    return "Google" in above and re.search(r"//|/\*|\*", above) is not None
+def retired_in(src, label):
+    return ["retired by SHOWUP-221, still in %s: %r" % (label, r) for r in RETIRED if r in src] + \
+           ["retired by SHOWUP-221, still in %s: %r" % (label, r) for r in RETIRED_WHOLE if '"%s"' % r in src] + \
+           ["the Google grey is still in %s" % label for _ in [0] if re.search(r"5E5E5E", src)]
 
 
-check("Android: #5E5E5E is a literal with Google's rule beside it", grey_with_reason(kt_sheets, r"0xFF5E5E5E"))
-check("iOS: #5E5E5E is a literal with Google's rule beside it", grey_with_reason(sw_sheets, r"0x5E5E5E"))
-check("the attribution is drawn only when Google answered (Android)", "list.google" in kt_sheets)
-check("the attribution is drawn only when Google answered (iOS)", re.search(r"if google \{", sw_sheets) is not None)
+kt_code, sw_code = code(kt_files), code(sw_files)
+for gap in retired_in(kt_code, "Android") + retired_in(sw_code, "iOS"):
+    check(gap, False)
+count += 2 * (len(RETIRED) + len(RETIRED_WHOLE) + 1)
+for r in RETIRED + ['"Results"', '"Google Maps"', "0xFF5E5E5E"]:
+    check("the retired check reports %r put back (mutation)" % r, bool(retired_in(kt_code + ' val x = "' + r + '"' if '"' not in r else kt_code + r, "Android")))
+PLACES = re.compile(r"places\.googleapis|searchDatePlaces|\bPlaceOption\b|\bPlaceChangeSheet\b|PLACES_API|GOOGLE_PLACES")
+check("no place search or place picker in the Android app", not PLACES.search(kt_code))
+check("no place search or place picker in the iOS app", not PLACES.search(sw_code))
+
+# ── Keep the original: the thread card only ─────────────────────────────────────────────────────
+KEEP = re.compile(r"ChangeCopy\.(?:KEEP|keep)\b")
+kt_keep = [os.path.basename(p) for p in kt_files if KEEP.search(strip_comments(read(p)))]
+sw_keep = [os.path.basename(p) for p in sw_files if KEEP.search(strip_comments(read(p)))]
+check("Android: Keep the original is drawn by the thread card alone (%s)" % kt_keep, kt_keep == ["ChangeSuggestionCard.kt"])
+check("iOS: Keep the original is drawn by the thread card alone (%s)" % sw_keep, sw_keep == ["ChangeSuggestionCard.swift"])
 
 # ── section 42, change_entry ────────────────────────────────────────────────────────────────────
 enums = json.loads(read(ENUMS))
@@ -240,8 +273,8 @@ reg = json.loads(read(EVENTS))
 family_k = next((f for f in reg["families"] if f["id"] == "K"), None)
 check("events.json has family K", family_k is not None)
 by_name = {e["name"]: e for e in (family_k or {"events": []})["events"]}
-FIVE = ("change_picker_opened", "change_picker_dismissed", "change_suggested", "change_agreed", "change_expired")
-for ev in FIVE:
+SIX = ("change_picker_opened", "change_picker_dismissed", "change_suggested", "change_agreed", "change_kept", "change_expired")
+for ev in SIX:
     e = by_name.get(ev)
     check("family K holds %s" % ev, e is not None)
     if e is None:
@@ -250,6 +283,7 @@ for ev in FIVE:
     check("%s carries date_id and kind" % ev, "date_id" in props and "kind" in props)
     if "entry" in props:
         check("%s's entry is section 42's" % ev, "42" in props["entry"]["type"])
+    check("%s no longer carries from_search" % ev, "from_search" not in props)
     check("%s is marked implemented" % ev, e.get("implemented") is True)
     check("%s's payload has no place name, address, coordinate or distance" % ev, not any(forbidden(k) for k in props))
 
@@ -299,12 +333,15 @@ def function_body(src, header):
 
 kt_chat_vm = strip_comments(read(os.path.join(KT_ROOT, "chat", "ChatViewModel.kt")))
 sw_chat_model = strip_comments(read(os.path.join(SW, "ChatModel.swift")))
-kt_agree = function_body(kt_chat_vm, "fun agree(")
-sw_agree = function_body(sw_chat_model, "func agree(")
-check("Android: the thread's agree flow was found and reports no message_sent / message_received",
-      kt_agree is not None and not any(w in kt_agree for w in NEVER_KT))
-check("iOS: the thread's agree flow was found and reports no message_sent / message_received",
-      sw_agree is not None and not any(w in sw_agree for w in NEVER_SW))
+for name in ("agree", "keep"):
+    kt_answer = function_body(kt_chat_vm, "fun %s(" % name)
+    sw_answer = function_body(sw_chat_model, "func %s(" % name)
+    check("Android: the thread's %s flow was found and reports no message_sent / message_received" % name,
+          kt_answer is not None and not any(w in kt_answer for w in NEVER_KT))
+    check("iOS: the thread's %s flow was found and reports no message_sent / message_received" % name,
+          sw_answer is not None and not any(w in sw_answer for w in NEVER_SW))
+check("Android: change_kept is the server's, never sent by the app", '"change_kept"' not in kt_code)
+check("iOS: change_kept is the server's, never sent by the app", '"change_kept"' not in sw_code)
 
 # ── it can fail: one negative self-test per group ───────────────────────────────────────────────
 victim = "Couldn't agree."
@@ -313,13 +350,11 @@ check("the copy check reports a string removed from the Android source (mutation
       any("agree" in m for m in missing_from(strings, kt_all.replace(victim, ""), "Android")))
 check("the copy check reports a string removed from the iOS source (mutation)",
       any("Check your connection" in m for m in missing_from(strings, sw_all.replace("Check your connection and try again.", ""), "iOS")))
-check("the attribution check fails without the Google comment (mutation)",
-      not grey_with_reason(kt_sheets.replace("Google", "G"), r"0xFF5E5E5E"))
 check("the entry check fails on an unknown value (mutation)", not (kt_entries | {"somewhere"}) <= registry_entries)
-bad_kt = kt_builder_keys(kt_an.replace('put("kind", kind.wire)', 'put("kind", kind.wire)\n            put("place_name", "x")'), "pickerOpened")
+bad_kt = kt_builder_keys(kt_an.replace('put("kind", "time")', 'put("kind", "time")\n            put("place_name", "x")'), "pickerOpened")
 check("the payload check fails on a place key added to the Android builder (mutation)",
       bad_kt != reg_keys("change_picker_opened") and any(forbidden(k) for k in bad_kt))
-bad_sw = sw_builder_keys(sw_an.replace('"kind": kind.rawValue,', '"kind": kind.rawValue,\n            "distance": 1,'), "pickerOpened")
+bad_sw = sw_builder_keys(sw_an.replace('"kind": "time",', '"kind": "time",\n            "distance": 1,'), "pickerOpened")
 check("the payload check fails on a distance key added to the iOS builder (mutation)",
       bad_sw != reg_keys("change_picker_opened") and any(forbidden(k) for k in bad_sw))
 check("the never-emitted check fails on a message_sent in the suggestion files (mutation)",

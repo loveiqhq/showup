@@ -182,8 +182,8 @@ struct DateScreen: View {
     var onRetryCallOff: () -> Void = {}
     /// `I agree` on the request card (Date 05): the model agrees with surface `coordinate_card`.
     var onAgree: () -> Void = {}
-    /// `Suggest another` on the request card while the chat is locked: the picker of that kind, entry `counter_card`.
-    var onSuggestAnother: (ChangeKind) -> Void = { _ in }
+    /// `Suggest another` on the request card while the chat is locked: the picker, entry `counter_card`.
+    var onSuggestAnother: (String) -> Void = { _ in }
     /// Date 03 N's `I’m here`: the host's `tap(.coordinateCard)`.
     var onImHere: () -> Void = {}
     /// Date 03 N's `Scan {name}’s code`: the host opens the scanner.

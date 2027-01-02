@@ -1,7 +1,7 @@
 /*
  * ChatScreen.kt
  * ShowUp · the coordinate chat (SHOWUP-194): B, the start grid, and C to E, the thread with its dock;
- * F, the End the date sheet, over it. One screen, one screen id, from `screen-chat-reference.jsx`.
+ * F, Date 11's cancel sheet, over it. One screen, one screen id, from `screen-chat-reference.jsx`.
  *
  * ONE COLUMN, ONE FLEXIBLE ELEMENT. Header, then the thread (the only scroll), then the dock (the
  * field, then the chips), then the OS keyboard. The keyboard is the system's and its height is never
@@ -12,8 +12,6 @@
  */
 package com.showup.chat
 
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -79,20 +77,19 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import com.showup.date.ActiveDate
-import com.showup.change.ChangeKind
+import com.showup.change.ChangeCopy
 import com.showup.change.changeClock
 import com.showup.date.calloff.CallOffCancelSheetHost
 import com.showup.date.calloff.CallOffCard
 import com.showup.date.calloff.CardMode
 import com.showup.change.ChangeRetryLine
 import com.showup.change.ChangeSuggestionCard
-import com.showup.change.changeKindAvailable
+import com.showup.change.changeOpen
 import com.showup.change.visibleReasons
 import com.showup.designsystem.ComponentSizes
 import com.showup.designsystem.Border
 import com.showup.designsystem.BorderSoft
 import com.showup.designsystem.Cream
-import com.showup.designsystem.DangerFg
 import com.showup.designsystem.Elevated
 import com.showup.designsystem.Fg
 import com.showup.designsystem.FgSubtle
@@ -132,7 +129,8 @@ fun ChatScreen(
     onRetry: () -> Unit,
     onResend: (String) -> Unit = {},
     onAgree: (String) -> Unit = {},
-    onCounter: (ChangeKind) -> Unit = {},
+    onKeep: (String) -> Unit = {},
+    onCounter: (String) -> Unit = {},
     /** Date 11's card and sheet (SHOWUP-215). */
     callOff: CallOffActions = CallOffActions(),
 ) {
@@ -157,7 +155,7 @@ fun ChatScreen(
                     LoadFailed(ChatCopy.LOAD_FAILED, SearchCopy.TRY_AGAIN, onRetry, busy = ui.loading)
                 }
                 ui.loading -> Box(Modifier.weight(1f).fillMaxWidth().background(Elevated))
-                ui.start -> StartGrid(Modifier.weight(1f), visibleReasons(date.change, ui.now), onPick)
+                ui.start -> StartGrid(Modifier.weight(1f), visibleReasons(date, ui.now), onPick)
                 else -> BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     // The thread keeps [ThreadLeast] and the dock may take the rest -- unless the field
                     // alone needs more, when the thread gives way (see [Dock]). On a split screen or at
@@ -166,7 +164,7 @@ fun ChatScreen(
                     // of two lines, the dock is under it and nothing changes.
                     val dockMost = (maxHeight - ThreadLeast).coerceAtLeast(0.dp)
                     Column(Modifier.fillMaxSize()) {
-                        Thread(ui, date, zone, Modifier.weight(1f), onAckGuide, onResend, onAgree, onCounter, callOff)
+                        Thread(ui, date, zone, Modifier.weight(1f), onAckGuide, onResend, onAgree, onKeep, onCounter, callOff)
                         Dock(ui, date, dockMost, onPick, onEdit, onSend)
                     }
                 }
@@ -253,12 +251,13 @@ private fun Thread(
     onAckGuide: () -> Unit,
     onResend: (String) -> Unit,
     onAgree: (String) -> Unit,
-    onCounter: (ChangeKind) -> Unit,
+    onKeep: (String) -> Unit,
+    onCounter: (String) -> Unit,
     callOff: CallOffActions,
 ) {
     val scroll = rememberScrollState()
     // Messages, suggestion cards and system lines in one time order (a suggestion is not a message).
-    val items = remember(ui.messages, ui.suggestions, zone) { buildThread(ui.messages, ui.suggestions, zone) }
+    val items = remember(ui.messages, ui.suggestions, date.match.name, zone) { buildThread(ui.messages, ui.suggestions, date.match.name, zone) }
     val guide = ui.selected == ChatReason.CantMakeIt
     val waiting = guide && ui.guide == Guide.Locked
     // Date 11: the card is the thread's foot, as the guide is (the two never show together): the last item, at the bottom right
@@ -293,7 +292,7 @@ private fun Thread(
         footKey = footKey,
         modifier = modifier.fillMaxWidth().background(Elevated).testTag(CHAT_THREAD_TAG),
         foot = when {
-            guide -> { { CancelGuide(date.match.name, acked = ui.guide == Guide.Acked, onAck = onAckGuide) } }
+            guide -> { { CancelGuide(date.match.name, acked = ui.guide == Guide.Acked, changeOpen = changeOpen(date, ui.now), onAck = onAckGuide) } }
             mode != null -> card
             else -> null
         },
@@ -315,15 +314,21 @@ private fun Thread(
                     suggestion = item.suggestion,
                     name = date.match.name,
                     bindingTime = date.meetAt,
-                    bindingPlace = date.place?.name.orEmpty(),
                     zone = zone,
                     agreeing = item.suggestion.id in ui.agreeing,
-                    agreeFailed = item.suggestion.id in ui.agreeFailed,
+                    keeping = item.suggestion.id in ui.keeping,
+                    failed = when (item.suggestion.id) {
+                        in ui.agreeFailed -> ChangeCopy.AGREE_FAILED to { onAgree(item.suggestion.id) }
+                        // The ticket gives no line for a keep that did not land: the chat's own send error, which fits.
+                        in ui.keepFailed -> ChatCopy.SEND_FAILED to { onKeep(item.suggestion.id) }
+                        else -> null
+                    },
                     onAgree = { onAgree(item.suggestion.id) },
-                    // Suggest another only while a new suggestion can still be made (the tiles' and chips' one rule);
-                    // the card stays answerable with I agree until its own deadline.
-                    onCounter = if (changeKindAvailable(date.change, item.suggestion.kind, ui.now)) {
-                        { onCounter(item.suggestion.kind) }
+                    onKeep = { onKeep(item.suggestion.id) },
+                    // Suggest another only while a new suggestion can still be made (the chip's one rule);
+                    // the card stays answerable with I agree or Keep the original until its own deadline.
+                    onCounter = if (changeOpen(date, ui.now)) {
+                        { onCounter(item.suggestion.id) }
                     } else {
                         null
                     },
@@ -395,8 +400,8 @@ private fun Dock(
 /** The chips, scrolling where the dock leaves them less than they need: a split screen, the largest type. */
 @Composable
 private fun DockChips(ui: ChatUi, onPick: (ChatReason, ChipSurface) -> Unit) {
-    // The two change chips come and go with the payload and the clock (Date 05 R7), in place.
-    val reasons = visibleReasons(ui.date?.change, ui.now)
+    // Change meet time and I can't make it today go with the payload and the clock, in place (SHOWUP-220).
+    val reasons = visibleReasons(ui.date, ui.now)
     Column(Modifier.verticalScroll(rememberScrollState())) {
         ChipGrid(
             reasons,

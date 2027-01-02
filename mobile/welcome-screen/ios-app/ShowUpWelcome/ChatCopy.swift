@@ -67,9 +67,12 @@ enum ChatCopy {
     }
     static let guide1Bold = ["explain why and say sorry"]
     static let guide2 =
-        "Better still: move it to later today or to another place instead of cancelling. A different day can't " +
-        "be set in the app — agree on one here, then one of you ends the date so you can both search again."
-    static let guide2Bold = ["move it to later today or to another place"]
+        "Better still: move it to later today instead of cancelling. If that doesn't work, call it off together " +
+        "so you can both search again. The chat closes once you both agree."
+    static let guide2Bold = ["move it to later today"]
+    /// The second paragraph once no time change is possible (SHOWUP-220).
+    static let guide2Closed = "Then call it off together so you can both search again. The chat closes once you both agree."
+    static let guide2ClosedBold = ["call it off together"]
     static let gotIt = "Got it"
     static let placeholderLocked = "Read the note above, then tap Got it"
     static let guideAcked = "Explain why, say sorry — in your own words."

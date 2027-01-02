@@ -16,7 +16,6 @@ import com.showup.api.generated.model.DevDateChangeDto
 import com.showup.api.generated.model.DevDatePartnerEndsDto
 import com.showup.api.generated.model.DevDateMessageDto
 import com.showup.api.outcome
-import com.showup.change.ChangeKind
 import com.showup.change.toChange
 import com.showup.change.toSuggestion
 import com.showup.date.calloff.toCallOff
@@ -26,7 +25,6 @@ import com.showup.imhere.ImHere
 import com.showup.imhere.toImHere
 import com.showup.search.SearchProfile
 import com.showup.search.toProfile
-import com.showup.api.generated.model.ChangeKind as WireKind
 import com.showup.api.generated.model.ChatReason as WireReason
 
 /** The Date screen's calls, behind an interface so the view model is tested with no network. */
@@ -62,8 +60,11 @@ interface DateStore {
      */
     suspend fun partnerChecksIn(): Result<Boolean>
 
-    /** Debug only (Date 05): the test match suggests a later time or another place, so the request card shows. */
-    suspend fun matchSuggests(kind: ChangeKind): Result<Boolean>
+    /** Debug only (Date 05): the test match suggests a later time, so the request card shows. */
+    suspend fun matchSuggests(): Result<Boolean>
+
+    /** Debug only (SHOWUP-221): the test match keeps the original on the viewer's pending suggestion. */
+    suspend fun matchKeeps(): Result<Boolean>
 
     /** Debug only (Date 05): the test match agrees to the viewer's earliest-deadline pending suggestion. */
     suspend fun matchAgrees(): Result<Boolean>
@@ -140,10 +141,12 @@ class DateRepository(private val api: ShowUpApi) : DateStore {
         api.dev.devPartnerImHere().isSuccessful
     }
 
-    override suspend fun matchSuggests(kind: ChangeKind): Result<Boolean> = callCatching {
-        // By wire value, not constant name: a regenerated enum constant must not change what is sent.
-        val wire = WireKind.entries.first { it.value == kind.wire }
-        api.dev.createDevDateChange(DevDateChangeDto(kind = wire)).isSuccessful
+    override suspend fun matchSuggests(): Result<Boolean> = callCatching {
+        api.dev.createDevDateChange(DevDateChangeDto()).isSuccessful
+    }
+
+    override suspend fun matchKeeps(): Result<Boolean> = callCatching {
+        api.dev.keepDevDateOriginal().isSuccessful
     }
 
     override suspend fun matchAgrees(): Result<Boolean> = callCatching {

@@ -455,8 +455,8 @@ object CheckInCopy {
     val HOW_IT_WORKS_PANEL = listOf(
         listOf("We only show you people who are free to date at the " to false, "same times as you" to true, "." to false),
         listOf(
-            "Only pick hours when you can " to false, "actually be at a meeting spot" to true,
-            " — make sure you have time for the transit." to false,
+            "Only pick hours when you can " to false, "actually be at the meeting point" to true,
+            " — make sure you have time to get there." to false,
         ),
         listOf(
             "When you get a Match, we suggest a meet time based on your " to false,

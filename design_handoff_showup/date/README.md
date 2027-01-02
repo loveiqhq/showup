@@ -8,6 +8,8 @@ date/
   screen-chat-reference.jsx   ← Date 02: tutorial, chat, cancel guide, End the date, outcome screens
   screen-checkin-reference.jsx ← Date 03: Check-in bar, guard, done + Undo, gate, arrival card
   screen-change-reference.jsx ← Date 05: time + place pickers, suggestion card, request card, expiry
+  screen-chat-update-reference.jsx ← Date 02 update (SHOWUP-220): chip rule, cancel guide in two versions, I arrived window; read over screen-chat-reference.jsx
+  screen-change-update-reference.jsx ← Date 05 update (SHOWUP-221): time only, Keep the original, meet − 0:45; replaces screen-change-reference.jsx
   screen-end-report-reference.jsx ← Date 06 (rebuild, 9 Dec 2026): End date on the status bar, Did you meet {name}?, Report a problem, shared no-show + uncomfortable steps
   screen-cancel-my-date-reference.jsx ← Date 07 (rebuild, 10 Dec 2026): Cancel my date sheet, the required message, ProofOutcome (F · G · H)
   screen-partner-end-reference.jsx ← Date 08: the three screens B gets when A ends the date
@@ -17,14 +19,18 @@ date/
   tickets/00-epic.md          ← flow shape, built-once inventory, flow-level rules
   tickets/01-date-screen.md   ← scope, copy strings, AC, tracking
   tickets/02-coordinate-chat.md
+  tickets/02-chat-update.md   ← SHOWUP-220, wins over 02
   tickets/03-arrival-checkin.md
   tickets/05-change-time-place.md
+  tickets/05-change-update.md ← SHOWUP-221, wins over 05
   tickets/06-end-report.md
   tickets/07-cancel-my-date.md
   tickets/08-partner-end.md
   tickets/09-closed-at-meet-plus-2h.md
   tickets/10-match-mate.md
   tickets/12-account-gone.md
+  tickets/2026-12-30-copy-and-additions.md ← Philipp's comments on 212, 216, 220, 221, wins over all of the above
+  tickets/2027-01-02-copy-and-addendum-2.md ← Philipp's 2 Jan changes on 211, 216, 220, 221, wins over the 30 Dec file
   spec-sheets/01-date-screen.png
   spec-sheets/02-coordinate-chat.png
   spec-sheets/03-arrival-checkin.png

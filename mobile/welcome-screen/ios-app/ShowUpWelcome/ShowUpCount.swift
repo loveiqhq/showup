@@ -166,7 +166,7 @@ let showUpRecordScales: [CGFloat] = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0
 
 /// The reference's `ShowUpCount` of 8 Dec 2026: `●●●●○ 4/5 ⓘ`, or `New ⓘ`. Android's `ShowUpCount(record, size)`. A NEW view
 /// beside `ShowUpCount` (a generic over its photo glass, which this has none of), which Search keeps as built (Esma: the
-/// record is on the Date screen only until Search 01 ships).
+/// record is on the Date screen and its profile only until Search 01 ships).
 ///
 /// Soft variant only. Drawn exactly as the reference and NOT a button: the info glyph opens `ShowUpInfoSheet`, which is
 /// Search 01's and not built, so there is no button trait and no tap until it exists.

@@ -13,19 +13,13 @@ final class DateChangeTests: XCTestCase {
     private let meet = Date(timeIntervalSince1970: 1_793_728_800) // 2026-11-03T18:00:00Z
     private var unlock: Date { meet.addingTimeInterval(-90 * 60) }
     private var later: Date { meet.addingTimeInterval(30 * 60) }
-    private var deadline: Date { meet.addingTimeInterval(-30 * 60) }
+    private var deadline: Date { meet.addingTimeInterval(-45 * 60) }
     private var now: Date { meet.addingTimeInterval(-3 * 3600) }
     private var sent: Date { meet.addingTimeInterval(-4 * 3600) }
 
     private func time(byYou: Bool) -> ChangeSuggestion {
-        ChangeSuggestion(id: "t1", kind: .time, byYou: byYou, time: later, place: nil, wasTime: meet, wasPlaceName: nil,
+        ChangeSuggestion(id: "t1", byYou: byYou, time: later, wasTime: meet,
                          deadline: deadline, createdAt: sent)
-    }
-
-    private func place(byYou: Bool) -> ChangeSuggestion {
-        ChangeSuggestion(id: "p1", kind: .place, byYou: byYou, time: nil,
-                         place: ChangePlace(placeId: "pl", name: "Bar Lenz", type: .bar, address: "Reichenberger Str. 9"),
-                         wasTime: meet, wasPlaceName: "Cafe Krone", deadline: deadline, createdAt: sent)
     }
 
     private func date(request: ChangeSuggestion? = nil, pending: [ChangeSuggestion] = [], timeWas: Date? = nil) -> ActiveDate {
@@ -35,8 +29,7 @@ final class DateChangeTests: XCTestCase {
                                     photoUrl: nil, showUp: ShowUpRecord(confirmed: 4, counted: 5)),
                    motivationYou: "long_term", motivationThem: "long_term", sharedVibes: [], sharedInterests: [],
                    unread: nil, chatTutorialSeen: true,
-                   change: DateChange(cutoffAt: meet.addingTimeInterval(-1800), allowed: true, slots: [later],
-                                      timeWas: timeWas, placeWas: nil, pending: pending),
+                   change: DateChange(slots: [later], timeWas: timeWas, pending: pending),
                    changeRequest: request)
     }
 
@@ -53,34 +46,28 @@ final class DateChangeTests: XCTestCase {
     }
 
     func testAnOwnPendingTimeGivesAWaitingTagTheMatchsGivesNoneAnAgreedOneGivesChangedWas() {
-        let waiting = changeTagFor(date(pending: [time(byYou: true)]), kind: .time, now: now, zone: berlin)
+        let waiting = changeTagFor(date(pending: [time(byYou: true)]), now: now, zone: berlin)
         XCTAssertEqual(waiting, ChangeTagText.waiting("19:30"))
-        XCTAssertNil(changeTagFor(date(pending: [time(byYou: false)]), kind: .time, now: now, zone: berlin))
-        XCTAssertEqual(changeTagFor(date(pending: [place(byYou: true)]), kind: .place, now: now, zone: berlin),
-                       ChangeTagText.waiting("Bar Lenz"))
+        XCTAssertNil(changeTagFor(date(pending: [time(byYou: false)]), now: now, zone: berlin))
         let agreed = date(timeWas: meet.addingTimeInterval(-1800))
-        XCTAssertEqual(changeTagFor(agreed, kind: .time, now: now, zone: berlin), ChangeTagText.changed("18:30"))
-        XCTAssertNil(changeTagFor(agreed, kind: .time, now: meet, zone: berlin), "hidden after the meet time")
-        XCTAssertNil(changeTagFor(agreed, kind: .place, now: now, zone: berlin))
+        XCTAssertEqual(changeTagFor(agreed, now: now, zone: berlin), ChangeTagText.changed("18:30"))
+        XCTAssertNil(changeTagFor(agreed, now: meet, zone: berlin), "hidden after the meet time")
     }
 
-    func testOneBindingNoteForAnyOwnPendingWithTheCurrentBindingValuesAndDeadline() {
+    func testOneBindingNoteForAnOwnPendingWithTheCurrentBindingValuesAndDeadline() {
         XCTAssertNil(bindingNoteFor(date(pending: [time(byYou: false)]), zone: berlin))
-        XCTAssertEqual(bindingNoteFor(date(pending: [time(byYou: true), place(byYou: true)]), zone: berlin),
-                       BindingNoteValues(time: "19:00", place: "Cafe Krone", deadline: "18:15"))
+        XCTAssertEqual(bindingNoteFor(date(pending: [time(byYou: true)]), zone: berlin),
+                       BindingNoteValues(time: "19:00", deadline: "18:15"))
     }
 
     func testTheRequestCardTextCarriesEveryTicketValue() {
-        let t = requestCardText(date(request: place(byYou: false)), request: place(byYou: false), now: now, zone: berlin)
-        XCTAssertEqual(t.reason, ChatReason.changePlace)
+        let t = requestCardText(date(request: time(byYou: false)), request: time(byYou: false), now: now, zone: berlin)
         XCTAssertEqual(t.needs, "needs your answer \u{00B7} 15:00")
-        XCTAssertEqual(t.value, "Bar Lenz")
-        XCTAssertEqual(t.was, "Cafe Krone")
-        XCTAssertEqual(t.placeLine, "Bar \u{00B7} Reichenberger Str. 9")
-        XCTAssertEqual(t.deadline, "18:30")
+        XCTAssertEqual(t.value, "19:30")
+        XCTAssertEqual(t.was, "19:00")
+        XCTAssertEqual(t.deadline, "18:15")
         XCTAssertEqual(t.bindingTime, "19:00")
         XCTAssertEqual(t.opensLine, "Messaging opens at 17:30")
-        XCTAssertNil(requestCardText(date(), request: time(byYou: false), now: now, zone: berlin).placeLine)
     }
 
     func testDateScreenViewedHasUnreadIsTrueWhileARequestShows() {
@@ -94,7 +81,7 @@ final class DateChangeTests: XCTestCase {
     func testOpenChatOnTheRequestCardIsReadReplyAndSuggestAnotherOpensTheCounterCardPicker() {
         XCTAssertEqual(chatEntryFor(date(request: time(byYou: false)), arrival: nil), ChatEntry.readReply)
         XCTAssertEqual(chatEntryFor(date(request: time(byYou: false)), arrival: now), ChatEntry.openChat)
-        XCTAssertEqual(counterCardRoute(.place), AppRoute.changePicker(kind: .place, entry: .counterCard))
+        XCTAssertEqual(counterCardRoute("t1"), AppRoute.changePicker(entry: .counterCard, answers: "t1"))
     }
 
     // MARK: the model's I agree
@@ -154,7 +141,7 @@ final class DateChangeTests: XCTestCase {
         let unchanged = await store.reads
         XCTAssertEqual(unchanged, before, "no re-read, the card stays")
         XCTAssertEqual(m.state.date?.changeRequest?.id, "t1")
-        await changes.setAgree(.agreed(time(byYou: false)))
+        await changes.setAgree(.done(time(byYou: false)))
         await store.setRead(.success(.active(date(request: nil))))
         m.agreeRequest()
         await settle()
@@ -198,7 +185,7 @@ final class DateChangeTests: XCTestCase {
     func testTheDevActionsAreTheFourTask3RoutesAndHaveTheirLabels() {
         XCTAssertTrue(DevDateAction.allCases.contains(DevDateAction.matchSuggestsTime))
         XCTAssertEqual(DevDateAction.matchSuggestsTime.label, "Leonie suggests a later time (SHOWUP-196 E / J)")
-        XCTAssertEqual(DevDateAction.matchSuggestsPlace.label, "Leonie suggests another place (SHOWUP-196 E / J)")
+        XCTAssertEqual(DevDateAction.matchKeeps.label, "Leonie keeps the original (SHOWUP-221 D)")
         XCTAssertEqual(DevDateAction.matchAgrees.label, "Leonie agrees to my suggestion (SHOWUP-196 G)")
         XCTAssertEqual(DevDateAction.expireSuggestions.label, "Expire suggestions now (SHOWUP-196 H)")
     }
