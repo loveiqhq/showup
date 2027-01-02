@@ -5,7 +5,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  LessThanOrEqual,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 
 import { AnalyticsService } from '../analytics/analytics.service';
 import { checkInCreatedEvent } from '../analytics/events/server-events';
@@ -180,10 +186,16 @@ export class CheckInsService {
     }));
   }
 
-  /** The user's current check-in location (lat/lng), or null if they are not available now. */
-  async activeLocation(userId: string): Promise<LatLng | null> {
-    const now = new Date();
-    const rows = await this.dataSource.query<
+  /**
+   * Where a person said they would be at `at`: the place the hours holding that moment were committed
+   * with, or null. For server-side venue selection only; coordinates are never returned to a client.
+   */
+  async locationAt(
+    userId: string,
+    at: Date,
+    db: Pick<EntityManager, 'query'> = this.dataSource,
+  ): Promise<LatLng | null> {
+    const rows = await db.query<
       Array<{ lat: string | number; lng: string | number }>
     >(
       `SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
@@ -195,7 +207,7 @@ export class CheckInsService {
           AND availability_end   >  $2
         ORDER BY availability_end DESC
         LIMIT 1`,
-      [userId, now],
+      [userId, at],
     );
     if (rows.length === 0) return null;
     return { lat: Number(rows[0].lat), lng: Number(rows[0].lng) };

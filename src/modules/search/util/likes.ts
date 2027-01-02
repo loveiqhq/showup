@@ -12,7 +12,7 @@ export enum Availability {
   NoOverlap = 'no_overlap',
 }
 
-/** One person's availability for the viewer, with the earliest hour when there is one. */
+/** One person's availability for the viewer, with the meet time when there is one. */
 export interface AvailabilityOf {
   status: Availability;
   meetAt: Date | null;
@@ -24,7 +24,7 @@ export interface AvailabilityOf {
  * - someone who can never be met -- gone, hidden, blocked either way, an invisible profile -- is
  *   `no_overlap`: the card says there is no time left to meet, which is true, and never why;
  * - someone with a date (a match in their current Check-In, or one still locking them) is `matched`;
- * - otherwise `available` at the earliest hour both still hold, or `no_overlap` without one.
+ * - otherwise `available` at the two's `meetTime`, or `no_overlap` without one.
  */
 export function availabilityFrom(opts: {
   reachable: boolean;

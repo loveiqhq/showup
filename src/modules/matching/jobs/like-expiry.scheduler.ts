@@ -6,7 +6,7 @@ import { QUEUE_LIKE_EXPIRY } from '../../../queue/queue.constants';
 
 /**
  * Registers the recurring like expiry job (Search 03, built with Search 01): once a minute, close
- * every open like whose two Check-Ins have no meet hour left. A stable scheduler id makes it
+ * every open like that no date fits any more. A stable scheduler id makes it
  * idempotent across restarts, and a Redis blip at boot is logged rather than fatal -- the same
  * shape as `CheckInExpiryScheduler`.
  */

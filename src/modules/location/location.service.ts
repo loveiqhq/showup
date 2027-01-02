@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 
 import { haversineMeters, LatLng } from './location.geo';
 import { venueSearchArea } from './util/venue-search-area';
@@ -116,6 +116,7 @@ export class LocationService {
   async fairestVenue(
     a: LatLng,
     b: LatLng,
+    db: Pick<EntityManager, 'query'> = this.dataSource,
   ): Promise<{
     id: string;
     distanceMetersA: number;
@@ -125,9 +126,9 @@ export class LocationService {
 
     // The midpoint and radius are computed in TypeScript and passed as plain values, so ST_DWithin
     // gets a constant to work with — that is the form the spatial index can be used for.
-    const withinArea = await this.rankedVenues(a, b, mid, radiusMeters);
+    const withinArea = await this.rankedVenues(a, b, mid, radiusMeters, db);
     if (withinArea) return withinArea;
-    return this.rankedVenues(a, b, mid, null);
+    return this.rankedVenues(a, b, mid, null, db);
   }
 
   /**
@@ -139,12 +140,13 @@ export class LocationService {
     b: LatLng,
     mid: LatLng,
     radiusMeters: number | null,
+    db: Pick<EntityManager, 'query'>,
   ): Promise<{
     id: string;
     distanceMetersA: number;
     distanceMetersB: number;
   } | null> {
-    const rows = await this.dataSource.query<
+    const rows = await db.query<
       Array<{ id: string; a_meters: number; b_meters: number }>
     >(
       // Distances are computed once in the subquery so the ordering can refer to them by name.
@@ -182,10 +184,9 @@ export class LocationService {
    */
   async nearestVenue(
     point: LatLng,
+    db: Pick<EntityManager, 'query'> = this.dataSource,
   ): Promise<{ id: string; distanceMeters: number } | null> {
-    const rows = await this.dataSource.query<
-      Array<{ id: string; meters: number }>
-    >(
+    const rows = await db.query<Array<{ id: string; meters: number }>>(
       `SELECT v.id AS id,
               ST_Distance(v.location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) AS meters
          FROM venues v

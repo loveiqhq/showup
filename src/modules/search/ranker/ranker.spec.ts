@@ -446,6 +446,8 @@ describe('parseRankerConfig', () => {
     ).toHaveProperty('error');
     expect(bad((c) => (c.random.first_position = 3))).toHaveProperty('error');
     expect(bad((c) => (c.ranker_version = ''))).toHaveProperty('error');
+    expect(bad((c) => delete c.meet_buffer_min)).toHaveProperty('error');
+    expect(bad((c) => (c.meet_round_min = 25))).toHaveProperty('error');
     expect(parseRankerConfig(null)).toHaveProperty('error');
   });
 });

@@ -2,6 +2,7 @@ import {
   CHECK_IN_MOTIVATIONS,
   CheckInMotivation,
 } from '../../check-ins/util/check-in-flow';
+import type { MeetRules } from '../util/search';
 
 /**
  * Every number the Search ranker uses (Matching 01, SHOWUP-190), as ONE versioned object.
@@ -13,9 +14,9 @@ import {
  * only replaced by a new version), and the active row is read at run time, so changing a weight
  * never needs a deploy.
  */
-export interface RankerConfig {
+export interface RankerConfig extends MeetRules {
   ranker_version: string;
-  filters: { min_remaining_h: number; min_overlap_h: number };
+  filters: { min_remaining_h: number };
   soft_range: { soft_age_years: number; soft_distance_pct: number };
   weights: { fit: number; time: number; reliability: number; distance: number };
   fit_weights: { motivation: number; vibe: number; profile: number };
@@ -45,10 +46,16 @@ export interface RankerConfig {
   random: { share: number; first_position: number };
 }
 
-/** The launch numbers, 26-27 Oct 2026 (`matching-plan.md`), exactly as the ticket's config block. */
+/**
+ * The launch numbers, 26-27 Oct 2026 (`matching-plan.md`), exactly as the ticket's config block, with
+ * the meet time's three of 28 Dec 2026 (SHOWUP-222), which replace `min_overlap_h`.
+ */
 export const LAUNCH_RANKER_CONFIG: RankerConfig = {
-  ranker_version: 'launch-2026-10',
-  filters: { min_remaining_h: 2, min_overlap_h: 1 },
+  ranker_version: 'launch-2026-12',
+  filters: { min_remaining_h: 2 },
+  meet_buffer_min: 60,
+  date_length_min: 30,
+  meet_round_min: 15,
   soft_range: { soft_age_years: 3, soft_distance_pct: 25 },
   weights: { fit: 0.55, time: 0.2, reliability: 0.15, distance: 0.1 },
   fit_weights: { motivation: 0.7, vibe: 0.2, profile: 0.1 },
@@ -154,7 +161,12 @@ export function parseRankerConfig(
   }
   const filters = obj(root.filters, 'filters');
   num(filters, 'min_remaining_h', 'filters', 0, 48);
-  num(filters, 'min_overlap_h', 'filters', 0, 48);
+  num(root, 'meet_buffer_min', 'config', 0, 1440);
+  num(root, 'date_length_min', 'config', 1, 1440);
+  num(root, 'meet_round_min', 'config', 1, 60);
+  if (60 % Number(root.meet_round_min) !== 0) {
+    problems.push('config.meet_round_min must divide the hour evenly');
+  }
   const soft = obj(root.soft_range, 'soft_range');
   num(soft, 'soft_age_years', 'soft_range', 0, 47);
   num(soft, 'soft_distance_pct', 'soft_range', 0, 400);

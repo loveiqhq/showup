@@ -122,7 +122,7 @@ final class ImHereRulesTests: XCTestCase {
 
     func testTheRegistryIs1_4_44AndTheFourSetsAreItsOwnWrapupNowhere() throws {
         let enums = try handoffJSON("tracking/enums.json")
-        XCTAssertEqual(enums["registry_version"] as? String, "1.4.53")
+        XCTAssertEqual(enums["registry_version"] as? String, "1.4.54")
         XCTAssertEqual(try values("arrival_entry", in: enums), ImHereEntry.allCases.map(\.wire))
         XCTAssertEqual(try values("arrival_method", in: enums), ["gps", "scan", "partner"])
         XCTAssertEqual(try values("arrival_fail_reason", in: enums), ImHereFailReason.allCases.map(\.wire))

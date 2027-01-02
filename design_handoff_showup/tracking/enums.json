@@ -1,5 +1,9 @@
 {
-  "registry_version": "1.4.53",
+  "registry_version": "1.4.54",
+  "changed_in_1_4_54": [
+    "Matching 01 update, 28 Dec 2026.",
+    "§36 like_close_reason — no_overlap redefined: no date fits any more. Values unchanged."
+  ],
   "changed_in_1_4_53": [
     "Date 02 — Coordinate chat update, 18 Dec 2026.",
     "§40 chat_reason — change_place RETIRED.",
@@ -2038,7 +2042,7 @@
       "id": "e36",
       "num": "36",
       "name": "like_close_reason",
-      "note": "WHY AN OPEN LIKE CLOSED WITHOUT A DECISION (like_withdrawn, server · like_confirm_failed, client). matched = either person's other like became mutual first (1 match = 1 date) → the receiver sees a Too late card · no_overlap = the two Check-Ins have no meet-time overlap left → the receiver sees an Out of time card. Both kept until the next visit after they were seen. Created 20 Oct 2026 with Search 03.",
+      "note": "WHY AN OPEN LIKE CLOSED WITHOUT A DECISION (like_withdrawn, server · like_confirm_failed, client). matched = either person's other like became mutual first (1 match = 1 date) → the receiver sees a Too late card · no_overlap = the two Check-Ins have no meet-time overlap left → the receiver sees an Out of time card. Both kept until the next visit after they were seen. Created 20 Oct 2026 with Search 03. · UPDATED 1.4.54 (Matching 01 update, 28 Dec 2026): no_overlap = no date fits any more — meet time (later of overlap start and now + 1 h, rounded up to the quarter hour) + 30 min no longer ends inside both Check-Ins. The copy \"Out of time\" is unchanged.",
       "values": [
         "matched",
         "no_overlap"

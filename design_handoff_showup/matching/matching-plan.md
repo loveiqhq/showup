@@ -15,7 +15,7 @@ Scale assumption: ~500 active users per city is success → the launch rules bel
 B can appear in A's search only if **all** apply:
 
 1. **Active Check-In** — B's chosen hours (today/tomorrow) have **≥ 2h remaining** when A searches.
-2. **Time overlap** — A's and B's hours overlap by **≥ 1h**.
+2. **A date still fits** — `meetTime(A, B, now)` is not null: 1 h to get there, then the whole 30-minute date inside a window both hold. *(28 Dec 2026, `tickets/02-match-time-update.md`; was an overlap of ≥ 1h.)*
 3. **Profile creation complete** — no verification in MVP.
 4. **Gender** — both ways, always hard.
 5. **Age** — both ways. Dealbreaker toggle in the search filter.

@@ -13,7 +13,8 @@ Rules: `matching-plan.md` (this folder, copied from the design project). Server-
 
 | # | Ticket | Status |
 |---|---|---|
-| 01 | Search ranking — filters, score, ordering rules, soft range | ticketed 27 Oct 2026 — not built |
+| 01 | Search ranking — filters, score, ordering rules, soft range | built (SHOWUP-190) |
+| 02 | When a match can happen and its meet time — updates 01's filter 2 and Search 01–03 | built (SHOWUP-222) |
 
 ## Backlog
 

@@ -7,7 +7,15 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
-import { DataSource, In, IsNull, LessThan, MoreThan, Not } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  IsNull,
+  LessThan,
+  MoreThan,
+  Not,
+} from 'typeorm';
 
 import { CheckInStatus } from '../check-ins/entities/check-in.entity';
 import { CheckInWindow } from '../check-ins/entities/check-in-window.entity';
@@ -72,7 +80,7 @@ import {
   dropAbsent,
 } from './util/likes';
 import { buildSearchProfile, firstName } from './util/search-profile';
-import { earliestMeetAt, HourSpan, isTimeZone, meetDay } from './util/search';
+import { HourSpan, isTimeZone, meetDay, meetTime } from './util/search';
 import type { RankerConfig } from './ranker/ranker-config';
 import { RankerConfigService } from './ranker/ranker-config.service';
 import {
@@ -252,8 +260,8 @@ export class SearchService {
 
   /**
    * The availability re-check (Search 02 ⑲, reused by Search 03): one call for every card on
-   * screen, read on each return from a profile. Per id `available` with the earliest hour still
-   * ahead, `matched` or `no_overlap`, in the order asked.
+   * screen, read on each return from a profile. Per id `available` with the meet time that
+   * fits now, `matched` or `no_overlap`, in the order asked.
    *
    * A like FROM one of them that can no longer become a date is closed here, at once, with that
    * reason: the card closes in front of the user, so it counts as seen, and the badge read next
@@ -708,7 +716,7 @@ export class SearchService {
   ): Promise<Map<string, AvailabilityOf>> {
     const out = new Map<string, AvailabilityOf>();
     if (ids.length === 0) return out;
-    const [spans, matched, locked, blocked, users, profiles] =
+    const [spans, matched, locked, blocked, users, profiles, config] =
       await Promise.all([
         this.liveSpansOf([viewerId, ...ids], now),
         this.matchedInWindow(ids, now),
@@ -716,6 +724,7 @@ export class SearchService {
         this.safety.blockedUserIdsFor(viewerId).then((b) => new Set(b)),
         this.db.getRepository(User).find({ where: { id: In(ids) } }),
         this.db.getRepository(Profile).find({ where: { userId: In(ids) } }),
+        this.rankerConfig.current(),
       ]);
     const userById = new Map(users.map((u) => [u.id, u]));
     const profileById = new Map(profiles.map((p) => [p.userId, p]));
@@ -736,7 +745,7 @@ export class SearchService {
         availabilityFrom({
           reachable,
           hasDate: matched.has(id) || locked.has(id),
-          meetAt: earliestMeetAt(mine, spans.get(id) ?? [], now),
+          meetAt: meetTime(mine, spans.get(id) ?? [], now, config),
         }),
       );
     }
@@ -893,10 +902,11 @@ export class SearchService {
   async liveSpansOf(
     userIds: string[],
     now: Date = new Date(),
+    db: Pick<EntityManager, 'query'> = this.db,
   ): Promise<Map<string, HourSpan[]>> {
     const out = new Map<string, HourSpan[]>();
     if (userIds.length === 0) return out;
-    const rows = await this.db.query<
+    const rows = await db.query<
       Array<{ user_id: string; start: Date; end: Date }>
     >(
       `SELECT c."user_id", c."availability_start" AS "start", c."availability_end" AS "end"
@@ -917,16 +927,6 @@ export class SearchService {
       out.set(r.user_id, spans);
     }
     return out;
-  }
-
-  /** The earliest hour two people can still meet, or null: no match can form without one. */
-  async earliestMeetBetween(
-    a: string,
-    b: string,
-    now: Date = new Date(),
-  ): Promise<Date | null> {
-    const spans = await this.liveSpansOf([a, b], now);
-    return earliestMeetAt(spans.get(a) ?? [], spans.get(b) ?? [], now);
   }
 
   /** Dev menu: switch the plan. The controller refuses it in production. */
@@ -1265,17 +1265,10 @@ export class SearchService {
       if (remainingHours(entry.spans, now) < config.filters.min_remaining_h) {
         continue;
       }
-      // Filter 2: at least `min_overlap_h` shared, with a whole meet hour in it -- the hour the card
-      // shows and a like is checked against (Search 03 closes a like with none).
+      // Filter 2: a date still fits -- the meet time the card shows and a like is checked against.
       const overlap = overlapAhead(viewer.spans, entry.spans, now);
-      const meetAt = earliestMeetAt(viewer.spans, entry.spans, now);
-      if (
-        !overlap ||
-        overlap.remainingH < config.filters.min_overlap_h ||
-        !meetAt
-      ) {
-        continue;
-      }
+      const meetAt = meetTime(viewer.spans, entry.spans, now, config);
+      if (!overlap || !meetAt) continue;
       const theirs = filtersById.get(userId) ?? defaultFilters(profile);
       // Filter 4: gender, both ways, always hard -- no dealbreaker, no soft range.
       if (
@@ -1351,7 +1344,7 @@ export class SearchService {
    * has no stored answer yet.
    */
   /** The viewer's called-off partners among `ids` where both answered Match again with Yes (Date 11). */
-  private async calledOffMutualYes(
+  async calledOffMutualYes(
     viewerId: string,
     ids: string[],
   ): Promise<Set<string>> {

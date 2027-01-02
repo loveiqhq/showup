@@ -146,7 +146,9 @@ export class SearchProfileDto {
   @ApiProperty({
     type: String,
     format: 'date-time',
-    description: 'The earliest hour both Check-Ins hold that has not started',
+    description:
+      'When the two can meet: at least the meet buffer from now, on a quarter hour, with the whole ' +
+      'date inside both Check-Ins',
   })
   meetAt: string;
 
@@ -353,7 +355,7 @@ export class SearchAvailabilityDto {
     type: String,
     format: 'date-time',
     description:
-      'The earliest hour both can still meet in -- only when available',
+      'When the two can meet, worked out for this call -- only when available',
   })
   meetAt?: string;
 

@@ -24,7 +24,7 @@ export enum LikeStatus {
 /**
  * Why an open like closed without a decision -- §36 `like_close_reason`, the `reason` on
  * `like_withdrawn`. `matched`: either person's other like became mutual first (1 match = 1 date),
- * shown to the recipient as Too late. `no_overlap`: the two Check-Ins have no meet time left,
+ * shown to the recipient as Too late. `no_overlap`: no date fits both Check-Ins any more,
  * shown as Out of time.
  */
 export enum LikeCloseReason {
