@@ -3,7 +3,7 @@
 // `ChangeFitTest.kt`, frame for frame.
 //
 // A and K (the picker and its failure), the suggestion cards in the chat in every status (sent, received, failed, kept,
-// expired, early, retired), D, E, G, I, J and L (the Date screen's tag, request card and pill) -- on every phone of
+// expired, early), D, E, G, I, J and L (the Date screen's tag, request card and pill) -- on every phone of
 // `fitDevices` and `edgeFitDevices` at all twelve Dynamic Type sizes, xSmall to AX5.
 //
 // The rules: every touch area 44 both ways and none partly on another. And this ticket's own:
@@ -123,7 +123,6 @@ final class ChangeFitTests: XCTestCase {
             chat("L thread, keep failed", keepFailed),
             chat("221 C and D kept", ChangeSamples.chatUi([ChangeSamples.youKept, ChangeSamples.theyKept])),
             chat("221 G early", ChangeSamples.chatUi([ChangeSamples.earlyTime], messages: [])),
-            chat("221 H retired place", ChangeSamples.chatUi([ChangeSamples.retiredPlace])),
         ]
     }
 

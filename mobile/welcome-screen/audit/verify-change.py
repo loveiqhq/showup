@@ -142,6 +142,12 @@ for r in RETIRED:
     check("the old ticket still quotes the retired %r" % r, any(r in q for q in quoted))
 # Whole strings, too short to look for inside others.
 RETIRED_WHOLE = ["Results", "Google Maps"]
+# 2 Jan 2027: the update's own retired-place card and line (frame H) are removed again.
+REMOVED = ["No longer possible", "Place changes are no longer possible", "suggested · Meeting point"]
+for r in REMOVED:
+    check("the update ticket still quotes the removed %r" % r, any(r in q for q in quoted + update_strings))
+update_strings = [q for q in update_strings if not any(r in q for r in REMOVED)]
+RETIRED += REMOVED
 quoted = [q for q in quoted if q not in was and q not in RETIRED_WHOLE and not any(r in q for r in RETIRED)] + update_strings
 # A placeholder on its own is a definition (`{name}` is the match's first name), not copy.
 strings = [q for q in dict.fromkeys(quoted) if not re.fullmatch(r"\{[^}]*\}", q)]
@@ -345,10 +351,10 @@ check("the copy check reports a string removed from the Android source (mutation
 check("the copy check reports a string removed from the iOS source (mutation)",
       any("Check your connection" in m for m in missing_from(strings, sw_all.replace("Check your connection and try again.", ""), "iOS")))
 check("the entry check fails on an unknown value (mutation)", not (kt_entries | {"somewhere"}) <= registry_entries)
-bad_kt = kt_builder_keys(kt_an.replace('put("kind", ChangeKind.Time.wire)', 'put("kind", ChangeKind.Time.wire)\n            put("place_name", "x")'), "pickerOpened")
+bad_kt = kt_builder_keys(kt_an.replace('put("kind", "time")', 'put("kind", "time")\n            put("place_name", "x")'), "pickerOpened")
 check("the payload check fails on a place key added to the Android builder (mutation)",
       bad_kt != reg_keys("change_picker_opened") and any(forbidden(k) for k in bad_kt))
-bad_sw = sw_builder_keys(sw_an.replace('"kind": ChangeKind.time.rawValue,', '"kind": ChangeKind.time.rawValue,\n            "distance": 1,'), "pickerOpened")
+bad_sw = sw_builder_keys(sw_an.replace('"kind": "time",', '"kind": "time",\n            "distance": 1,'), "pickerOpened")
 check("the payload check fails on a distance key added to the iOS builder (mutation)",
       bad_sw != reg_keys("change_picker_opened") and any(forbidden(k) for k in bad_sw))
 check("the never-emitted check fails on a message_sent in the suggestion files (mutation)",

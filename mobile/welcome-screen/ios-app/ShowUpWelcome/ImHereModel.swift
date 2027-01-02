@@ -63,6 +63,8 @@ enum ImHerePopup: Hashable, Sendable {
     case qrFirst
     /// I: Show your code instead (not confirmed yet).
     case qrFallback
+    /// Show my code, from the bar after meet + 30 with no I'm here of your own (addendum 2).
+    case qrClosed
     /// L: Let {name} scan your code (from K's button).
     case qrArrived
     /// J: Confirm {name} is here?
@@ -326,6 +328,16 @@ final class ImHereModel {
     }
 
     // MARK: - the code (H, I, L) and "{name} is here" (J)
+
+    /// C's `Show my code`: after the window, with no I'm here of your own, your code for {name} to scan (addendum 2). One
+    /// scan confirms both, so nothing is stored here. Reported as `fallback`: §54 has no value of its own for it.
+    @discardableResult
+    func showMyCode() -> Bool {
+        guard dateId != nil, ui.state == ImHereState.none, windowNow() == .closed else { return false }
+        if ui.busy || ui.popup == .locating { return false }
+        showCode(.qrClosed, .fallback)
+        return true
+    }
 
     /// K's `{name} is here`: L, your code for {name} to scan.
     @discardableResult
@@ -648,7 +660,7 @@ final class ImHereModel {
     }
 
     private static let errorSheets: Set<ImHerePopup> = [.noFix, .notSaved, .tooFar, .approx]
-    private static let codeSheets: Set<ImHerePopup> = [.qrFirst, .qrFallback, .qrArrived]
+    private static let codeSheets: Set<ImHerePopup> = [.qrFirst, .qrFallback, .qrClosed, .qrArrived]
 
     /// The reader's fix, or nil when none came within `ms`. The first of the two to finish wins; the other is cancelled
     /// (the retired check-in's race, kept).

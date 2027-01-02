@@ -16,7 +16,6 @@ import com.showup.api.Outcome
 import com.showup.api.ShowUpApi
 import com.showup.api.generated.model.AgreeChangeDto
 import com.showup.api.generated.model.ChangePendingDto
-import com.showup.api.generated.model.ChangePlaceDto
 import com.showup.api.generated.model.ChangeStateDto
 import com.showup.api.generated.model.ChangeSuggestionDto
 import com.showup.api.generated.model.SuggestChangeDto
@@ -27,17 +26,7 @@ import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 import com.showup.api.generated.model.ChangeEntry as WireEntry
-import com.showup.api.generated.model.ChangeKind as WireKind
 import com.showup.api.generated.model.ChangeStatus as WireStatus
-
-/**
- * What was suggested. Only a time can be suggested now: [Place] is read, never sent -- a place suggestion still open when
- * places were retired (SHOWUP-221) keeps its card in the thread.
- */
-enum class ChangeKind(val wire: String) {
-    Time("time"),
-    Place("place"),
-}
 
 /** §42 `change_entry`: where the picker was opened from. `cancel_sheet` is Date 07's guard sheet. */
 enum class ChangeEntry(val wire: String) {
@@ -59,28 +48,19 @@ enum class AgreeSurface(val wire: String) {
     Thread("thread"),
 }
 
-/** [Kept]: the receiver kept the original. [Retired]: a place suggestion still open when places were retired. */
-enum class ChangeStatus { Pending, Agreed, Kept, Replaced, Expired, Retired }
-
-/** The three kinds of public place a retired suggestion can name. */
-enum class PlaceType { Cafe, Bar, Restaurant }
-
-/** A suggested place, as the server stored it. */
-data class ChangePlace(val placeId: String, val name: String, val type: PlaceType, val address: String)
+/** [Kept]: the receiver kept the original. */
+enum class ChangeStatus { Pending, Agreed, Kept, Replaced, Expired }
 
 /**
- * One suggestion, in every state it can be read in. [time] is set for a time, [place] for a place. The
+ * One suggested meet time, in every state it can be read in. The
  * `expired*` fields are the binding values AT the moment it expired, for the system line. A pending
  * item from the date payload carries no status history: [status] is Pending and the rest null.
  */
 data class ChangeSuggestion(
     val id: String,
-    val kind: ChangeKind,
     val byYou: Boolean,
     val time: Instant?,
-    val place: ChangePlace?,
     val wasTime: Instant,
-    val wasPlaceName: String?,
     val deadline: Instant,
     val createdAt: Instant,
     val status: ChangeStatus = ChangeStatus.Pending,
@@ -222,24 +202,11 @@ class ApiChangeStore(private val api: ShowUpApi) : ChangeStore {
 
 // ── the generated types, read once ──────────────────────────────────────────────────────────────
 
-private fun ChangePlaceDto.Type.toType() = when (this) {
-    ChangePlaceDto.Type.cafe -> PlaceType.Cafe
-    ChangePlaceDto.Type.bar -> PlaceType.Bar
-    ChangePlaceDto.Type.restaurant -> PlaceType.Restaurant
-}
-
-private fun WireKind.toKind() = if (this == WireKind.time) ChangeKind.Time else ChangeKind.Place
-
-private fun ChangePlaceDto.toPlace() = ChangePlace(placeId, name, type.toType(), address)
-
 private fun ChangeSuggestionDto.toSuggestion() = ChangeSuggestion(
     id = id.toString(),
-    kind = kind.toKind(),
     byYou = byYou,
     time = time?.toInstant(),
-    place = place?.toPlace(),
     wasTime = wasTime.toInstant(),
-    wasPlaceName = wasPlace?.name,
     deadline = deadline.toInstant(),
     createdAt = createdAt.toInstant(),
     status = when (status) {
@@ -248,7 +215,6 @@ private fun ChangeSuggestionDto.toSuggestion() = ChangeSuggestion(
         WireStatus.kept -> ChangeStatus.Kept
         WireStatus.replaced -> ChangeStatus.Replaced
         WireStatus.expired -> ChangeStatus.Expired
-        WireStatus.retired -> ChangeStatus.Retired
     },
     answeredAt = answeredAt?.toInstant(),
     expiredAt = expiredAt?.toInstant(),
@@ -259,12 +225,9 @@ private fun ChangeSuggestionDto.toSuggestion() = ChangeSuggestion(
 /** A pending item of the date payload: the same shape without the status history. */
 internal fun ChangePendingDto.toSuggestion() = ChangeSuggestion(
     id = id.toString(),
-    kind = kind.toKind(),
     byYou = byYou,
     time = time?.toInstant(),
-    place = place?.toPlace(),
     wasTime = wasTime.toInstant(),
-    wasPlaceName = wasPlace?.name,
     deadline = deadline.toInstant(),
     createdAt = createdAt.toInstant(),
 )

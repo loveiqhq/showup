@@ -27,6 +27,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -71,7 +73,7 @@ check("Swift Search sources found", bool(sw))
 kt, sw = flatten(kt), flatten(sw)
 
 # Kotlin writes `{name}` as `%s` or `$name`; Swift as `\(name)`. Only the literal runs are compared.
-ticket = read(TICKET)
+ticket = latest(read(TICKET))
 section = ticket.split("## Copy — final strings", 1)[1].split("\n## ", 1)[0]
 quoted = re.findall(r"`([^`]+)`", section)
 

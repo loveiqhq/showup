@@ -27,12 +27,7 @@ const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   senderId: THEM,
   kind: ChangeKind.Time,
   valueTime: at('2026-11-17T19:30:00Z'),
-  placeId: null,
-  placeName: null,
-  placeType: null,
-  placeAddress: null,
   wasTime: BINDING,
-  wasPlaceName: 'Cafe Krone',
   status: ChangeStatus.Pending,
   deadline: at('2026-11-17T18:15:00Z'),
   createdAt: at('2026-11-17T17:00:00Z'),
@@ -40,17 +35,12 @@ const row = (over: Partial<ChangeRow> = {}): ChangeRow => ({
   replacedAt: null,
   expiredAt: null,
   expiredBindingTime: null,
-  expiredBindingPlaceName: null,
   ...over,
 });
 const place = (over: Partial<ChangeRow> = {}) =>
   row({
     kind: ChangeKind.Place,
     valueTime: null,
-    placeId: 'fixture:bar-lenz',
-    placeName: 'Bar Lenz',
-    placeType: 'bar',
-    placeAddress: 'Lausitzer Platz 9',
     ...over,
   });
 
@@ -190,33 +180,20 @@ describe('clockLabel', () => {
 });
 
 describe('toPendingDto / toSuggestionDto', () => {
-  it('a time suggestion carries the time, no place, and the was values', () => {
+  it('a time suggestion carries its time and the one it was measured against', () => {
     expect(toPendingDto(row({ id: 'a' }), ME)).toEqual({
       id: 'a',
       kind: 'time',
       byYou: false,
       time: '2026-11-17T19:30:00.000Z',
       wasTime: '2026-11-17T19:00:00.000Z',
-      wasPlace: { name: 'Cafe Krone' },
       deadline: '2026-11-17T18:15:00.000Z',
       createdAt: '2026-11-17T17:00:00.000Z',
     });
   });
 
-  it('a place suggestion carries the place snapshot and no time; byYou follows the sender', () => {
-    const dto = toPendingDto(place({ id: 'b', senderId: ME }), ME);
-    expect(dto.byYou).toBe(true);
-    expect(dto.time).toBeUndefined();
-    expect(dto.place).toEqual({
-      placeId: 'fixture:bar-lenz',
-      name: 'Bar Lenz',
-      type: 'bar',
-      address: 'Lausitzer Platz 9',
-    });
-  });
-
-  it('wasPlace is null when no place name was stored', () => {
-    expect(toPendingDto(row({ wasPlaceName: null }), ME).wasPlace).toBeNull();
+  it('byYou follows the sender', () => {
+    expect(toPendingDto(row({ senderId: ME }), ME).byYou).toBe(true);
   });
 
   it('the thread item adds the status and the history of an agreed one', () => {
@@ -235,11 +212,10 @@ describe('toPendingDto / toSuggestionDto', () => {
 
   it('an expired one carries the binding that stayed', () => {
     const dto = toSuggestionDto(
-      place({
+      row({
         status: ChangeStatus.Expired,
         expiredAt: at('2026-11-17T18:30:00Z'),
         expiredBindingTime: BINDING,
-        expiredBindingPlaceName: 'Cafe Krone',
       }),
       ME,
     );

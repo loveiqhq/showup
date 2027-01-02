@@ -6,8 +6,8 @@ import XCTest
 @testable import ShowUpWelcome
 
 func sampleSuggestion() -> ChangeSuggestion {
-    ChangeSuggestion(id: "s1", kind: .time, byYou: true, time: Date(timeIntervalSince1970: 1_794_940_200), place: nil,
-                     wasTime: Date(timeIntervalSince1970: 1_794_938_400), wasPlaceName: nil,
+    ChangeSuggestion(id: "s1", byYou: true, time: Date(timeIntervalSince1970: 1_794_940_200),
+                     wasTime: Date(timeIntervalSince1970: 1_794_938_400),
                      deadline: Date(timeIntervalSince1970: 1_794_936_600), createdAt: Date(timeIntervalSince1970: 1_794_927_600))
 }
 

@@ -25,6 +25,8 @@ import os
 import re
 import sys
 
+from dec30 import latest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 MOBILE = os.path.dirname(HERE)
 ROOT = os.path.dirname(os.path.dirname(MOBILE))
@@ -82,7 +84,7 @@ COMPUTED = {"6–9pm", "12–2pm · 7–8pm", "+N more", "n/5", "30+", "25 – 3
 
 copy_by_ticket = {}
 for path in sorted(glob.glob(os.path.join(TICKETS, "0[1-6]-*.md"))):
-    text = read(path)
+    text = latest(read(path))
     m = re.search(r"## Copy[^\n]*\n(.*?)\n## ", text, re.S)
     check(os.path.basename(path) + " has a Copy section", m is not None)
     if not m:

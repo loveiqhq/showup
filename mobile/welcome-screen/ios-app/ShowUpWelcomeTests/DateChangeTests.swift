@@ -18,7 +18,7 @@ final class DateChangeTests: XCTestCase {
     private var sent: Date { meet.addingTimeInterval(-4 * 3600) }
 
     private func time(byYou: Bool) -> ChangeSuggestion {
-        ChangeSuggestion(id: "t1", kind: .time, byYou: byYou, time: later, place: nil, wasTime: meet, wasPlaceName: nil,
+        ChangeSuggestion(id: "t1", byYou: byYou, time: later, wasTime: meet,
                          deadline: deadline, createdAt: sent)
     }
 

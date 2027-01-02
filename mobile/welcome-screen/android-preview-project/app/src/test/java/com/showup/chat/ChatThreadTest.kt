@@ -34,10 +34,10 @@ class ChatThreadTest {
 
     @Test
     fun `an answer's line sits at answeredAt and an expired one at expiredAt, the card keeps createdAt`() {
-        // card t2 17:10, card p1 17:12, line p1 17:25, line t2 17:30, message 17:32.
+        // card t2 17:10, card k2 17:12, line k2 17:22, line t2 17:30, message 17:32.
         assertEquals(
-            listOf("card:t2", "card:p1", "system:p1", "system:t2", "message:x"),
-            keys(thread(listOf(s.EXPIRED, s.RETIRED), listOf(s.message("x", "17:32", false)))),
+            listOf("card:t2", "card:k2", "system:k2", "system:t2", "message:x"),
+            keys(thread(listOf(s.EXPIRED, s.THEY_KEPT), listOf(s.message("x", "17:32", false)))),
         )
         assertEquals(listOf("card:k1", "message:m", "system:k1"), keys(thread(listOf(s.YOU_KEPT), listOf(s.message("m", "17:15", true)))))
     }
@@ -83,13 +83,11 @@ class ChatThreadTest {
         assertEquals("No answer by 17:30 — 18:15 stays." to false, line(s.EXPIRED)!!.let { it.text to it.agreed })
         assertEquals("You kept 18:15." to false, line(s.YOU_KEPT)!!.let { it.text to it.agreed })
         assertEquals("Leonie kept 18:15." to false, line(s.THEY_KEPT)!!.let { it.text to it.agreed })
-        assertEquals("Place changes are no longer possible, so Cafe Krone stays." to false, line(s.RETIRED)!!.let { it.text to it.agreed })
     }
 
     @Test
     fun `an answer missing its fact posts no line rather than a wrong one`() {
         assertNull(line(s.EXPIRED.copy(expiredBindingTime = null)))
         assertNull(line(s.YOU_KEPT.copy(answeredAt = null)))
-        assertNull(line(s.RETIRED.copy(wasPlaceName = null)))
     }
 }

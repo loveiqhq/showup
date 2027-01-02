@@ -28,7 +28,6 @@ object ChangeCopy {
     const val CARD_YOU = "You suggested"
     const val CARD_THEY = "%s suggested"
     const val CARD_TIME = "Meet time"
-    const val CARD_PLACE = "Meeting point"
     const val WAITING_FOR = "Waiting for %s"
     const val AGREED = "Agreed"
     const val AGREED_AT = "Agreed · %s"
@@ -42,14 +41,12 @@ object ChangeCopy {
     const val KEEP = "Keep the original"
     const val KEPT_YOU = "You kept the original"
     const val KEPT_THEY = "%s kept the original"
-    const val RETIRED = "No longer possible"
     const val AGREE_FAILED = "Couldn't agree. Check your connection and try again."
     const val SYSTEM_TIME = "Meet time is now %s"
     const val SYSTEM_EXPIRED = "No answer by %s — %s stays."
     const val SYSTEM_KEPT_YOU = "You kept %s."
     const val SYSTEM_KEPT_THEY = "%s kept %s."
     const val SYSTEM_OPENED = "Messaging opened at %s — answer %s's suggestion here or on the main screen."
-    const val SYSTEM_RETIRED = "Place changes are no longer possible, so %s stays."
 
     // D · G · E · J · the Date screen's purple card and the hoisted request card
     const val WAITING_TO_AGREE = "Waiting for %s to agree"

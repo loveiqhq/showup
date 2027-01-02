@@ -39,7 +39,7 @@ enum SearchCopy {
     static func beSureLineEmphasis(_ day: String) -> String { "confirmed, binding date \(day)" }
     static let beSureSub = "What happens after a match?"
     static let beSureRows: [(BrandIcon, String)] = [
-        (.mapPin, "A safe, curated meeting spot — so you can focus on each other, not on logistics."),
+        (.mapPin, "A meeting point halfway between you — so you can focus on each other, not on logistics."),
         (.clock, "A time that fits both of your stated availability windows."),
         (.messageCircle, "Stuck for words? Match Mate has topics, ice breakers, and quick games."),
         (.sparkles, "Only 30 minutes committed. If there's no spark — leave with a smile."),

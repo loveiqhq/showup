@@ -160,7 +160,8 @@ fun ImHereViewModel.actions(openSettings: () -> Unit = {}): ImHereActions = ImHe
 /** The popups drawn as a sheet; the other two are the full-screen scanner. */
 val IM_HERE_SHEETS: Set<ImHerePopup> = setOf(
     ImHerePopup.Locating, ImHerePopup.NoFix, ImHerePopup.Approx, ImHerePopup.NotSaved, ImHerePopup.TooFar,
-    ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrArrived, ImHerePopup.PartnerGuard, ImHerePopup.BothHere,
+    ImHerePopup.QrFirst, ImHerePopup.QrFallback, ImHerePopup.QrClosed, ImHerePopup.QrArrived, ImHerePopup.PartnerGuard,
+    ImHerePopup.BothHere,
 )
 
 /** O and P. */
@@ -229,6 +230,7 @@ fun ImHereSheetHost(ui: ImHereUi, name: String, place: String, question: String?
                 ImHerePopup.TooFar -> ImHereErrorSheet(ErrorKind.Far, name, place, ui.partnerHere, actions)
                 ImHerePopup.QrFirst -> ImHereQrSheet(QrKind.Confirmed, name, ui.code, actions)
                 ImHerePopup.QrFallback -> ImHereQrSheet(QrKind.Fallback, name, ui.code, actions)
+                ImHerePopup.QrClosed -> ImHereQrSheet(QrKind.Closed, name, ui.code, actions)
                 ImHerePopup.QrArrived -> ImHereQrSheet(QrKind.Arrived, name, ui.code, actions)
                 ImHerePopup.PartnerGuard -> PartnerHereGuard(name, ui.busy, actions)
                 ImHerePopup.BothHere -> BothHereSheet(name, question, actions.onClose)
@@ -247,7 +249,7 @@ fun sheetLabel(popup: ImHerePopup, name: String): String = ImHereCopy.named(
         ImHerePopup.NotSaved -> ImHereCopy.NOT_SAVED_TITLE
         ImHerePopup.TooFar -> ImHereCopy.TOO_FAR_TITLE
         ImHerePopup.QrFirst -> ImHereCopy.QR_FIRST_TITLE
-        ImHerePopup.QrFallback -> ImHereCopy.QR_FALLBACK_TITLE
+        ImHerePopup.QrFallback, ImHerePopup.QrClosed -> ImHereCopy.QR_FALLBACK_TITLE
         ImHerePopup.QrArrived -> ImHereCopy.QR_ARRIVED_TITLE
         ImHerePopup.PartnerGuard -> ImHereCopy.GUARD_TITLE
         ImHerePopup.BothHere -> ImHereCopy.BOTH_TITLE
@@ -443,8 +445,8 @@ fun ImHereErrorSheet(kind: ErrorKind, name: String, place: String, partnerHere: 
 
 // ── H · I · L · your code ───────────────────────────────────────────────────────────────────────
 
-/** H (first to tap, confirmed), I (Show your code instead, not confirmed) and L (from K's `{name} is here`). */
-enum class QrKind { Confirmed, Fallback, Arrived }
+/** H (first to tap, confirmed), I (Show your code instead, not confirmed), the bar's `Show my code` after + 30 and L (from K's `{name} is here`). */
+enum class QrKind { Confirmed, Fallback, Closed, Arrived }
 
 /**
  * Pad 14 24 22, centred. H only: the `Confirmed` eyebrow (pad 5 12, pill, green 12 %, `--liq-success-fg`, 12 / 800,
@@ -477,6 +479,7 @@ fun ImHereQrSheet(kind: QrKind, name: String, code: QrCode, actions: ImHereActio
     val (title, body) = when (kind) {
         QrKind.Confirmed -> ImHereCopy.QR_FIRST_TITLE to ImHereCopy.QR_FIRST_BODY
         QrKind.Fallback -> ImHereCopy.QR_FALLBACK_TITLE to ImHereCopy.QR_FALLBACK_BODY
+        QrKind.Closed -> ImHereCopy.QR_FALLBACK_TITLE to ImHereCopy.QR_CLOSED_BODY
         QrKind.Arrived -> ImHereCopy.QR_ARRIVED_TITLE to ImHereCopy.QR_ARRIVED_BODY
     }
     Title(headline(title, name), maxWidth = null)
@@ -488,7 +491,8 @@ fun ImHereQrSheet(kind: QrKind, name: String, code: QrCode, actions: ImHereActio
     Text(ImHereCopy.QR_NOTE, Modifier.blinkLineBox(QrNote), style = QrNote)
     Spacer(Modifier.height(18.dp))
     Primary(ImHereCopy.DONE, actions.onClose)
-    if (kind != QrKind.Fallback) {
+    // Confirming {name} needs your own I'm here, which I and the closed window do not have.
+    if (kind == QrKind.Confirmed || kind == QrKind.Arrived) {
         Spacer(Modifier.height(6.dp))
         Quiet(ImHereCopy.named(ImHereCopy.CONFIRM_INSTEAD, name), actions.onPartnerGuard)
     }

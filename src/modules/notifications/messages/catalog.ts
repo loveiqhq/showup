@@ -108,11 +108,11 @@ const CATALOG: Record<NotificationType, Record<Locale, Template>> = {
   date_change_expired: {
     en: () => ({
       title: "Your change wasn't agreed",
-      body: 'The original time and place stay.',
+      body: 'The original time stays.',
     }),
     de: () => ({
       title: 'Deine Änderung wurde nicht bestätigt',
-      body: 'Die ursprüngliche Zeit und der Ort bleiben.',
+      body: 'Die ursprüngliche Zeit bleibt.',
     }),
   },
   // TEMPORARY placeholder copy (Date 07, ticket Open item 1): all push copy is written at the end of the

@@ -37,9 +37,9 @@ PARTS = {"J": _with_extra(2), "K": _with_extra(2), "L": _parts(3),
          "sheet-H": {"keep": "calloff:sheet-keep", "confirm": "calloff:sheet-confirm", "error": "calloff:sheet-error"}}
 _ANSWERS = {"card": "change-card", "counter": "change-card-counter", "agree": "change-card-agree"}
 PARTS.update({"change-received": _ANSWERS, "change-agree-failed": _ANSWERS})
-PARTS.update({k: {"card": "change-card"} for k in ("change-sent", "change-you-kept", "change-they-kept", "change-expired", "change-retired")})
+PARTS.update({k: {"card": "change-card"} for k in ("change-sent", "change-you-kept", "change-they-kept", "change-expired")})
 PARTS.update({k: {"guide": "chat:guide", "gotit": "chat:got-it"} for k in ("guide-open", "guide-closed")})
-PARTS.update({k: {} for k in ("line-kept", "line-they-kept", "line-expired", "line-opened", "line-retired")})
+PARTS.update({k: {} for k in ("line-kept", "line-they-kept", "line-expired", "line-opened")})
 PARTS.update({k: {"footer": "change-footer", "primary": "change-primary", "cancel": "change-cancel"} for k in ("picker-A", "picker-K")})
 NOT_COMPARED = {}
 UNMEASURED = {"L": "the avatar's initial: the reference draws Leonie's photo (photoFor), the sample date has no photo URL"}

@@ -228,7 +228,7 @@ extension ActiveDate {
             },
             chatTutorialSeen: dto.chatTutorialSeen,
             change: dto.change.map { DateChange($0.value1) },
-            changeRequest: dto.changeRequest.flatMap { ChangeSuggestion($0.value1) },
+            changeRequest: dto.changeRequest.map { ChangeSuggestion($0.value1) },
             endsEnabled: dto.endsEnabled,
             imHereBlock: here,
             changeAllowed: dto.changeAllowed,

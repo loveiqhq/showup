@@ -61,14 +61,6 @@ import SwiftUI
     ChangeSamples.frame("221G")
 }
 
-#Preview("Date 05 · 221H · 320", traits: .fixedLayout(width: 320, height: 686)) {
-    ChangeSamples.frame("221H")
-}
-
-#Preview("Date 05 · 221H · 430", traits: .fixedLayout(width: 430, height: 932)) {
-    ChangeSamples.frame("221H")
-}
-
 #Preview("Date 05 · C · 320", traits: .fixedLayout(width: 320, height: 686)) {
     ChangeSamples.frame("C")
 }

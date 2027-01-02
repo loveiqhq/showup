@@ -14,12 +14,7 @@ const stored = (over: Record<string, unknown> = {}) => ({
   senderId: 'them',
   kind: ChangeKind.Time,
   valueTime: new Date('2026-11-17T19:30:00Z'),
-  placeId: null,
-  placeName: null,
-  placeType: null,
-  placeAddress: null,
   wasTime: new Date('2026-11-17T19:00:00Z'),
-  wasPlaceName: 'Cafe',
   status: ChangeStatus.Pending,
   deadline: new Date('2026-11-17T18:15:00Z'),
   createdAt: new Date('2026-11-17T17:00:00Z'),
@@ -27,7 +22,6 @@ const stored = (over: Record<string, unknown> = {}) => ({
   replacedAt: null,
   expiredAt: null,
   expiredBindingTime: null,
-  expiredBindingPlaceName: null,
   ...over,
 });
 

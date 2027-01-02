@@ -3,7 +3,7 @@
  * ShowUp · Date 05, change meet time, on every phone at every type size (SHOWUP-196, 221)
  *
  * The frames from [ChangeSamples]: A and K (the time picker and its failure), the suggestion cards in the chat in every
- * status (sent, received, failed, kept, expired, early, retired), D, E, G, I, J and L (the Date screen's tag, request
+ * status (sent, received, failed, kept, expired, early), D, E, G, I, J and L (the Date screen's tag, request
  * card and pill) -- on every phone of [DEVICES] and [EDGE_DEVICES], all seven Android font steps, and every
  * Android from 11 to 15.
  *
@@ -84,7 +84,6 @@ class ChangeFitTest {
         { chat("L thread, keep failed", ChangeSamples.chatUi(ChangeSamples.THEIRS_TIME).copy(keepFailed = setOf(ChangeSamples.THEIRS_TIME.id))) },
         { chat("221 C and D kept", ChangeSamples.chatUi(ChangeSamples.YOU_KEPT, ChangeSamples.THEY_KEPT)) },
         { chat("221 G early", ChangeSamples.chatUi(ChangeSamples.EARLY_TIME, messages = emptyList())) },
-        { chat("221 H retired place", ChangeSamples.chatUi(ChangeSamples.RETIRED_PLACE)) },
     )
 
     private val dateFrames = listOf(

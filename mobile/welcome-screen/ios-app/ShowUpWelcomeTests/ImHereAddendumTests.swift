@@ -362,15 +362,23 @@ final class ImHereAddendumRulesTests: XCTestCase {
         XCTAssertEqual(ImHereCopy.named(ImHereCopy.scanCode, leonie), "Scan Leonie’s code")
     }
 
-    func testTheCardsClosedLineIsTheBarsAndTheAddendumsOwnWords() throws {
+    func testTheCardsClosedLineIsTheAddendumsOwnWords() throws {
         XCTAssertEqual(ImHereCopy.named(ImHereCopy.barClosed, leonie),
                        "The I’m here window has closed. If Leonie is with you, scan Leonie’s code.")
         let text = try String(contentsOf: handoff("date/tickets/03-addendum-1-comment.md"), encoding: .utf8)
         XCTAssertTrue(text.contains("`The I'm here window has closed. If {name} is with you, scan {name}'s code.`"))
     }
 
+    func testAddendum2sStringsArePhilippsText() throws {
+        let note = try String(contentsOf: handoff("date/tickets/2027-01-02-copy-and-addendum-2.md"), encoding: .utf8)
+        XCTAssertEqual(ImHereCopy.addendum2.count, 3)
+        for s in ImHereCopy.addendum2 + [ImHereCopy.qrFallbackTitle, ImHereCopy.qrNote] {
+            XCTAssertTrue(note.contains("`" + s.replacingOccurrences(of: "’", with: "'") + "`"), "not in the note: \(s)")
+        }
+    }
+
     func testTheAddendumsStringsFollowTheCopyRules() {
-        for s in ImHereCopy.addendum {
+        for s in ImHereCopy.addendum + ImHereCopy.addendum2 {
             XCTAssertFalse(s.contains("'"), "straight apostrophe in: \(s)")
             XCTAssertFalse(regexFinds("(?i)\\bcheck(ed)?[- ]?in\\b", in: s), "check-in wording in: \(s)")
             XCTAssertFalse(regexFinds("(?i)\\b(he|she|him|her|his|hers|they|them|their)\\b", in: s), "pronoun in: \(s)")

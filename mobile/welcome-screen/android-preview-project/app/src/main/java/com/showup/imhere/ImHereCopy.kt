@@ -21,9 +21,16 @@ object ImHereCopy {
     /** B: the disabled button before the window. */
     const val BAR_BEFORE = "From {meet − 10}"
 
-    /** C: after + 30, not tapped. */
+    /** The {name}-is-here card after + 30 (N). The bar says [BAR_CLOSED_BOTH_WAYS] since addendum 2. */
     const val BAR_CLOSED = "The I’m here window has closed. If {name} is with you, scan {name}’s code."
     const val SCAN_CODE = "Scan {name}’s code"
+
+    // ── Addendum 2 (2 Jan 2027) · C: after + 30, not tapped: either person shows, the other scans ──
+    const val BAR_CLOSED_BOTH_WAYS = "The I’m here window has closed. With {name}? One of you shows a code, the other scans it."
+    const val SHOW_MY_CODE = "Show my code"
+
+    /** Under [QR_FALLBACK_TITLE], with no I’m here of your own. */
+    const val QR_CLOSED_BODY = "The I’m here window has closed, but a scan still works. When {name} scans this, you’re both confirmed."
 
     // ── D · checking ─────────────────────────────────────────────────────────────────────────
     const val LOCATING_TITLE = "Checking your location…"
@@ -124,6 +131,9 @@ object ImHereCopy {
      * buttons are [SCAN_CODE] and [OPEN_CHAT], already above.
      */
     val ADDENDUM: List<String> = listOf(APPROX_TITLE, APPROX_BODY, OPEN_SETTINGS)
+
+    /** Addendum 2's, checked against `2027-01-02-copy-and-addendum-2.md` the same way. */
+    val ADDENDUM_2: List<String> = listOf(BAR_CLOSED_BOTH_WAYS, SHOW_MY_CODE, QR_CLOSED_BODY)
 
     /** Every template, for the tests and the checker: no string a screen shows lives outside this list. */
     val ALL: List<String> = listOf(

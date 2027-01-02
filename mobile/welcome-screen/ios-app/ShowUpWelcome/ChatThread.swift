@@ -3,7 +3,7 @@
 //
 // Android's `ChatThread.kt`. The server keeps messages and suggestions apart (a suggestion is NOT a message: no
 // `message_sent`, no unread), so the phone merges them for the eye only, oldest first. A card sits at `createdAt`;
-// the system line an answer leaves sits at `answeredAt` (agreed, kept, retired) or `expiredAt` (expired) -- the card
+// the system line an answer leaves sits at `answeredAt` (agreed, kept) or `expiredAt` (expired) -- the card
 // keeps its own place. A card from before messaging opened, still open then, is the thread's FIRST item, its line under
 // it (SHOWUP-221). A replaced card stays where it was and posts no line. Messages that failed to send stay at the foot, as
 // before: they were never in the server's order.
@@ -58,9 +58,6 @@ func systemLine(for s: ChangeSuggestion, name: String, zone: TimeZone) -> Thread
         guard let at = s.answeredAt else { return nil }
         let time = changeClock(s.wasTime, zone: zone)
         return line(s.byYou ? ChangeCopy.systemKeptThey(name: name, time: time) : ChangeCopy.systemKeptYou(time), at)
-    case .retired:
-        guard let at = s.answeredAt, let place = s.wasPlaceName else { return nil }
-        return line(ChangeCopy.systemRetired(place), at)
     case .pending, .replaced:
         return nil
     }

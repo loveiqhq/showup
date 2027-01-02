@@ -151,11 +151,11 @@ describe('message catalog (EN/DE rendering)', () => {
     });
     expect(renderMessage('date_change_expired', 'en', {})).toEqual({
       title: "Your change wasn't agreed",
-      body: 'The original time and place stay.',
+      body: 'The original time stays.',
     });
     expect(renderMessage('date_change_expired', 'de', {})).toEqual({
       title: 'Deine Änderung wurde nicht bestätigt',
-      body: 'Die ursprüngliche Zeit und der Ort bleiben.',
+      body: 'Die ursprüngliche Zeit bleibt.',
     });
   });
 

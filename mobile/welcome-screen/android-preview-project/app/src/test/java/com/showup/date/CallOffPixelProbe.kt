@@ -114,13 +114,11 @@ class CallOffPixelProbe {
         "change-received" to suggestion(ChangeSamples.THEIRS_TIME), "change-agree-failed" to suggestion(ChangeSamples.THEIRS_TIME, failed = true),
         "change-sent" to suggestion(ChangeSamples.MINE_TIME), "change-you-kept" to suggestion(ChangeSamples.YOU_KEPT),
         "change-they-kept" to suggestion(ChangeSamples.THEY_KEPT), "change-expired" to suggestion(ChangeSamples.EXPIRED_TIME),
-        "change-retired" to suggestion(ChangeSamples.RETIRED_PLACE),
         "guide-open" to piece { CancelGuide("Leonie", acked = false, changeOpen = true, onAck = {}) },
         "guide-closed" to piece { CancelGuide("Leonie", acked = false, changeOpen = false, onAck = {}) },
         "line-kept" to line("You kept 19:00."), "line-they-kept" to line("Leonie kept 19:00."),
         "line-expired" to line("No answer by 18:15 \u2014 19:00 stays."),
         "line-opened" to line("Messaging opened at 17:30 \u2014 answer Leonie's suggestion here or on the main screen."),
-        "line-retired" to line("Place changes are no longer possible, so Cafe Krone stays."),
         "picker-A" to picker(ChangeSamples.A), "picker-K" to picker(ChangeSamples.K),
     )
 

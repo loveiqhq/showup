@@ -148,7 +148,7 @@ class ChangeThreadScreenTest {
         assertTrue(agrees.isEmpty())
     }
 
-    // ── kept, retired, early (SHOWUP-221 C, D, G, H) ───────────────────────────────────────────
+    // ── kept, early (SHOWUP-221 C, D, G) ───────────────────────────────────────────
 
     @Test
     fun `a kept card and its line say who kept, on both sides`() = runComposeUiTest {
@@ -158,18 +158,6 @@ class ChangeThreadScreenTest {
         cardText("Leonie kept the original").assertExists()
         onNodeWithText("Leonie kept 18:15.").assertExists()
         onAllNodesWithTag(CHANGE_CARD_KEEP_TAG).assertCountEquals(0)
-    }
-
-    @Test
-    fun `a retired place keeps its card, with no answer, and the line names what stays`() = runComposeUiTest {
-        setContent { Screen(thread(listOf(s.RETIRED))) }
-        cardText("LEONIE SUGGESTED · MEETING POINT").assertExists()
-        cardText("Bar Lenz").assertExists()
-        cardText("Cafe Krone").assertExists()
-        cardText("Bar · Reichenberger Str. 9").assertExists()
-        cardText("No longer possible").assertExists()
-        onNodeWithText("Place changes are no longer possible, so Cafe Krone stays.").assertExists()
-        for (tag in listOf(CHANGE_CARD_AGREE_TAG, CHANGE_CARD_COUNTER_TAG, CHANGE_CARD_KEEP_TAG)) onAllNodesWithTag(tag).assertCountEquals(0)
     }
 
     @Test
@@ -310,20 +298,5 @@ class ChangeThreadScreenTest {
         val value = boundsOf(CHANGE_CARD_VALUE_TAG)
         val was = boundsOf(CHANGE_CARD_WAS_TAG)
         assertEquals(10f, (was.left - value.right) / dpPerPx(), 0.5f)
-    }
-
-    @Test
-    fun `a long place name drops the old name to its own line instead of squeezing it`() = runComposeUiTest {
-        val long = s.RETIRED.copy(
-            place = s.RETIRED.place!!.copy(name = "Osteria Nove Ristorante Pizzeria Bar and Lounge Kreuzberg"),
-            wasPlaceName = "Cafe Krone",
-        )
-        setContent { Screen(thread(listOf(long))) }
-        val value = boundsOf(CHANGE_CARD_VALUE_TAG)
-        val was = boundsOf(CHANGE_CARD_WAS_TAG)
-        val dp = dpPerPx()
-        assertTrue("the old name is below the new one", was.top >= value.bottom)
-        assertEquals("on its own line, at the left", value.left, was.left, 1f)
-        assertTrue("one line, not squeezed", was.height / dp < 20f)
     }
 }

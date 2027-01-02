@@ -71,8 +71,8 @@ class FakeChangeStore : ChangeStore {
 }
 
 fun sampleSuggestion() = ChangeSuggestion(
-    id = "s1", kind = ChangeKind.Time, byYou = true, time = Instant.parse("2026-11-17T18:30:00Z"), place = null,
-    wasTime = Instant.parse("2026-11-17T18:00:00Z"), wasPlaceName = null,
+    id = "s1", byYou = true, time = Instant.parse("2026-11-17T18:30:00Z"),
+    wasTime = Instant.parse("2026-11-17T18:00:00Z"),
     deadline = Instant.parse("2026-11-17T17:30:00Z"), createdAt = Instant.parse("2026-11-17T15:00:00Z"),
 )
 

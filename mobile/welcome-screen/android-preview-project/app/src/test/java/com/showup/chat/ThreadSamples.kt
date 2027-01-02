@@ -5,11 +5,8 @@
  */
 package com.showup.chat
 
-import com.showup.change.ChangeKind
-import com.showup.change.ChangePlace
 import com.showup.change.ChangeStatus
 import com.showup.change.ChangeSuggestion
-import com.showup.change.PlaceType
 import java.time.Instant
 
 object ThreadSamples {
@@ -23,8 +20,8 @@ object ThreadSamples {
 
     /** Leonie's pending time suggestion: 18:30, answer by 17:30, sent 17:10. */
     val THEIRS_TIME = ChangeSuggestion(
-        id = "t1", kind = ChangeKind.Time, byYou = false, time = at("18:30"), place = null,
-        wasTime = at("18:15"), wasPlaceName = null, deadline = at("17:30"), createdAt = at("17:10"),
+        id = "t1", byYou = false, time = at("18:30"),
+        wasTime = at("18:15"), deadline = at("17:30"), createdAt = at("17:10"),
     )
 
     /** My pending time suggestion: 18:45, sent 17:12. */
@@ -40,14 +37,6 @@ object ThreadSamples {
 
     /** Leonie's from before messaging opened at 16:45, still open then. */
     val EARLY = THEIRS_TIME.copy(id = "e1", createdAt = at("15:02"), messagingOpenedAt = at("16:45"))
-
-    /** Leonie's place, still open when places were retired. */
-    val RETIRED = ChangeSuggestion(
-        id = "p1", kind = ChangeKind.Place, byYou = false, time = null,
-        place = ChangePlace("pl1", "Bar Lenz", PlaceType.Bar, "Reichenberger Str. 9"),
-        wasTime = at("18:15"), wasPlaceName = "Cafe Krone", deadline = at("17:30"), createdAt = at("17:12"),
-        status = ChangeStatus.Retired, answeredAt = at("17:25"),
-    )
 
     fun message(id: String, hhmm: String, fromYou: Boolean) =
         ChatMessage(id, null, "m$id", fromYou, sentAt = at(hhmm), read = if (fromYou) false else null)

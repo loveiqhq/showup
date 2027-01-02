@@ -56,7 +56,7 @@ class ChangeRepositoryTest {
 
     private val sid = "11111111-1111-4111-8111-111111111111"
     private val suggestion = """{"id":"$sid","kind":"time","byYou":true,"time":"2026-11-17T18:30:00.000Z",
-        "wasTime":"2026-11-17T18:00:00.000Z","wasPlace":{"name":"Cafe Krone"},"deadline":"2026-11-17T17:15:00.000Z",
+        "wasTime":"2026-11-17T18:00:00.000Z","deadline":"2026-11-17T17:15:00.000Z",
         "createdAt":"2026-11-17T15:00:00.000Z","status":"pending"}"""
 
     @Test
@@ -66,9 +66,7 @@ class ChangeRepositoryTest {
         val sent = store.suggest("d1", SuggestRequest(Instant.parse("2026-11-17T18:30:00Z"), ChangeEntry.ChatChip, id, "Europe/Berlin"))
         val result = (sent as SuggestResult.Sent).suggestion
         assertEquals(sid, result.id)
-        assertEquals(ChangeKind.Time, result.kind)
         assertEquals(Instant.parse("2026-11-17T18:30:00Z"), result.time)
-        assertEquals("Cafe Krone", result.wasPlaceName)
         assertEquals(ChangeStatus.Pending, result.status)
 
         val request = server.takeRequest()
@@ -155,23 +153,20 @@ class ChangeRepositoryTest {
     fun `the suggestion list maps every status with its history fields`() = runTest {
         json(
             """[$suggestion,
-                {"id":"33333333-3333-4333-8333-333333333333","kind":"place","byYou":false,
-                 "place":{"placeId":"p1","name":"Bar Lenz","type":"bar","address":"A 1"},
-                 "wasTime":"2026-11-17T18:00:00.000Z","wasPlace":{"name":"Cafe Krone"},
-                 "deadline":"2026-11-17T17:15:00.000Z","createdAt":"2026-11-17T15:00:00.000Z","status":"retired","answeredAt":"2026-11-17T16:00:00.000Z"},
+                {"id":"33333333-3333-4333-8333-333333333333","kind":"time","byYou":false,"time":"2026-11-17T18:30:00.000Z",
+                 "wasTime":"2026-11-17T18:00:00.000Z",
+                 "deadline":"2026-11-17T17:15:00.000Z","createdAt":"2026-11-17T15:00:00.000Z","status":"kept","answeredAt":"2026-11-17T16:00:00.000Z"},
                 {"id":"44444444-4444-4444-8444-444444444444","kind":"time","byYou":false,"time":"2026-11-17T18:30:00.000Z",
-                 "wasTime":"2026-11-17T18:00:00.000Z","wasPlace":{"name":"Cafe Krone"},
+                 "wasTime":"2026-11-17T18:00:00.000Z",
                  "deadline":"2026-11-17T17:15:00.000Z","createdAt":"2026-11-17T15:00:00.000Z","status":"expired",
                  "messagingOpenedAt":"2026-11-17T16:30:00.000Z",
                  "expiredAt":"2026-11-17T17:15:30.000Z","expiredBindingTime":"2026-11-17T18:00:00.000Z"}]""",
         )
         val list = (store.suggestions("d1") as Outcome.Ok).value
-        assertEquals(listOf(ChangeStatus.Pending, ChangeStatus.Retired, ChangeStatus.Expired), list.map { it.status })
-        val retired = list[1]
-        assertEquals(ChangePlace("p1", "Bar Lenz", PlaceType.Bar, "A 1"), retired.place)
-        assertEquals("Cafe Krone", retired.wasPlaceName)
-        assertEquals(Instant.parse("2026-11-17T16:00:00Z"), retired.answeredAt)
-        assertNull(retired.messagingOpenedAt)
+        assertEquals(listOf(ChangeStatus.Pending, ChangeStatus.Kept, ChangeStatus.Expired), list.map { it.status })
+        val kept = list[1]
+        assertEquals(Instant.parse("2026-11-17T16:00:00Z"), kept.answeredAt)
+        assertNull(kept.messagingOpenedAt)
         val expired = list[2]
         assertEquals(Instant.parse("2026-11-17T16:30:00Z"), expired.messagingOpenedAt)
         assertEquals(false, expired.byYou)
@@ -195,10 +190,10 @@ class ChangeRepositoryTest {
                     "slots":["2026-11-17T18:15:00.000Z","2026-11-17T18:30:00.000Z"],
                     "timeWas":"2026-11-17T17:00:00.000Z",
                     "pending":[{"id":"$sid","kind":"time","byYou":false,"time":"2026-11-17T18:30:00.000Z",
-                      "wasTime":"2026-11-17T18:00:00.000Z","wasPlace":{"name":"Cafe Krone"},
+                      "wasTime":"2026-11-17T18:00:00.000Z",
                       "deadline":"2026-11-17T17:15:00.000Z","createdAt":"2026-11-17T15:00:00.000Z"}]},
                   "changeRequest":{"id":"$sid","kind":"time","byYou":false,"time":"2026-11-17T18:30:00.000Z",
-                      "wasTime":"2026-11-17T18:00:00.000Z","wasPlace":{"name":"Cafe Krone"},
+                      "wasTime":"2026-11-17T18:00:00.000Z",
                       "deadline":"2026-11-17T17:15:00.000Z","createdAt":"2026-11-17T15:00:00.000Z"}""",
             ),
         )

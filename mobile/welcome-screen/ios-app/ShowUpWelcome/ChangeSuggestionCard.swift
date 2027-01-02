@@ -1,12 +1,12 @@
 // ChangeSuggestionCard.swift
 // ShowUp · the suggestion in the thread (SHOWUP-196, Date 05 C, F, H, L), `ChangeSuggestionCard` of
-// `screen-change-update-reference.jsx`, with its numbers (SHOWUP-221: Keep the original, kept, retired). Android's
+// `screen-change-update-reference.jsx`, with its numbers (SHOWUP-221: Keep the original, kept). Android's
 // `ChangeSuggestionCard.kt`.
 //
 // A structured message, not a text one: mine right, theirs left, 84 % of the thread, radius 20, a 1.5 violet border
 // at 22 %, the small shadow. The header names who and what, the value is Lora 24 with the old one struck beside it,
 // and the footer is the status: waiting (with the compact binding note), the deadline box with `Suggest another`,
-// `I agree` and `Keep the original`, agreed, kept, replaced, expired or retired. The last four sit at .55.
+// `I agree` and `Keep the original`, agreed, kept, replaced or expired. The last three sit at .55.
 //
 // The card holds no state: `agreeing` (the request is on its way: every button inert, `I agree` at .6), `keeping` (the
 // same for `Keep the original`) and `failed` (L: the red line, which retries) come from the chat's model, which changes
@@ -36,16 +36,15 @@ struct ChangeSuggestionCard: View {
 
     var body: some View {
         let mine = suggestion.byYou
-        let isTime = suggestion.kind == .time
         let faded = suggestion.status != .pending && suggestion.status != .agreed
-        let value = isTime ? suggestion.time.map { changeClock($0, zone: zone) } ?? "" : suggestion.place?.name ?? ""
-        let was = isTime ? changeClock(suggestion.wasTime, zone: zone) : suggestion.wasPlaceName ?? ""
+        let value = suggestion.time.map { changeClock($0, zone: zone) } ?? ""
+        let was = changeClock(suggestion.wasTime, zone: zone)
         let deadline = changeClock(suggestion.deadline, zone: zone)
         let shape = RoundedRectangle(cornerRadius: 20)
         HStack(spacing: 0) {
             if mine { Spacer(minLength: 0) }
             VStack(alignment: .leading, spacing: 0) {
-                head(mine: mine, isTime: isTime, value: value, was: was)
+                head(mine: mine, value: value, was: was)
                 footer(mine: mine, deadline: deadline)
                 Rectangle().fill(Color.liqBorderSoft).frame(height: 1)
                 Text(messageTime(suggestion.createdAt, zone: zone))
@@ -67,22 +66,16 @@ struct ChangeSuggestionCard: View {
         .fitAnchor("change:card")
     }
 
-    private func head(mine: Bool, isTime: Bool, value: String, was: String) -> some View {
+    private func head(mine: Bool, value: String, was: String) -> some View {
         let who = mine ? ChangeCopy.cardYou : ChangeCopy.cardThey(name)
-        let what = isTime ? ChangeCopy.cardTime : ChangeCopy.cardPlace
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                BrandIconView(icon: isTime ? .clock : .mapPin, size: 13, stroke: 2.4, tint: .liqPurple)
-                Text("\(who) · \(what)".uppercased())
+                BrandIconView(icon: .clock, size: 13, stroke: 2.4, tint: .liqPurple)
+                Text("\(who) · \(ChangeCopy.cardTime)".uppercased())
                     .font(F.manrope(11, .heavy)).tracking(0.06).foregroundColor(.liqPurple)
             }
             valueRow(value: value, was: was)
                 .padding(.top, 6)
-            if !isTime, let place = suggestion.place {
-                Text("\(placeTypeLabel(place.type)) · \(place.address)")
-                    .font(F.manrope(12.5, .regular)).foregroundColor(.liqMuted)
-                    .padding(.top, 3)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(EdgeInsets(top: 12, leading: 14, bottom: 13, trailing: 14))
@@ -121,8 +114,6 @@ struct ChangeSuggestionCard: View {
                        text: suggestion.answeredAt.map { ChangeCopy.agreedAt(changeClock($0, zone: zone)) } ?? ChangeCopy.agreed)
             case .replaced:
                 settled(ChangeCopy.replaced)
-            case .retired:
-                settled(ChangeCopy.retired)
             case .kept:
                 settled(mine ? ChangeCopy.keptThey(name) : ChangeCopy.keptYou)
             case .expired:
@@ -145,7 +136,7 @@ struct ChangeSuggestionCard: View {
         .padding(EdgeInsets(top: 0, leading: 14, bottom: 13, trailing: 14))
     }
 
-    /// Kept, replaced and retired: one quiet line, 12.5 / 600.
+    /// Kept and replaced: one quiet line, 12.5 / 600.
     private func settled(_ text: String) -> some View {
         Text(text).font(F.manrope(12.5, .semibold)).foregroundColor(.liqMuted)
     }

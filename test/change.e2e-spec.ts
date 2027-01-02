@@ -261,7 +261,6 @@ describe('Date 05 change time and place (e2e)', () => {
         status: 'pending',
         time: slot,
         wasTime: bindingAt.toISOString(),
-        wasPlace: { name: VENUE_NAME },
         deadline: new Date(bindingAt.getTime() - 45 * MINUTE).toISOString(),
       });
       const date = await dateRow();
@@ -783,7 +782,7 @@ describe('Date 05 change time and place (e2e)', () => {
       ]);
     });
 
-    it('of the stored place suggestions only a retired one is read, and never on the Date screen', async () => {
+    it('a stored place suggestion is never read: not in the thread, not on the Date screen, and not answerable', async () => {
       const store = (status: string) =>
         db.query<Array<{ id: string }>>(
           `INSERT INTO date_change_suggestions
@@ -796,25 +795,17 @@ describe('Date 05 change time and place (e2e)', () => {
            RETURNING id`,
           [dateId, id.leonie, bindingAt, venueId, VENUE_NAME, status],
         );
-      for (const status of ['agreed', 'replaced', 'expired', 'pending']) {
+      for (const status of ['agreed', 'replaced', 'expired']) {
         await store(status);
       }
-      const [retired] = await store('retired');
-      const items = await thread('you');
-      expect(items.map((i) => i.id)).toEqual([retired.id]);
-      expect(items[0]).toMatchObject({
-        kind: 'place',
-        status: 'retired',
-        place: { name: 'Bar Lenz', address: 'Lausitzer Platz 9, Kreuzberg' },
-        wasPlace: { name: VENUE_NAME },
-        answeredAt: expect.any(String),
-      });
+      const [open] = await store('pending');
+      expect(await thread('you')).toEqual([]);
       const me = await screen('you');
       expect(me.changeRequest).toBeNull();
       expect(me.change.pending).toEqual([]);
       expect(me.change.timeWas).toBeUndefined();
-      await agree('you', retired.id).expect(404);
-      await keep('you', retired.id).expect(404);
+      await agree('you', open.id).expect(404);
+      await keep('you', open.id).expect(404);
     });
 
     it('the thread lists every suggestion with its history, oldest first', async () => {

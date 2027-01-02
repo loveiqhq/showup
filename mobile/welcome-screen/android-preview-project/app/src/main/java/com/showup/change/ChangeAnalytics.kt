@@ -22,7 +22,7 @@ object ChangeAnalytics {
     fun pickerOpened(dateId: String, entry: ChangeEntry, meetAt: Instant, now: Instant) =
         CHANGE_PICKER_OPENED to buildMap<String, Any> {
             put("date_id", dateId)
-            put("kind", ChangeKind.Time.wire)
+            put("kind", "time")
             put("entry", entry.wire)
             put("minutes_before_start", minutesBeforeStart(meetAt, now))
             putAll(Stamp.of(0))
@@ -32,7 +32,7 @@ object ChangeAnalytics {
     fun pickerDismissed(dateId: String, entry: ChangeEntry, hadSelection: Boolean) =
         CHANGE_PICKER_DISMISSED to buildMap<String, Any> {
             put("date_id", dateId)
-            put("kind", ChangeKind.Time.wire)
+            put("kind", "time")
             put("entry", entry.wire)
             put("had_selection", hadSelection)
             putAll(Stamp.of(0))

@@ -302,8 +302,8 @@ COPY = {
         "Synchronised schedules", "Different day, different vibe",
     ],
     "MatchMeansMeetScreen": [
-        "You decide who you like", "We suggest the time", "We pick the place",
-        "a safe, public spot halfway between you",
+        "You decide who you like", "We suggest the time", "We set the meeting point",
+        "halfway between you",
     ],
     "ThirtyMinutesScreen": [
         "Low-pressure 30-minute dates", "30 minutes up", "Built-in icebreakers",

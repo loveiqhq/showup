@@ -8,7 +8,7 @@ import {
   ChangeKind,
   ChangeStatus,
 } from '../entities/date-change-suggestion.entity';
-import { changeDeadline, cutoffPassed, type PlaceType } from './change-rules';
+import { changeDeadline, cutoffPassed } from './change-rules';
 import { chatOpensAt } from './pre-date-chat';
 
 /** A suggestion row as far as the payload, the thread and the rules read it (no coordinates). */
@@ -17,12 +17,7 @@ export interface ChangeRow {
   senderId: string;
   kind: ChangeKind;
   valueTime: Date | null;
-  placeId: string | null;
-  placeName: string | null;
-  placeType: PlaceType | null;
-  placeAddress: string | null;
   wasTime: Date;
-  wasPlaceName: string | null;
   status: ChangeStatus;
   deadline: Date;
   createdAt: Date;
@@ -30,7 +25,6 @@ export interface ChangeRow {
   replacedAt: Date | null;
   expiredAt: Date | null;
   expiredBindingTime: Date | null;
-  expiredBindingPlaceName: string | null;
 }
 
 /** Why a suggestion is refused with 409 (R7); null when it may be made. */
@@ -135,23 +129,14 @@ export function toPendingDto(
 ): ChangePendingDto {
   const dto: ChangePendingDto = {
     id: row.id,
-    kind: row.kind,
+    kind: ChangeKind.Time,
     byYou: row.senderId === viewerId,
     wasTime: row.wasTime.toISOString(),
-    wasPlace: row.wasPlaceName ? { name: row.wasPlaceName } : null,
     deadline: row.deadline.toISOString(),
     createdAt: row.createdAt.toISOString(),
   };
-  if (row.kind === ChangeKind.Time && row.valueTime) {
+  if (row.valueTime) {
     dto.time = row.valueTime.toISOString();
-  }
-  if (row.kind === ChangeKind.Place && row.placeId && row.placeName) {
-    dto.place = {
-      placeId: row.placeId,
-      name: row.placeName,
-      type: row.placeType as PlaceType,
-      address: row.placeAddress ?? '',
-    };
   }
   return dto;
 }

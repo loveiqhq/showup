@@ -67,10 +67,3 @@ fun counterThreadRoute(answersId: String) = AppRoute.ChangePicker(ChangeEntry.Co
 
 /** `Suggest another` on the request card while the chat is locked: the picker, entry `counter_card` (§42). */
 fun counterCardRoute(answersId: String) = AppRoute.ChangePicker(ChangeEntry.CounterCard.wire, answersId)
-
-/** `Café`, `Bar`, `Restaurant`: a retired place card reads `{Type} · {address}`. */
-fun placeTypeLabel(type: PlaceType): String = when (type) {
-    PlaceType.Cafe -> "Café"
-    PlaceType.Bar -> "Bar"
-    PlaceType.Restaurant -> "Restaurant"
-}

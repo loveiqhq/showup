@@ -16,10 +16,6 @@ final class ChangeRulesTests: XCTestCase {
         return d
     }
 
-    func testThePlaceTypesReadCafeBarAndRestaurant() {
-        XCTAssertEqual([PlaceType.cafe, .bar, .restaurant].map(placeTypeLabel), ["Café", "Bar", "Restaurant"])
-    }
-
     func testTheDeadlineIsTheBindingTimeLess45MinutesAndTheTimesAreLocal() {
         let berlin = TimeZone(identifier: "Europe/Berlin")!
         let seven = Date(timeIntervalSince1970: 1_794_938_400) // 2026-11-17T18:00:00Z, 19:00 in Berlin

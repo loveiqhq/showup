@@ -54,6 +54,7 @@ import com.showup.date.end.END_BAR_TAG
 import com.showup.designsystem.TAB_BAR_TAG
 import com.showup.imhere.IM_HERE_BAR_BUTTON_TAG
 import com.showup.imhere.IM_HERE_BAR_SCAN_TAG
+import com.showup.imhere.IM_HERE_BAR_SHOW_TAG
 import com.showup.imhere.IM_HERE_BAR_TAG
 import com.showup.imhere.IM_HERE_CODE_PENDING_TAG
 import com.showup.imhere.IM_HERE_CODE_TAG
@@ -105,6 +106,7 @@ internal object ImHereFit {
                 "approx" -> ImHereSamples.addendum("A", scroll = scroll)
                 "approx-partner" -> ImHereSamples.addendum("A-partner", scroll = scroll)
                 "N-closed" -> ImHereSamples.addendum("B", scroll = scroll)
+                "code-closed" -> ImHereSamples.addendum("E", scroll = scroll)
                 else -> ImHereSamples.frame(id, scroll = scroll)
             }
         }
@@ -114,7 +116,7 @@ internal object ImHereFit {
     val SCREENS = listOf("A", "B", "C", "K", "K-no-end", "M", "N", "N-you-here", "N-closed").map(::frame)
 
     /** The check, its failures and the code instead, over A. */
-    val SHEETS_OVER_A = listOf("D", "E", "F", "G", "G-partner", "I", "approx", "approx-partner").map(::frame)
+    val SHEETS_OVER_A = listOf("D", "E", "F", "G", "G-partner", "I", "approx", "approx-partner", "code-closed").map(::frame)
 
     /** The code, the guard, both here, and the Report entry. */
     val SHEETS_AFTER = listOf("H", "H-loading", "J", "J-busy", "L", "Q", "Q-no-list", "first", "first-closed").map(::frame)
@@ -158,20 +160,20 @@ internal object ImHereFit {
     /** What each frame is for: the controls that must be drawn, and visible on the evidence phones at the default type. */
     fun primary(label: String): List<String> = when (label) {
         "A", "B" -> listOf(IM_HERE_BAR_BUTTON_TAG)
-        "C" -> listOf(IM_HERE_BAR_SCAN_TAG)
+        "C" -> listOf(IM_HERE_BAR_SHOW_TAG, IM_HERE_BAR_SCAN_TAG)
         "K" -> listOf(STATUS_BAR_PARTNER_TAG, END_BAR_BUTTON_TAG)
         "K-no-end" -> listOf(STATUS_BAR_PARTNER_TAG)
         "M" -> listOf(END_BAR_BUTTON_TAG)
         "N" -> listOf(DATE_ARRIVAL_TAG, DATE_IM_HERE_TAP_TAG, DATE_IM_HERE_SCAN_TAG, IM_HERE_BAR_BUTTON_TAG)
         "N-you-here" -> listOf(DATE_ARRIVAL_TAG, END_BAR_BUTTON_TAG)
         "N-closed" -> listOf(DATE_ARRIVAL_TAG, DATE_IM_HERE_CLOSED_LINE_TAG, DATE_IM_HERE_SCAN_TAG,
-            DATE_IM_HERE_OPEN_CHAT_TAG, IM_HERE_BAR_SCAN_TAG)
+            DATE_IM_HERE_OPEN_CHAT_TAG, IM_HERE_BAR_SHOW_TAG, IM_HERE_BAR_SCAN_TAG)
         "D" -> listOf(IM_HERE_SECONDARY_TAG)
         "E", "G", "G-partner", "approx", "approx-partner" -> listOf(IM_HERE_PRIMARY_TAG, IM_HERE_SECONDARY_TAG, IM_HERE_QUIET_TAG)
         "F" -> listOf(IM_HERE_PRIMARY_TAG, IM_HERE_QUIET_TAG)
         "H", "L" -> listOf(IM_HERE_CODE_TAG, IM_HERE_PRIMARY_TAG, IM_HERE_QUIET_TAG)
         "H-loading" -> listOf(IM_HERE_CODE_PENDING_TAG, IM_HERE_PRIMARY_TAG, IM_HERE_QUIET_TAG)
-        "I" -> listOf(IM_HERE_CODE_TAG, IM_HERE_PRIMARY_TAG)
+        "I", "code-closed" -> listOf(IM_HERE_CODE_TAG, IM_HERE_PRIMARY_TAG)
         "J", "J-busy" -> listOf(IM_HERE_SECONDARY_TAG, IM_HERE_PRIMARY_TAG)
         "Q" -> listOf(IM_HERE_ICE_BREAKER_TAG, IM_HERE_PRIMARY_TAG)
         "Q-no-list" -> listOf(IM_HERE_PRIMARY_TAG)
@@ -184,7 +186,8 @@ internal object ImHereFit {
 
     /** The things a frame must NOT draw: H's eyebrow only on H, G's camera only once Leonie is here, no card without a list. */
     private fun absent(label: String): List<String> = when (label) {
-        "I", "L" -> listOf(IM_HERE_CONFIRMED_TAG)
+        "L" -> listOf(IM_HERE_CONFIRMED_TAG)
+        "I", "code-closed" -> listOf(IM_HERE_CONFIRMED_TAG, IM_HERE_QUIET_TAG)
         "F" -> listOf(IM_HERE_SECONDARY_TAG)
         "Q-no-list" -> listOf(IM_HERE_ICE_BREAKER_TAG)
         "K-no-end" -> listOf(END_BAR_BUTTON_TAG)
@@ -249,13 +252,14 @@ internal object ImHereFit {
         val barPinned = tab != null && footer != null && kotlin.math.abs(footer.bottom - tab.top) < SLACK
         if (sheet == null && scanner == null && bar != null) {
             if (bar.left < -SLACK || bar.right > f.device.width + SLACK) fail("the bar", "OUTSIDE THE SCREEN", "%.1f..%.1f".format(bar.left, bar.right))
-            listOf(IM_HERE_BAR_BUTTON_TAG, IM_HERE_BAR_SCAN_TAG, STATUS_BAR_PARTNER_TAG, END_BAR_BUTTON_TAG).forEach { t ->
+            listOf(IM_HERE_BAR_BUTTON_TAG, IM_HERE_BAR_SHOW_TAG, IM_HERE_BAR_SCAN_TAG, STATUS_BAR_PARTNER_TAG, END_BAR_BUTTON_TAG).forEach { t ->
                 f.tagged(t)?.let { b -> if (!contains(bar, b)) fail(t, "OUTSIDE THE BAR", "button $b, bar $bar") }
             }
             if (tab != null) {
-                val shouldPin = f.device.inAcceptanceCriteria || bar.height + tab.height <= f.height * FOOTER_SHARE + SLACK
-                if (shouldPin && !barPinned) fail("the bar", "NOT ON THE TABBAR", "bar bottom %.1f, TabBar top %.1f, %.1f + %.1f of %.1f".format(bar.bottom, tab.top, bar.height, tab.height, f.height))
-                if (!shouldPin && barPinned) fail("the bar", "PINNED THOUGH IT TAKES OVER 70 %", "%.1f + %.1f of %.1f".format(bar.height, tab.height, f.height))
+                // Within SLACK of the 70 % the rounded rects cannot say which side the app was on, so either answer passes.
+                val over = bar.height + tab.height - f.height * FOOTER_SHARE
+                if ((f.device.inAcceptanceCriteria || over <= -SLACK) && !barPinned) fail("the bar", "NOT ON THE TABBAR", "bar bottom %.1f, TabBar top %.1f, %.1f + %.1f of %.1f".format(bar.bottom, tab.top, bar.height, tab.height, f.height))
+                if (!f.device.inAcceptanceCriteria && over > SLACK && barPinned) fail("the bar", "PINNED THOUGH IT TAKES OVER 70 %", "%.1f + %.1f of %.1f".format(bar.height, tab.height, f.height))
             }
         }
         val footerTop = when {
@@ -276,7 +280,7 @@ internal object ImHereFit {
             val visibleTop = if (sheet != null) maxOf(f.height * (1f - SHEET_CAP), sheet.top - 12f) else 0f
             // N's card is in the column, so what is visible of it ends where the footer starts; the footer's own button
             // ends at the screen's bottom. The card's box is not held whole: its bottom padding may pass under the footer.
-            val inFooter = setOf(IM_HERE_BAR_BUTTON_TAG, IM_HERE_BAR_SCAN_TAG, STATUS_BAR_PARTNER_TAG, END_BAR_BUTTON_TAG)
+            val inFooter = setOf(IM_HERE_BAR_BUTTON_TAG, IM_HERE_BAR_SHOW_TAG, IM_HERE_BAR_SCAN_TAG, STATUS_BAR_PARTNER_TAG, END_BAR_BUTTON_TAG)
             fun whole(name: String, r: FitRect, inColumn: Boolean) {
                 val visibleBottom = if (inColumn) footerTop else f.height
                 if (r.top < visibleTop - SLACK || r.bottom > visibleBottom + SLACK || r.left < -SLACK || r.right > f.device.width + SLACK) {

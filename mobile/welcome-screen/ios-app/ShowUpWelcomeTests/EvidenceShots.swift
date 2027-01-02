@@ -346,7 +346,7 @@ final class EvidenceShots: XCTestCase {
         ]
         let change: [(String, String)] = [
             ("A", "time-picker"), ("B", "received"), ("C", "you-kept"), ("D", "they-kept"), ("E", "expired"),
-            ("F", "request-chat-locked"), ("G", "early-card-first"), ("H", "retired-place"),
+            ("F", "request-chat-locked"), ("G", "early-card-first"),
         ]
         let dir196 = try folder("196-change-time"), dir220 = try folder("220-coordinate-chat"), dir221 = try folder("221-change-time")
         for device in frames {
@@ -534,7 +534,8 @@ final class EvidenceShots: XCTestCase {
 
     /// SHOWUP-216's evidence (Date 03 addendum 1), named as Android's with `ios-`: A, Precise location is off, at 375 x 667
     /// and 390 x 844; A-partner (Leonie here, `Scan` as the second button) at 390 x 844; B, the card after meet + 30, and C,
-    /// the four-row location step, at 375 x 667 and 390 x 844. Seven in all. The frames are the States page's pictures
+    /// the four-row location step, at 375 x 667 and 390 x 844; then addendum 2's D (the bar after meet + 30, nobody here)
+    /// and E (`Show my code`) at both. Eleven in all. The frames are the States page's pictures
     /// (`ImHereSamples.frame`, `locationStep`).
     func testAddendumEvidence() throws {
         let dir = try folder("216-addendum")
@@ -549,11 +550,14 @@ final class EvidenceShots: XCTestCase {
             // 375 x 667 (the same device-size trap as SHOWUP-212's A-pill-visible).
             try shoot(ImHereSamples.frame("N-closed").environment(\.dateScrollsToCoordinate, true),
                       "ios-B-after-meet-30", on: device, into: dir, exactInsets: true)
+            try shoot(ImHereSamples.frame("C"), "ios-D-bar-after-window", on: device, into: dir, exactInsets: true)
+            try shoot(ImHereSamples.frame("code-closed"), "ios-E-show-my-code", on: device, into: dir,
+                      exactInsets: true, checkSheet: true)
         }
         try shoot(ImHereSamples.frame("approx-partner"), "ios-A-partner", on: phone, into: dir,
                   exactInsets: true, checkSheet: true)
         let written = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".png") }
-        XCTAssertEqual(written.count, 7, "A at two frames, A-partner at one, B and C at two each")
+        XCTAssertEqual(written.count, 11, "A at two frames, A-partner at one, B to E at two each")
     }
 
     /// SHOWUP-215's evidence: Date 11's frames A to L at the three frames the ticket names -- 36 images. A to D and F to I are the
